@@ -11,10 +11,10 @@ public enum SPLC_HardwareCapabilities : uint
     RETENTIVE          = 0x0002, // Bit 1: Hỗ trợ lưu trữ Retentive Memory (Flash/NVRAM/FRAM)
     RTC                = 0x0004, // Bit 2: Hỗ trợ Real-Time Clock phần cứng (DS3231/LSE)
     ETHERNET           = 0x0008, // Bit 3: Có cổng truyền thông mạng vật lý (Ethernet/WiFi)
-    MQTT_PUB           = 0x0010, // Bit 4: Hỗ trợ phân hệ xuất bản viễn trắc MQTT PUB (0x0C00)
-    MQTT_SUB           = 0x0020, // Bit 5: Hỗ trợ phân hệ nhận bản tin điều khiển MQTT SUB
+    MQTT_PUB           = 0x0010, // Bit 4: Hỗ trợ phân hệ xuất bản viễn trắc MQTT PUB (0x2000)
+    MQTT_SUB           = 0x0020, // Bit 5: Hỗ trợ phân hệ nhận bản tin điều khiển MQTT SUB (0x2300)
     SD_DATALOG         = 0x0040, // Bit 6: Hỗ trợ ghi chép dữ liệu cục bộ qua thẻ nhớ MicroSD
-    MQTT_TLS_CERT      = 0x0080, // Bit 7: Hỗ trợ nạp chứng chỉ bảo mật TLS/SSL theo từng struct (0x0F00)
+    MQTT_TLS_CERT      = 0x0080, // Bit 7: Hỗ trợ nạp chứng chỉ bảo mật TLS/SSL theo từng struct (0x2580)
     MODBUS_MASTER      = 0x0100, // Bit 8: Hỗ trợ phân hệ Modbus RTU Master Poller (0x1000)
     WIFI               = 0x0200, // Bit 9: Hỗ trợ phân hệ truyền thông không dây Wi-Fi ST67 (0x1300..0x13FF)
     MODBUS_TCP         = 0x0400, // Bit 10: Hỗ trợ Modbus TCP Server qua Ethernet/Wi-Fi (Port 502)

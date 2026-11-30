@@ -1364,7 +1364,7 @@ public class RealCom7Com9HwHiltTests
     }
 
     /// <summary>
-    /// Test 25: Verifies MQTT Last Will & Testament (LWT, SPLC-SPEC-MQTT-004) configuration over physical COM wire (0x0E60).
+    /// Test 25: Verifies MQTT Last Will & Testament (LWT, SPLC-SPEC-MQTT-004) configuration over physical COM wire (0x2560).
     /// </summary>
     [Fact]
     public async Task Section2_MqttWill_WhenConfigured_StagedAndVerifiedOverWire()
@@ -1387,10 +1387,10 @@ public class RealCom7Com9HwHiltTests
             var willRegs = new ushort[ModbusRegisterMap.MqttWillConfigRegisters];
             MqttWillConfigCodec.Encode(willDto, willRegs);
 
-            // Write 32 registers over COM9 -> COM7 wire to 0x0E60
+            // Write 32 registers over COM9 -> COM7 wire to 0x2560
             await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.MqttWillConfigBaseAddress, willRegs);
 
-            // Read back 32 registers over COM9 from 0x0E60
+            // Read back 32 registers over COM9 from 0x2560
             var readBack = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttWillConfigBaseAddress, ModbusRegisterMap.MqttWillConfigRegisters);
             var decoded = MqttWillConfigCodec.Decode(readBack);
 

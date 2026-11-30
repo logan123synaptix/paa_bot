@@ -210,5 +210,5 @@ Factory yard floodlights wired to `DO2` must energize automatically throughout t
 </div>
 
 ::: tip Verify Battery-Backed RTC Before Commissioning
-Before deploying `TIME_WINDOW` rules to field hardware, open the [Device Workspace (`Ctrl+1`)](/workspaces/device-tab) and synchronize the SynaptiX Edge Controller Real-Time Clock with your engineering workstation.
+Before deploying `TIME_WINDOW` rules to field hardware, open the [System Workspace (`Ctrl+1`)](/workspaces/system-tab) and synchronize the SynaptiX Edge Controller Real-Time Clock with your engineering workstation.
 :::

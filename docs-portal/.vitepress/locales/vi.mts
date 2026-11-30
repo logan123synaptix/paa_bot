@@ -8,7 +8,7 @@ export const viConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
     nav: [
       { text: 'Trang chủ', link: '/vi/' },
       { text: 'Bắt đầu', link: '/vi/getting-started/installation', activeMatch: '/vi/(concepts|getting-started)/' },
-      { text: 'Không gian Làm việc', link: '/vi/workspaces/device-tab', activeMatch: '/vi/workspaces/' },
+      { text: 'Không gian Làm việc', link: '/vi/workspaces/system-tab', activeMatch: '/vi/workspaces/' },
       { text: 'Từ điển Khối hàm', link: '/vi/blocks/overview', activeMatch: '/vi/blocks/' },
       { text: 'Công cụ & Tích hợp', link: '/vi/tools/rs485-and-scada-slave', activeMatch: '/vi/tools/' },
       { text: 'Phụ lục Tra cứu', link: '/vi/appendices/keyboard-shortcuts', activeMatch: '/vi/appendices/' }
@@ -37,7 +37,7 @@ export const viConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
         text: '03. Không gian Làm việc (7 Tab)',
         collapsed: false,
         items: [
-          { text: '1. Thiết bị — Device (Ctrl+1)', link: '/vi/workspaces/device-tab' },
+          { text: '1. Hệ thống — System (Ctrl+1)', link: '/vi/workspaces/system-tab' },
           { text: '2. Sơ đồ Logic — Logic Graph (Ctrl+2)', link: '/vi/workspaces/logic-graph-tab' },
           { text: '3. Danh mục Biến — Tag Catalog (Ctrl+3)', link: '/vi/workspaces/tag-catalog-tab' },
           { text: '4. Bảng Luật — Rule Table (Ctrl+4)', link: '/vi/workspaces/rule-table-tab' },

@@ -1124,7 +1124,7 @@ internal class Program
         Console.WriteLine($"Baud Rate:          {baudRate} bps, 8-N-1");
         Console.WriteLine($"Base Address:       0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X4} (Holding Registers)");
         Console.WriteLine($"Block Size:         {ModbusRegisterMap.MqttRegistersPerBlock} registers (192 bytes / block)");
-        Console.WriteLine($"Max Blocks:         {ModbusRegisterMap.MqttMaxBlocks} blocks (Total 384 registers: 0x0C00 - 0x0D7F)");
+        Console.WriteLine($"Max Blocks:         {ModbusRegisterMap.MqttMaxBlocks} blocks (Total {ModbusRegisterMap.MqttTableTotalLength} registers: 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X4} - 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress + ModbusRegisterMap.MqttTableTotalLength - 1:X4})");
         Console.WriteLine("--------------------------------------------------------------------------------");
 
         // 1. Khởi tạo Serial Port cho MCU Simulator
@@ -1322,7 +1322,7 @@ internal class Program
             // STEP 4: Đọc ngược và Xác thực Khối 0 (Standard JSON) tại 0x0C00 (96 registers)
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("--------------------------------------------------------------------------------");
-            Console.WriteLine("BƯỚC 4: Đọc ngược Khối 0 tại 0x0C00 (96 regs / 192 bytes) & Verify Fields");
+            Console.WriteLine($"BƯỚC 4: Đọc ngược Khối 0 tại 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X4} (96 regs / 192 bytes) & Verify Fields");
             Console.WriteLine("--------------------------------------------------------------------------------");
             Console.ResetColor();
 

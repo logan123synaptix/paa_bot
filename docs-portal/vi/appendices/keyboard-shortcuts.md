@@ -17,7 +17,7 @@ Chuyển tức thì giữa 7 phân hệ kỹ thuật chính bằng hàng phím s
 
 | Phím tắt | Phím Tương đương | Không gian Đích | Chức năng Kỹ thuật Trọng tâm |
 | :--- | :--- | :--- | :--- |
-| `Ctrl+1` | `Ctrl+NumPad1` | [1. Thiết bị — Device](/vi/workspaces/device-tab) *(hoặc [DTU Studio](/vi/tools/dtu-gateway-studio) trên Preset DTU)* | Chọn cấu hình phần cứng, kết nối USB/TCP, đồng bộ đồng hồ thực RTC & chẩn đoán sức khỏe trạm. |
+| `Ctrl+1` | `Ctrl+NumPad1` | [1. Hệ thống — System](/vi/workspaces/system-tab) | Cấu hình tham số hệ thống, ngoại vi truyền thông (RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee), kết nối thiết bị & đồng bộ RTC. |
 | `Ctrl+2` | `Ctrl+NumPad2` | [2. Sơ đồ Logic — Logic Graph](/vi/workspaces/logic-graph-tab) | Thiết kế lưu đồ khối FBD, đi dây tín hiệu, gỡ lỗi trực tuyến `F8` & ngăn mô phỏng `F5`. |
 | `Ctrl+3` | `Ctrl+NumPad3` | [3. Danh mục Biến — Tag Catalog](/vi/workspaces/tag-catalog-tab) | Quản lý biến vật lý & biến ảo (`BOOL`, `INT32`, `REAL`), tên gợi nhớ, đơn vị & nhập/xuất CSV. |
 | `Ctrl+4` | `Ctrl+NumPad4` | [4. Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab) | Kiểm tra dạng bảng các luật 4 tầng `Trigger -> Condition -> Guard -> Action` sau biên dịch. |

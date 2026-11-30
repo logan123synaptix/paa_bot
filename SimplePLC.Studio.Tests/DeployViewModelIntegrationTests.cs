@@ -322,9 +322,9 @@ public class DeployViewModelIntegrationTests : IDisposable
         // Assert
         Assert.True(deployVM.IsSuccess, $"Deploy failed: {deployVM.StatusMessage}\nLogs:\n{deployVM.ConsoleLog}");
         Assert.Equal(DeployState.Success, deployVM.DeployState);
-        Assert.Contains("[MQTT LWT] Writing 32 registers to 0x0E60", deployVM.ConsoleLog);
+        Assert.Contains("[MQTT LWT] Writing 32 registers to 0x2560", deployVM.ConsoleLog);
 
-        // Đọc 32 thanh ghi tại 0x0E60 trên bộ nhớ mô phỏng MCU và giải mã kiểm chứng
+        // Đọc 32 thanh ghi tại 0x2560 trên bộ nhớ mô phỏng MCU và giải mã kiểm chứng
         var lwtRegs = fakeClient.Simulator.Memory.ReadRegisters(
             SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttWillConfigBaseAddress,
             SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttWillConfigRegisters);

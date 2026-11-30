@@ -161,4 +161,108 @@ public class ModbusRegisterMapSpecificationTests
         Assert.Equal(106, layout.CounterBase);      // COUNTER0..7 -> 106..113
         Assert.Equal(114, layout.TotalTags);        // Tổng số tags = 114
     }
+
+    // =========================================================================
+    // 5. SPEC SECTION 2.2 - 2.5: Cloud & IIoT Zone 0x2000 (SPLC V2.1)
+    // =========================================================================
+
+    [Fact]
+    [Trait("Specification", "SPLC-MODBUS-MAP-SEC-2-CLOUD-ZONE")]
+    public void SpecSection2_CloudZoneRegisterAddressBoundaries_MatchConstants()
+    {
+        // 0x2000..0x22FF: MQTT Telemetry Table (8 blocks * 96 registers = 768 registers = 1536 bytes)
+        Assert.Equal(0x2000, ModbusRegisterMap.MqttTelemetryTableBaseAddress);
+        Assert.Equal(8, ModbusRegisterMap.MqttMaxBlocks);
+        Assert.Equal(96, ModbusRegisterMap.MqttRegistersPerBlock);
+        Assert.Equal(192, ModbusRegisterMap.MqttBytesPerBlock);
+        Assert.Equal(768, ModbusRegisterMap.MqttTableTotalLength);
+
+        // 0x2300..0x24FF: MQTT Subscribe Inbound Table (8 blocks * 64 registers = 512 registers = 1024 bytes)
+        Assert.Equal(0x2300, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
+        Assert.Equal(8, ModbusRegisterMap.MqttSubscribeMaxBlocks);
+        Assert.Equal(64, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
+        Assert.Equal(128, ModbusRegisterMap.MqttSubscribeBytesPerBlock);
+        Assert.Equal(512, ModbusRegisterMap.MqttSubscribeTableTotalLength);
+
+        // 0x2500..0x255F: MQTT Broker Configuration (96 registers = 192 bytes)
+        Assert.Equal(0x2500, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
+        Assert.Equal(96, ModbusRegisterMap.MqttBrokerConfigRegisters);
+        Assert.Equal(192, ModbusRegisterMap.MqttBrokerConfigBytes);
+
+        // 0x2560..0x257F: MQTT Last Will & Testament (32 registers = 64 bytes)
+        Assert.Equal(0x2560, ModbusRegisterMap.MqttWillConfigBaseAddress);
+        Assert.Equal(32, ModbusRegisterMap.MqttWillConfigRegisters);
+        Assert.Equal(64, ModbusRegisterMap.MqttWillConfigBytes);
+
+        // 0x2580..0x25C6: MQTT TLS Certificate Staging Buffer
+        Assert.Equal(0x2580, ModbusRegisterMap.MqttCertStagingBaseAddress);
+        Assert.Equal(64, ModbusRegisterMap.MqttCertChunkRegisters);
+        Assert.Equal(128, ModbusRegisterMap.MqttCertChunkBytes);
+        Assert.Equal(120, ModbusRegisterMap.MqttCertPayloadMaxBytes);
+
+        // TLS Feedback & Telemetry Status Registers
+        Assert.Equal(0x25C0, ModbusRegisterMap.MqttCertAckAddress);
+        Assert.Equal(0x25C1, ModbusRegisterMap.MqttCertStatusAddress);
+        Assert.Equal(0x25C2, ModbusRegisterMap.MqttCertCommitAddress);
+        Assert.Equal(0x25C3, ModbusRegisterMap.MqttCertActiveTypeMaskAddress);
+        Assert.Equal(0x25C4, ModbusRegisterMap.MqttCertCrcRootCaAddress);
+        Assert.Equal(0x25C5, ModbusRegisterMap.MqttCertCrcClientCertAddress);
+        Assert.Equal(0x25C6, ModbusRegisterMap.MqttCertCrcClientKeyAddress);
+    }
+
+    [Fact]
+    [Trait("Specification", "SPLC-MODBUS-MAP-SEC-2-NON-OVERLAPPING")]
+    public void SpecSection2_MemoryPartitions_AreStrictlyNonOverlapping()
+    {
+        // Danh sách tất cả các phân vùng nhớ chính thức trong hệ thống
+        var partitions = new (string Name, ushort Start, ushort Length)[]
+        {
+            ("DeviceDescriptor", ModbusRegisterMap.DeviceDescriptorAddress, ModbusRegisterMap.DeviceDescriptorLength),
+            ("RuleTableInfo", ModbusRegisterMap.RuleTableInfoAddress, ModbusRegisterMap.RuleTableInfoLength),
+            ("DeviceResourceInfo", ModbusRegisterMap.DeviceResourceInfoAddress, ModbusRegisterMap.DeviceResourceInfoLength),
+            ("ActiveRuleTable", ModbusRegisterMap.ActiveRuleTableBaseAddress, ModbusRegisterMap.ActiveRuleTableMaxLength),
+            ("DeviceHealth", ModbusRegisterMap.DeviceHealthAddress, ModbusRegisterMap.DeviceHealthLength),
+            ("RtcClock", ModbusRegisterMap.RtcClockAddress, ModbusRegisterMap.RtcClockLength),
+            ("RuntimeTagValues", ModbusRegisterMap.RuntimeTagValuesBaseAddress, ModbusRegisterMap.RuntimeTagValuesMaxLength),
+            ("SystemCommand", ModbusRegisterMap.SystemCommandAddress, 1),
+            ("DiagBlock", ModbusRegisterMap.DiagBlockBaseAddress, ModbusRegisterMap.DiagBlockLength),
+            ("FbTimers", ModbusRegisterMap.FbTimerTableBaseAddress, ModbusRegisterMap.FbTimerTableLength),
+            ("FbCounters", ModbusRegisterMap.FbCounterTableBaseAddress, ModbusRegisterMap.FbCounterTableLength),
+            ("ModbusMasterRead", ModbusRegisterMap.ModbusMasterTableBaseAddress, ModbusRegisterMap.ModbusMasterTableTotalLength),
+            ("ModbusMasterWrite", ModbusRegisterMap.ModbusMasterWriteTableBaseAddress, ModbusRegisterMap.ModbusMasterWriteTableTotalLength),
+            ("DirectWrite", ModbusRegisterMap.DirectWriteTableBaseAddress, ModbusRegisterMap.DirectWriteTableTotalLength),
+            ("WifiConfig", ModbusRegisterMap.WifiConfigBaseAddress, ModbusRegisterMap.WifiConfigRegisters),
+            ("WifiControl", ModbusRegisterMap.WifiControlAddress, ModbusRegisterMap.WifiControlRegisters),
+            ("WifiScan", ModbusRegisterMap.WifiScanTableBaseAddress, ModbusRegisterMap.WifiScanTableRegisters),
+            ("ModbusPortConfig", ModbusRegisterMap.ModbusPortConfigBaseAddress, ModbusRegisterMap.ModbusPortConfigTableTotalLength),
+            ("MqttTelemetry", ModbusRegisterMap.MqttTelemetryTableBaseAddress, ModbusRegisterMap.MqttTableTotalLength),
+            ("MqttSubscribe", ModbusRegisterMap.MqttSubscribeTableBaseAddress, ModbusRegisterMap.MqttSubscribeTableTotalLength),
+            ("MqttBroker", ModbusRegisterMap.MqttBrokerConfigBaseAddress, ModbusRegisterMap.MqttBrokerConfigRegisters),
+            ("MqttWill", ModbusRegisterMap.MqttWillConfigBaseAddress, ModbusRegisterMap.MqttWillConfigRegisters),
+            ("MqttTlsStaging", ModbusRegisterMap.MqttCertStagingBaseAddress, ModbusRegisterMap.MqttCertChunkRegisters),
+            ("MqttTlsFeedback", ModbusRegisterMap.MqttCertAckAddress, 7), // 0x25C0..0x25C6
+            ("ConfigStatusAndControl", ModbusRegisterMap.ConfigStatusAddress, 6), // 0x9000..0x9005
+            ("StagingRuleTable", ModbusRegisterMap.StagingRuleTableBaseAddress, ModbusRegisterMap.StagingRuleTableMaxLength),
+            ("CommitCommand", ModbusRegisterMap.CommitCommandAddress, 1),
+            ("ActiveRuleVersion", ModbusRegisterMap.ActiveRuleVersionAddress, 1)
+        };
+
+        // Assert rằng không có bất kỳ 2 phân vùng nào giao thoa (overlap)
+        for (int i = 0; i < partitions.Length; i++)
+        {
+            var p1 = partitions[i];
+            int p1Start = p1.Start;
+            int p1End = p1.Start + p1.Length - 1;
+
+            for (int j = i + 1; j < partitions.Length; j++)
+            {
+                var p2 = partitions[j];
+                int p2Start = p2.Start;
+                int p2End = p2.Start + p2.Length - 1;
+
+                bool overlaps = (p1Start <= p2End) && (p2Start <= p1End);
+                Assert.False(overlaps, $"Memory overlap detected between '{p1.Name}' [0x{p1Start:X4}..0x{p1End:X4}] and '{p2.Name}' [0x{p2Start:X4}..0x{p2End:X4}].");
+            }
+        }
+    }
 }

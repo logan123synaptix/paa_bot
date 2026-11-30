@@ -276,7 +276,7 @@ CHAPTERS_VI = [
         "title": "Chương 3: Giải phẫu 7 Phân hệ Không gian Làm việc (Workspaces)",
         "sections": [
             ("3.1", "Tổng quan Cấu trúc Không gian Làm việc & Phím Nóng"),
-            ("3.2", "Phân hệ Thiết bị (Device) & Sơ đồ Logic (Logic Graph)"),
+            ("3.2", "Phân hệ Hệ thống (System) & Sơ đồ Logic (Logic Graph)"),
             ("3.3", "Danh mục Biến (Tag Catalog), Bảng Luật & Triển khai Nạp (Deploy Gate)"),
         ],
         "content": f"""
@@ -296,10 +296,10 @@ CHAPTERS_VI = [
             </thead>
             <tbody>
               <tr>
-                <td><strong>1. Thiết bị (Device)</strong></td>
+                <td><strong>1. Hệ thống (System)</strong></td>
                 <td><code>Ctrl + 1</code></td>
-                <td>Nhận diện phần cứng, kiểm tra thông số chip MCU, đồng bộ giờ RTC, cài đặt cổng RS-485 và cấu hình Wi-Fi.</td>
-                <td>Hộp thoại Thông tin Thiết bị, Quét sóng Wi-Fi, Đồng bộ RTC.</td>
+                <td>Cấu hình tham số hệ thống, thiết lập 6 phân hệ ngoại vi (RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee), kết nối thiết bị và đồng bộ RTC.</td>
+                <td>Giao diện Cấu hình 3 Cột, Wire Frame Inspector, Đồng bộ RTC.</td>
               </tr>
               <tr>
                 <td><strong>2. Sơ đồ Logic (Graph)</strong></td>
@@ -347,8 +347,8 @@ CHAPTERS_VI = [
         </section>
 
         <section class="section-container" id="sec-3-2">
-          <h2 class="section-title"><span class="sec-num">3.2</span> Phân hệ Thiết bị (Device) &amp; Sơ đồ Logic (Logic Graph)</h2>
-          <p>Phân hệ <strong>Device (Ctrl+1)</strong> cung cấp cái nhìn toàn diện về tình trạng sức khỏe của bo mạch: phiên bản Firmware, điện áp nguồn cấp 24V, nhiệt độ chip MCU và cho phép đồng bộ đồng hồ thời gian thực RTC với máy tính chỉ bằng 1 cú nhấp chuột.</p>
+          <h2 class="section-title"><span class="sec-num">3.2</span> Phân hệ Hệ thống (System) &amp; Sơ đồ Logic (Logic Graph)</h2>
+          <p>Phân hệ <strong>Hệ thống — System (Ctrl+1)</strong> là trung tâm quản trị cấu hình hệ thống và ngoại vi truyền thông của thiết bị. Với bố cục 3 cột công nghiệp trực quan (Điều hướng phân hệ, Biểu mẫu tham số, Khung giám sát ngữ cảnh), kỹ sư dễ dàng thiết lập bảng kênh quét Modbus RTU, mạng Wi-Fi, đường truyền MQTT TLS lên Cloud, cùng bộ giám sát khung truyền thời gian thực (Live Wire Frame Inspector) mà không cần viết mã.</p>
           <p>Phân hệ <strong>Logic Graph (Ctrl+2)</strong> là trái tim của IDE. Tại đây, kỹ sư thiết kế mạch điều khiển bằng cách kéo các khối từ thanh công cụ bên trái thả vào Canvas, nhấp chuột vào chân cắm ngõ ra kéo sang chân ngõ vào của khối tiếp theo. Toàn bộ dây dẫn được định tuyến trực giao (Orthogonal Routing) sắc cạnh, không rối mắt.</p>
 
           <div class="figure-container">

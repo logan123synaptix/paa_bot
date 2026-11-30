@@ -276,7 +276,7 @@ CHAPTERS_EN = [
         "title": "Chapter 3: The 7 Engineering Workspaces",
         "sections": [
             ("3.1", "Workspace Architecture & Navigation Hotkeys"),
-            ("3.2", "Device Workspace (Ctrl+1) & Visual Logic Graph Canvas (Ctrl+2)"),
+            ("3.2", "System Workspace (Ctrl+1) & Visual Logic Graph Canvas (Ctrl+2)"),
             ("3.3", "Tag Catalog (Ctrl+3), Declarative Rules (Ctrl+4) & Deploy Gate (Ctrl+6)"),
         ],
         "content": f"""
@@ -296,10 +296,10 @@ CHAPTERS_EN = [
             </thead>
             <tbody>
               <tr>
-                <td><strong>1. Device</strong></td>
+                <td><strong>1. System</strong></td>
                 <td><code>Ctrl + 1</code></td>
-                <td>Hardware diagnostic telemetry, MCU health, RTC clock synchronization, RS-485 port and Wi-Fi provisioning.</td>
-                <td>Device Info Dialog, Wi-Fi RF Scanner, RTC Sync Tool.</td>
+                <td>System configuration, peripheral busses (RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee), device connection setup &amp; RTC sync.</td>
+                <td>3-Column Configuration Studio, Wire Frame Inspector, RTC Sync.</td>
               </tr>
               <tr>
                 <td><strong>2. Logic Graph</strong></td>
@@ -347,8 +347,8 @@ CHAPTERS_EN = [
         </section>
 
         <section class="section-container" id="sec-3-2">
-          <h2 class="section-title"><span class="sec-num">3.2</span> Device Workspace (Ctrl+1) &amp; Visual Logic Graph Canvas (Ctrl+2)</h2>
-          <p>The <strong>Device Workspace (Ctrl+1)</strong> provides comprehensive hardware health diagnostics: active firmware build, 24V bus rail voltage, MCU core junction temperature, and 1-click RTC clock synchronization with network time.</p>
+          <h2 class="section-title"><span class="sec-num">3.2</span> System Workspace (Ctrl+1) &amp; Visual Logic Graph Canvas (Ctrl+2)</h2>
+          <p>The <strong>System Workspace (Ctrl+1)</strong> governs system parameter administration and peripheral communication bus provisioning for the target controller. Through its intuitive 3-column architecture (Subsystems Nav, Parameter Forms, Live Context Inspector), engineers configure Modbus polling tables, Wi-Fi connectivity, and encrypted MQTT cloud pipelines alongside live wire frame packet telemetry without writing boilerplate code.</p>
           <p>The <strong>Logic Graph Canvas (Ctrl+2)</strong> serves as the central design workspace. Drag function blocks from the left-hand palette onto the canvas and drag connecting wires between input and output pins. All wiring conforms to crisp orthogonal routing lines.</p>
 
           <div class="figure-container">

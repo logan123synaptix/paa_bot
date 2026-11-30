@@ -212,6 +212,6 @@ Sau khi sơ đồ đã vượt qua 100% bài kiểm thử mô phỏng, tiến h�
 
 ## Lộ trình Khám phá Tiếp theo
 
-- **Làm chủ Toàn bộ 7 Không gian Làm việc:** Tra cứu chi tiết từng tính năng chuyên sâu tại [Chương 03 — Không gian Làm việc (7 Tab)](/vi/workspaces/device-tab).
+- **Làm chủ Toàn bộ 7 Không gian Làm việc:** Tra cứu chi tiết từng tính năng chuyên sâu tại [Chương 03 — Không gian Làm việc (7 Tab)](/vi/workspaces/system-tab).
 - **Khai thác Đầy đủ 18 Khối Hàm Công nghiệp:** Mở rộng bài toán với khối hiệu chuẩn [`SCALE`](/vi/blocks/scale), chống nhiễu [`TON`](/vi/blocks/ton), đọc đồng hồ RS-485 [`MB_READ`](/vi/blocks/mb-read) và bắn cảnh báo đám mây [`MQTT_PUB`](/vi/blocks/mqtt-pub) tại [Chương 04 — Từ điển Khối hàm](/vi/blocks/overview).
 - **Tăng tốc Thiết kế với Thư viện Mẫu & AI Copilot:** Khởi tạo mạch mẫu trong 1 cú nhấp chuột với [Blueprints (`Ctrl+5`)](/vi/workspaces/blueprints-tab) hoặc ra lệnh bằng ngôn ngữ tự nhiên cho [SynaptiX AI Copilot (`Ctrl+Space`)](/vi/tools/ai-copilot).

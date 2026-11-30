@@ -196,8 +196,8 @@ The Blueprints Library presents a clean, neutral-slate card gallery organized by
 Clicking **Apply Blueprint** initializes a clean, self-contained schematic for that reference architecture on the active [Logic Graph Canvas](/workspaces/logic-graph-tab). If your current project already contains unsaved custom logic networks, save your `.synx` project first (`Ctrl+S`)—or open a second exploration session to copy (`Ctrl+C`) and paste (`Ctrl+V`) specific blueprint branches into an existing multi-network project.
 :::
 
-- **Hardware Capability Alignment After Applying IIoT / Fieldbus Blueprints:** Blueprints in Categories 6 and 7 (`MQTT_PUB`, `MQTT_SUB`, `MB_READ`, `MB_WRITE`) require target hardware equipped with Wi-Fi/Ethernet or RS-485 transceivers. Ensure your target preset in the [Device Workspace](/workspaces/device-tab) (`Ctrl+1`) supports those interfaces before final deployment (`Ctrl+F5`).
-- **Cross-Midnight `TIME_WINDOW` Validation:** When adapting the *Cross-Midnight `18:00–06:00` Perimeter Security* blueprint, always synchronize the controller's hardware clock and local UTC offset via **Device → Sync Clock** (see [Device Workspace](/workspaces/device-tab)) so overnight window transitions align accurately with plant shift changes.
+- **Hardware Capability Alignment After Applying IIoT / Fieldbus Blueprints:** Blueprints in Categories 6 and 7 (`MQTT_PUB`, `MQTT_SUB`, `MB_READ`, `MB_WRITE`) require target hardware equipped with Wi-Fi/Ethernet or RS-485 transceivers. Ensure your target preset in the [System Workspace](/workspaces/system-tab) (`Ctrl+1`) supports those interfaces before final deployment (`Ctrl+F5`).
+- **Cross-Midnight `TIME_WINDOW` Validation:** When adapting the *Cross-Midnight `18:00–06:00` Perimeter Security* blueprint, always synchronize the controller's hardware clock and local UTC offset via **Device → Sync Clock** (see [System Workspace](/workspaces/system-tab)) so overnight window transitions align accurately with plant shift changes.
 
 ---
 

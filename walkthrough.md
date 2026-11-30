@@ -2470,3 +2470,199 @@ Theo học thuyết **SynaptiX Documentation & Living Docs Architecture (3 Pilla
   - `validate-tdd-docs.ps1`: PASS (0 violations, 100% test pass rate).
 
 
+
+---
+
+## 48. Rà Soát Toàn Diện Các Tính Năng Mới & Đồng Bộ Hóa Cổng Wiki Trực Tuyến (v2.15.6 - v2.15.11)
+
+### 48.1. Bối cảnh & Mục Tiêu Rà Soát
+Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung và nâng cấp nhiều tính năng công nghiệp quan trọng:
+1. **Đấu nối Đa Ngõ Ra Fan-Out (v2.15.10 - v2.15.11):** Nối dây song song từ một chân ngõ ra (Timer Q, Counter Q, Scale/Math Out) tới nhiều Action downstream, đi kèm cơ chế hạ cấp macro tự động và thẩm định nhóm ghi có kiểm soát (`Controlled Multi-Writer Group`) trong `WriteConflictValidator`.
+2. **AI Copilot Mở Rộng & Bảo Mật Xác Thực (v2.15.6 & v2.15.8):** Hỗ trợ đa nhà cung cấp (Google Gemini, OpenAI, Local endpoints), bảo vệ mật khẩu/API key bằng Windows DPAPI (`CredentialProtectionService`), trí tuệ ngoại vi (`PeripheralTemplateRegistry`), phân loại 5 hình mẫu kiến trúc (State Machine, Interlock, Analog, Telemetry, Recipe) và giao dịch nháp (`Draft Graph Transactions`).
+3. **Kiểm Soát Năng Lực Phần Cứng Động (v2.15.7):** Tự động ẩn/khóa các danh mục không tương thích (như MQTT/Wi-Fi trên các dòng Remote I/O thuần túy) khỏi Toolbar và Menu.
+4. **Hệ Thống Thông Báo Trạng Thái Nổi (v2.15.8):** Industrial Toast Notification system neo tại góc phải dưới màn hình.
+5. **Cập nhật Phiên Bản Phát Hành Toàn Diện:** Đồng bộ phiên bản chuẩn `v2.15.11` trên toàn bộ tài liệu hướng dẫn cài đặt và bảng download.
+
+### 48.2. Các Tệp Tài Liệu Đã Cập Nhật
+1. `docs-portal/vi/tools/ai-copilot.md` & `en/tools/ai-copilot.md`:
+   - Bổ sung cấu hình nhà cung cấp OpenAI/Azure/Local.
+   - Thêm phần thuyết minh bảo vệ thông tin xác thực bằng Windows DPAPI.
+   - Bổ sung mục 2.1: Trí tuệ Ngoại vi Công nghiệp (`PeripheralTemplateRegistry`).
+   - Bổ sung mục 2.2: 5 Hình mẫu Kiến trúc Công nghiệp.
+   - Bổ sung mục 2.3: Cơ chế Giao dịch Bản vẽ Nháp (Draft Graph Transactions).
+2. `docs-portal/vi/workspaces/logic-graph-tab.md` & `en/workspaces/logic-graph-tab.md`:
+   - Bổ sung mục 2.3: Đấu nối Đa Ngõ Ra Fan-Out (Multi-Action Fan-Out Wiring), nguyên lý hạ cấp macro và nhóm ghi có kiểm soát.
+3. `docs-portal/vi/blocks/ton.md` & `en/blocks/ton.md`:
+   - Bổ sung ghi chú hỗ trợ phân nhánh Fan-Out tới nhiều khối Action trên chân `Q`.
+4. `docs-portal/vi/getting-started/ui-tour.md` & `en/getting-started/ui-tour.md`:
+   - Thêm cơ chế Kiểm soát Năng lực Phần cứng Động (Hardware Capability Gating) tại Phân vùng 1.
+   - Bổ sung phần giới thiệu Hệ thống Thông báo Trạng thái Nổi Công nghiệp (Industrial Toast Notifications) chuẩn ISA-101.
+5. `docs-portal/vi/tools/mqtt-and-wifi-config.md` & `en/tools/mqtt-and-wifi-config.md`:
+   - Thêm thông tin bảo vệ mật khẩu người dùng thông qua Windows DPAPI.
+6. `docs-portal/vi/getting-started/installation.md` & `en/getting-started/installation.md`:
+   - Cập nhật số hiệu phiên bản cài đặt thành `SynaptiX_IDE_Setup_v2.15.11.exe` trong cả hướng dẫn wizard và lệnh PowerShell silent rollout.
+7. `docs-portal/vi/index.md` & `en/index.md`:
+   - Cập nhật số lượng khối hàm trong từ điển từ 18 lên 20 khối hàm (bổ sung khối `MATH` ALU).
+
+### 48.3. Kết Quả Kiểm Thử, Biên Dịch PDF & Deploy
+- **Kiểm định Tài liệu:** `validate-docs.ps1` thông báo `[PASS]` với **0 vi phạm**.
+- **Biên dịch PDF User Manual:**
+  - `SynaptiX_User_Manual_VI.pdf`: 131 trang, 7.71 MB.
+  - `SynaptiX_User_Manual_EN.pdf`: 128 trang, 7.56 MB.
+- **Đồng bộ Wiki Repo (`SynaptiXCompany/SynaptiX-IDE-Releases`):**
+  - Commit `42eaaff` và push nhánh `main` thành công.
+  - GitHub Actions quy trình `Deploy SynaptiX Technical Documentation to GitHub Pages` đang tự động deploy lên địa chỉ chính thức `https://SynaptiXCompany.github.io/SynaptiX-IDE-Releases/`.
+
+---
+
+## 49. Nâng Cấp Năng Lực MQTT Lên Đồng Thời 8 Topics Publish & 8 Topics Subscribe (Kiến Trúc IIoT Cloud Zone 0x2000)
+
+### 49.1. Đặt Vấn Đề & Lý Do Tái Cấu Trúc Bộ Nhớ (Root Cause & Architectural Rationale)
+1. **Nhu cầu mở rộng công nghiệp:**
+   - Phiên bản trước đây (v2.0) chỉ hỗ trợ tối đa 4 blocks MQTT Telemetry Publish (384 thanh ghi tại `0x0C00..0x0D7F`) và 2 blocks MQTT Subscribe (128 thanh ghi tại `0x0D80..0x0DFF`).
+   - Trong các ứng dụng nhà máy thông minh IIoT thực tế, nhu cầu truyền nhận dữ liệu telemetry đa dạng (nhiệt độ, áp suất, độ rung, sản lượng, trạng thái động cơ, năng lượng) và nhận lệnh điều khiển đa trạm vượt quá giới hạn 4 Pub / 2 Sub.
+2. **Xung đột địa chỉ bộ nhớ nếu mở rộng tại chỗ:**
+   - Cụm `0x0C00..0x0FFF` cũ bị kẹp chặt giữa:
+     - `0x0B00..0x0BFF`: Khối Timers/Counters
+     - `0x0E00..0x0E5F`: MQTT Broker Configuration (96 thanh ghi)
+     - `0x0E60..0x0E7F`: MQTT Last Will & Testament (32 thanh ghi)
+     - `0x0F00..0x0F47`: MQTT TLS Certificates Staging
+     - `0x1000..0x1700`: Phân vùng Modbus Master, DirectWrite, Wi-Fi, RS-485, Slave Map, DTU.
+   - Nâng lên 8 Pub (768 thanh ghi) và 8 Sub (512 thanh ghi) đòi hỏi tổng cộng 1.280 thanh ghi chỉ cho phần data tables, vượt quá toàn bộ không gian dự phòng trước `0x1000`.
+3. **Quyết định kiến trúc chuẩn hóa (Clean Redesign sang 0x2000):**
+   - Thay vì chắp vá dải địa chỉ phân mảnh, toàn bộ phân hệ MQTT IIoT Cloud được quy hoạch sang một phân vùng riêng biệt **IIoT Cloud Zone (`0x2000..0x25C6`)**:
+     - `0x2000..0x22FF`: 8x MQTT Publish Blocks ($8 \times 96 = 768$ thanh ghi = `0x0300`).
+     - `0x2300..0x24FF`: 8x MQTT Subscribe Blocks ($8 \times 64 = 512$ thanh ghi = `0x0200`).
+     - `0x2500..0x255F`: MQTT Broker Configuration (96 thanh ghi = `0x0060`).
+     - `0x2560..0x257F`: MQTT Will Configuration (32 thanh ghi = `0x0020`).
+     - `0x2580..0x25C6`: MQTT TLS Cert Staging & CRC Verification (71 thanh ghi).
+   - Vùng `0x0C00..0x0FFF` cũ được giải phóng hoàn toàn và gán nhãn `Reserved for Advanced Motion / PID Control Engines`.
+   - Vùng `0x1000..0x1700` (Modbus Master / Serial / Wi-Fi) được bảo toàn 100% không bị xáo trộn.
+
+### 49.2. Bảng Phân Bổ Bộ Nhớ Chi Tiết (IIoT Cloud Memory Map)
+
+| Dải Địa Chỉ Hex | Số Lượng Regs | Phân Vùng Chức Năng | Chi Tiết Kích Thước & Block |
+|:---|:---:|:---|:---|
+| `0x2000 - 0x205F` | 96 | MQTT Telemetry Publish Block 0 | Chu kỳ/COV, Topic, QoS, Retain, Max 8 tags |
+| `0x2060 - 0x20BF` | 96 | MQTT Telemetry Publish Block 1 | 96 thanh ghi |
+| `0x20C0 - 0x211F` | 96 | MQTT Telemetry Publish Block 2 | 96 thanh ghi |
+| `0x2120 - 0x217F` | 96 | MQTT Telemetry Publish Block 3 | 96 thanh ghi |
+| `0x2180 - 0x21DF` | 96 | MQTT Telemetry Publish Block 4 | 96 thanh ghi (Mở rộng mới) |
+| `0x21E0 - 0x223F` | 96 | MQTT Telemetry Publish Block 5 | 96 thanh ghi (Mở rộng mới) |
+| `0x2240 - 0x229F` | 96 | MQTT Telemetry Publish Block 6 | 96 thanh ghi (Mở rộng mới) |
+| `0x22A0 - 0x22FF` | 96 | MQTT Telemetry Publish Block 7 | 96 thanh ghi (Mở rộng mới) |
+| **`0x2000 - 0x22FF`** | **768** | **Tổng dải MQTT Telemetry (8 Blocks)** | **Tăng từ 4 blocks lên 8 blocks** |
+| `0x2300 - 0x233F` | 64 | MQTT Subscription Block 0 | Topic, QoS, Timeout, Fail-Safe, 4 pins |
+| `0x2340 - 0x237F` | 64 | MQTT Subscription Block 1 | 64 thanh ghi |
+| `0x2380 - 0x23BF` | 64 | MQTT Subscription Block 2 | 64 thanh ghi (Mở rộng mới) |
+| `0x23C0 - 0x23FF` | 64 | MQTT Subscription Block 3 | 64 thanh ghi (Mở rộng mới) |
+| `0x2400 - 0x243F` | 64 | MQTT Subscription Block 4 | 64 thanh ghi (Mở rộng mới) |
+| `0x2440 - 0x247F` | 64 | MQTT Subscription Block 5 | 64 thanh ghi (Mở rộng mới) |
+| `0x2480 - 0x24BF` | 64 | MQTT Subscription Block 6 | 64 thanh ghi (Mở rộng mới) |
+| `0x24C0 - 0x24FF` | 64 | MQTT Subscription Block 7 | 64 thanh ghi (Mở rộng mới) |
+| **`0x2300 - 0x24FF`** | **512** | **Tổng dải MQTT Subscription (8 Blocks)** | **Tăng từ 2 blocks lên 8 blocks** |
+| `0x2500 - 0x255F` | 96 | MQTT Broker Configuration | Host, Port, ClientId, User, Pass, KeepAlive |
+| `0x2560 - 0x257F` | 32 | MQTT Last Will & Testament (LWT) | Topic, Payload, QoS, Retain, Enabled |
+| `0x2580 - 0x25BF` | 64 | MQTT TLS Cert Staging Buffer | 64 thanh ghi phân trang nạp chứng chỉ |
+| `0x25C0 - 0x25C6` | 7 | MQTT TLS Cert Control / CRC Acks | Checksum & Commit |
+
+### 49.3. Các Tầng Kiến Trúc Đã Được Cập Nhật Đồng Bộ
+
+1. **Giao Thức Gốc & Firmware C Header:**
+   - `src/SimplePLC.Protocol/Constants/ModbusRegisterMap.cs`:
+     - `MqttTelemetryTableBaseAddress = 0x2000`, `MqttMaxBlocks = 8`, `MqttTableTotalLength = 768`.
+     - `MqttSubscribeTableBaseAddress = 0x2300`, `MqttSubscribeMaxBlocks = 8`, `MqttSubscribeTableTotalLength = 512`.
+     - `MqttBrokerConfigBaseAddress = 0x2500`.
+     - `MqttWillConfigBaseAddress = 0x2560`.
+     - `MqttCertStagingBaseAddress = 0x2580`, `MqttCertAckAddress = 0x25C0`, `MqttCertCrcClientKeyAddress = 0x25C6`.
+     - Bổ sung kiểm tra biên `ArgumentOutOfRangeException` trong `GetMqttSubscribeBlockAddress(blockIndex)`.
+   - `src/SimplePLC.Protocol/Firmware/simpleplc_protocol_v2_0.h`:
+     - Cập nhật macro C đồng bộ: `SPLC_ADDR_MQTT_TELEMETRY (0x2000)`, `SPLC_MQTT_MAX_TELEMETRY_BLOCKS (8)`, `SPLC_ADDR_MQTT_SUBSCRIBE (0x2300)`, `SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS (8)`, `SPLC_ADDR_MQTT_BROKER (0x2500)`, `SPLC_ADDR_MQTT_WILL (0x2560)`, `SPLC_ADDR_MQTT_TLS_STAGING (0x2580)`.
+2. **Domain Model & Compiler Diagnostics:**
+   - `src/SimplePLC.Domain/Models/ProductDefinition.cs`: Cập nhật tài liệu XML cho thuộc tính phần cứng `SupportsMqttPublish` (`0x2000..0x22FF`) và `SupportsMqttSubscribe` (`0x2300..0x24FF`).
+   - `SimplePLC.Studio/Services/RuleCompiler.cs`: Bổ sung chẩn đoán biên dịch sớm (Compiler Diagnostics):
+     - Lỗi nếu số lượng khối MQTT Telemetry Publish vượt quá `ModbusRegisterMap.MqttMaxBlocks` (8).
+     - Lỗi nếu số lượng khối MQTT Subscribe vượt quá `ModbusRegisterMap.MqttSubscribeMaxBlocks` (8).
+3. **Living Documentation & ICDs:**
+   - `docs/01-architecture/02-CURRENT_ARCHITECTURE.md`: Cập nhật bảng tổng quan bộ nhớ Modbus và chú thích quy hoạch 0x2000.
+   - `docs/02-platform/01-MASTER_PROFILE_V2_0.md`: Cập nhật mục 3.9, Bảng Register Map, Checklist CHKL-15, CHKL-17, CHKL-18, quy trình Deploy.
+   - `docs/02-platform/02-CONTRACT_CHANGELOG.md`: Thêm mục phiên bản `v2.16.0` (MQTT IIoT Cloud Zone 8 Pub + 8 Sub).
+   - `docs/03-firmware/00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md`: Cập nhật bảng sơ đồ bộ nhớ, checklist CHKL-15..18.
+   - `docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`: Cập nhật dải địa chỉ 8 blocks `0x2000..0x22FF`.
+   - `docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`: Cập nhật dải địa chỉ 8 blocks `0x2300..0x24FF`.
+   - `docs/README.md` & `docs/03-firmware/README.md`: Cập nhật bảng tra cứu nhanh.
+4. **Bộ Kiểm Thử Chấp Nhận & TDD:**
+   - `tests/SimplePLC.Infrastructure.Tests/Mqtt8Pub8SubArchitectureAcceptanceTests.cs`: Tạo mới bộ kiểm thử chấp nhận toàn diện áp dụng nguyên tắc IEC 61508-3 Triad:
+     - *Happy Path:* Khởi tạo đồng thời 8 khối Publish và 8 khối Subscribe cùng cấu hình Broker và LWT, nạp xuống Simulator qua `RuleTableWriter.DeployRulesAsync`, xác nhận tính toàn vẹn 100% qua console log và bộ nhớ mô phỏng.
+     - *Boundary:* Kiểm chứng offset địa chỉ chính xác cho cả 8 blocks Pub (`0x2000 + i * 0x60`) và 8 blocks Sub (`0x2300 + i * 0x40`).
+     - *Fault Injection:* Thử nghiệm chỉ số khối ngoài biên (-1, 8, 99) ném ngoại lệ `ArgumentOutOfRangeException`.
+   - Cập nhật các unit test hiện hữu đồng bộ với địa chỉ mới: `DeployRulesUseCaseTests.cs`, `RuleTableGatewayDeployTests.cs`, `RuleTableWriterMqttFailSafeTests.cs`, `RuleTableWriterLwtTests.cs`, `DeployViewModelIntegrationTests.cs`, `RealCom7Com9HwHiltTests.cs`, `MqttHardwareTestSuite.cs`, `MqttWillConfigCodecTests.cs`.
+
+### 49.4. Kết Quả Kiểm Thử & Nghiệm Thu Công Nghiệp
+- **Biên dịch Solution:**
+  - `dotnet build SimplePLC.sln` $\rightarrow$ **0 Errors, 0 Warnings**.
+- **Bộ Kiểm Thử Đơn Vị (Unit Test Suite):**
+  - `dotnet test SimplePLC.sln --no-build` $\rightarrow$ **100% Passed (2,558 / 2,558 tests, 0 failed, 0 skipped)**:
+    - `SimplePLC.Domain.Tests`: 55 passed.
+    - `SimplePLC.Protocol.Tests`: 244 passed.
+    - `SimplePLC.Infrastructure.Tests`: 220 passed (bao gồm bộ test 8 Pub 8 Sub mới).
+    - `SimplePLC.Application.Tests`: 312 passed.
+    - `SimplePLC.Studio.Tests`: 1,727 passed.
+- **Kiểm Định Kiến Trúc Backend:**
+  - `validate-backend-arch.ps1` $\rightarrow$ **[PASS] 0 architecture violations**.
+- **Kiểm Định QA, TDD & Living Documentation:**
+  - `validate-tdd-docs.ps1` $\rightarrow$ **[PASS] 0 QA/TDD violations**.
+
+---
+
+## 50. Khắc Phục Lỗi Không Lưu Thông Số Timeout Trên Hộp Thoại Modbus Master Read / Write (Phương Án A)
+
+### 50.1. Hiện Tượng & Cơ Chế Lỗi Gốc (Root Cause Analysis)
+1. **Hiện tượng người dùng gặp phải:**
+   - Trong `ModbusReadConfigDialogView` và `ModbusWriteConfigDialogView`, khi chỉnh sửa ô `Timeout (ms)` (ví dụ từ `200` sang `500` hoặc `1000`) và bấm **Áp dụng (Apply)**, giá trị dường như không được lưu; mỗi lần nháy đúp mở lại hộp thoại, giá trị luôn bị phục hồi về `200`.
+2. **Cơ chế gây lỗi (Overwriting on Dialog Instantiation):**
+   - Trong Constructor của `ModbusReadConfigDialogViewModel` và `ModbusWriteConfigDialogViewModel`:
+     ```csharp
+     var currentPort = _modbusPorts?.FirstOrDefault(p => p.PortIndex == _portIndex);
+     if (currentPort != null && currentPort.ResponseTimeoutMs > 0)
+     {
+         _timeoutMs = currentPort.ResponseTimeoutMs; // LUÔN BẰNG 200 TỪ PORT MẶC ĐỊNH
+     }
+     else
+     {
+         _timeoutMs = node.TimeoutMs > 0 ? node.TimeoutMs : (uint)200;
+     }
+     ```
+   - Dự án luôn chứa danh sách các cổng RS-485 với giá trị mặc định `ResponseTimeoutMs = 200`, nên điều kiện `if` luôn đúng và nhánh `else` (nơi đọc `node.TimeoutMs`) không bao giờ được thực thi.
+   - Khi ấn Apply, `Node.TimeoutMs` đã được gán bằng giá trị người dùng nhập, nhưng lần mở tiếp theo, constructor lại lấy `ResponseTimeoutMs` của Port (200ms) đè bẹp giá trị của Node.
+   - Ngoài ra, hàm đồng bộ nền `ModbusChannelSyncService.SyncSystemPortsToCanvasNodes` cũng ghi đè `r.TimeoutMs = p.ResponseTimeoutMs` vô điều kiện.
+
+### 50.2. Giải Pháp Kỹ Thuật (Phương Án A: Node-Level Customization Ownership)
+1. **Bổ sung cờ tùy biến trên Node ViewModel:**
+   - Thêm thuộc tính `[ObservableProperty] private bool _isTimeoutCustomized;` vào cả `ModbusReadNodeViewModel.cs` và `ModbusWriteNodeViewModel.cs`.
+   - Khi node mới được khởi tạo, `IsTimeoutCustomized = false`.
+2. **Quy tắc nạp thông số Timeout (Precedence Rule):**
+   - Khi mở Dialog:
+     - Nếu `node.IsTimeoutCustomized && node.TimeoutMs > 0`: Dialog nạp trực tiếp giá trị đã lưu của Node.
+     - Nếu chưa tùy biến (`!node.IsTimeoutCustomized`): Dialog kế thừa `ResponseTimeoutMs` từ Cổng RS-485 tương ứng tại System Tab.
+   - Khi người dùng ấn **Apply**: `Node.TimeoutMs` được cập nhật và đánh dấu `Node.IsTimeoutCustomized = true`.
+   - Khi thay đổi Port trong Dialog (`OnPortIndexChanged`): Chỉ cập nhật lại Timeout theo cổng mới nếu `!Node.IsTimeoutCustomized`. Nếu đã tùy biến, giữ nguyên giá trị người dùng đã đặt.
+3. **Bảo vệ trong dịch vụ đồng bộ hệ thống (`ModbusChannelSyncService.cs`):**
+   - Cập nhật `SyncSystemPortsToCanvasNodes` chỉ gán `TimeoutMs` của Cổng cho các nốt chưa tùy biến (`!r.IsTimeoutCustomized` và `!w.IsTimeoutCustomized`).
+4. **Bảo toàn trong tệp dự án (`ProjectModel.cs` & `LogicEditorViewModel.cs`):**
+   - Bổ sung `ModbusTimeoutCustomized` và `ModbusWriteTimeoutCustomized` vào `ProjectNodeData`.
+   - Lưu và khôi phục cờ tùy biến khi lưu/mở file dự án `.splc`.
+
+### 50.3. Bộ Kiểm Thử Bổ Sung & Kết Quả Nghiệm Thu
+- **Unit Tests mới trong `ModbusTwoWaySyncTests.cs`:**
+  - `ReadDialog_InitializesTimeout_FromSelectedPortResponseTimeout`: Xác nhận node mới tạo kế thừa đúng 200ms từ Cổng.
+  - `ReadDialog_PreservesCustomTimeout_WhenNodeHasExplicitTimeout`: Xác nhận node đã tùy biến (500ms) mở dialog giữ nguyên 500ms, sửa thành 750ms và Apply mở lại vẫn là 750ms, đổi cổng không bị mất.
+  - `WriteDialog_PreservesCustomTimeout_WhenNodeHasExplicitTimeout`: Kiểm chứng tương tự cho khối ghi Modbus Write (600ms $\rightarrow$ 1200ms).
+  - `SyncSystemPortsToCanvasNodes_DoesNotOverwrite_CustomizedTimeouts`: Xác nhận dịch vụ đồng bộ không đè bẹp các khối đã tùy biến.
+- **Kết quả kiểm thử toàn diện:**
+  - `SimplePLC.Studio.Tests`: **1,730 / 1,730 passed**.
+  - Toàn bộ solution: **2,597 / 2,597 passed (100% PASS RATE)**.
+  - `validate-backend-arch.ps1`: **[PASS] 0 vi phạm**.
+  - `validate-tdd-docs.ps1`: **[PASS] 0 vi phạm**.
+
+

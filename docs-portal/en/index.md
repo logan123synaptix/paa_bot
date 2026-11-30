@@ -30,15 +30,15 @@ This manual is organized sequentially into **six progressive chapters** in the l
     <h3>Installation &amp; Quickstart</h3>
     <p>Install SynaptiX IDE on Windows 10/11, configure USB CDC &amp; TCP transports, tour the user interface, and commission your first project in 10 minutes.</p>
   </a>
-  <a class="wiki-card" href="./workspaces/device-tab">
+  <a class="wiki-card" href="./workspaces/system-tab">
     <span class="wiki-card-step">CHAPTER 03</span>
     <h3>IDE Workspaces (7 Tabs)</h3>
-    <p>In-depth operational reference for every main tab (Ctrl+1 to Ctrl+7): Device, Logic Graph, Tag Catalog, Rule Table, Blueprints, Deploy, and Live Watch.</p>
+    <p>In-depth operational reference for every main tab (Ctrl+1 to Ctrl+7): System, Logic Graph, Tag Catalog, Rule Table, Blueprints, Deploy, and Live Watch.</p>
   </a>
   <a class="wiki-card" href="./blocks/overview">
     <span class="wiki-card-step">CHAPTER 04</span>
     <h3>Function Blocks Reference</h3>
-    <p>Dedicated datasheet specifications for all 18 visual blocks: Core Rule Pipeline, Timers, Counters, Linear Scale, Modbus RTU Master, Direct Hardware Output, MQTT, HTTP, and TCP.</p>
+    <p>Dedicated datasheet specifications for all 20 visual blocks: Core Rule Pipeline, Timers, Counters, Linear Scale, MATH Arithmetic ALU, Modbus RTU Master, Direct Hardware Output, MQTT, HTTP, and TCP.</p>
   </a>
   <a class="wiki-card" href="./tools/rs485-and-scada-slave">
     <span class="wiki-card-step">CHAPTER 05</span>

@@ -11,8 +11,8 @@
 |:---:|:---|:---|:---|:---:|
 | **00** | `SPLC-SPEC-MCU-000` | [`00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md) | MCU Conformance & Checklist | Core Architecture |
 | **01** | `SPLC-SPEC-SYS-006` | [`01-SPLC_SPEC_SYSTEM_TAGS_006_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/01-SPLC_SPEC_SYSTEM_TAGS_006_ICD.md) | 8 Real-time System Tags | `0x0820..0x0827` |
-| **02** | `SPLC-SPEC-MQTT-001` | [`02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md) | MQTT Outbound Telemetry | `0x0C00..0x0D7F` |
-| **03** | `SPLC-SPEC-MQTT-002` | [`03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md) | MQTT Inbound Subscription | `0x0D80..0x0DFF` |
+| **02** | `SPLC-SPEC-MQTT-001` | [`02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md) | MQTT Outbound Telemetry | `0x2000..0x22FF` |
+| **03** | `SPLC-SPEC-MQTT-002` | [`03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md) | MQTT Inbound Subscription | `0x2300..0x24FF` |
 | **04** | `SPLC-SPEC-MQTT-003` | [`04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md) | MQTT TLS/mTLS X.509 Wire | `0x0F00..0x0F46` |
 | **05** | `SPLC-SPEC-MQTT-004` | [`05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md) | MQTT Last Will & Testament | `0x0F50..0x0F5F` |
 | **06** | `SPLC-SPEC-MB-001` | [`06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md) | Modbus Master Read (MB_READ) | `0x1000..0x10FF` |

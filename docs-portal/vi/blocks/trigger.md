@@ -210,5 +210,5 @@ Hệ thống đèn pha chiếu sáng vành đai nhà máy đấu tại ngõ ra `
 </div>
 
 ::: tip Đồng bộ Đồng hồ RTC Trước khi Vận hành
-Trước khi nạp các luật sử dụng `TIME_WINDOW` xuống thiết bị hiện trường, hãy mở [Tab Thiết bị — Device (`Ctrl+1`)](/vi/workspaces/device-tab) để đồng bộ thời gian thực từ máy tính kỹ thuật xuống bộ điều khiển biên SynaptiX Edge Controller.
+Trước khi nạp các luật sử dụng `TIME_WINDOW` xuống thiết bị hiện trường, hãy mở [Tab Hệ thống — System (`Ctrl+1`)](/vi/workspaces/system-tab) để đồng bộ thời gian thực từ máy tính kỹ thuật xuống bộ điều khiển biên SynaptiX Edge Controller.
 :::

@@ -5,7 +5,7 @@ using SimplePLC.Protocol.Dto;
 namespace SimplePLC.Protocol.Codec;
 
 /// <summary>
-/// Codec mã hóa và giải mã cấu hình kết nối MQTT Broker (0x0E00, 96 thanh ghi = 192 bytes).
+/// Codec mã hóa và giải mã cấu hình kết nối MQTT Broker (0x2500, 96 thanh ghi = 192 bytes).
 /// Tuân thủ chuẩn SPLC-SPEC-MQTT-001 và chuẩn bảo mật SPLC-SPEC-MQTT-003.
 /// </summary>
 public static class MqttBrokerConfigCodec

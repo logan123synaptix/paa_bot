@@ -36,11 +36,11 @@
 
 * **Tập Tài Liệu Đặc Tả Giao Diện Kỹ Thuật Chuyên Sâu (Subsystem Detailed Wire ICDs):**
 
-  1. *Xuất bản Đo xa MQTT Telemetry (0x0C00):* [`docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md)
+  1. *Xuất bản Đo xa MQTT Telemetry (0x2000):* [`docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md)
 
-  2. *Nhận lệnh Điều khiển MQTT Subscribe (0x0D80):* [`docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md)
+  2. *Nhận lệnh Điều khiển MQTT Subscribe (0x2300):* [`docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md)
 
-  3. *Nạp Chứng chỉ Bảo Mật TLS Root CA & Enterprise mTLS (0x0F00):* [`docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md)
+  3. *Nạp Chứng chỉ Bảo Mật TLS Root CA & Enterprise mTLS (0x2580):* [`docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md)
 
   4. *Đọc Cảm biến Modbus Master (0x1000):* [`docs/03-firmware/06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md)
 
@@ -135,15 +135,15 @@ Tài liệu này xác lập đặc tả cấu trúc dữ liệu nhị phân cấ
 
 |   ├───────────────────────────────┼─────────────────────────────────────┤   |
 
-|   │ MQTT Broker Config (0x0E00)   │     │ MQTT Telemetry Blocks (0x0C00)      │   |
+|   │ MQTT Broker Config (0x2500)   │     │ MQTT Telemetry Blocks (0x2000)      │   |
 
-|   │ Host, Port, TLS, Credentials  │     │ 4x Blocks, COV Deadband, JSON Mẫu   │   |
+|   │ Host, Port, TLS, Credentials  │     │ 8x Blocks, COV Deadband, JSON Mẫu   │   |
 
 |   ├───────────────────────────────┼─────────────────────────────────────┤   |
 
-|   │ Modbus Master Poller (0x1000) │     │ MQTT Inbound Subscribe (0x0D80)     │   |
+|   │ Modbus Master Poller (0x1000) │     │ MQTT Inbound Subscribe (0x2300)     │   |
 
-|   │ 4x Channels, RS-485 Sensors   │     │ 2x Blocks, 4 Pins, FailSafe Watchdog│   |
+|   │ 4x Channels, RS-485 Sensors   │     │ 8x Blocks, 4 Pins, FailSafe Watchdog│   |
 |   ├───────────────────────────────┼─────────────────────────────────────┤   |
 |   │ DTU Gateway Routing (0x1680)  │     │ DTU HTTP & TCP Sockets (0x1600)     │   |
 |   │ RS-485 Transference & Uplink  │     │ REST Client / TCP Socket C/S        │   |
@@ -232,17 +232,33 @@ Tài liệu này xác lập đặc tả cấu trúc dữ liệu nhị phân cấ
 
 | `0x0B40..0x0B7F` | **FB Counters (CTU/CTD)** | R/W | FC03/FC16 | 64 regs (128 B) | 8 Counters IEC 61131-3, mỗi khối 8 thanh ghi. Ghi cấu hình (Mode, PV, RetainTag) qua FC16; đọc viễn trắc (Status, CV) qua FC03. |
 
-| `0x0C00..0x0D7F` | **MQTT Telemetry Blocks**  | R/W | FC03/FC16 | 384 regs (768 B) | Cấu hình 4 khối xuất bản dữ liệu viễn trắc MQTT IIoT (SPLC-SPEC-MQTT-001). Mỗi khối 96 thanh ghi (192 bytes) gồm: Flags/Topic/Timing (32 regs) và Payload Template JSON (64 regs). |
-
-| `0x0D80..0x0DFF` | **MQTT Subscribe Blocks**  | R/W | FC03/FC16 | 128 regs (256 B) | Cấu hình 2 khối nhận lệnh điều khiển Inbound MQTT SUB (SPLC-SPEC-MQTT-002). Mỗi khối 64 thanh ghi (128 bytes) gồm: Control/Timing/Topic và 4 Pin Bindings. |
-
-| `0x0E00..0x0E5F` | **MQTT Broker Configuration**| R/W | FC03/FC16 | 96 regs (192 B) | Cấu hình kết nối mạng máy chủ MQTT Broker cấp hệ thống: Host/IP (64B), Port, TLS/SSL, Client ID, Username, Password, KeepAlive và 12 regs phản hồi trạng thái Live. |
-
-| `0x0F00..0x0F46` | **MQTT TLS Certificate Staging**| R/W | FC03/FC16 | 71 regs (142 B) | Vùng đệm nạp phân đoạn chứng chỉ X.509 Root CA & mTLS theo khối struct 128 bytes (SPLC-SPEC-MQTT-003): Staging Buffer (`0x0F00..0x0F3F`), ACK (`0x0F40`), Error (`0x0F41`), Atomic Commit (`0x0F42`, `0xA5A5`), ActiveMask (`0x0F43`), Checksum CRC-16 Flash (`0x0F44..0x0F46`). |
+| `0x0C00..0x0FFF` | **Reserved (Motion / PID)**| - | - | 1024 regs (2048 B)| Phân vùng dự phòng cho các khối điều khiển chuyển động, PID, Cam profiles trong tương lai. |
 
 | `0x1000..0x10FF` | **Modbus Master Poller (MB_READ)**| R/W | FC03/FC16 | 256 regs (512 B) | Cấu hình 4 kênh Modbus RTU Master thu thập cảm biến (SPLC-SPEC-MBM-001). Mỗi kênh 64 thanh ghi (128 bytes) gồm: Header cấu hình (+0..+15) và 4 Dynamic Pin Bindings (+16..+63). |
 
 | `0x1100..0x11FF` | **Modbus Master Writer (MB_WRITE)**| R/W | FC03/FC16 | 256 regs (512 B) | Cấu hình 4 kênh phát lệnh Modbus RTU Master xuất tín hiệu xuống thiết bị chấp hành (SPLC-SPEC-MBM-002, mỗi kênh 64 registers = 128 bytes). |
+
+| `0x1200..0x12FF` | **Direct Hardware Output (PULSE_OUT)**| R/W | FC03/FC16 | 128 regs (256 B) | Cấu hình 8 kênh điều khiển xung/bật tắt trực tiếp chân rơle/transistor (SPLC-SPEC-DIRECT-WRITE-003, mỗi kênh 16 registers = 32 bytes). |
+
+| `0x1300..0x13FF` | **Wi-Fi ST67 Subsystem**   | R/W | FC03/FC16 | 256 regs (512 B) | Cấu hình mạng Wi-Fi AP/Station và bảng quét mạng Access Points (SPLC-SPEC-WIFI-004). |
+
+| `0x1400..0x143F` | **Multi-Port RS-485 Config**| R/W | FC03/FC16 | 64 regs (128 B)  | Cấu hình 4 cổng RS-485 vật lý độc lập (SPLC-SPEC-MBM-003, mỗi cổng 16 registers = 32 bytes). |
+
+| `0x1500..0x157F` | **Modbus Slave Data Mapping**| R/W | FC03/FC16 | 128 regs (256 B) | Bảng ánh xạ 16 thanh ghi Slave RTU với Tag hệ thống (SPLC-SPEC-SLAVE-001, mỗi entry 8 registers = 16 bytes). |
+
+| `0x1600..0x16BF` | **DTU Gateway & Protocols** | R/W | FC03/FC16 | 192 regs (384 B) | Cấu hình định tuyến DTU HTTP Client, TCP Socket Client/Server và Rule Forwarding (SPLC-SPEC-DTU-001/002/003). |
+
+| `0x1700..0x173F` | **Zigbee Subsystem**       | R/W | FC03/FC16 | 64 regs (128 B)  | Cấu hình mạng không dây công nghiệp Zigbee Mesh Coordinator/Router (SPLC-SPEC-ZIGBEE-001). |
+
+| `0x2000..0x22FF` | **MQTT Telemetry Blocks**  | R/W | FC03/FC16 | 768 regs (1536 B)| Cấu hình 8 khối xuất bản dữ liệu viễn trắc MQTT IIoT (SPLC-SPEC-MQTT-001). Mỗi khối 96 thanh ghi (192 bytes) gồm: Flags/Topic/Timing (32 regs) và Payload Template JSON (64 regs). |
+
+| `0x2300..0x24FF` | **MQTT Subscribe Blocks**  | R/W | FC03/FC16 | 512 regs (1024 B)| Cấu hình 8 khối nhận lệnh điều khiển Inbound MQTT SUB (SPLC-SPEC-MQTT-002). Mỗi khối 64 thanh ghi (128 bytes) gồm: Control/Timing/Topic và 4 Pin Bindings. |
+
+| `0x2500..0x255F` | **MQTT Broker Configuration**| R/W | FC03/FC16 | 96 regs (192 B) | Cấu hình kết nối mạng máy chủ MQTT Broker cấp hệ thống: Host/IP (64B), Port, TLS/SSL, Client ID, Username, Password, KeepAlive và 12 regs phản hồi trạng thái Live. |
+
+| `0x2560..0x257F` | **MQTT Last Will & Testament (LWT)**| R/W | FC03/FC16 | 32 regs (64 B) | Cấu hình thông điệp di chúc khi thiết bị mất kết nối đột ngột (SPLC-SPEC-MQTT-004): Control/QoS/Retain, Will Topic (32B), Will Payload (32B). |
+
+| `0x2580..0x25C6` | **MQTT TLS Certificate Staging**| R/W | FC03/FC16 | 71 regs (142 B) | Vùng đệm nạp phân đoạn chứng chỉ X.509 Root CA & mTLS theo khối struct 128 bytes (SPLC-SPEC-MQTT-003): Staging Buffer (`0x2580..0x25BF`), ACK (`0x25C0`), Error (`0x25C1`), Atomic Commit (`0x25C2`, `0xA5A5`), ActiveMask (`0x25C3`), Checksum CRC-16 Flash (`0x25C4..0x25C6`). |
 
 | `0x1200..0x12FF` | **Pulse Output / Hardware Actuator (PULSE_OUT)**| R/W | FC03/FC16 | 256 regs (512 B) | Cấu hình tối đa 8 khối phát xung & chấp hành ngõ ra số vật lý DO0..DO7 (SPLC-SPEC-PULSE-003, tương thích DIRECT_WRITE, mỗi khối 16 registers = 32 bytes). |
 
@@ -673,9 +689,9 @@ typedef struct SPLC_PACKED {
 
 
 
-### 3.9. `SPLC_MqttTelemetryBlock_t` (0x0C00..0x0D7F, 4 blocks × 96 regs = 192 Bytes/block)
+### 3.9. `SPLC_MqttTelemetryBlock_t` (0x2000..0x22FF, 8 blocks × 96 regs = 192 Bytes/block)
 
-Cấu trúc khối xuất bản dữ liệu viễn trắc MQTT IIoT qua mạng công nghiệp (SPLC-SPEC-MQTT-001). Địa chỉ Block $i$: `0x0C00 + (i * 96)`.
+Cấu trúc khối xuất bản dữ liệu viễn trắc MQTT IIoT qua mạng công nghiệp (SPLC-SPEC-MQTT-001). Địa chỉ Block $i$: `0x2000 + (i * 96)`.
 
 
 
@@ -715,7 +731,7 @@ typedef struct SPLC_PACKED {
 
 
 
-### 3.10. `SPLC_MqttBrokerConfig_t` (0x0E00..0x0E5F, 96 thanh ghi = 192 Bytes)
+### 3.10. `SPLC_MqttBrokerConfig_t` (0x2500..0x255F, 96 thanh ghi = 192 Bytes)
 
 Cấu trúc cấu hình máy chủ MQTT Broker cấp hệ thống và phản hồi trạng thái viễn trắc trực tiếp từ MCU:
 
@@ -1086,13 +1102,13 @@ Bitmask định nghĩa (`SPLC_HardwareCapabilities_t` trong `simpleplc_protocol_
 
 * `0x0008` (`SPLC_CAP_ETHERNET`): Có cổng mạng vật lý (LAN/WiFi).
 
-* `0x0010` (`SPLC_CAP_MQTT_PUB`): Hỗ trợ xuất bản dữ liệu viễn trắc MQTT PUB (`0x0C00`).
+* `0x0010` (`SPLC_CAP_MQTT_PUB`): Hỗ trợ xuất bản dữ liệu viễn trắc MQTT PUB (`0x2000`).
 
-* `0x0020` (`SPLC_CAP_MQTT_SUB`): Hỗ trợ nhận lệnh điều khiển Inbound MQTT SUB (`0x0D80`).
+* `0x0020` (`SPLC_CAP_MQTT_SUB`): Hỗ trợ nhận lệnh điều khiển Inbound MQTT SUB (`0x2300`).
 
 * `0x0040` (`SPLC_CAP_SD_DATALOG`): Có khe cắm thẻ nhớ MicroSD.
 
-* `0x0080` (`SPLC_CAP_MQTT_TLS_CERT`): Hỗ trợ nạp chứng chỉ TLS/SSL qua struct chunk (`0x0F00`).
+* `0x0080` (`SPLC_CAP_MQTT_TLS_CERT`): Hỗ trợ nạp chứng chỉ TLS/SSL qua struct chunk (`0x2580`).
 
 * `0x0100` (`SPLC_CAP_MODBUS_MASTER`): Hỗ trợ phân hệ RS-485 Modbus Master (`0x1000..0x11FF`, `0x1400..0x143F`).
 
@@ -1654,7 +1670,7 @@ Nhằm giúp MCU nhận biết chính xác kiểu dữ liệu của từng Tag (
 
   2. MCU lưu mảng `tag_data_types` vào RAM/NVS.
 
-  3. Khi xử lý **MQTT Telemetry** (`0x0C00`): MCU tra cứu `tag_data_types[tag_idx]`:
+  3. Khi xử lý **MQTT Telemetry** (`0x2000`): MCU tra cứu `tag_data_types[tag_idx]`:
 
      * Nếu là `SPLC_DATA_TYPE_REAL` (`3`): format số thực `snprintf(buf, len, "%.4g", tags[tag_idx].as_real);`.
 
@@ -1890,13 +1906,13 @@ Trước khi xuất xưởng firmware hoặc tích hợp cùng SimplePLC Studio,
 
 - [ ] **CHKL-14: Hardware Capabilities (0x0A08)**: MCU phản hồi 32-bit tại `0x0A08..0x0A09` theo bitmask `SPLC_HardwareCapabilities_t`. Khi build có MQTT (`MQTT=1`), BẮT BUỘC bật cờ `SPLC_CAP_MQTT_PUB (0x0010)` và `SPLC_CAP_MQTT_SUB (0x0020)`. Nếu không có, App sẽ từ chối nạp an toàn (Fail-Fast).
 
-- [ ] **CHKL-15: MQTT IIoT Gateway & Telemetry Wire Conformance**: Đọc/ghi cấu hình Broker tại `0x0E00` (96 regs) và Telemetry Block tại `0x0C00` (96 regs) bằng FC03/FC16 đúng byte-exact; thanh ghi `+15` là `reserved_header` (luôn ghi/đọc `0x0000`); phản hồi trạng thái Live Broker tại `0x0E54..0x0E5F`.
+- [ ] **CHKL-15: MQTT IIoT Gateway & Telemetry Wire Conformance**: Đọc/ghi cấu hình Broker tại `0x2500` (96 regs) và Telemetry Block tại `0x2000` (96 regs) bằng FC03/FC16 đúng byte-exact; thanh ghi `+15` là `reserved_header` (luôn ghi/đọc `0x0000`); phản hồi trạng thái Live Broker tại `0x2554..0x255F`.
 
 - [ ] **CHKL-16: IEC 61131-3 Data Types Conformance**: Toàn bộ giá trị 32-bit tại `0x0900..0x09FF` tuân thủ union `SPLC_TagValue_t`. Các kênh số thực `REAL` (`AI`, `VREG`, `VREG_RETAIN`) lưu nhị phân chuẩn IEEE-754 Single Precision (High Word trước, Low Word sau), tuyệt đối không nhân chia $10^{dec}$; bộ phân giải JSON MQTT tự động format số thực `float` hay số nguyên `int` theo kiểu dữ liệu tự nhiên của Tag.
 
-- [ ] **CHKL-17: MQTT Inbound Subscribe Conformance (0x0D80)**: Lắng nghe bản tin JSON, giải mã key-value vào buffer RTOS Queue và cập nhật vào `g_tag_store` tại đầu chu kỳ quét 10ms. Tự động đưa chân tín hiệu về giá trị mặc định khi quá `failsafe_timeout_ms`.
+- [ ] **CHKL-17: MQTT Inbound Subscribe Conformance (0x2300)**: Lắng nghe bản tin JSON, giải mã key-value vào buffer RTOS Queue và cập nhật vào `g_tag_store` tại đầu chu kỳ quét 10ms. Tự động đưa chân tín hiệu về giá trị mặc định khi quá `failsafe_timeout_ms`.
 
-- [ ] **CHKL-18: MQTT TLS/SSL Certificate Staging Conformance (0x0F00)**: Hỗ trợ nạp phân đoạn chứng chỉ số X.509 Root CA theo khối struct chuẩn 128 bytes (64 thanh ghi Modbus `SPLC_CertChunk_t`) qua Staging Buffer `0x0F00..0x0F3F`. Phản hồi ACK `0x0F40` chỉ số khối nhận thành công; kiểm tra CRC-16 của từng khối; chốt lưu Flash vĩnh viễn và nạp vào TLS stack khi nhận lệnh Atomic Commit `0x0F42` với giá trị `0xA5A5`.
+- [ ] **CHKL-18: MQTT TLS/SSL Certificate Staging Conformance (0x2580)**: Hỗ trợ nạp phân đoạn chứng chỉ số X.509 Root CA theo khối struct chuẩn 128 bytes (64 thanh ghi Modbus `SPLC_CertChunk_t`) qua Staging Buffer `0x2580..0x25BF`. Phản hồi ACK `0x25C0` chỉ số khối nhận thành công; kiểm tra CRC-16 của từng khối; chốt lưu Flash vĩnh viễn và nạp vào TLS stack khi nhận lệnh Atomic Commit `0x25C2` với giá trị `0xA5A5`.
 
 - [ ] **CHKL-19: Modbus Master RTU Sensor Poller Conformance (0x1000..0x10FF)**: Hỗ trợ nạp cấu hình 4 kênh Modbus Master tại `0x1000..0x10FF` (256 regs, SPLC-SPEC-MBM-001). Thực thi polling không nghẽn (Non-blocking RTOS Task), xác thực CRC-16 của frame phản hồi, phân giải 4 chuẩn Endianness (ABCD, CDAB, BADC, DCBA), cập nhật nguyên tử vào `g_tag_store` tại ranh giới chu kỳ quét 10ms.
 
@@ -2005,13 +2021,13 @@ void splc_tag_read_to_modbus(uint16_t tag_index, uint16_t *out_high_word, uint16
 
 
 
-### 10.3. Quy Chuẩn Xuất Bản MQTT Telemetry (`0x0C00`)
+### 10.3. Quy Chuẩn Xuất Bản MQTT Telemetry (`0x2000`)
 
 Khi sinh chuỗi JSON từ `payload_template`:
 
 * **Cơ chế Visual Fields (Chế độ Đồ Họa) từ Studio v2.11.2:**
 
-  * Khối Telemetry (`0x0C00`) chỉ lưu chỉ số tag liên kết (`bound_tags[8]`), không lưu chuỗi tên thuộc tính JSON.
+  * Khối Telemetry (`0x2000`) chỉ lưu chỉ số tag liên kết (`bound_tags[8]`), không lưu chuỗi tên thuộc tính JSON.
 
   * Khi người dùng cấu hình Visual Fields (đặt tên field như `v_avg`, `i_avg`, `p_kw`...), Studio sẽ **tự động sinh chuỗi template Custom** và nạp xuống MCU với cờ `PayloadMode = 2 (Custom)`:
 
@@ -2081,11 +2097,11 @@ Kỹ sư Firmware cần lưu ý trình tự chuẩn mà SynaptiX IDE (C# App) s�
 
    * Counters (`0x0B40..0x0B7F`): 8 khối CTU/CTD (mỗi khối 8 regs).
 
-   * MQTT Broker (`0x0E00..0x0E5F`): 96 regs.
+   * MQTT Broker (`0x2500..0x255F`): 96 regs.
 
-   * MQTT PUB (`0x0C00..0x0D7F`): Tối đa 4 blocks $\times$ 96 regs.
+   * MQTT PUB (`0x2000..0x22FF`): Tối đa 8 blocks $\times$ 96 regs.
 
-   * MQTT SUB (`0x0D80..0x0DFF`): Tối đa 2 blocks $\times$ 64 regs.
+   * MQTT SUB (`0x2300..0x24FF`): Tối đa 8 blocks $\times$ 64 regs.
 
    * Modbus Master Read (`0x1000..0x10FF`) & Write (`0x1100..0x11FF`): Tối đa 4 blocks $\times$ 64 regs.
 

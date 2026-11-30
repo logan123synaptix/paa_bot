@@ -239,6 +239,132 @@ public class ModbusTwoWaySyncTests : IDisposable
     }
 
     [Fact]
+    public void ReadDialog_PreservesCustomTimeout_WhenNodeHasExplicitTimeout()
+    {
+        var portModel = new ModbusPortConfigModel
+        {
+            PortIndex = 0,
+            PortName = "Port 1: RS-485 #1",
+            Enabled = true,
+            ResponseTimeoutMs = 200
+        };
+
+        var node = new ModbusReadNodeViewModel
+        {
+            PortIndex = 0,
+            TimeoutMs = 500,
+            IsTimeoutCustomized = true
+        };
+        var tagCatalog = new TagCatalogViewModel();
+
+        // 1. Mở dialog lần 1: Phải giữ nguyên 500ms, không bị đè bởi 200ms của Port
+        var dialogVm = new ModbusReadConfigDialogViewModel(node, tagCatalog, new[] { portModel });
+        Assert.Equal(500u, dialogVm.TimeoutMs);
+
+        // 2. Chỉnh sửa Timeout thành 750ms và ấn Áp dụng (Apply)
+        dialogVm.TimeoutMs = 750;
+        dialogVm.Apply();
+        Assert.Equal(750u, node.TimeoutMs);
+        Assert.True(node.IsTimeoutCustomized);
+
+        // 3. Mở lại dialog lần 2: Phải hiển thị đúng 750ms đã lưu
+        var dialogVm2 = new ModbusReadConfigDialogViewModel(node, tagCatalog, new[] { portModel });
+        Assert.Equal(750u, dialogVm2.TimeoutMs);
+
+        // 4. Đổi sang Port khác (nếu có): Không được làm mất 750ms của nốt đã tùy chỉnh
+        dialogVm2.PortIndex = 1;
+        Assert.Equal(750u, dialogVm2.TimeoutMs);
+    }
+
+    [Fact]
+    public void WriteDialog_PreservesCustomTimeout_WhenNodeHasExplicitTimeout()
+    {
+        var portModel = new ModbusPortConfigModel
+        {
+            PortIndex = 0,
+            PortName = "Port 1: RS-485 #1",
+            Enabled = true,
+            ResponseTimeoutMs = 200
+        };
+
+        var node = new ModbusWriteNodeViewModel(1, ModbusWriteMode.ChannelIndexed)
+        {
+            PortIndex = 0,
+            TimeoutMs = 600,
+            IsTimeoutCustomized = true
+        };
+        var tagCatalog = new TagCatalogViewModel();
+
+        // 1. Mở dialog lần 1: Phải giữ nguyên 600ms
+        var dialogVm = new ModbusWriteConfigDialogViewModel(node, tagCatalog, new[] { portModel });
+        Assert.Equal(600u, dialogVm.TimeoutMs);
+
+        // 2. Chỉnh sửa Timeout thành 1200ms và ấn Áp dụng
+        dialogVm.TimeoutMs = 1200;
+        dialogVm.Apply();
+        Assert.Equal(1200u, node.TimeoutMs);
+        Assert.True(node.IsTimeoutCustomized);
+
+        // 3. Mở lại dialog lần 2: Phải hiển thị đúng 1200ms
+        var dialogVm2 = new ModbusWriteConfigDialogViewModel(node, tagCatalog, new[] { portModel });
+        Assert.Equal(1200u, dialogVm2.TimeoutMs);
+    }
+
+    [Fact]
+    public void SyncSystemPortsToCanvasNodes_DoesNotOverwrite_CustomizedTimeouts()
+    {
+        var portModel = new ModbusPortConfigModel
+        {
+            PortIndex = 0,
+            ResponseTimeoutMs = 200,
+            Enabled = true
+        };
+        var portVm = new ModbusPortItemViewModel(portModel);
+
+        var customizedRead = new ModbusReadNodeViewModel
+        {
+            PortIndex = 0,
+            TimeoutMs = 800,
+            IsTimeoutCustomized = true
+        };
+
+        var uncustomizedRead = new ModbusReadNodeViewModel
+        {
+            PortIndex = 0,
+            TimeoutMs = 300,
+            IsTimeoutCustomized = false
+        };
+
+        var customizedWrite = new ModbusWriteNodeViewModel(1, ModbusWriteMode.ChannelIndexed)
+        {
+            PortIndex = 0,
+            TimeoutMs = 900,
+            IsTimeoutCustomized = true
+        };
+
+        var uncustomizedWrite = new ModbusWriteNodeViewModel(1, ModbusWriteMode.ChannelIndexed)
+        {
+            PortIndex = 0,
+            TimeoutMs = 300,
+            IsTimeoutCustomized = false
+        };
+
+        // Act
+        ModbusChannelSyncService.SyncSystemPortsToCanvasNodes(
+            new[] { portVm },
+            new[] { customizedRead, uncustomizedRead },
+            new[] { customizedWrite, uncustomizedWrite });
+
+        // Assert: Nốt đã tùy biến giữ nguyên Timeout
+        Assert.Equal(800u, customizedRead.TimeoutMs);
+        Assert.Equal(900u, customizedWrite.TimeoutMs);
+
+        // Nốt chưa tùy biến được đồng bộ theo Port (200ms)
+        Assert.Equal(200u, uncustomizedRead.TimeoutMs);
+        Assert.Equal(200u, uncustomizedWrite.TimeoutMs);
+    }
+
+    [Fact]
     public void ReadDialog_ImportSystemChannels_PopulatesAllDeclaredPinsAndConfig()
     {
         var portModel = new ModbusPortConfigModel

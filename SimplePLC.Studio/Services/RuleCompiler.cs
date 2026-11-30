@@ -154,6 +154,29 @@ public sealed class RuleCompiler : IRuleCompiler
             }
         }
 
+        // Kiểm tra giới hạn số lượng khối MQTT Pub / Sub theo năng lực phần cứng
+        int mqttPubCount = nodeList.OfType<MqttPublishNodeViewModel>().Count();
+        if (mqttPubCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxBlocks)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối MQTT Publish ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "MQTT Publish node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    mqttPubCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxBlocks)));
+        }
+
+        int mqttSubCount = nodeList.OfType<MqttSubscribeNodeViewModel>().Count();
+        if (mqttSubCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxBlocks)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối MQTT Subscribe ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "MQTT Subscribe node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    mqttSubCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxBlocks)));
+        }
+
         // 1. Build POCO Graph Nodes
         int actionOrder = 0;
         foreach (var node in nodeList)

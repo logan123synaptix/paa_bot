@@ -34,7 +34,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
 
     partial void OnPortIndexChanged(byte value)
     {
-        if (_modbusPorts != null)
+        if (_modbusPorts != null && !Node.IsTimeoutCustomized)
         {
             var p = _modbusPorts.FirstOrDefault(x => x.PortIndex == value);
             if (p != null && p.ResponseTimeoutMs > 0)
@@ -334,15 +334,22 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         _regCount = Math.Max((ushort)1, node.RegCount);
         _pollIntervalMs = node.PollIntervalMs;
 
-        // Kế thừa Timeout từ cấu hình cổng vật lý ở System Tab (Axiom 1: Hardware Ground Truth)
-        var currentPort = _modbusPorts?.FirstOrDefault(p => p.PortIndex == _portIndex);
-        if (currentPort != null && currentPort.ResponseTimeoutMs > 0)
+        // Kế thừa Timeout từ cấu hình cổng vật lý ở System Tab nếu Node chưa được tùy chỉnh (IsTimeoutCustomized = false)
+        if (node.IsTimeoutCustomized && node.TimeoutMs > 0)
         {
-            _timeoutMs = currentPort.ResponseTimeoutMs;
+            _timeoutMs = node.TimeoutMs;
         }
         else
         {
-            _timeoutMs = node.TimeoutMs > 0 ? node.TimeoutMs : (uint)200;
+            var currentPort = _modbusPorts?.FirstOrDefault(p => p.PortIndex == _portIndex);
+            if (currentPort != null && currentPort.ResponseTimeoutMs > 0)
+            {
+                _timeoutMs = currentPort.ResponseTimeoutMs;
+            }
+            else
+            {
+                _timeoutMs = node.TimeoutMs > 0 ? node.TimeoutMs : (uint)200;
+            }
         }
 
         _readMode = node.ReadMode;
@@ -933,6 +940,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         Node.RegCount = RegCount;
         Node.PollIntervalMs = Math.Max(50u, PollIntervalMs);
         Node.TimeoutMs = Math.Max(50u, TimeoutMs);
+        Node.IsTimeoutCustomized = true;
         Node.ReadMode = ReadMode;
 
         // Tự động đồng bộ 2 chiều: Upsert các chân Pin vào bảng MasterChannels của cổng tương ứng ở System Tab

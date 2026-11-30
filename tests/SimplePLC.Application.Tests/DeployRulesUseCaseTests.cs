@@ -171,10 +171,10 @@ public class DeployRulesUseCaseTests
 
         // 1. Logs viễn trắc [CAPS] và [MQTT] phải được chuyển tiếp qua UseCase -> Gateway -> Writer
         Assert.Contains(logs, l => l.Contains("[CAPS] Reading hardware capabilities at 0x0A08"));
-        Assert.Contains(logs, l => l.Contains("[MQTT PUB] Writing 96 registers to 0x0C00"));
-        Assert.Contains(logs, l => l.Contains("[MQTT Broker] Writing 96 registers to 0x0E00"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X04}"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT Broker] Writing 96 registers to 0x{ModbusRegisterMap.MqttBrokerConfigBaseAddress:X04}"));
 
-        // 2. Kiểm tra thanh ghi Timer 0x0B00 và MQTT 0x0C00 đã được ghi thực sự
+        // 2. Kiểm tra thanh ghi Timer 0x0B00 và MQTT 0x2000 đã được ghi thực sự
         var timerModeReg = await fakeClient.ReadHoldingRegistersAsync(1, (ushort)(ModbusRegisterMap.FbTimerTableBaseAddress + 1), 1);
         Assert.Equal((ushort)SPLC_TimerMode.TON, timerModeReg[0]);
 
@@ -183,7 +183,7 @@ public class DeployRulesUseCaseTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_WithMqttWillConfig_ForwardsLwtToWriterAndLogs0x0E60()
+    public async Task ExecuteAsync_WithMqttWillConfig_ForwardsLwtToWriterAndLogsWillAddress()
     {
         // Arrange
         var fakeClient = new FakeModbusClient();
@@ -237,7 +237,99 @@ public class DeployRulesUseCaseTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Contains(logs, l => l.Contains("[MQTT LWT] Writing 32 registers to 0x0E60") && l.Contains("device/node01/status"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT LWT] Writing 32 registers to 0x{ModbusRegisterMap.MqttWillConfigBaseAddress:X04}") && l.Contains("device/node01/status"));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_With8PubAnd8SubBlocks_DeploysAll16BlocksAcross0x2000And0x2300Ranges()
+    {
+        // Arrange
+        var fakeClient = new FakeModbusClient();
+        await fakeClient.ConnectAsync("COM1", 115200);
+        var writer = new RuleTableWriter(fakeClient);
+        var useCase = new DeployRulesUseCase(writer);
+
+        var table = new RuleTable();
+        var di0 = _product.FindTagByName("DI0")!;
+        var do0 = _product.FindTagByName("DO0")!;
+        table.AddRule(new Rule(0, "R1", new TriggerModel(di0, TriggerKind.OnRise), new ActionModel(do0, ActionKind.SetTag, 1)));
+
+        var pubConfigs = new List<SimplePLC.Protocol.Dto.MqttTelemetryConfigDto>();
+        for (int i = 0; i < 8; i++)
+        {
+            pubConfigs.Add(new SimplePLC.Protocol.Dto.MqttTelemetryConfigDto
+            {
+                Topic = $"plant/line{i + 1}/data",
+                PublishMode = "Periodic",
+                IntervalMs = 1000,
+                PayloadMode = "JSON"
+            });
+        }
+
+        var subConfigs = new List<SimplePLC.Protocol.Dto.MqttSubscriptionConfigDto>();
+        for (int i = 0; i < 8; i++)
+        {
+            subConfigs.Add(new SimplePLC.Protocol.Dto.MqttSubscriptionConfigDto
+            {
+                Topic = $"plant/line{i + 1}/control",
+                Qos = 1,
+                QueueMode = MqttQueueMode.Fifo
+            });
+        }
+
+        var brokerConfig = new SimplePLC.Protocol.Dto.MqttBrokerConfigDto
+        {
+            Enabled = true,
+            Host = "192.168.1.100",
+            Port = 1883
+        };
+
+        var logs = new List<string>();
+
+        // Act
+        var result = await useCase.ExecuteAsync(
+            table,
+            timers: null,
+            counters: null,
+            mqttConfigs: pubConfigs,
+            brokerConfig: brokerConfig,
+            mqttSubConfigs: subConfigs,
+            modbusMasterConfigs: null,
+            modbusMasterWriteConfigs: null,
+            directWriteConfigs: null,
+            modbusPortConfigs: null,
+            slaveMapConfigs: null,
+            tagDataTypes: null,
+            dtuConfig: null,
+            mqttWillConfig: null,
+            tlsCertificates: null,
+            slaveId: 1,
+            ct: default,
+            progressLogger: logs.Add);
+
+        // Assert
+        Assert.True(result.IsSuccess, $"Deploy failed: {result.ErrorCode} - {result.ErrorMessage}");
+
+        // Verify all 8 Pub blocks logged with addresses 0x2000 .. 0x22A0
+        for (int i = 0; i < 8; i++)
+        {
+            ushort expectedPubAddr = (ushort)(0x2000 + i * 96);
+            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{expectedPubAddr:X04} (Block {i})..."));
+        }
+
+        // Verify all 8 Sub blocks logged with addresses 0x2300 .. 0x24C0
+        for (int i = 0; i < 8; i++)
+        {
+            ushort expectedSubAddr = (ushort)(0x2300 + i * 64);
+            Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 64 registers to 0x{expectedSubAddr:X04} (Block {i})..."));
+        }
+
+        // Verify physical registers in Simulator memory for block 7 of both Pub and Sub
+        var pub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x22A0, 1);
+        Assert.True((pub7Control[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0);
+
+        var sub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x24C0, 1);
+        Assert.True((sub7Control[0] & ModbusRegisterMap.MqttSubControlBitEnabled) != 0);
     }
 }
 

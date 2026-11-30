@@ -17,7 +17,7 @@ Switch instantaneously between the 7 primary engineering workspaces using either
 
 | Shortcut | Alternate Key | Target Workspace | Primary Engineering Function |
 | :--- | :--- | :--- | :--- |
-| `Ctrl+1` | `Ctrl+NumPad1` | [1. Device Workspace](/workspaces/device-tab) *(or [DTU Studio](/tools/dtu-gateway-studio) on DTU Preset)* | Hardware preset selection, USB/TCP connection setup, RTC clock sync & health telemetry. |
+| `Ctrl+1` | `Ctrl+NumPad1` | [1. System Workspace](/workspaces/system-tab) | System parameter configuration, communication peripherals (RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee), device connection setup & RTC clock sync. |
 | `Ctrl+2` | `Ctrl+NumPad2` | [2. Logic Graph Canvas](/workspaces/logic-graph-tab) | Visual FBD authoring, multi-node wiring, `F8` live canvas debug & `F5` simulation drawer. |
 | `Ctrl+3` | `Ctrl+NumPad3` | [3. Tag Catalog](/workspaces/tag-catalog-tab) | Physical & virtual tag allocation (`BOOL`, `INT32`, `REAL`), aliases, units & CSV import/export. |
 | `Ctrl+4` | `Ctrl+NumPad4` | [4. Rule Table](/workspaces/rule-table-tab) | Tabular inspection of compiled 4-stage `Trigger -> Condition -> Guard -> Action` rules. |

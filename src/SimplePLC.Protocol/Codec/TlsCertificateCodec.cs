@@ -7,7 +7,7 @@ using SimplePLC.Protocol.Dto;
 namespace SimplePLC.Protocol.Codec;
 
 /// <summary>
-/// Codec mã hóa, giải mã và phân mảnh cấu trúc chứng chỉ bảo mật TLS/SSL (0x0F00, 64 thanh ghi = 128 bytes).
+/// Codec mã hóa, giải mã và phân mảnh cấu trúc chứng chỉ bảo mật TLS/SSL (0x2580, 64 thanh ghi = 128 bytes).
 /// Tuân thủ chuẩn SPLC-SPEC-MQTT-003.
 /// </summary>
 public static class TlsCertificateCodec

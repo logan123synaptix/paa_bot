@@ -55,6 +55,7 @@ public partial class LogicEditorViewModel
                     RegCount = mb.RegCount,
                     PollIntervalMs = mb.PollIntervalMs,
                     TimeoutMs = mb.TimeoutMs,
+                    IsTimeoutCustomized = true,
                     ReadMode = (ModbusReadMode)mb.ReadMode,
                     Location = new Point(80, currentY)
                 };
@@ -150,6 +151,7 @@ public partial class LogicEditorViewModel
                     PortIndex = mw.PortIndex,
                     CyclicIntervalMs = mw.CyclicIntervalMs,
                     TimeoutMs = mw.TimeoutMs,
+                    IsTimeoutCustomized = true,
                     TriggerMode = mw.TriggerMode,
                     Location = new Point(80, currentY)
                 };

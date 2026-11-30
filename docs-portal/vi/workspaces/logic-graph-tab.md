@@ -141,7 +141,14 @@ Mỗi khối hàm trên Logic Graph Canvas tách biệt nghiêm ngặt giữa lu
 | Dây Vuông góc 90 Độ | Đường mạch công nghiệp gấp khúc vuông góc (`IndustrialStepConnection`) với vùng nhận diện nhấp chuột ẩn rộng `12 px`. | Hỗ trợ nhấp chọn trực tiếp, nhấn `Del` để cắt dây và đổi màu động truyền sóng tín hiệu khi bật Mô phỏng (`F5`) hoặc Gỡ lỗi Trực tuyến (`F8`). |
 | Bắt dính Chân Hợp lệ | Đầu dây đang kéo chỉ bắt dính vào đúng chân ngõ vào/ngõ ra tương thích. | Dây thả lơ lửng giữa khoảng trống sẽ tự động hủy bỏ khi nhả chuột, giữ bản vẽ luôn sạch và không phát sinh nhánh cụt. |
 
-### 2.3. Bảng Phím tắt Điều hướng, Biên tập & Căn chỉnh Đa khối
+### 2.3. Đấu nối Đa Ngõ Ra Fan-Out (Multi-Action Fan-Out Wiring)
+
+Từ phiên bản v2.15.11, Logic Graph Canvas hỗ trợ cơ chế **Phân nhánh Đa ngõ ra (Fan-Out Wiring)** trực tiếp từ các khối hàm có trạng thái và khối tính toán:
+- **Kéo Dây Song Song Tự Do:** Từ một cổng ngõ ra duy nhất (như chân `Q` của bộ định thời `TON`, `TOF`, `TP`, `CYCLE`, chân `Q` của bộ đếm `CTU`, `CTD`, hoặc ngõ ra `Out` của khối `SCALE`, `MATH`), kỹ sư có thể kéo đồng thời nhiều đường dây nối tới các khối `ACTION` khác nhau (ví dụ: khi hết thời gian trễ `TON`, bật đồng thời cuộn hút `DO0 = 1`, còi báo `DO1 = 1` và cờ trạng thái `VFLAG0 = 1`).
+- **Cơ chế Hạ cấp Tự động (`Macro Lowering`):** Trình biên dịch quy tắc tự động phân bổ khối hành động đầu tiên làm biến chỉ huy chính (`primaryQTag`), sau đó nhân bản và đồng bộ hóa các cặp quy tắc BẬT/TẮT cho tất cả các nhánh hạ tầng liên kết mà không cần kỹ sư phải tạo khối trung gian phức tạp.
+- **Thẩm định Nhóm Ghi Có Kiểm soát (`Controlled Multi-Writer Group`):** Bộ kiểm tra xung đột ghi (`WriteConflictValidator`) tự động nhận diện và hợp thức hóa các quy tắc phân nhánh của cùng một macro Timer/Counter, bảo vệ người dùng khỏi báo động giả lỗi xung đột ghi (`ErrConflictingWriters`), đồng thời duy trì khả năng ngăn chặn các nguồn ghi ngoài can thiệp trái phép.
+
+### 2.4. Bảng Phím tắt Điều hướng, Biên tập & Căn chỉnh Đa khối
 
 Để trình bày các bản vẽ nhiều nhánh đạt chuẩn hồ sơ kỹ thuật tủ bảng điện, SynaptiX IDE trang bị hệ thống phím tắt thao tác nhanh chuẩn phần mềm CAD công nghiệp:
 
@@ -191,7 +198,7 @@ Các thao tác kéo dịch khối, căn hàng (`Alt+M`, `Alt+Shift+H`) hoặc b�
 
 - **Cơ chế Chống Nhập Dữ liệu Sai (Bad-Data Defense) tại Inspector:** Mọi ô nhập ngưỡng số, thời gian đặt (`PT`) và giá trị đặt bộ đếm (`PV`) trong Bảng Thuộc tính đều tuân thủ hợp đồng bộ nhớ vật lý chuẩn IEC 61131-3. Nếu kỹ sư gõ nhầm số thập phân `"25.5"` hoặc ký tự `"abc"` vào tham số kiểu nguyên `INT32`, ngay khi rời ô (`LostFocus`) hoặc nhấn `Enter`, ô nhập sẽ tự động khôi phục về giá trị nguyên hợp lệ gần nhất—đảm bảo sự trung thực tuyệt đối giữa giao diện IDE và bộ nhớ SynaptiX Runtime.
 - **Quản lý Ngân sách Luật khi Dùng Khối Hàm Trạng thái (Macro Blocks):** Một chuỗi điều khiển tiêu chuẩn (`INPUT → TRIGGER → COMPARATOR → GUARD → ACTION`) biên dịch thành **1 luật ECA**, trong khi các khối hàm chuẩn IEC có bộ nhớ trạng thái sẽ tự động hạ cấp thành tổ hợp nhiều luật phối hợp khi nhấn `F7` (`TON`, `TOF`, `TP` sinh **2 luật**/khối; `CTU`, `CTD` sinh **4 luật**/khối). Hãy theo dõi thanh phần trăm dung lượng trên tổng ngân sách 100 luật tại [Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab).
-- **Mở khóa Toàn bộ Khối hàm trong Chế độ Thiết kế Thử nghiệm (Sandbox):** Khi làm việc ngoại tuyến với hồ sơ **Edge Controller** đầy đủ (hoặc chế độ Sandbox), toàn bộ 20 khối hàm bao gồm cả nhóm RS-485 và IIoT Cloud đều được mở khóa để kỹ sư phác thảo giải pháp nhanh. Trước khi mang ra hiện trường, hãy chọn đúng biến thể phần cứng thực tế tại [Không gian Thiết bị — Device](/vi/workspaces/device-tab) và nhấn `F7` để trình biên dịch kiểm chứng tính tương thích phần cứng.
+- **Mở khóa Toàn bộ Khối hàm trong Chế độ Thiết kế Thử nghiệm (Sandbox):** Khi làm việc ngoại tuyến với hồ sơ **Edge Controller** đầy đủ (hoặc chế độ Sandbox), toàn bộ 20 khối hàm bao gồm cả nhóm RS-485 và IIoT Cloud đều được mở khóa để kỹ sư phác thảo giải pháp nhanh. Trước khi mang ra hiện trường, hãy chọn đúng biến thể phần cứng thực tế tại [Không gian Hệ thống — System](/vi/workspaces/system-tab) và nhấn `F7` để trình biên dịch kiểm chứng tính tương thích phần cứng.
 
 ---
 

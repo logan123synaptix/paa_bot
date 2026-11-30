@@ -11,7 +11,7 @@ using Xunit;
 namespace SimplePLC.Infrastructure.Tests;
 
 /// <summary>
-/// Kiểm thử hợp đồng giao tiếp MQTT Last Will & Testament (LWT, 0x0E60) của RuleTableWriter.
+/// Kiểm thử hợp đồng giao tiếp MQTT Last Will & Testament (LWT, 0x2560) của RuleTableWriter.
 /// Tuân thủ chuẩn SPLC-SPEC-MQTT-004.
 /// </summary>
 public class RuleTableWriterLwtTests
@@ -35,7 +35,7 @@ public class RuleTableWriterLwtTests
     }
 
     [Fact]
-    public async Task RuleTableWriter_WhenLwtEnabled_Writes32RegistersTo0x0E60()
+    public async Task RuleTableWriter_WhenLwtEnabled_Writes32RegistersToWillAddress()
     {
         var client = new FakeModbusClient();
         await client.ConnectAsync("COM1");
@@ -81,11 +81,11 @@ public class RuleTableWriterLwtTests
             progressLogger: logs.Add);
 
         Assert.True(result.IsSuccess, $"Deploy failed: {result.ErrorCode} - {result.ErrorMessage}");
-        Assert.Contains(logs, l => l.Contains("[MQTT LWT] Writing 32 registers to 0x0E60") && l.Contains("Will Topic: factory/node1/status"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT LWT] Writing 32 registers to 0x{ModbusRegisterMap.MqttWillConfigBaseAddress:X04}") && l.Contains("Will Topic: factory/node1/status"));
     }
 
     [Fact]
-    public async Task RuleTableWriter_WhenLwtDisabled_WritesZeroRegistersTo0x0E60()
+    public async Task RuleTableWriter_WhenLwtDisabled_WritesZeroRegistersToWillAddress()
     {
         var client = new FakeModbusClient();
         await client.ConnectAsync("COM1");
@@ -132,7 +132,7 @@ public class RuleTableWriterLwtTests
             progressLogger: logs.Add);
 
         Assert.True(result.IsSuccess, $"Deploy failed: {result.ErrorCode} - {result.ErrorMessage}");
-        // Must log safe disable clearing 32 registers at 0x0E60
-        Assert.Contains(logs, l => l.Contains("[MQTT LWT] Disabling LWT: clearing 32 registers at 0x0E60"));
+        // Must log safe disable clearing 32 registers at Will Base Address
+        Assert.Contains(logs, l => l.Contains($"[MQTT LWT] Disabling LWT: clearing 32 registers at 0x{ModbusRegisterMap.MqttWillConfigBaseAddress:X04}"));
     }
 }

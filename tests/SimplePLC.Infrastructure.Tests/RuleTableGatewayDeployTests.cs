@@ -103,8 +103,8 @@ public class RuleTableGatewayDeployTests
         // 1. Kiểm tra log dây viễn trắc [CAPS] và [MQTT] phải được phát ra
         Assert.Contains(logs, l => l.Contains("[CAPS] Reading hardware capabilities at 0x0A08"));
         Assert.Contains(logs, l => l.Contains("[CAPS] MCU capabilities: 0x") && l.Contains("MQTT_PUB: True"));
-        Assert.Contains(logs, l => l.Contains("[MQTT PUB] Writing 96 registers to 0x0C00"));
-        Assert.Contains(logs, l => l.Contains("[MQTT Broker] Writing 96 registers to 0x0E00"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X04}"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT Broker] Writing 96 registers to 0x{ModbusRegisterMap.MqttBrokerConfigBaseAddress:X04}"));
 
         // 2. Kiểm tra bộ nhớ thanh ghi thực tế trong Simulator
         var mem = client.Simulator.Memory;
@@ -117,12 +117,12 @@ public class RuleTableGatewayDeployTests
         ushort counterModeReg = mem.InternalRead((ushort)(ModbusRegisterMap.FbCounterTableBaseAddress + 1));
         Assert.Equal((ushort)SPLC_CounterMode.CTU, counterModeReg);
 
-        // MQTT Telemetry tại 0x0C00: Control flags có cờ Enabled (0x0001) tại Offset +0
+        // MQTT Telemetry tại 0x2000: Control flags có cờ Enabled (0x0001) tại Offset +0
         ushort telemetryControl = mem.InternalRead(ModbusRegisterMap.MqttTelemetryTableBaseAddress);
         Assert.NotEqual(0, telemetryControl);
         Assert.True((telemetryControl & ModbusRegisterMap.MqttControlBitEnabled) != 0);
 
-        // MQTT Broker tại 0x0E00: Host tại Offset +4
+        // MQTT Broker tại 0x2500: Host tại Offset +4
         ushort brokerHostFirstReg = mem.InternalRead((ushort)(ModbusRegisterMap.MqttBrokerConfigBaseAddress + 4));
         Assert.NotEqual(0, brokerHostFirstReg);
 

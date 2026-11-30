@@ -148,7 +148,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3. Nạp cấu hình MQTT Telemetry & Broker (0x0C00, 0x0D80, 0x0E00) nếu thiết bị có năng lực MQTT tương ứng (0x0A08)
+        // 3. Nạp cấu hình MQTT Telemetry & Broker (0x2000, 0x2300, 0x2500) nếu thiết bị có năng lực MQTT tương ứng (0x0A08)
         bool hasMqttPub = mqttConfigs != null && mqttConfigs.Count > 0;
         bool hasMqttSub = mqttSubConfigs != null && mqttSubConfigs.Count > 0;
         bool hasBroker = brokerConfig != null && brokerConfig.Enabled;
@@ -358,7 +358,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3.1 Nạp cấu hình MQTT Telemetry blocks (0x0C00) nếu thiết bị hỗ trợ PUB (SPLC-SPEC-MQTT-001)
+        // 3.1 Nạp cấu hình MQTT Telemetry blocks (0x2000) nếu thiết bị hỗ trợ PUB (SPLC-SPEC-MQTT-001)
         if (isMqttPubSupported && mqttConfigs != null)
         {
             int blockCount = Math.Min(mqttConfigs.Count, ModbusRegisterMap.MqttMaxBlocks);
@@ -387,7 +387,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3.2 Nạp cấu hình MQTT Inbound Subscribe blocks (0x0D80) nếu thiết bị hỗ trợ SUB (SPLC-SPEC-MQTT-002)
+        // 3.2 Nạp cấu hình MQTT Inbound Subscribe blocks (0x2300) nếu thiết bị hỗ trợ SUB (SPLC-SPEC-MQTT-002)
         if (isMqttSubSupported && mqttSubConfigs != null)
         {
             int blockCount = Math.Min(mqttSubConfigs.Count, ModbusRegisterMap.MqttSubscribeMaxBlocks);
@@ -416,7 +416,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3.3 Nạp cấu hình MQTT Broker (0x0E00) nếu thiết bị hỗ trợ ít nhất một phân hệ MQTT
+        // 3.3 Nạp cấu hình MQTT Broker (0x2500) nếu thiết bị hỗ trợ ít nhất một phân hệ MQTT
         if ((isMqttPubSupported || isMqttSubSupported) && brokerConfig != null)
         {
             var brokerRegs = new ushort[ModbusRegisterMap.MqttBrokerConfigRegisters];
@@ -433,7 +433,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3.4 Nạp cấu hình & phân đoạn chứng chỉ MQTT TLS / mTLS (0x0F00 - 0x0F46) nếu có
+        // 3.4 Nạp cấu hình & phân đoạn chứng chỉ MQTT TLS / mTLS (0x2580 - 0x25C6) nếu có
         if (hasTlsWork && isMqttTlsSupported)
         {
             var tlsResult = await DeployTlsCertificatesAsync(
@@ -561,7 +561,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
         // 4.4.1 Bảng Ánh Xạ Modbus Slave (0x1500 cũ) đã bị hủy bỏ theo kiến trúc Fixed Memory Map v2.12.0 (Zero Legacy)
         // Firmware sử dụng bản đồ cố định được nạp sẵn từ nhà máy (O(1) direct dispatch), không còn nạp bảng 0x1500.
 
-        // 4.5 Nạp cấu hình MQTT Will Message (0x0E60) nếu có
+        // 4.5 Nạp cấu hình MQTT Will Message (0x2560) nếu có
         var effectiveWill = mqttWillConfig ?? dtuConfig?.MqttWillConfig;
         if (effectiveWill != null && effectiveWill.Enabled)
         {
@@ -909,14 +909,14 @@ public sealed class RuleTableWriter : IRuleTableWriter
 
             for (int attempt = 1; attempt <= maxRetries; attempt++)
             {
-                // Ghi 64 thanh ghi vào 0x0F00
+                // Ghi 64 thanh ghi vào phân vùng Cert Staging (0x2580)
                 await _client.WriteMultipleRegistersAsync(
                     slaveId,
                     ModbusRegisterMap.MqttCertStagingBaseAddress,
                     chunkRegs,
                     cancellationToken).ConfigureAwait(false);
 
-                // Đọc phản hồi ACK (0x0F40) và Trạng thái lỗi (0x0F41)
+                // Đọc phản hồi ACK (0x25C0) và Trạng thái lỗi (0x25C1)
                 var ackRegs = await _client.ReadHoldingRegistersAsync(
                     slaveId,
                     ModbusRegisterMap.MqttCertAckAddress,

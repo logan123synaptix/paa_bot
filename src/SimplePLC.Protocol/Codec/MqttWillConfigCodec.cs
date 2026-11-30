@@ -5,7 +5,7 @@ using SimplePLC.Protocol.Dto;
 namespace SimplePLC.Protocol.Codec;
 
 /// <summary>
-/// Codec mã hóa và giải mã cấu hình Last Will and Testament (LWT) của MQTT (0x0E60, 32 thanh ghi = 64 bytes).
+/// Codec mã hóa và giải mã cấu hình Last Will and Testament (LWT) của MQTT (0x2560, 32 thanh ghi = 64 bytes).
 /// Tuân thủ chuẩn SPLC-SPEC-MQTT-004.
 /// </summary>
 public static class MqttWillConfigCodec

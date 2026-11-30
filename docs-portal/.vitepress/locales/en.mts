@@ -8,7 +8,7 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
     nav: [
       { text: 'Guide Home', link: '/' },
       { text: 'Getting Started', link: '/getting-started/installation', activeMatch: '/(concepts|getting-started)/' },
-      { text: 'Workspaces', link: '/workspaces/device-tab', activeMatch: '/workspaces/' },
+      { text: 'Workspaces', link: '/workspaces/system-tab', activeMatch: '/workspaces/' },
       { text: 'Blocks Reference', link: '/blocks/overview', activeMatch: '/blocks/' },
       { text: 'Tools & Integration', link: '/tools/rs485-and-scada-slave', activeMatch: '/tools/' },
       { text: 'Appendices', link: '/appendices/keyboard-shortcuts', activeMatch: '/appendices/' }
@@ -37,7 +37,7 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
         text: '03. IDE Workspaces (7 Tabs)',
         collapsed: false,
         items: [
-          { text: '1. Device Workspace (Ctrl+1)', link: '/workspaces/device-tab' },
+          { text: '1. System Workspace (Ctrl+1)', link: '/workspaces/system-tab' },
           { text: '2. Logic Graph Canvas (Ctrl+2)', link: '/workspaces/logic-graph-tab' },
           { text: '3. Tag Catalog (Ctrl+3)', link: '/workspaces/tag-catalog-tab' },
           { text: '4. Rule Table (Ctrl+4)', link: '/workspaces/rule-table-tab' },

@@ -12,7 +12,7 @@
 
 Tài liệu này đặc tả giao diện nạp cấu hình nhị phân và kiến trúc xử lý bản tin đến (**Inbound MQTT Subscribe**) cho vi điều khiển mục tiêu (**MCU STM32 / ESP32 / Industrial Gateway**) trong hệ sinh thái **SimplePLC / SynaptiX IDE**.
 
-Trong khi phân hệ **MQTT Telemetry PUB (`0x0C00`)** thực hiện thu thập và xuất bản dữ liệu từ PLC lên Broker, phân hệ **MQTT Subscribe (`0x0D80`)** đóng vai trò:
+Trong khi phân hệ **MQTT Telemetry PUB (`0x2000`)** thực hiện thu thập và xuất bản dữ liệu từ PLC lên Broker, phân hệ **MQTT Subscribe (`0x2300`)** đóng vai trò:
 1. Tiếp nhận các bản tin lệnh điều khiển từ xa (Remote Command / Setpoint) từ SCADA, MES, hoặc Cloud.
 2. Trích xuất an toàn các trường dữ liệu (Tokens) từ chuỗi JSON hoặc chuỗi số thô (Raw string).
 3. Áp dụng giá trị vào bảng biến runtime (`g_tag_store`) theo nguyên tắc **Thread-Safe tại ranh giới chu kỳ quét (Scan Pass Boundary)** của Rule Engine PLC.
@@ -21,14 +21,14 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x0C00`)** thực hiện thu thập 
 ```
    ┌─────────────────────────────────────────────────────────────────┐
    │                    SynaptiX IDE / Studio                        │
-   │  - Logic Editor: Khối [MQTT SUB] Node (0x0D80..0x0DFF)          │
+   │  - Logic Editor: Khối [MQTT SUB] Node (0x2300..0x24FF)          │
    └──────────────────────────────┬──────────────────────────────────┘
                                   │ Modbus RTU FC16 Chunks
                                   ▼
    ┌─────────────────────────────────────────────────────────────────┐
    │                  MCU STM32 / ESP32 Firmware                     │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x0D80: 2x Subscribe Blocks (128 regs / 256 bytes)        │  │
+   │  │ 0x2300: 8x Subscribe Blocks (512 regs / 1024 bytes)       │  │
    │  │ (Topic, QoS, FailSafe Timeout, 4x Pin Bindings)           │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │                                                                 │
@@ -51,11 +51,11 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x0C00`)** thực hiện thu thập 
 
 ---
 
-## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS (`0x0D80..0x0DFF`)
+## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS (`0x2300..0x24FF`)
 
 ### 2.1. Địa chỉ và Phân vùng
-- **Dải địa chỉ Modbus:** `0x0D80 - 0x0DFF` (128 Holding Registers = 256 Bytes)
-- **Số lượng khối đăng ký:** 2 Blocks (Block 0: `0x0D80`, Block 1: `0x0DC0`)
+- **Dải địa chỉ Modbus:** `0x2300 - 0x24FF` (512 Holding Registers = 1024 Bytes)
+- **Số lượng khối đăng ký:** 8 Blocks (Block 0: `0x2300`, Block 1: `0x2340`, ..., Block 7: `0x24C0`)
 - **Độ dài mỗi khối:** 64 Holding Registers = 128 Bytes
 - **Cơ chế ghi:** Modbus FC16 (Write Multiple Registers)
 - **Cơ chế đọc:** Modbus FC03 (Read Holding Registers)
@@ -91,9 +91,9 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x0C00`)** thực hiện thu thập 
 Được định nghĩa trong header [`simpleplc_protocol_v2_0.h`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Firmware/simpleplc_protocol_v2_0.h):
 
 ```c
-#define SPLC_ADDR_MQTT_SUBSCRIBE          0x0D80  /* 128 regs: 2 Blocks * 64 regs (FC03/FC16, RW) */
-#define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     128
-#define SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS    2
+#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2300  /* 512 regs: 8 Blocks * 64 regs (FC03/FC16, RW) */
+#define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     512
+#define SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS    8
 #define SPLC_MQTT_REGS_PER_SUB_BLOCK      64
 #define SPLC_MQTT_BYTES_PER_SUB_BLOCK     128
 #define SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK  4
@@ -136,7 +136,7 @@ typedef struct SPLC_PACKED {
 
 ### 4.1. Khởi Tạo & Đăng Ký Topic Khi Có Kết Nối MQTT Broker
 Khi MQTT Client Task của MCU kết nối thành công với Broker:
-1. Duyệt qua 2 khối Subscribe tại `0x0D80`:
+1. Duyệt qua 8 khối Subscribe tại `0x2300`:
 2. Nếu `(block.control_flags & SPLC_MQTT_SUB_CTRL_ENABLED_BIT) != 0`:
    - Lấy chuỗi `block.topic`.
    - Lấy QoS từ `(block.control_flags & SPLC_MQTT_SUB_CTRL_QOS_MASK) >> 1`.
@@ -148,7 +148,7 @@ Khi Broker đẩy bản tin về qua hàm callback MQTT:
 - Thay vào đó, đẩy gói tin vào hàng đợi trung gian (FreeRTOS Queue hoặc Ring Buffer):
   ```c
   typedef struct {
-      uint8_t  sub_block_idx;      /* 0 hoặc 1 */
+      uint8_t  sub_block_idx;      /* 0 đến 7 */
       uint16_t payload_len;
       char     payload[128];       /* Giới hạn payload buffer 128 bytes */
   } SPLC_MqttInboundMsg_t;
@@ -160,7 +160,7 @@ Tại đầu mỗi chu kỳ 10ms của PLC Engine, trước khi chạy Rule Logi
 2. Lấy bản tin ra và giải mã:
    - **Chế độ Raw chuỗi đơn:** Nếu `pins[i].json_key[0] == '\0'` hoặc `json_key` bắt đầu bằng `"raw"` / `"pos["`: Trích xuất số thô trực tiếp (`strtod()` / `strtol()`).
    - **Chế độ Direct Path Walk (Zero-Allocation Token Walk):**
-     - SimplePLC Studio đã tự động duyệt DFS/Lenient trên App và ghi trực tiếp đường dẫn chính xác (ví dụ `values.grid` hoặc `grid`) vào cấu trúc `pins[i].json_key` qua Modbus `0x0D80`.
+     - SimplePLC Studio đã tự động duyệt DFS/Lenient trên App và ghi trực tiếp đường dẫn chính xác (ví dụ `values.grid` hoặc `grid`) vào cấu trúc `pins[i].json_key` qua Modbus `0x2300`.
      - Firmware MCU sử dụng bộ phân tích token zero-allocation `jsmn` (với mảng tĩnh `jsmntok_t tokens[32]` trên stack, **tuyệt đối không cấp phát heap `malloc`**).
      - MCU tách `json_key` theo dấu `.` để duyệt trực tiếp qua các cấp token tương ứng trong $O(1)$ đến $O(k)$ bước ($k \le 4$).
      - So khớp tên khóa không phân biệt hoa thường và bỏ qua ký tự `_`/`-` nếu cần.

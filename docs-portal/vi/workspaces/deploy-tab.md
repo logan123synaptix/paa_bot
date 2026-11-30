@@ -195,7 +195,7 @@ SynaptiX IDE tính toán **Mã băm Ngữ nghĩa** thuần túy dựa trên tậ
 ## 4. Thực hành Kỹ thuật Tốt nhất & Xử lý Tình huống Biên
 
 ::: warning XỬ LÝ CHÊNH LỆCH NĂNG LỰC PHẦN CỨNG KHI TRIỂN KHAI
-Nếu một dự án được thiết kế trên cấu hình **IIoT Edge Controller** đầy đủ (có chứa khối `MQTT_PUB` hoặc cấu hình `Wi-Fi`) nhưng khi ra hiện trường lại cắm nhầm vào biến thể **RS-485 Remote I/O** không có phần cứng mạng, **Bộ Tiền Kiểm tra (Pre-Flight Verifier)** sẽ phát hiện ngay sự khác biệt năng lực—cảnh báo hoặc cô lập phân hệ mạng không tương thích trong khi vẫn bảo vệ an toàn các luật điều khiển I/O cốt lõi. Hãy luôn đối chiếu đúng hồ sơ thiết bị tại [Không gian Thiết bị — Device](/vi/workspaces/device-tab) (`Ctrl+1`) trước khi ký nghiệm thu.
+Nếu một dự án được thiết kế trên cấu hình **IIoT Edge Controller** đầy đủ (có chứa khối `MQTT_PUB` hoặc cấu hình `Wi-Fi`) nhưng khi ra hiện trường lại cắm nhầm vào biến thể **RS-485 Remote I/O** không có phần cứng mạng, **Bộ Tiền Kiểm tra (Pre-Flight Verifier)** sẽ phát hiện ngay sự khác biệt năng lực—cảnh báo hoặc cô lập phân hệ mạng không tương thích trong khi vẫn bảo vệ an toàn các luật điều khiển I/O cốt lõi. Hãy luôn đối chiếu đúng hồ sơ thiết bị tại [Không gian Hệ thống — System](/vi/workspaces/system-tab) (`Ctrl+1`) trước khi ký nghiệm thu.
 :::
 
 - **Khôi phục Nhanh Sau Sự cố Mất điện Giữa Chừng:** Nếu nguồn điện nhà xưởng bị cúp đúng lúc đang chạy **Bước 2 (Truyền Vùng đệm Pha 1)** hoặc **Bước 3 (Kiểm tra Checksum)**, bạn chỉ cần cấp điện trở lại, chờ SynaptiX IDE tự động chuyển từ `Reconnecting` sang `Connected` rồi nhấn lại `Ctrl+F5`. Thiết bị luôn khởi động an toàn trên bản cấu hình hợp lệ liền trước mà không bao giờ bị treo lỗi bộ nhớ.
@@ -206,7 +206,7 @@ Nếu một dự án được thiết kế trên cấu hình **IIoT Edge Control
 ## Tài liệu Liên quan
 
 - [Chu trình Thực thi Tất định](/vi/concepts/execution-pipeline)
-- [1. Thiết bị — Device (`Ctrl+1`)](/vi/workspaces/device-tab)
+- [1. Hệ thống — System (`Ctrl+1`)](/vi/workspaces/system-tab)
 - [4. Bảng Luật — Rule Table (`Ctrl+4`)](/vi/workspaces/rule-table-tab)
 - [7. Giám sát — Live Watch (`Ctrl+7`)](/vi/workspaces/live-watch-tab)
 - [Bảng Mã lỗi & Chẩn đoán Sự cố](/vi/appendices/error-codes-and-troubleshooting)

@@ -212,6 +212,6 @@ With offline verification complete, commission the compiled logic onto a physica
 
 ## Where to Go Next
 
-- **Explore All 7 Workspaces:** Dive deeper into [Chapter 03 — IDE Workspaces](/workspaces/device-tab).
+- **Explore All 7 Workspaces:** Dive deeper into [Chapter 03 — IDE Workspaces](/workspaces/system-tab).
 - **Master All 18 Function Blocks:** Add `SCALE` calibration, `TON` debounce timers, `MB_READ` RS-485 polling, and `MQTT_PUB` cloud telemetry in [Chapter 04 — Function Blocks Reference](/blocks/overview).
 - **Accelerate Authoring with Templates & AI:** Load ready-made industrial patterns from the [Blueprints Library (`Ctrl+5`)](/workspaces/blueprints-tab) or generate validated circuits using [SynaptiX AI Copilot (`Ctrl+Space`)](/tools/ai-copilot).

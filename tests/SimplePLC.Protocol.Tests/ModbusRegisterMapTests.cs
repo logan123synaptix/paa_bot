@@ -64,6 +64,54 @@ public class ModbusRegisterMapTests
         Assert.Throws<ArgumentOutOfRangeException>(() => ModbusRegisterMap.GetRuntimeTagAddress(tagIndex));
     }
 
+    [Theory]
+    [InlineData(0, 0x2000)]
+    [InlineData(1, 0x2060)]
+    [InlineData(2, 0x20C0)]
+    [InlineData(3, 0x2120)]
+    [InlineData(4, 0x2180)]
+    [InlineData(5, 0x21E0)]
+    [InlineData(6, 0x2240)]
+    [InlineData(7, 0x22A0)]
+    public void GetMqttBlockAddress_ValidIndices_ComputesCorrectBaseAddress(int blockIndex, ushort expectedAddress)
+    {
+        ushort actualAddress = ModbusRegisterMap.GetMqttBlockAddress(blockIndex);
+        Assert.Equal(expectedAddress, actualAddress);
+    }
+
+    [Theory]
+    [InlineData(0, 0x2300)]
+    [InlineData(1, 0x2340)]
+    [InlineData(2, 0x2380)]
+    [InlineData(3, 0x23C0)]
+    [InlineData(4, 0x2400)]
+    [InlineData(5, 0x2440)]
+    [InlineData(6, 0x2480)]
+    [InlineData(7, 0x24C0)]
+    public void GetMqttSubscribeBlockAddress_ValidIndices_ComputesCorrectBaseAddress(int blockIndex, ushort expectedAddress)
+    {
+        ushort actualAddress = ModbusRegisterMap.GetMqttSubscribeBlockAddress(blockIndex);
+        Assert.Equal(expectedAddress, actualAddress);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(8)]
+    [InlineData(100)]
+    public void GetMqttBlockAddress_OutOfRange_ThrowsArgumentOutOfRangeException(int blockIndex)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ModbusRegisterMap.GetMqttBlockAddress(blockIndex));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(8)]
+    [InlineData(100)]
+    public void GetMqttSubscribeBlockAddress_OutOfRange_ThrowsArgumentOutOfRangeException(int blockIndex)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ModbusRegisterMap.GetMqttSubscribeBlockAddress(blockIndex));
+    }
+
     [Fact]
     public void RegisterMap_ConstantValues_MatchSpecV17()
     {

@@ -113,6 +113,13 @@ public partial class ModbusWriteNodeViewModel : GraphNodeViewModel
     private uint _timeoutMs = 300;
 
     /// <summary>
+    /// Cho biết thông số TimeoutMs đã được người dùng tùy chỉnh riêng cho khối này hay chưa.
+    /// Nếu false, nốt sẽ kế thừa ResponseTimeoutMs từ Cổng RS-485 ở System Tab.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isTimeoutCustomized;
+
+    /// <summary>
     /// COV Deadband cho chế độ OnDataChange. Ghi Modbus chỉ xảy ra khi giá trị thay đổi ≥ ngưỡng này.
     /// Ngăn bão hòa bus RS485 do nhiễu ADC liên tục.
     /// </summary>

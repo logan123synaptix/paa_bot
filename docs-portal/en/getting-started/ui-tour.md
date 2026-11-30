@@ -23,7 +23,7 @@ The main SynaptiX IDE window is partitioned into six deterministic, non-overlapp
     <span style="color: #60a5fa;">[Unified Connection: USB CDC / Modbus TCP • F4]</span>
   </div>
   <div class="synx-ide-navtabs">
-    <span class="synx-ide-tab">Ctrl+1 Device</span>
+    <span class="synx-ide-tab">Ctrl+1 System</span>
     <span class="synx-ide-tab is-active">Ctrl+2 Logic Graph</span>
     <span class="synx-ide-tab">Ctrl+3 Tag Catalog</span>
     <span class="synx-ide-tab">Ctrl+4 Rule Table</span>
@@ -74,6 +74,7 @@ Positioned across the top of the window, Zone 1 provides global project/device c
   - **Compile Logic (`F7`):** Validates all node connections, tag types, and capacity limits, lowering the graph into deterministic rules.
   - **Atomic Deploy (`Ctrl+F5`):** Executes pre-flight safety gates and commits compiled rules to non-volatile device flash.
   - **Online Live Debug (`F8`):** Streams real-time 20 FPS tag values and energized green wire states directly onto the canvas.
+- **Hardware Capability Gating:** The top `Device` menu and dialog configurations dynamically adapt to the active hardware target profile. When working with compact Remote I/O units lacking network interfaces, inapplicable MQTT, Wi-Fi, and Ethernet menus are automatically hidden or locked to prevent accidental configuration of non-existent hardware.
 - **SynaptiX AI Chatbox (`Ctrl+Space`):** Toggles the resizable right-hand [SynaptiX AI Copilot](/tools/ai-copilot) assistant panel.
 - **Instant Bilingual Switcher (`EN` / `VI`):** Accessible under **Tools -> Language** (`English` / `Tiếng Việt`), rebinding every label, tooltip, and validation message instantaneously without restarting.
 
@@ -85,7 +86,7 @@ Docked on the left side of the navigation strip, seven segmented workspace tabs 
 
 | Shortcut | Workspace Tab | Core Engineering Responsibility | Detailed Reference |
 | :---: | :--- | :--- | :--- |
-| `Ctrl+1` | 1. Device | Inspect hardware identity, firmware version, resource profile, RS-485 bus parameters, MQTT/Wi-Fi status, and RTC clock sync. | [Device Workspace](/workspaces/device-tab) |
+| `Ctrl+1` | 1. System | Inspect hardware identity, firmware version, resource profile, RS-485 bus parameters, MQTT/Wi-Fi status, and RTC clock sync. | [System Workspace](/workspaces/system-tab) |
 | `Ctrl+2` | 2. Logic Graph | Author visual control & IIoT logic on the infinite node canvas (or configure DTU polling/uplinks on DTU targets). | [Logic Graph Canvas](/workspaces/logic-graph-tab) |
 | `Ctrl+3` | 3. Tag Catalog | Manage all up to 128 physical/virtual tags, symbolic aliases, `BOOL`/`INT32`/`REAL` types, and CSV import/export. | [Tag Catalog](/workspaces/tag-catalog-tab) |
 | `Ctrl+4` | 4. Rule Table | Audit compiled 4-stage Event-Condition-Action rules in compact tabular form and jump back to source graphs. | [Rule Table](/workspaces/rule-table-tab) |
@@ -155,6 +156,19 @@ Anchored across the bottom (`36 px` height), Zone 6 combines VS Code-style autho
 ::: tip Full-Screen Commissioning Mode (`F11`)
 Press `F11` at any time to toggle distraction-free Full-Screen mode, maximizing vertical canvas and trend-chart real estate on compact `1366 x 768` field laptops.
 :::
+
+---
+
+## Industrial Toast Notification System
+
+Starting in version v2.15.8, SynaptiX IDE introduces an **Industrial Toast Notification System (`ToastNotificationService`)** anchored at the lower-right corner of the workbench:
+- **Non-Blocking User Feedback:** Allows engineers to monitor deployment progress, background software update checks, transport connection status, and project save confirmations without disruptive modal message boxes interrupting active workflow.
+- **ANSI/ISA-101 Semantic Color-Coded States:**
+  - **Information (Petrol Slate `#006487`):** Project autosave, communications port verification, and RTC time synchronization.
+  - **Success (IEC Green `#107C41`):** Atomic flash deployment verified, valid MQTT/Modbus test connection established.
+  - **Warning (Amber Warning `#C05621`):** Low RTC coin-cell battery warning, rule table capacity approaching threshold (>80%).
+  - **Error (Crimson Fault `#B91C1C`):** Unexpected serial/Ethernet connection drop, deploy packet CRC mismatch.
+- **FIFO Auto-Dismissal:** Notifications automatically fade out and dismiss after 4–6 seconds, or can be dismissed immediately via the `✕` close button.
 
 ---
 

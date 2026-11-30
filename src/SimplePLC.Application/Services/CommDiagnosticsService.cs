@@ -130,7 +130,7 @@ public sealed class CommDiagnosticsService : ICommDiagnosticsService
                         code: "MQTT_AUTH_REJECTED",
                         messageEn: "MQTT broker rejected credentials. Invalid username, password, or client ID.",
                         messageVi: "MQTT Broker từ chối tài khoản hoặc thông tin đăng nhập. Sai Username, Password hoặc Client ID.",
-                        recommendationVi: "Kiểm tra lại thông tin tài khoản xác thực tại phân vùng cấu hình 0x0E00.");
+                        recommendationVi: "Kiểm tra lại thông tin tài khoản xác thực tại phân vùng cấu hình 0x2500.");
 
                 case 4: // SPLC_MQTT_ERR_TIMEOUT
                     return new CommDiagnosticResult(

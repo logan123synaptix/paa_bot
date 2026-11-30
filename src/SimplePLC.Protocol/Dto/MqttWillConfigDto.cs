@@ -1,7 +1,7 @@
 namespace SimplePLC.Protocol.Dto;
 
 /// <summary>
-/// DTO chứa cấu hình Last Will & Testament (Will Message) của MQTT Client (0x0E60..0x0E7F, 32 registers = 64 bytes).
+/// DTO chứa cấu hình Last Will & Testament (Will Message) của MQTT Client (0x2560..0x257F, 32 registers = 64 bytes).
 /// Tuân thủ tiêu chuẩn SPLC-SPEC-MQTT-004.
 /// </summary>
 public sealed class MqttWillConfigDto

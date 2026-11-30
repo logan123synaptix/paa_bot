@@ -1,6 +1,23 @@
 # SimplePLC Platform Contract Changelog
 
-## [2.15.5 / Studio v2.15.5] - 2026-11-21 (PULSE_OUT SPLC-SPEC-PULSE-003 v2.2.0: PTO LIFECYCLE STANDARDIZATION, COV DEPRECATION & WS2812B/UCS16703 SELECTION)
+## [2.16.0 / Studio v2.16.0] - 2026-11-30 (MQTT IIOT CLOUD ZONE 0x2000 EXPANSION: 8 PUB + 8 SUB ARCHITECTURAL CLEAN REDESIGN)
+
+### Added & Standardized (Firmware MCU & App Studio Alignment)
+- **1. Nâng Cấp Năng Lực MQTT Lên 8 Topics Publish & 8 Topics Subscribe Đồng Thời**:
+  - Tăng trần khối xuất bản viễn trắc `MqttMaxBlocks` từ 4 lên 8 blocks (tối đa 8 topic phát độc lập, mỗi khối 96 registers = 192 bytes).
+  - Tăng trần khối nhận lệnh điều khiển `MqttSubscribeMaxBlocks` từ 2 lên 8 blocks (tối đa 8 topic nhận độc lập, mỗi khối 64 registers = 128 bytes, tối đa 32 pins/tags).
+- **2. Tái Quy Hoạch Bản Đồ Bộ Nhớ Modbus Sang Phân Vùng IIoT Cloud Zone Chuyên Biệt `0x2000` (Clean Redesign)**:
+  - Di chuyển toàn bộ phân hệ MQTT IIoT sang phân vùng chuyên biệt `0x2000`:
+    - `0x2000..0x22FF`: 8 Blocks MQTT Telemetry Publish (768 holding registers = 1.536 bytes).
+    - `0x2300..0x24FF`: 8 Blocks MQTT Inbound Subscribe (512 holding registers = 1.024 bytes).
+    - `0x2500..0x255F`: Cấu hình máy chủ MQTT Broker cấp hệ thống (96 holding registers = 192 bytes).
+    - `0x2560..0x257F`: Cấu hình thông điệp di chúc Last Will & Testament LWT (32 holding registers = 64 bytes).
+    - `0x2580..0x25C6`: Vùng đệm nạp phân đoạn chứng chỉ TLS Root CA & mTLS và phản hồi CRC-16 (71 registers).
+  - Giải phóng hoàn toàn phân vùng cũ `0x0C00..0x0FFF` (1.024 registers) thành vùng dự phòng (Reserved) cho các khối điều khiển chuyển động (Motion Control: Stepper, Servo, PID loops) trong tương lai.
+  - Bảo toàn 100% tính toàn vẹn của các phân vùng mạng trường Fieldbus và ngoại vi cục bộ (`0x1000..0x1700`: Modbus Master, DirectWrite, Wi-Fi ST67, RS-485 Ports, Slave Mapping, DTU Gateway).
+- **3. Cập Nhật Hệ Thống Kiểm Thử TDD Triad & Chuẩn Hóa Ràng Buộc Canvas**:
+  - Bổ sung bộ kiểm thử `Mqtt8Pub8SubArchitectureAcceptanceTests.cs` kiểm tra toàn diện 3 trục: Happy Path (nạp 8 Pub + 8 Sub), Boundary (khối thứ 8 tại `0x22A0` và `0x24C0`), Fault Injection (bác bỏ khối vượt quá giới hạn).
+  - Cập nhật Studio Rule Compiler bổ sung cảnh báo khi vượt quá 8 khối Pub hoặc 8 khối Sub.
 
 ### Added & Standardized (Firmware MCU & App Studio Alignment)
 - **1. Chuẩn Hóa Vòng Đời Thực Thi Khối Phát Xung PTO (Trig/Done/Busy/Error)**:

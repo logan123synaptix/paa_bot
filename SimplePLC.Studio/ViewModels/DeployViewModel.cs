@@ -906,8 +906,8 @@ public partial class DeployViewModel : ObservableObject
                     if (product != null && product.SupportsMqttSubscribe)
                     {
                         AppendLog(isVi
-                            ? $"[MQTT SUB] Phát hiện {subCount} khối Subscribe -> Nạp cấu hình Inbound xuống phân vùng 0x0D80 của MCU."
-                            : $"[MQTT SUB] Detected {subCount} Subscribe block(s) -> Deploying inbound config to MCU partition 0x0D80.");
+                            ? $"[MQTT SUB] Phát hiện {subCount} khối Subscribe -> Nạp cấu hình Inbound xuống phân vùng 0x{SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeTableBaseAddress:X04} của MCU."
+                            : $"[MQTT SUB] Detected {subCount} Subscribe block(s) -> Deploying inbound config to MCU partition 0x{SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeTableBaseAddress:X04}.");
                     }
                     else
                     {

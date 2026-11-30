@@ -1,13 +1,16 @@
-# Không gian DTU Gateway Studio (`Ctrl+Shift+D`)
+# Cấu hình Dòng Thiết bị DTU & Gateway Công nghiệp
 
 <div class="doc-meta-bar">
   <span><strong>Mã tài liệu:</strong> SYNX-DOC-TOOL-003</span>
-  <span><strong>Phím tắt:</strong> <code>Ctrl+Shift+D</code> (hoặc <code>Ctrl+1</code> trên Preset DTU)</span>
-  <span><strong>Phần cứng Mục tiêu:</strong> <code>SYNX-DTU-485</code> &bull; <code>SYNX-GW-220</code> &bull; Bộ điều khiển Lai (Hybrid)</span>
+  <span><strong>Lớp Thiết bị:</strong> <code>SPLC_DeviceClass.DTU</code> &bull; <code>SPLC_DeviceClass.GATEWAY</code></span>
+  <span><strong>Phần cứng Trọng tâm:</strong> <code>SYNX-DTU-485</code> &bull; <code>SYNX-GW-220</code></span>
+  <span><strong>Giao diện IDE:</strong> <a href="/vi/workspaces/system-tab">Không gian Hệ thống (Ctrl+1)</a></span>
   <span><strong>Kênh Uplink:</strong> MQTT(s) &bull; HTTP(s) REST &bull; Raw TCP Socket</span>
 </div>
 
-**DTU Gateway Studio** là không gian làm việc chuyên biệt không cần viết mã (No-Code) dùng để cấu hình cầu nối dữ liệu từ chuẩn nối tiếp hiện trường RS-485 lên hạ tầng Cloud / SCADA ngay trong SynaptiX IDE. Khi khởi tạo dự án mới với cấu hình **SynaptiX DTU (`SYNX-DTU-485`)**, DTU Gateway Studio sẽ tự động mở làm màn hình làm việc chính. Đối với các dự án lai trên SynaptiX Controller hoặc SynaptiX Gateway, kỹ sư có thể gọi nhanh công cụ này bất kỳ lúc nào bằng phím tắt `Ctrl+Shift+D` (hoặc vào menu **Thiết bị -> Cấu hình DTU Gateway...**).
+Dòng thiết bị **SynaptiX DTU (`SYNX-DTU-485`)** và **SynaptiX Gateway (`SYNX-GW-220`)** là các giải pháp phần cứng chuyển đổi và truyền nhận dữ liệu chuyên dụng trong hệ sinh thái SynaptiX. Với trang bị tới 4 cổng RS-485 độc lập kết hợp kênh truyền thông Wi-Fi, Ethernet và 4G/LTE, thiết bị DTU tối ưu cho bài toán thu thập dữ liệu từ hàng chục cụm cảm biến hiện trường và đóng gói đẩy lên hạ tầng Cloud / SCADA doanh nghiệp mà không cần viết mã logic FBD phức tạp.
+
+Khi khởi tạo dự án với mẫu thiết bị **SynaptiX DTU**, toàn bộ thông số cầu nối dữ liệu, bảng quét Modbus và định dạng bản tin JSON được cấu hình trực quan ngay trong [Không gian Hệ thống — System Workspace (`Ctrl+1`)](/vi/workspaces/system-tab). Đối với các dòng thiết bị lai có I/O như SynaptiX Controller hay Remote I/O có mạng, kỹ sư cũng dễ dàng cấu hình các phân hệ truyền thông tương tự qua Tab Hệ thống.
 
 ::: tip Hướng dẫn Cấu hình Nhanh Cầu nối DTU Gateway
 Chỉ cần thực hiện 4 bước tuần tự theo danh mục điều hướng bên trái giao diện:

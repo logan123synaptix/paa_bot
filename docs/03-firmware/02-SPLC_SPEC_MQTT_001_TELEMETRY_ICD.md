@@ -13,25 +13,25 @@
 Tài liệu này đặc tả giao diện nạp cấu hình nhị phân qua giao thức **Modbus RTU (RS-485 / USB CDC)** giữa phần mềm kỹ thuật **SynaptiX IDE (SimplePLC Studio)** và vi điều khiển mục tiêu (**MCU STM32 / ESP32 / Industrial Gateway**).
 
 Phân hệ MQTT IIoT chia làm 2 tầng cấu hình độc lập nhưng phối hợp đồng bộ:
-1. **Tầng Máy Chủ Kết Nối (System Broker Endpoint - `0x0E00`)**: Thiết lập Host, Port, TLS, Client ID, Username, Password, Keep-Alive dùng chung cho thiết bị.
-2. **Tầng Xuất Bản Dữ Liệu (Telemetry Blocks - `0x0C00`)**: Định nghĩa tối đa 4 khối xuất bản độc lập (Topic, Trigger Mode, COV Deadband, Danh sách Tag liên kết, Bản mẫu Payload JSON).
+1. **Tầng Máy Chủ Kết Nối (System Broker Endpoint - `0x2500`)**: Thiết lập Host, Port, TLS, Client ID, Username, Password, Keep-Alive dùng chung cho thiết bị.
+2. **Tầng Xuất Bản Dữ Liệu (Telemetry Blocks - `0x2000`)**: Định nghĩa tối đa 8 khối xuất bản độc lập (Topic, Trigger Mode, COV Deadband, Danh sách Tag liên kết, Bản mẫu Payload JSON).
 
 ```
    ┌─────────────────────────────────────────────────────────────────┐
    │                    SynaptiX IDE / Studio                        │
-   │  - Menu Thiết bị: Cấu hình Broker (0x0E00)                      │
-   │  - Logic Editor: Khối MQTT Publish Node (0x0C00..0x0D7F)        │
+   │  - Menu Thiết bị: Cấu hình Broker (0x2500)                      │
+   │  - Logic Editor: Khối MQTT Publish Node (0x2000..0x22FF)        │
    └──────────────────────────────┬──────────────────────────────────┘
                                   │ Modbus RTU FC16 Chunks
                                   ▼
    ┌─────────────────────────────────────────────────────────────────┐
    │                  MCU STM32 / ESP32 Firmware                     │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x0E00: System Broker Config (96 regs / 192 bytes)        │  │
+   │  │ 0x2500: System Broker Config (96 regs / 192 bytes)        │  │
    │  │ (Host, Port, TLS, ClientID, User, Pass, KeepAlive)        │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x0C00: 4x Telemetry Blocks (384 regs / 768 bytes)        │  │
+   │  │ 0x2000: 8x Telemetry Blocks (768 regs / 1536 bytes)       │  │
    │  │ (Topic, COV Deadband, Bound Tags, 128B JSON Template)     │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │  ┌───────────────────────────┬───────────────────────────────┐  │
@@ -67,11 +67,11 @@ Phân hệ MQTT IIoT chia làm 2 tầng cấu hình độc lập nhưng phối h
 
 ---
 
-### 2.2. Phân vùng Các Khối Xuất Bản Telemetry (`0x0C00..0x0D7F`)
-- **Địa chỉ cơ sở:** `0x0C00`
-- **Số lượng khối tối đa:** 4 khối (`Block 0 .. Block 3`)
+### 2.2. Phân vùng Các Khối Xuất Bản Telemetry (`0x2000..0x22FF`)
+- **Địa chỉ cơ sở:** `0x2000`
+- **Số lượng khối tối đa:** 8 khối (`Block 0 .. Block 7`)
 - **Dung lượng mỗi khối:** 96 Registers = 192 Bytes
-- **Địa chỉ Block:** $\text{Address} = 0\text{x}0C00 + (\text{BlockIndex} \times 96)$
+- **Địa chỉ Block:** $\text{Address} = 0\text{x}2000 + (\text{BlockIndex} \times 96)$
 
 #### Cấu trúc mỗi Khối (96 Registers = 192 Bytes) - Khớp 100% `splc_mqtt_wire.h`:
 1. **Phần Đầu Khối (Header & Điều khiển - 32 Registers = 64 Bytes):**
@@ -150,7 +150,7 @@ int splc_modbus_handle_fc16(uint16_t start_addr, uint16_t reg_count, const uint1
         return 0; /* SUCCESS */
     }
 
-    /* 2. Xử lý phân vùng Telemetry Blocks (0x0C00) */
+    /* 2. Xử lý phân vùng Telemetry Blocks (0x2000) */
     if (start_addr >= SPLC_MODBUS_REG_MQTT_TELEMETRY_BASE &&
         start_addr < SPLC_MODBUS_REG_MQTT_TELEMETRY_BASE + (SPLC_MQTT_MAX_TELEMETRY_BLOCKS * SPLC_MQTT_REGS_PER_BLOCK))
     {

@@ -1,13 +1,16 @@
-# DTU Gateway Studio (`Ctrl+Shift+D`)
+# Dedicated DTU & Industrial Gateway Configuration
 
 <div class="doc-meta-bar">
   <span><strong>Document ID:</strong> SYNX-DOC-TOOL-003</span>
-  <span><strong>Shortcut:</strong> <code>Ctrl+Shift+D</code> (or <code>Ctrl+1</code> on DTU Preset)</span>
-  <span><strong>Target Hardware:</strong> <code>SYNX-DTU-485</code> &bull; <code>SYNX-GW-220</code> &bull; Hybrid Edge Controllers</span>
+  <span><strong>Device Classes:</strong> <code>SPLC_DeviceClass.DTU</code> &bull; <code>SPLC_DeviceClass.GATEWAY</code></span>
+  <span><strong>Target Hardware:</strong> <code>SYNX-DTU-485</code> &bull; <code>SYNX-GW-220</code></span>
+  <span><strong>IDE Interface:</strong> <a href="/workspaces/system-tab">System Workspace (Ctrl+1)</a></span>
   <span><strong>Uplinks:</strong> MQTT(s) &bull; HTTP(s) REST &bull; Raw TCP Socket</span>
 </div>
 
-**DTU Gateway Studio** is a dedicated no-code fieldbus-to-cloud commissioning workbench built directly into SynaptiX IDE. When you create a project using the **SynaptiX DTU (`SYNX-DTU-485`)** preset, DTU Gateway Studio opens automatically as your primary workspace. On hybrid SynaptiX Controller or SynaptiX Gateway projects, you can launch it at any time by pressing `Ctrl+Shift+D` (or selecting **Device -> DTU Gateway Configuration...**).
+The **SynaptiX DTU (`SYNX-DTU-485`)** and **SynaptiX Gateway (`SYNX-GW-220`)** are dedicated communication and protocol conversion hardware families in the SynaptiX ecosystem. Outfitted with up to 4 independent physical RS-485 ports alongside Wi-Fi, Ethernet, and cellular 4G/LTE connectivity, DTU devices are optimized for zero-code telemetry concentration and cloud ingestion without requiring graphical FBD logic programming.
+
+When creating a new project with the **SynaptiX DTU** hardware preset, all fieldbus polling schedules, protocol conversion bridges, and telemetry JSON templates are configured directly within the [System Workspace (`Ctrl+1`)](/workspaces/system-tab). Hybrid edge devices with physical I/O (such as SynaptiX Controllers or networked Remote I/O units) also utilize the same System Workspace to provision their communication channels.
 
 ::: tip Quick 4-Step DTU Gateway Commissioning Guide
 Follow the four guided sections in the left sidebar to quickly provision your gateway:

@@ -15,7 +15,7 @@ namespace SimplePLC.Protocol.Tests;
 /// Cung cấp các chuỗi hex chuẩn tham chiếu cho team Firmware (board_dev_gw):
 /// 1. MB_READ (Modbus Master Read Block, 64 thanh ghi = 128 bytes tại 0x1000)
 /// 2. MB_WRITE (Modbus Master Write Block, 64 thanh ghi = 128 bytes tại 0x1100 - Direct & ChannelIndexed)
-/// 3. MQTT SUB (MQTT Subscription Block, 64 thanh ghi = 128 bytes tại 0x0D80)
+/// 3. MQTT SUB (MQTT Subscription Block, 64 thanh ghi = 128 bytes tại 0x2300)
 /// 4. DIRECT_WRITE / PULSE_OUT (Direct Actuator Block, 16 thanh ghi = 32 bytes tại 0x1200)
 /// </summary>
 public sealed class GoldenVectorsAcceptanceTests

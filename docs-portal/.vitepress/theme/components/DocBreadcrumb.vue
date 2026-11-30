@@ -40,8 +40,8 @@ const chapters: Record<string, ChapterMeta> = {
     code: '03',
     titleEn: 'IDE Workspaces (7 Tabs)',
     titleVi: 'Không Gian Làm Việc (7 Tab)',
-    linkEn: '/workspaces/device-tab',
-    linkVi: '/vi/workspaces/device-tab'
+    linkEn: '/workspaces/system-tab',
+    linkVi: '/vi/workspaces/system-tab'
   },
   'blocks': {
     code: '04',

@@ -46,3 +46,10 @@ node_modules/
 docs-portal/node_modules/
 docs-portal/.vitepress/cache/
 docs-portal/.vitepress/dist/
+docs-portal/__pycache__/
+docs-portal/public/downloads/preview/
+__pycache__/
+
+# Installer build output
+installer/dist/
+*_wpftmp.csproj

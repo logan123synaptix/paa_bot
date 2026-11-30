@@ -175,7 +175,7 @@ public static class ModbusChannelSyncService
         {
             foreach (var r in readNodes)
             {
-                if (portMap.TryGetValue(r.PortIndex, out var p) && p.ResponseTimeoutMs > 0)
+                if (!r.IsTimeoutCustomized && portMap.TryGetValue(r.PortIndex, out var p) && p.ResponseTimeoutMs > 0)
                 {
                     r.TimeoutMs = p.ResponseTimeoutMs;
                 }
@@ -186,7 +186,7 @@ public static class ModbusChannelSyncService
         {
             foreach (var w in writeNodes)
             {
-                if (portMap.TryGetValue(w.PortIndex, out var p) && p.ResponseTimeoutMs > 0)
+                if (!w.IsTimeoutCustomized && portMap.TryGetValue(w.PortIndex, out var p) && p.ResponseTimeoutMs > 0)
                 {
                     w.TimeoutMs = p.ResponseTimeoutMs;
                 }

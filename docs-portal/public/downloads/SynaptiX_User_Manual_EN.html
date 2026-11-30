@@ -1555,7 +1555,7 @@
             </div>
             
                 <div class="toc-item-sub">
-                  <span class="toc-title">3.1 Device Hardware Configuration Workspace</span>
+                  <span class="toc-title">3.1 System Configuration Workspace</span>
                   <span class="toc-dots"></span>
                   <span class="toc-page">29</span>
                 </div>
@@ -2745,9 +2745,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.0.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.12.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.0.exe</code> from your enterprise portal or the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.12.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2777,10 +2777,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.12.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.0.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.12.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -2895,7 +2895,7 @@ In two's complement integer hardware, every bit weight represents an exact power
     <span style="color: #60a5fa;">[Unified Connection: USB CDC / Modbus TCP • F4]</span>
   </div>
   <div class="synx-ide-navtabs">
-    <span class="synx-ide-tab">Ctrl+1 Device</span>
+    <span class="synx-ide-tab">Ctrl+1 System</span>
     <span class="synx-ide-tab is-active">Ctrl+2 Logic Graph</span>
     <span class="synx-ide-tab">Ctrl+3 Tag Catalog</span>
     <span class="synx-ide-tab">Ctrl+4 Rule Table</span>
@@ -2948,6 +2948,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <li><strong>Online Live Debug (<code>F8</code>):</strong> Streams real-time 20 FPS tag values and energized green wire states directly onto the canvas.</li>
 </ul>
 </li>
+<li><strong>Hardware Capability Gating:</strong> The top <code>Device</code> menu and dialog configurations dynamically adapt to the active hardware target profile. When working with compact Remote I/O units lacking network interfaces, inapplicable MQTT, Wi-Fi, and Ethernet menus are automatically hidden or locked to prevent accidental configuration of non-existent hardware.</li>
 <li><strong>SynaptiX AI Chatbox (<code>Ctrl+Space</code>):</strong> Toggles the resizable right-hand <a href="/tools/ai-copilot">SynaptiX AI Copilot</a> assistant panel.</li>
 <li><strong>Instant Bilingual Switcher (<code>EN</code> / <code>VI</code>):</strong> Accessible under <strong>Tools -&gt; Language</strong> (<code>English</code> / <code>Tiếng Việt</code>), rebinding every label, tooltip, and validation message instantaneously without restarting.</li>
 </ul>
@@ -2965,9 +2966,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 <tbody>
 <tr>
 <td style="text-align:center"><code>Ctrl+1</code></td>
-<td style="text-align:left">1. Device</td>
+<td style="text-align:left">1. System</td>
 <td style="text-align:left">Inspect hardware identity, firmware version, resource profile, RS-485 bus parameters, MQTT/Wi-Fi status, and RTC clock sync.</td>
-<td style="text-align:left"><a href="/workspaces/device-tab">Device Workspace</a></td>
+<td style="text-align:left"><a href="/workspaces/system-tab">System Workspace</a></td>
 </tr>
 <tr>
 <td style="text-align:center"><code>Ctrl+2</code></td>
@@ -3069,6 +3070,20 @@ In two's complement integer hardware, every bit weight represents an exact power
 <div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Full-Screen Commissioning Mode (`F11`) ]</span></div><div class="callout-body">
 <p>Press <code>F11</code> at any time to toggle distraction-free Full-Screen mode, maximizing vertical canvas and trend-chart real estate on compact <code>1366 x 768</code> field laptops.</p>
 </div></div>
+<h3 class="subsection-title">Industrial Toast Notification System</h3>
+<p>Starting in version v2.15.8, SynaptiX IDE introduces an <strong>Industrial Toast Notification System (<code>ToastNotificationService</code>)</strong> anchored at the lower-right corner of the workbench:</p>
+<ul>
+<li><strong>Non-Blocking User Feedback:</strong> Allows engineers to monitor deployment progress, background software update checks, transport connection status, and project save confirmations without disruptive modal message boxes interrupting active workflow.</li>
+<li><strong>ANSI/ISA-101 Semantic Color-Coded States:</strong>
+<ul>
+<li><strong>Information (Petrol Slate <code>#006487</code>):</strong> Project autosave, communications port verification, and RTC time synchronization.</li>
+<li><strong>Success (IEC Green <code>#107C41</code>):</strong> Atomic flash deployment verified, valid MQTT/Modbus test connection established.</li>
+<li><strong>Warning (Amber Warning <code>#C05621</code>):</strong> Low RTC coin-cell battery warning, rule table capacity approaching threshold (&gt;80%).</li>
+<li><strong>Error (Crimson Fault <code>#B91C1C</code>):</strong> Unexpected serial/Ethernet connection drop, deploy packet CRC mismatch.</li>
+</ul>
+</li>
+<li><strong>FIFO Auto-Dismissal:</strong> Notifications automatically fade out and dismiss after 4–6 seconds, or can be dismissed immediately via the <code>[x]</code> close button.</li>
+</ul>
 <h3 class="subsection-title">Next Steps</h3>
 <ul>
 <li><a href="/getting-started/quickstart-first-project">10-Minute First Project</a> — Put all six zones into practice by building, simulating, deploying, and trending your first control loop.</li>
@@ -3323,7 +3338,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_live_watch.png" alt="Monitoring Real-Time 20 FPS Tag Values and Trend Charts in Live Watch" /></p>
 <h3 class="subsection-title">Where to Go Next</h3>
 <ul>
-<li><strong>Explore All 7 Workspaces:</strong> Dive deeper into <a href="/workspaces/device-tab">Chapter 03 — IDE Workspaces</a>.</li>
+<li><strong>Explore All 7 Workspaces:</strong> Dive deeper into <a href="/workspaces/system-tab">Chapter 03 — IDE Workspaces</a>.</li>
 <li><strong>Master All 18 Function Blocks:</strong> Add <code>SCALE</code> calibration, <code>TON</code> debounce timers, <code>MB_READ</code> RS-485 polling, and <code>MQTT_PUB</code> cloud telemetry in <a href="/blocks/overview">Chapter 04 — Function Blocks Reference</a>.</li>
 <li><strong>Accelerate Authoring with Templates &amp; AI:</strong> Load ready-made industrial patterns from the <a href="/workspaces/blueprints-tab">Blueprints Library (<code>Ctrl+5</code>)</a> or generate validated circuits using <a href="/tools/ai-copilot">SynaptiX AI Copilot (<code>Ctrl+Space</code>)</a>.</li>
 </ul>
@@ -3334,285 +3349,167 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div><div class="chapter-start" id="ch3"><h1 class="chapter-main-title">Chapter 3: The 7 Engineering Workspaces</h1>
 
     <section class="section-container" id="sec-3-1">
-      <h2 class="section-title"><span class="sec-num">3.1</span> Device Hardware Configuration Workspace</h2>
+      <h2 class="section-title"><span class="sec-num">3.1</span> System Configuration Workspace</h2>
       <div class="section-body">
         <h3 class="subsection-title">1. Purpose &amp; Operational Role</h3>
-<p>The <strong>Device Workspace</strong> (<code>Ctrl+1</code>) is the hardware commissioning and transport management center of SynaptiX IDE. Before authoring deterministic control rules or commissioning live field signals, engineers use this workspace to establish physical or virtual communication links, inspect target hardware capabilities, synchronize the controller's Real-Time Clock (RTC), and provision onboard peripheral subsystems.</p>
-<p>From an operational lifecycle perspective, the <strong>Device Workspace</strong> governs four foundational commissioning duties:</p>
+<p>The <strong>System Workspace</strong> (<code>Ctrl+1</code>) is the system parameter administration, industrial communication bus provisioning, and device connection management center of SynaptiX IDE. Every target hardware device in the SynaptiX ecosystem—from distributed I/O modules (Remote I/O) and data acquisition loggers (Data Logger) to protocol conversion gateways (Gateway) and dedicated telemetry transfer units (DTU)—manages its peripheral communication contracts inside this workspace.</p>
+<p>Across the engineering and commissioning lifecycle, the <strong>System Workspace</strong> governs four foundational operations:</p>
 <ol>
-<li><strong>Transport Selection &amp; Session Lifecycle (<code>F4</code>):</strong> Switching seamlessly between direct local serial commissioning (USB CDC), networked industrial Ethernet (Modbus TCP), or the built-in cycle-accurate virtual target (<code>SIMULATOR (VIRTUAL)</code>), complete with automatic link-drop recovery.</li>
-<li><strong>Hardware Identity &amp; Capability Discovery:</strong> Querying the connected SynaptiX Edge Controller for its device class, physical I/O variant, firmware revision, wire protocol profile, and resource limits—automatically aligning the project's <a href="/workspaces/tag-catalog-tab">Tag Catalog</a> and <a href="/workspaces/logic-graph-tab">Logic Graph</a> block palette to the physical hardware.</li>
-<li><strong>Real-Time Clock (RTC) &amp; Timezone Alignment:</strong> Reading the onboard battery-backed RTC IC (or software <code>SysTick</code> clock), diagnosing backup battery health, and committing UTC epoch timestamps alongside local timezone offsets without disturbing existing schedules during passive connection handshakes.</li>
-<li><strong>Integrated Peripheral &amp; DTU Provisioning:</strong> Hosting the 3-column <strong>Device Configuration Studio</strong> for configuring RS-485 fieldbus parameters, Wi-Fi station credentials, MQTT/TLS cloud uplinks, and cyclic telemetry framing in a unified view.</li>
+<li><strong>Transport Selection &amp; Link Lifecycle (<code>F4</code>):</strong> Seamlessly switching between direct serial commissioning (USB CDC), networked industrial Ethernet or Wi-Fi (Modbus TCP), and the built-in cycle-accurate virtual target (<code>SIMULATOR (VIRTUAL)</code>), backed by automatic link-loss recovery.</li>
+<li><strong>Hardware Capability Discovery (<code>HardwareCapabilities</code>):</strong> Interrogating the connected controller or target preset to discover its device class (<code>DeviceClass</code>), physical I/O variant (<code>DeviceVariant</code>), firmware version, and resource capacities. The IDE automatically provisions or conceals the corresponding peripheral sections, guaranteeing that the interface reflects the hardware ground truth 1:1.</li>
+<li><strong>Unified 3-Column Peripheral &amp; IoT Configuration:</strong> Providing an ergonomic, structured interface to configure 6 peripheral subsystems: <strong>RS-485 Modbus</strong>, <strong>Wi-Fi</strong>, <strong>MQTT Cloud Uplink</strong>, <strong>HTTP REST Client</strong>, <strong>Raw TCP Socket</strong>, and <strong>Zigbee Wireless Mesh</strong>.</li>
+<li><strong>Real-Time Frame Telemetry (Live Wire Frame Inspector):</strong> Embedding an integrated protocol sniffer and decoder that parses raw Hex byte streams, Function Codes, CRC checksum verifications, and round-trip communication latencies directly from the target hardware, eliminating the need for external oscilloscopes or logic analyzers during cabinet commissioning.</li>
 </ol>
-<div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ OFFLINE HARDWARE PRESET EMULATION ]</span></div><div class="callout-body">
-<p>When working offline without physical hardware attached, you can select a target Device Preset (<code>Remote I/O</code>, <code>IIoT Gateway</code>, <code>Datalogger</code>, or <code>Edge Controller</code>) from the IDE toolbar or connect to <code>SIMULATOR (VIRTUAL)</code>. SynaptiX IDE immediately applies the corresponding I/O capacities and function block capability gates so your offline engineering matches the field hardware 1:1.</p>
+<div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ ZERO-CONFIG FALLBACK FOR DEVICES WITHOUT PERIPHERAL BUSSES ]</span></div><div class="callout-body">
+<p>For hardware devices that do not feature communication peripherals (such as baseline digital/analog Remote I/O units without networking chips), Tab 1 (<strong>System</strong>) automatically hides itself from the top navigation tab bar (<code>HasSystemTab == false</code>). In this case, SynaptiX IDE opens directly into Tab 2 (<strong>Logic Graph</strong>, <code>Ctrl+2</code>) so engineers can immediately start authoring FBD logic.</p>
 </div></div>
-<h3 class="subsection-title">2. Visual Layout &amp; Controls Reference</h3>
-<p>The Device commissioning workflow spans the persistent <strong>Top Quick-Connect Bar</strong>, the <strong>Device Identity &amp; Hardware Profile</strong> inspector, the <strong>RTC Clock Synchronization</strong> dialog, and the <strong>3-Column Device Configuration Studio</strong> inside Tab 1.</p>
-<h4>2.1. Device Identity &amp; Hardware Profile Inspector</h4>
-<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_device_info.png" alt="SynaptiX Device Identity and Hardware Profile" /></p>
-<p>When a session handshake succeeds via <code>F4</code> (or when opening <strong>Device → Device Info</strong>), SynaptiX IDE interrogates the target <strong>SynaptiX Device</strong> and presents its physical contract across four structured telemetry groups:</p>
+<h3 class="subsection-title">2. Visual Layout &amp; 3-Column Architecture</h3>
+<p>The main canvas of the <strong>System Workspace</strong> is engineered according to the ANSI/ISA-101 industrial HMI standard, organizing configuration workflows logically from left to right:</p>
+<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_system_workspace.png" alt="SynaptiX IDE System Workspace" /></p>
+<h4>3-Column Workspace Partitioning</h4>
 <table>
 <thead>
 <tr>
-<th style="text-align:left">Inspector Field / Control</th>
-<th style="text-align:left">Category</th>
-<th style="text-align:left">Description &amp; Operational Behavior</th>
+<th style="text-align:left">Region</th>
+<th style="text-align:left">Width / Position</th>
+<th style="text-align:left">Core Components</th>
+<th style="text-align:left">Operational Role</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left">Connection Mode Switch (<code>USB CDC</code> / <code>Modbus TCP</code>)</td>
-<td style="text-align:left">Top Quick-Connect Bar</td>
-<td style="text-align:left">Segmented transport selector. Choosing <code>USB CDC</code> exposes the COM port dropdown and refresh action; choosing <code>Modbus TCP</code> exposes the <code>Host : Port</code> endpoint inputs (default <code>127.0.0.1 : 502</code>).</td>
+<td style="text-align:left"><strong>Column 1: Subsystems Nav</strong></td>
+<td style="text-align:left"><code>220px</code> • Left</td>
+<td style="text-align:left">6 peripheral subsystem selectors with readiness badges &amp; <strong>Save Configuration</strong></td>
+<td style="text-align:left">Enables instant switching between communication channels (<code>RS-485</code>, <code>Wi-Fi</code>, <code>MQTT</code>, <code>HTTP</code>, <code>TCP</code>, <code>Zigbee</code>). Automatically filters sections based on the hardware profile.</td>
 </tr>
 <tr>
-<td style="text-align:left">Target Port / Endpoint Selector</td>
-<td style="text-align:left">Top Quick-Connect Bar</td>
-<td style="text-align:left">Lists enumerated Windows USB CDC serial ports plus <code>SIMULATOR (VIRTUAL)</code> in serial mode, or IPv4 address and TCP port fields in Ethernet mode.</td>
+<td style="text-align:left"><strong>Column 2: Parameter Forms</strong></td>
+<td style="text-align:left">Flexible • Center</td>
+<td style="text-align:left">Port settings, baud rates, polling register tables, IP addresses, and certificates</td>
+<td style="text-align:left">Provides structured, type-safe editors with built-in Bad-Data Defense, Master/Slave role toggles, and data scaling rules.</td>
 </tr>
 <tr>
-<td style="text-align:left">Connect / Disconnect (<code>F4</code>)</td>
-<td style="text-align:left">Top Quick-Connect Bar</td>
-<td style="text-align:left">Initiates or terminates the transport session. Displays deterministic connection states: <code>Disconnected</code>, <code>Connecting</code>, <code>Connected</code>, <code>Reconnecting</code> (auto-retry on transient cable drop), and <code>Restarting</code>.</td>
-</tr>
-<tr>
-<td style="text-align:left">Device Model &amp; Class Badge</td>
-<td style="text-align:left">Identity Header</td>
-<td style="text-align:left">Displays the hardware family classification (<code>Remote I/O</code>, <code>Gateway</code>, <code>Datalogger</code>, or <code>Controller</code>) and physical I/O topology (for example, <code>8DI / 8DO / 4AI</code> or <code>16DI / 16DO</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Hardware &amp; Firmware Revision</td>
-<td style="text-align:left">Identity Metrics</td>
-<td style="text-align:left">Reports etched PCB revision (<code>HW v...</code>), active SynaptiX Runtime firmware build (<code>FW v...</code>), Wire Profile (<code>V2</code>), and deterministic Rule Engine format (<code>v2.0</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Hardware Resource Matrix</td>
-<td style="text-align:left">Capacity Contract</td>
-<td style="text-align:left">Displays exact per-bank tag allocations (<code>DI</code>, <code>DO</code>, <code>AI</code>, <code>VFLAG</code>, <code>VREG</code>, <code>VREG_RETAIN</code>, <code>COUNTER</code>) and maximum deterministic ECA rule capacity (<code>MaxRules = 100</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Transport &amp; Slave Diagnostics</td>
-<td style="text-align:left">Link Telemetry</td>
-<td style="text-align:left">Reports active port identifier, UART framing or TCP socket status, Modbus Unit/Slave ID, and live round-trip communication health.</td>
+<td style="text-align:left"><strong>Column 3: Live Context Inspector</strong></td>
+<td style="text-align:left"><code>340px</code> • Right</td>
+<td style="text-align:left">Live Hex frame inspector, terminal pinout diagrams, and bus load metrics</td>
+<td style="text-align:left">Displays real-time TX/RX communication packets, CRC error counters, monthly data volume estimations, and terminal resistor wiring guides.</td>
 </tr>
 </tbody>
 </table>
-<h4>2.2. Real-Time Clock (RTC) Synchronization Dialog</h4>
-<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_rtc_sync.png" alt="SynaptiX Real-Time Clock Synchronization" /></p>
-<p>Accessible via <strong>Device → Sync Clock</strong>, the RTC Synchronization tool ensures deterministic time-of-day scheduling (<code>TIME_WINDOW</code> triggers, shift counters, and ISO-8601 MQTT timestamps) across distributed controllers:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Control / Indicator</th>
-<th style="text-align:left">Function &amp; Engineering Behavior</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">Clock Source Badge (<code>Hardware RTC IC</code> vs <code>Software Clock</code>)</td>
-<td style="text-align:left">Indicates whether the connected SynaptiX Edge Controller maintains time via a dedicated battery-backed crystal RTC IC or a volatile MCU <code>SysTick</code> counter.</td>
-</tr>
-<tr>
-<td style="text-align:left">Battery / Power Loss Warning</td>
-<td style="text-align:left">Highlights if the backup coin-cell voltage is low or if power was interrupted on a non-battery-backed variant, alerting the engineer before relying on time-window schedules.</td>
-</tr>
-<tr>
-<td style="text-align:left">Controller Current Time Readout</td>
-<td style="text-align:left">Displays the live local timestamp and configured UTC offset currently running inside the SynaptiX Runtime without overwriting device settings upon connect.</td>
-</tr>
-<tr>
-<td style="text-align:left">Timezone Selector</td>
-<td style="text-align:left">Supports <code>[Default] Current PC Time</code> (inherits host workstation UTC offset) or explicit selection of any standard global timezone from <code>UTC-12:00</code> to <code>UTC+14:00</code>.</td>
-</tr>
-<tr>
-<td style="text-align:left">Manual Date/Time Override</td>
-<td style="text-align:left">Optional <code>YYYY-MM-DD HH:mm:ss</code> input field with Bad-Data Defense validation for testing shift transitions, midnight rollovers, or isolated air-gapped plant clocks.</td>
-</tr>
-<tr>
-<td style="text-align:left">Live Commit Preview (1 Hz)</td>
-<td style="text-align:left">Updates every second to show the exact target local time and UTC offset that will be written to hardware when Sync Clock is clicked.</td>
-</tr>
-</tbody>
-</table>
-<h4>2.3. Integrated 3-Column Device Configuration Studio</h4>
-<p>Inside the main body of Tab 1 (<code>Ctrl+1</code>), the <strong>Device Workspace</strong> embeds a 3-column peripheral configuration studio:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Workspace Region</th>
-<th style="text-align:left">Shortcuts &amp; Sub-Sections</th>
-<th style="text-align:left">Operational Purpose</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">Left Subsystem Navigation</td>
-<td style="text-align:left"><code>Ctrl+Shift+B</code> (<code>RS-485 Modbus</code>)<br/><code>Ctrl+Shift+W</code> (<code>Wi-Fi Network</code>)<br/><code>Ctrl+Shift+M</code> (<code>Cloud Uplink</code>)<br/><code>Timing &amp; Payload</code> • <code>Quick Wizard</code></td>
-<td style="text-align:left">Displays live readiness badges for each onboard subsystem, launches the 1-2-3 guided Quick Wizard, and provides the Save Configuration commit trigger.</td>
-</tr>
-<tr>
-<td style="text-align:left">Center Configuration Form</td>
-<td style="text-align:left">Context-sensitive parameter cards</td>
-<td style="text-align:left">Provides structured, type-safe editors for UART baud rate/parity (<code>9600</code>–<code>115200</code>), Wi-Fi SSID/WPA2 credentials, MQTT broker/TLS certificates, and JSON telemetry cadence.</td>
-</tr>
-<tr>
-<td style="text-align:left">Right Context Inspector</td>
-<td style="text-align:left">Live Intelligence &amp; Readiness Panel</td>
-<td style="text-align:left">Displays field wiring notes, active Modbus slave register summaries, payload size estimates, and pre-flight validation warnings.</td>
-</tr>
-<tr>
-<td style="text-align:left">Device Menu Lifecycle Actions</td>
-<td style="text-align:left"><code>F6</code> (Upload from Device)<br/><code>Ctrl+F5</code> (Atomic Deploy)<br/><code>Reboot Device</code> • <code>Factory Reset</code></td>
-<td style="text-align:left">Executes full configuration readback from hardware, two-phase atomic deployment, warm controller restart, or confirmation-guarded factory reset.</td>
-</tr>
-</tbody>
-</table>
-<h3 class="subsection-title">3. Step-by-Step Operational Procedures</h3>
-<h4>Procedure 3.1: Connecting to a Physical Controller or Virtual Simulator</h4>
-<ol>
-<li>Press <code>Ctrl+1</code> to activate the <strong>Device Workspace</strong>.</li>
-<li>In the <strong>Top Quick-Connect Bar</strong>, choose the transport medium:
+<h3 class="subsection-title">3. The 6 Peripheral Communication Subsystems</h3>
+<p>Depending on the target device's hardware capabilities, the System Workspace provides dedicated parameter suites:</p>
+<pre><code class="language-mermaid">flowchart LR
+    subgraph Target[&quot;Target Hardware Device&quot;]
+        direction TB
+        HW[&quot;SynaptiX Target&lt;br/&gt;(Remote IO / Gateway / DTU)&quot;]
+    end
+
+    subgraph Subsystems[&quot;6 Peripheral Subsystems in System Workspace&quot;]
+        direction TB
+        S1[&quot;01. RS-485 Modbus&lt;br/&gt;Master / Slave / Passthrough&quot;]
+        S2[&quot;02. Wi-Fi Network&lt;br/&gt;Station / SoftAP / Static IP&quot;]
+        S3[&quot;03. MQTT Cloud Uplink&lt;br/&gt;AWS IoT / EMQX / TLS mTLS&quot;]
+        S4[&quot;04. HTTP REST Client&lt;br/&gt;POST / PUT Webhook Uplink&quot;]
+        S5[&quot;05. Raw TCP Socket&lt;br/&gt;Industrial Client Socket&quot;]
+        S6[&quot;06. Zigbee Wireless Mesh&lt;br/&gt;Coordinator / Router / Leaves&quot;]
+    end
+
+    HW --&gt; S1
+    HW --&gt; S2
+    HW --&gt; S3
+    HW --&gt; S4
+    HW --&gt; S5
+    HW --&gt; S6
+</code></pre>
+<h4>3.1. Subsystem <code>01. RS-485 Modbus</code></h4>
 <ul>
-<li><strong>Local USB Commissioning:</strong> Select <code>USB CDC</code>, click the <strong>Refresh Ports</strong> icon if the cable was just attached, and choose the assigned <code>COMx</code> port (or select <code>SIMULATOR (VIRTUAL)</code> for hardware-free testing).</li>
-<li><strong>Ethernet / Gateway Commissioning:</strong> Select <code>Modbus TCP</code> and enter the target IPv4 address and TCP port (standard port <code>502</code>).</li>
+<li><strong>Modbus Master Mode:</strong> Cyclic polling of third-party power meters, VFDs, and sensors (<code>Slave ID 1..247</code>, Read <code>FC01..FC04</code>, Write <code>FC05..FC16</code>, data types <code>INT16</code>, <code>UINT16</code>, <code>INT32</code>, <code>REAL/Float32</code>, <code>BOOL</code>, endianness <code>ABCD</code>, <code>CDAB</code>, <code>BADC</code>, <code>DCBA</code>).</li>
+<li><strong>Modbus Slave Mode:</strong> Exposes local runtime memory to supervisory SCADA/HMI systems adhering to the <a href="/tools/rs485-and-scada-slave">Standard Modbus SCADA Slave Register Map</a>.</li>
+<li><strong>Transparent Passthrough Mode:</strong> Ingests unformatted ASCII or raw binary streams (e.g. scales, barcode scanners) using silent interval frame delimiters (<code>FrameTimeoutDelayMs</code>, default <code>20 ms</code>).</li>
 </ul>
-</li>
-<li>Press <code>F4</code> (or click <strong>Connect</strong>).</li>
-<li>Verify that the status pill transitions from <code>Connecting</code> to <code>Connected</code> (green indicator) and inspect the <strong>Device Identity</strong> summary to confirm firmware version and I/O channel counts.</li>
-<li>Observe that SynaptiX IDE automatically synchronizes the <a href="/workspaces/tag-catalog-tab">Tag Catalog</a> hardware profile to match the connected device's physical <code>DI</code>, <code>DO</code>, and <code>AI</code> banks.</li>
-</ol>
-<div class="synx-node-chain" style="margin-bottom: 12px;">
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M2,8 L12,8 M8,4 L12,8 L8,12" /></svg>
-        <span>STEP 1</span>
-      </div>
-      <span class="synx-node-status">MEDIUM</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in" style="visibility: hidden;">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Select Medium</span>
-        <span class="synx-node-alias">Port Configuration</span>
-        <span class="synx-node-val">USB CDC / TCP :502</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Connect</span>
-  </div>
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M3.5,6 L8,9 L3.5,12 M9.5,7 L13,7 M9.5,10.5 L13,10.5" /></svg>
-        <span>STEP 2</span>
-      </div>
-      <span class="synx-node-status">HANDSHAKE</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Initiate Link</span>
-        <span class="synx-node-alias">Shortcut Key F4</span>
-        <span class="synx-node-val">Connected Badge</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Read FW</span>
-  </div>
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M8,1.5 L13.5,4 L13.5,9.5 Q13.5,13.5 8,15 Q2.5,13.5 2.5,9.5 L2.5,4 Z" /></svg>
-        <span>STEP 3</span>
-      </div>
-      <span class="synx-node-status">IDENTIFY</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Identify Target</span>
-        <span class="synx-node-alias">Hardware Profile</span>
-        <span class="synx-node-val">FW Version &amp; I/O Map</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Sync</span>
-  </div>
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M2,13 L5,13 L5,9.5 L8,9.5 L8,6 L11,6 L11,3 L14,3" /></svg>
-        <span>STEP 4</span>
-      </div>
-      <span class="synx-node-status">SYNC</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Auto-Align</span>
-        <span class="synx-node-alias">Catalog Alignment</span>
-        <span class="synx-node-val">Tag Catalog &amp; Toolbox</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Ready</span>
-  </div>
-  <div class="synx-canvas-node is-step is-done">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M2,8 L4,8 M12,8 L14,8 M4,4.5 A3.5,3.5 0 1 1 4,11.5" /></svg>
-        <span>STEP 5</span>
-      </div>
-      <span class="synx-node-status is-active">● READY</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Session Ready</span>
-        <span class="synx-node-alias">Live Diagnostics</span>
-        <span class="synx-node-val">Live Watch / Deploy</span>
-      </div>
-      <div class="synx-node-pin is-out" style="visibility: hidden;">Out ●</div>
-    </div>
-  </div>
-</div>
-<h4>Procedure 3.2: Synchronizing the Controller Real-Time Clock (RTC)</h4>
+<h4>3.2. Subsystem <code>02. Wi-Fi Network</code></h4>
+<ul>
+<li>2.4 GHz industrial wireless band support.</li>
+<li>Configurable between <strong>Station (STA)</strong> mode (joining the factory plant WLAN) and <strong>SoftAP</strong> mode (for local maintenance without extra routers).</li>
+<li>Supports both <strong>DHCP</strong> auto-assignment and <strong>Static IPv4</strong> (<code>IP Address</code>, <code>Subnet Mask</code>, <code>Gateway</code>, <code>Primary/Secondary DNS</code>).</li>
+<li>Live Wi-Fi site survey with signal strength readouts (<code>dBm</code>) and hardware MAC address inspection.</li>
+</ul>
+<h4>3.3. Subsystem <code>03. MQTT Cloud Uplink</code></h4>
+<ul>
+<li>Secure ingestion to cloud brokers (AWS IoT Core, ThingsBoard, EMQX, HiveMQ, Azure IoT).</li>
+<li>Standard port <code>1883</code> (unencrypted) and encrypted port <code>8883</code> with Root CA verification and mutual TLS (<code>mTLS</code>).</li>
+<li>Granular Publish Topic, Subscribe Topic, Quality of Service (<code>QoS 0/1/2</code>), and <code>Retain</code> flag controls.</li>
+<li><strong>Last Will and Testament (LWT)</strong> message definition for deterministic disconnect alerting.</li>
+</ul>
+<h4>3.4. Subsystem <code>04. HTTP REST Client</code></h4>
+<ul>
+<li>Direct payload uplinks to enterprise Web APIs and MES/ERP endpoints.</li>
+<li>Supports standard <code>POST</code> and <code>PUT</code> methods conforming to RFC 9110.</li>
+<li>Custom HTTP headers (e.g., <code>Authorization: Bearer &lt;token&gt;</code>, <code>Content-Type: application/json</code>).</li>
+<li>Trigger options: Periodic cyclic transmission or Instantaneous on value change (<code>OnDataChanged</code>).</li>
+</ul>
+<h4>3.5. Subsystem <code>05. Raw TCP Socket</code></h4>
+<ul>
+<li>Native TCP/IP client socket streams to in-plant industrial servers or data concentrators.</li>
+<li>Automated cyclic Heartbeat Ping packets keeping cellular 4G/LTE NAT sessions alive.</li>
+<li>Configurable reconnect timeouts and connection failure fallback strategies.</li>
+</ul>
+<h4>3.6. Subsystem <code>06. Zigbee Wireless Mesh</code></h4>
+<ul>
+<li>Integrates an onboard <strong>Zigbee Coordinator</strong> node for self-healing wireless sensor networks.</li>
+<li>Visual topology tree tracking mesh Routers and battery-powered End-Device leaves.</li>
+<li>Ingests wireless environmental sensors (temperature, pressure, vibration) directly into the <a href="/workspaces/tag-catalog-tab">Tag Catalog</a>.</li>
+</ul>
+<h3 class="subsection-title">4. Top Quick-Connect Bar &amp; Device Administration Actions</h3>
+<h4>4.1. Top Quick-Connect Bar</h4>
+<p>Positioned directly beneath the primary menu bar for zero-friction access:</p>
+<ul>
+<li><strong>Transport Switch:</strong> Segmented toggle between <code>USB CDC</code> (serial cable) and <code>Modbus TCP</code> (Ethernet/network).</li>
+<li><strong>Target Port Selector:</strong> Enumerates active COM ports, <code>SIMULATOR (VIRTUAL)</code>, or IP <code>Host : Port</code> endpoints.</li>
+<li><strong>Connect / Disconnect Button (<code>F4</code>):</strong> Initiates or terminates the communication session.</li>
+<li><strong>Deterministic Status Pill:</strong> Reflects ISA-101 semantic states: <code>Disconnected</code> (Gray), <code>Connecting</code> (Amber), <code>Connected</code> (Emerald Green), <code>Reconnecting</code> (Blinking Yellow), <code>Restarting</code> (Blue).</li>
+</ul>
+<h4>4.2. Core Device Management Actions (Device Menu)</h4>
+<ul>
+<li><strong>Upload from Device (<code>F6</code>):</strong> Reads the active logic graph, rule matrix, RS-485 scan table, and network parameters from MCU Flash into the IDE.</li>
+<li><strong>Atomic Deploy (<code>Ctrl+F5</code>):</strong> Compiles and burns system configuration alongside control logic in a failsafe 2-phase atomic commit.</li>
+<li><strong>Sync Clock:</strong> Synchronizes UTC epoch timestamps and timezone offsets to the hardware battery-backed RTC IC (or <code>SysTick</code> clock).</li>
+<li><strong>Soft Reboot:</strong> Issues a software restart command without cutting cabinet power.</li>
+<li><strong>Factory Reset:</strong> Clears non-volatile Flash memory back to out-of-the-box defaults (guarded by a safety confirmation modal).</li>
+</ul>
+<h3 class="subsection-title">5. Step-by-Step Commissioning Procedure</h3>
+<pre><code class="language-mermaid">sequenceDiagram
+    autonumber
+    actor Engineer as Commissioning Engineer
+    participant IDE as SynaptiX IDE (System Tab)
+    participant Target as Target Hardware MCU
+
+    Engineer-&gt;&gt;IDE: Attach cable, select USB CDC / TCP and press F4
+    IDE-&gt;&gt;Target: Initial Handshake (Read Hardware Capabilities)
+    Target--&gt;&gt;IDE: Return DeviceClass, Variant, FW Version, Peripheral Flags
+    IDE-&gt;&gt;IDE: Transition to Connected, expose matching subsystems
+    Engineer-&gt;&gt;IDE: Configure RS-485 / Wi-Fi / MQTT parameters
+    Engineer-&gt;&gt;IDE: Click Save Configuration &amp; press Ctrl+F5 (Deploy)
+    IDE-&gt;&gt;Target: 2-Phase Atomic Deploy to Flash ROM
+    Target--&gt;&gt;IDE: Acknowledge valid checksum &amp; engage execution
+</code></pre>
 <ol>
-<li>With an active <code>Connected</code> session, open <strong>Device → Sync Clock</strong> from the top command bar.</li>
-<li>Inspect the <strong>Clock Source Badge</strong> and verify no backup battery fault is active.</li>
-<li>Choose either <code>[Default] Current PC Time</code> to mirror your engineering laptop's clock and timezone, or select the plant's fixed UTC offset from the <strong>Timezone Selector</strong>.</li>
-<li><em>(Optional)</em> Enable <strong>Manual Date/Time Override</strong> and enter a specific <code>YYYY-MM-DD HH:mm:ss</code> timestamp if validating scheduled <code>TIME_WINDOW</code> rules.</li>
-<li>Confirm the <strong>Live Commit Preview</strong> matches the expected plant time, then click <strong>Sync Clock</strong> to write the UTC epoch and timezone offset atomically to the SynaptiX Edge Controller.</li>
+<li>Press <code>Ctrl+1</code> to activate the <strong>System Workspace</strong>.</li>
+<li>In the <strong>Top Quick-Connect Bar</strong>, choose the communication port (<code>COMx</code> or IP endpoint) and press <code>F4</code>.</li>
+<li>Verify that the connection indicator transitions to <code>Connected</code> (green) and observe the enabled peripheral sections in the left sidebar.</li>
+<li>Select the desired subsystem (e.g., <code>RS-485 Modbus</code>), enter baud rates and polling register entries.</li>
+<li>Inspect the <strong>Live Wire Frame Inspector</strong> in the right column to verify active TX/RX packet frames (CRC OK, low latency).</li>
+<li>Click <strong>Save Configuration</strong>, then press <code>Ctrl+F5</code> to flash the system parameters directly to target hardware.</li>
 </ol>
-<h4>Procedure 3.3: Configuring Onboard RS-485, Wi-Fi, and Cloud Subsystems</h4>
-<ol>
-<li>In the left sidebar of the <strong>Device Workspace</strong> (<code>Ctrl+1</code>), select <strong>RS-485 Modbus</strong> (<code>Ctrl+Shift+B</code>) to set transceiver baud rate, data bits, parity, stop bits, and local SCADA Slave ID. For full register mapping details, see <a href="/tools/rs485-and-scada-slave">RS-485 Config &amp; SCADA Slave Map</a>.</li>
-<li>Select <strong>Wi-Fi Network</strong> (<code>Ctrl+Shift+W</code>) and <strong>Cloud Uplink</strong> (<code>Ctrl+Shift+M</code>) on network-capable models to configure station credentials, MQTT broker host, TLS security, and topic namespaces. Refer to <a href="/tools/mqtt-and-wifi-config">MQTT TLS &amp; Wi-Fi Provisioning</a> and <a href="/tools/dtu-gateway-studio">DTU Gateway Studio</a>.</li>
-<li>Click <strong>Save Configuration</strong> in the left panel, then execute Atomic Deploy (<code>Ctrl+F5</code>) or switch to the <a href="/workspaces/deploy-tab">Atomic Deploy Workspace</a> to commit all peripheral and logic changes together.</li>
-</ol>
-<h3 class="subsection-title">4. Engineering Best Practices &amp; Edge Cases</h3>
-<div class="callout callout-warning"><div class="callout-header"><span class="callout-prefix">[ PASSIVE CONNECT TIMEZONE PRESERVATION ]</span></div><div class="callout-body">
-<p>Connecting to a SynaptiX Edge Controller via <code>F4</code> performs a <strong>non-destructive read</strong> of the controller's RTC and hardware profile. SynaptiX IDE intentionally never overwrites the device clock or timezone automatically on connect—preventing an engineer connecting remotely from a different timezone from accidentally shifting active plant <code>TIME_WINDOW</code> schedules. Clock updates occur strictly when you explicitly execute <strong>Sync Clock</strong>.</p>
+<h3 class="subsection-title">6. Engineering Best Practices &amp; Operational Safety</h3>
+<div class="callout callout-warning"><div class="callout-header"><span class="callout-prefix">[ AVOID CHANGING NETWORK OR BAUDRATE SETTINGS DURING ACTIVE PRODUCTION ]</span></div><div class="callout-body">
+<p>Modifying UART baud rates or transitioning between Static IP and DHCP temporarily interrupts the communication link. Only commit network parameter modifications during planned maintenance windows or when machines are in Safe Stop.</p>
 </div></div>
 <ul>
-<li><strong>Automatic Cable-Drop Recovery (<code>Reconnecting</code> State):</strong> Industrial environments frequently experience transient USB EMI bursts or cabinet power cycling during commissioning. When an active link drops unexpectedly, SynaptiX IDE enters the <code>Reconnecting</code> state—executing fast active retries followed by non-blocking background polling—and seamlessly restores telemetry once the <strong>SynaptiX Device</strong> comes back online.</li>
-<li><strong>Hardware Capability Gating Consistency:</strong> If you connect to a compact <strong>Remote I/O</strong> unit that lacks onboard Wi-Fi/Ethernet hardware, network function blocks (<code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>HTTP_CLIENT</code>, <code>TCP_CLIENT</code>) are automatically gated in the <a href="/workspaces/logic-graph-tab">Logic Graph Canvas</a> so you cannot accidentally author logic that the target silicon cannot execute.</li>
-<li><strong>Uploading Existing Field Configurations (<code>F6</code>):</strong> Before modifying a controller already operating on the plant floor, always press <code>F6</code> (<strong>Upload from Device</strong>) first to pull its live rules, function blocks, RS-485 parameters, and MQTT topics into SynaptiX IDE for inspection and backup.</li>
+<li><strong>Verify RS-485 Bus Termination (120 $\Omega$):</strong> Ensure that the 120 $\Omega$ termination resistor switch is enabled ONLY at the two physical endpoints of the trunk line, and disabled on intermediate slave drops, preventing destructive signal reflections.</li>
+<li><strong>Always Upload First (<code>F6</code>):</strong> When servicing an operational controller in an existing cabinet, always press <code>F6</code> (<strong>Upload from Device</strong>) to create an offline backup before altering configuration parameters.</li>
+<li><strong>Enforce Mutual TLS on Public Networks:</strong> For devices communicating over the Internet or cellular modems, always enforce port <code>8883</code> with verified CA certificates and private keys to protect industrial telemetry from snooping or spoofing.</li>
 </ul>
 
       </div>
@@ -3785,7 +3682,14 @@ In two's complement integer hardware, every bit weight represents an exact power
 </tr>
 </tbody>
 </table>
-<h4>2.3. Canvas Navigation, Editing &amp; Multi-Node Alignment Shortcuts</h4>
+<h4>2.3. Multi-Action Fan-Out Wiring</h4>
+<p>Starting in version v2.15.11, the Logic Graph Canvas natively supports <strong>Multi-Action Fan-Out Wiring</strong> directly from stateful macro blocks and arithmetic calculation nodes:</p>
+<ul>
+<li><strong>Parallel Fan-Out Dragging:</strong> From a single output pin (such as output <code>Q</code> on <code>TON</code>, <code>TOF</code>, <code>TP</code>, <code>CYCLE</code> timers, output <code>Q</code> on <code>CTU</code>, <code>CTD</code> counters, or output <code>Out</code> on <code>SCALE</code> and <code>MATH</code> blocks), engineers can draw multiple parallel wires into distinct downstream <code>ACTION</code> blocks (e.g., upon timer expiration, simultaneously energize contactor <code>DO0 = 1</code>, trigger alarm siren <code>DO1 = 1</code>, and set status flag <code>VFLAG0 = 1</code>).</li>
+<li><strong>Automated Macro Lowering:</strong> The rule compiler assigns the first connected action as the primary timekeeper reference (<code>primaryQTag</code>), and automatically duplicates and synchronizes paired ON/OFF rules across all downstream branches without requiring intermediate multiplexer blocks.</li>
+<li><strong>Controlled Multi-Writer Group Validation:</strong> The compiler's <code>WriteConflictValidator</code> automatically recognizes synchronized multi-action pairs stemming from the same macro instance, preventing false-positive <code>ErrConflictingWriters</code> compiler errors while continuing to safeguard against unauthorized external writes.</li>
+</ul>
+<h4>2.4. Canvas Navigation, Editing &amp; Multi-Node Alignment Shortcuts</h4>
 <p>To keep multi-branch industrial control sheets readable during plant audits, SynaptiX IDE provides full CAD-grade keyboard accelerators:</p>
 <table>
 <thead>
@@ -3879,7 +3783,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <ul>
 <li><strong>Bad-Data Defense on Inspector Inputs:</strong> Every numeric threshold, timer preset (<code>PT</code>), and counter preset (<code>PV</code>) in the Right Inspector enforces physical IEC 61131-3 memory contracts. Entering <code>&quot;25.5&quot;</code> or <code>&quot;abc&quot;</code> into an <code>INT32</code> field automatically reverts to the last committed integer value on <code>LostFocus</code> or <code>Enter</code>, guaranteeing visual truth between the schematic and SynaptiX Runtime memory.</li>
 <li><strong>Macro Block Rule Budget Awareness:</strong> While a standard pipeline (<code>INPUT → TRIGGER → COMPARATOR → GUARD → ACTION</code>) compiles into <strong>1 ECA rule</strong>, stateful IEC function blocks automatically expand into coordinated multi-rule state machines during <code>F7</code> compilation (<code>TON</code>, <code>TOF</code>, and <code>TP</code> expand into <strong>2 rules</strong> each; <code>CTU</code> and <code>CTD</code> expand into <strong>4 rules</strong> each). Monitor total utilization against the 100-rule hardware budget in the <a href="/workspaces/rule-table-tab">Rule Table</a>.</li>
-<li><strong>Unlocking All Blocks in Offline Sandbox Mode:</strong> When disconnected from physical hardware and using the full <strong>Edge Controller</strong> preset (or Sandbox Design Mode), all 20 function blocks across RS-485 and IIoT categories are unlocked for rapid prototyping. Before field deployment, switch to your exact target hardware preset in the <a href="/workspaces/device-tab">Device Workspace</a> and press <code>F7</code> to verify full hardware compatibility.</li>
+<li><strong>Unlocking All Blocks in Offline Sandbox Mode:</strong> When disconnected from physical hardware and using the full <strong>Edge Controller</strong> preset (or Sandbox Design Mode), all 20 function blocks across RS-485 and IIoT categories are unlocked for rapid prototyping. Before field deployment, switch to your exact target hardware preset in the <a href="/workspaces/system-tab">System Workspace</a> and press <code>F7</code> to verify full hardware compatibility.</li>
 </ul>
 
       </div>
@@ -4551,8 +4455,8 @@ In two's complement integer hardware, every bit weight represents an exact power
 <p>Clicking <strong>Apply Blueprint</strong> initializes a clean, self-contained schematic for that reference architecture on the active <a href="/workspaces/logic-graph-tab">Logic Graph Canvas</a>. If your current project already contains unsaved custom logic networks, save your <code>.synx</code> project first (<code>Ctrl+S</code>)—or open a second exploration session to copy (<code>Ctrl+C</code>) and paste (<code>Ctrl+V</code>) specific blueprint branches into an existing multi-network project.</p>
 </div></div>
 <ul>
-<li><strong>Hardware Capability Alignment After Applying IIoT / Fieldbus Blueprints:</strong> Blueprints in Categories 6 and 7 (<code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>MB_READ</code>, <code>MB_WRITE</code>) require target hardware equipped with Wi-Fi/Ethernet or RS-485 transceivers. Ensure your target preset in the <a href="/workspaces/device-tab">Device Workspace</a> (<code>Ctrl+1</code>) supports those interfaces before final deployment (<code>Ctrl+F5</code>).</li>
-<li><strong>Cross-Midnight <code>TIME_WINDOW</code> Validation:</strong> When adapting the <em>Cross-Midnight <code>18:00–06:00</code> Perimeter Security</em> blueprint, always synchronize the controller's hardware clock and local UTC offset via <strong>Device → Sync Clock</strong> (see <a href="/workspaces/device-tab">Device Workspace</a>) so overnight window transitions align accurately with plant shift changes.</li>
+<li><strong>Hardware Capability Alignment After Applying IIoT / Fieldbus Blueprints:</strong> Blueprints in Categories 6 and 7 (<code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>MB_READ</code>, <code>MB_WRITE</code>) require target hardware equipped with Wi-Fi/Ethernet or RS-485 transceivers. Ensure your target preset in the <a href="/workspaces/system-tab">System Workspace</a> (<code>Ctrl+1</code>) supports those interfaces before final deployment (<code>Ctrl+F5</code>).</li>
+<li><strong>Cross-Midnight <code>TIME_WINDOW</code> Validation:</strong> When adapting the <em>Cross-Midnight <code>18:00–06:00</code> Perimeter Security</em> blueprint, always synchronize the controller's hardware clock and local UTC offset via <strong>Device → Sync Clock</strong> (see <a href="/workspaces/system-tab">System Workspace</a>) so overnight window transitions align accurately with plant shift changes.</li>
 </ul>
 
       </div>
@@ -4758,7 +4662,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 </ol>
 <h3 class="subsection-title">4. Engineering Best Practices &amp; Edge Cases</h3>
 <div class="callout callout-warning"><div class="callout-header"><span class="callout-prefix">[ HARDWARE CAPABILITY MISMATCH HANDLING ]</span></div><div class="callout-body">
-<p>If a project authored for a full <strong>IIoT Edge Controller</strong> contains <code>MQTT_PUB</code> or <code>Wi-Fi</code> configurations, and you connect to a compact <strong>RS-485 Remote I/O</strong> variant that lacks network silicon, the <strong>Pre-Flight Verifier</strong> detects the capability delta automatically—flagging or gating unsupported network subsystems while protecting valid core I/O rules. Always align your target preset in the <a href="/workspaces/device-tab">Device Workspace</a> (<code>Ctrl+1</code>) before final sign-off.</p>
+<p>If a project authored for a full <strong>IIoT Edge Controller</strong> contains <code>MQTT_PUB</code> or <code>Wi-Fi</code> configurations, and you connect to a compact <strong>RS-485 Remote I/O</strong> variant that lacks network silicon, the <strong>Pre-Flight Verifier</strong> detects the capability delta automatically—flagging or gating unsupported network subsystems while protecting valid core I/O rules. Always align your target preset in the <a href="/workspaces/system-tab">System Workspace</a> (<code>Ctrl+1</code>) before final sign-off.</p>
 </div></div>
 <ul>
 <li><strong>Recovering from Mid-Deploy Power Interruption:</strong> If plant power drops during <strong>Step 2 (Phase 1 Staging)</strong> or <strong>Step 3 (Checksum Verification)</strong>, simply restore cabinet power, wait for SynaptiX IDE to transition from <code>Reconnecting</code> back to <code>Connected</code>, and press <code>Ctrl+F5</code> again. The controller boots cleanly on its previous committed Flash image without corruption.</li>
@@ -6137,7 +6041,7 @@ In two's complement integer hardware, every bit weight represents an exact power
   </div>
 </div>
 <div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Verify Battery-Backed RTC Before Commissioning ]</span></div><div class="callout-body">
-<p>Before deploying <code>TIME_WINDOW</code> rules to field hardware, open the <a href="/workspaces/device-tab">Device Workspace (<code>Ctrl+1</code>)</a> and synchronize the SynaptiX Edge Controller Real-Time Clock with your engineering workstation.</p>
+<p>Before deploying <code>TIME_WINDOW</code> rules to field hardware, open the <a href="/workspaces/system-tab">System Workspace (<code>Ctrl+1</code>)</a> and synchronize the SynaptiX Edge Controller Real-Time Clock with your engineering workstation.</p>
 </div></div>
       </div>
     </section>
@@ -7125,7 +7029,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <td style="text-align:left">Output</td>
 <td style="text-align:left">Value / Data (<code>IsEvent = false</code>)</td>
 <td style="text-align:left"><code>BOOL</code> (<code>0</code> / <code>1</code>)</td>
-<td style="text-align:left">Delayed boolean output bound to <code>OutputTag</code>; drives downstream <a href="/blocks/action"><code>ACTION</code></a>, <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a>, <a href="/blocks/http-client"><code>HTTP_CLIENT</code></a>, or <a href="/blocks/tcp-client"><code>TCP_CLIENT</code></a> blocks.</td>
+<td style="text-align:left">Delayed boolean output bound to <code>OutputTag</code>; drives downstream <a href="/blocks/action"><code>ACTION</code></a>, <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a>, <a href="/blocks/http-client"><code>HTTP_CLIENT</code></a>, or <a href="/blocks/tcp-client"><code>TCP_CLIENT</code></a> blocks. Supports multi-action Fan-Out wiring directly to multiple <code>ACTION</code> targets.</td>
 </tr>
 </tbody>
 </table>
@@ -11118,7 +11022,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left">Username / Password</td>
 <td style="text-align:left"><em>(Empty)</em></td>
 <td style="text-align:left">Up to <code>32</code> ASCII chars each</td>
-<td style="text-align:left">Optional credentials for SASL/password-authenticated brokers (EMQX, HiveMQ Cloud, Mosquitto, RabbitMQ). Leave blank when using certificate-only mTLS (such as AWS IoT Core).</td>
+<td style="text-align:left">Optional credentials for SASL/password-authenticated brokers (EMQX, HiveMQ Cloud, Mosquitto, RabbitMQ). Passwords are protected via Windows DPAPI (<code>CredentialProtectionService</code>), masked in UI, and never stored as plain-text. Leave blank when using certificate-only mTLS (such as AWS IoT Core).</td>
 </tr>
 <tr>
 <td style="text-align:left">Keep-Alive Interval</td>
@@ -11430,7 +11334,8 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
     <section class="section-container" id="sec-7-1">
       <h2 class="section-title"><span class="sec-num">7.1</span> DTU Gateway Studio & Quick Setup Wizard</h2>
       <div class="section-body">
-        <p><strong>DTU Gateway Studio</strong> is a dedicated no-code fieldbus-to-cloud commissioning workbench built directly into SynaptiX IDE. When you create a project using the <strong>SynaptiX DTU (<code>SYNX-DTU-485</code>)</strong> preset, DTU Gateway Studio opens automatically as your primary workspace. On hybrid SynaptiX Controller or SynaptiX Gateway projects, you can launch it at any time by pressing <code>Ctrl+Shift+D</code> (or selecting <strong>Device -&gt; DTU Gateway Configuration...</strong>).</p>
+        <p>The <strong>SynaptiX DTU (<code>SYNX-DTU-485</code>)</strong> and <strong>SynaptiX Gateway (<code>SYNX-GW-220</code>)</strong> are dedicated communication and protocol conversion hardware families in the SynaptiX ecosystem. Outfitted with up to 4 independent physical RS-485 ports alongside Wi-Fi, Ethernet, and cellular 4G/LTE connectivity, DTU devices are optimized for zero-code telemetry concentration and cloud ingestion without requiring graphical FBD logic programming.</p>
+<p>When creating a new project with the <strong>SynaptiX DTU</strong> hardware preset, all fieldbus polling schedules, protocol conversion bridges, and telemetry JSON templates are configured directly within the <a href="/workspaces/system-tab">System Workspace (<code>Ctrl+1</code>)</a>. Hybrid edge devices with physical I/O (such as SynaptiX Controllers or networked Remote I/O units) also utilize the same System Workspace to provision their communication channels.</p>
 <div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Quick 4-Step DTU Gateway Commissioning Guide ]</span></div><div class="callout-body">
 <p>Follow the four guided sections in the left sidebar to quickly provision your gateway:</p>
 <ol>
@@ -11875,10 +11780,21 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
         <p><strong>SynaptiX AI Copilot</strong> is an integrated industrial engineering assistant docked inside SynaptiX IDE. Press <code>Ctrl+Space</code> from any workspace to slide open the 380 px Copilot side panel, describe your automation requirement in plain English or Vietnamese, and let Copilot synthesize typed tags, 4-stage control rules, IEC timers/counters, linear calibrators, RS-485 Modbus pollers, and MQTT JSON telemetry pipelines directly onto your project.</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_ai_copilot.png" alt="SynaptiX AI Copilot Side Panel &amp; Graph Synthesis" /></p>
 <h3 class="subsection-title">1. Initial Setup &amp; Workspace Context Awareness</h3>
-<h4>1.1 API Key &amp; Model Configuration</h4>
+<h4>1.1 API Key, Multi-Provider Architecture &amp; Credential Protection</h4>
 <ol>
 <li>Press <code>Ctrl+Space</code> to open the <strong>SynaptiX AI</strong> panel and click the <strong>[Settings]</strong> gear button in the panel header.</li>
-<li>Enter your <strong>Gemini API Key</strong>, choose a low-latency model (<code>gemini-3.8-flash</code> default, <code>gemini-3.7-flash</code>, or <code>gemini-3.6-flash</code>), and click <strong>Save Settings</strong>. Credentials are stored locally in your user profile—never embedded into shared project files.</li>
+<li><strong>Provider Selection:</strong>
+<ul>
+<li><strong>Google Gemini:</strong> Choose low-latency models (<code>gemini-3.8-flash</code> default, <code>gemini-3.7-flash</code>, or <code>gemini-3.6-flash</code>).</li>
+<li><strong>OpenAI &amp; Compatible Endpoints:</strong> Native support for <code>OpenAI (GPT-4o, GPT-4o-mini)</code>, <code>Azure OpenAI</code>, or local OpenAI-compatible inference servers (Ollama, vLLM, LMStudio) for air-gapped industrial facilities.</li>
+</ul>
+</li>
+<li><strong>Hardware-Backed Credential Protection (Windows DPAPI):</strong>
+<ul>
+<li>API keys and connection credentials are automatically encrypted via Windows DPAPI (<code>CredentialProtectionService</code>) with <code>CurrentUser</code> scope.</li>
+<li>Secrets are masked on the UI and never leaked to diagnostics logs or embedded into shared <code>.splc</code> project files.</li>
+</ul>
+</li>
 </ol>
 <h4>1.2 Live Project Context Bar &amp; Suggestion Chips</h4>
 <p>Unlike generic web chatbots that have no visibility into your hardware I/O layout, SynaptiX AI Copilot continuously inspects your live workspace context:</p>
@@ -11991,12 +11907,16 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left">Builds complete <code>INPUT -&gt; TRIGGER -&gt; COMPARATOR -&gt; GUARD -&gt; ACTION</code> chains with proper <code>Set</code> / <code>Reset</code> latching and E-Stop permissive gating.</td>
 </tr>
 <tr>
-<td style="text-align:left">Timing, Counting &amp; Scaling</td>
-<td style="text-align:left">Wires <a href="/blocks/ton"><code>TON</code></a> debounce delays, <a href="/blocks/tof"><code>TOF</code></a> cooling overruns, <a href="/blocks/tp"><code>TP</code></a> fixed pulses, <a href="/blocks/ctu"><code>CTU</code></a> batch counters, and <a href="/blocks/scale"><code>SCALE</code></a> <code>4..20 mA</code> two-point linearizers.</td>
+<td style="text-align:left">Timing, Counting, Scaling &amp; Math</td>
+<td style="text-align:left">Wires <a href="/blocks/ton"><code>TON</code></a> debounce delays, <a href="/blocks/tof"><code>TOF</code></a> cooling overruns, <a href="/blocks/tp"><code>TP</code></a> fixed pulses, <a href="/blocks/ctu"><code>CTU</code></a> batch counters, <a href="/blocks/scale"><code>SCALE</code></a> two-point linearizers, and <a href="/blocks/math"><code>MATH</code></a> arithmetic ALU blocks. Supports multi-branch Fan-Out wiring to multiple Action targets.</td>
 </tr>
 <tr>
-<td style="text-align:left">RS-485 &amp; IIoT Telemetry</td>
-<td style="text-align:left">Generates <a href="/blocks/mb-read"><code>MB_READ</code></a> register polling pins, <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a> multi-field JSON builders, and <a href="/blocks/mqtt-sub"><code>MQTT_SUB</code></a> inbound command decoders.</td>
+<td style="text-align:left">RS-485 &amp; Direct Hardware Actuation</td>
+<td style="text-align:left">Generates <a href="/blocks/mb-read"><code>MB_READ</code></a> polling, <a href="/blocks/mb-write"><code>MB_WRITE</code></a> registers, and <a href="/blocks/direct-write"><code>DIRECT_WRITE</code></a> high-speed GPIO/PWM pins aligned with physical field devices.</td>
+</tr>
+<tr>
+<td style="text-align:left">IIoT Edge Telemetry &amp; MQTT</td>
+<td style="text-align:left">Generates <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a> multi-field JSON builders and <a href="/blocks/mqtt-sub"><code>MQTT_SUB</code></a> command decoders with automated topic, QoS, and schema extraction.</td>
 </tr>
 <tr>
 <td style="text-align:left">Compiler Error Remediation</td>
@@ -12004,6 +11924,29 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 </tr>
 </tbody>
 </table>
+<h4>2.1 Industrial Peripheral Intelligence (<code>PeripheralTemplateRegistry</code>)</h4>
+<p>Rather than hallucinating registers, Copilot accesses a built-in repository of verified industrial device templates via <code>PeripheralTemplateRegistry</code>:</p>
+<ul>
+<li><strong>Smart Energy Meters:</strong> Maps 3-phase Voltage ($V$), Current ($A$), Active Power ($kW$), Power Factor ($PF$), and Energy Accumulators ($kWh$) for Schneider, Selec, and Acrel meters.</li>
+<li><strong>Variable Frequency Drives (VFD):</strong> Wires standardized Control Words, Frequency References, Output Currents, and Fault Feedback registers for Delta, INVT, Yaskawa, and Danfoss inverters.</li>
+<li><strong>Transmitters &amp; Environmental Sensors:</strong> Pre-engineered templates for RTD/PT100 temperature probes, relative humidity, pressure transducers, and standard <code>4..20 mA</code> / <code>0..10 V</code> analog conversions.</li>
+</ul>
+<h4>2.2 5 Industrial Architecture Archetypes</h4>
+<p>Copilot automatically structures user requirements into industry-proven design patterns:</p>
+<ol>
+<li><strong>State Machine / Sequence:</strong> Sequences multi-step processes (<code>Step 1</code> $\rightarrow$ <code>Step 2</code> $\rightarrow$ <code>Step N</code>) with step-transition flags (<code>VFLAG</code>) and status registers (<code>VREG</code>).</li>
+<li><strong>Safety Interlock &amp; Alarm:</strong> Enforces fail-safe E-Stop circuits, high-limit overrides, thermal overloads, and alarms with latching mechanisms.</li>
+<li><strong>Analog Regulation:</strong> Pairs analog inputs (<code>AI</code>), linear scalers (<code>SCALE</code>), arithmetic operations (<code>MATH</code>), and dual-threshold comparators with hysteresis to prevent relay chattering.</li>
+<li><strong>Edge Telemetry Ingestion:</strong> Optimizes Modbus polling intervals and groups contiguous registers into compact JSON payloads for bandwidth-efficient MQTT transmission.</li>
+<li><strong>Recipe &amp; Batch Execution:</strong> Binds critical production parameters to non-volatile retain registers (<code>VREG_RETAIN</code>) that persist across power cycles.</li>
+</ol>
+<h4>2.3 Draft Graph Transactions</h4>
+<p>All synthesis proposals are staged inside an isolated <strong>Draft Graph Transaction</strong>:</p>
+<ul>
+<li>Staged logic is validated against the active hardware profile before touching the canvas.</li>
+<li>Engineers can review a visual diff preview before accepting changes.</li>
+<li>Applying proposals creates a single atomic history state—press <code>Ctrl+Z</code> to rollback anytime.</li>
+</ul>
 <h3 class="subsection-title">3. Industrial Prompt Engineering Patterns</h3>
 <p>Ambiguous prompts produce generic logic. Writing structured engineering prompts that state <strong>1) Tag Pins &amp; Types</strong>, <strong>2) Engineering Units &amp; Thresholds</strong>, <strong>3) Hysteresis / Dwell Timing</strong>, and <strong>4) E-Stop / Fault Interlocks</strong> yields production-grade schematics on the first pass:</p>
 <table>
@@ -12670,8 +12613,8 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <tr>
 <td style="text-align:left"><code>Ctrl+1</code></td>
 <td style="text-align:left"><code>Ctrl+NumPad1</code></td>
-<td style="text-align:left"><a href="/workspaces/device-tab">1. Device Workspace</a> <em>(or <a href="/tools/dtu-gateway-studio">DTU Studio</a> on DTU Preset)</em></td>
-<td style="text-align:left">Hardware preset selection, USB/TCP connection setup, RTC clock sync &amp; health telemetry.</td>
+<td style="text-align:left"><a href="/workspaces/system-tab">1. System Workspace</a></td>
+<td style="text-align:left">System parameter configuration, communication peripherals (RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee), device connection setup &amp; RTC clock sync.</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>Ctrl+2</code></td>
@@ -12945,6 +12888,12 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left"><code>Ctrl+Shift+G</code></td>
 <td style="text-align:left">Snap All Nodes to Grid</td>
 <td style="text-align:left">Quantizes all node coordinates onto the crisp <code>20 px</code> schematic grid.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Ctrl+Alt+G</code></td>
+<td style="text-align:left">—</td>
+<td style="text-align:left">Toggle Alignment Grid</td>
+<td style="text-align:left">Toggles display of the crisp <code>20 px</code> engineering coordinate grid.</td>
 </tr>
 </tbody>
 </table>

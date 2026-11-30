@@ -4012,6 +4012,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             pNode.ModbusRegCount = mb.RegCount;
             pNode.ModbusPollIntervalMs = mb.PollIntervalMs;
             pNode.ModbusTimeoutMs = mb.TimeoutMs;
+            pNode.ModbusTimeoutCustomized = mb.IsTimeoutCustomized;
             pNode.ModbusPins = mb.Pins.Select(p => new ModbusPinData
             {
                 Id = p.Id,
@@ -4040,6 +4041,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             pNode.ModbusWriteTriggerMode = mbw.TriggerMode.ToString();
             pNode.ModbusWriteCyclicIntervalMs = mbw.CyclicIntervalMs;
             pNode.ModbusWriteTimeoutMs = mbw.TimeoutMs;
+            pNode.ModbusWriteTimeoutCustomized = mbw.IsTimeoutCustomized;
             pNode.ModbusWriteDeadband = mbw.Deadband;
             pNode.ModbusWritePins = mbw.Pins.Select(p => new ModbusPinData
             {
@@ -4314,7 +4316,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 StartAddress = pNode.ModbusStartAddress,
                 RegCount = pNode.ModbusRegCount == 0 ? (ushort)2 : pNode.ModbusRegCount,
                 PollIntervalMs = pNode.ModbusPollIntervalMs == 0 ? 500u : pNode.ModbusPollIntervalMs,
-                TimeoutMs = pNode.ModbusTimeoutMs == 0 ? 300u : pNode.ModbusTimeoutMs
+                TimeoutMs = pNode.ModbusTimeoutMs == 0 ? 300u : pNode.ModbusTimeoutMs,
+                IsTimeoutCustomized = pNode.ModbusTimeoutCustomized
             };
             if (Enum.TryParse<ModbusMasterFunctionCode>(pNode.ModbusFunctionCode, true, out var fc))
                 mb.FunctionCode = fc;
@@ -4382,7 +4385,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 ChannelCount = pNode.ModbusWriteChannelCount == 0 ? (ushort)9 : pNode.ModbusWriteChannelCount,
                 IsExclusiveChannel = pNode.ModbusWriteIsExclusiveChannel,
                 CyclicIntervalMs = pNode.ModbusWriteCyclicIntervalMs == 0 ? 500u : pNode.ModbusWriteCyclicIntervalMs,
-                TimeoutMs = pNode.ModbusWriteTimeoutMs == 0 ? 300u : pNode.ModbusWriteTimeoutMs
+                TimeoutMs = pNode.ModbusWriteTimeoutMs == 0 ? 300u : pNode.ModbusWriteTimeoutMs,
+                IsTimeoutCustomized = pNode.ModbusWriteTimeoutCustomized
             };
             if (Enum.TryParse<ModbusWriteMode>(pNode.ModbusWriteMode, true, out var wm))
                 mbw.WriteMode = wm;

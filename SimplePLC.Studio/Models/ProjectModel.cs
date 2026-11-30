@@ -383,6 +383,7 @@ public class ProjectNodeData
     public ushort ModbusRegCount { get; set; } = 2;
     public uint ModbusPollIntervalMs { get; set; } = 500;
     public uint ModbusTimeoutMs { get; set; } = 300;
+    public bool ModbusTimeoutCustomized { get; set; } = false;
     public List<ModbusPinData> ModbusPins { get; set; } = new();
 
     // Modbus Write node properties
@@ -399,6 +400,7 @@ public class ProjectNodeData
     public string ModbusWriteTriggerMode { get; set; } = "OnTriggerRisingEdge";
     public uint ModbusWriteCyclicIntervalMs { get; set; } = 500;
     public uint ModbusWriteTimeoutMs { get; set; } = 300;
+    public bool ModbusWriteTimeoutCustomized { get; set; } = false;
     public float ModbusWriteDeadband { get; set; } = 0.5f;
     public List<ModbusPinData> ModbusWritePins { get; set; } = new();
 
@@ -539,6 +541,7 @@ public class ProjectNodeData
             ModbusRegCount = this.ModbusRegCount,
             ModbusPollIntervalMs = this.ModbusPollIntervalMs,
             ModbusTimeoutMs = this.ModbusTimeoutMs,
+            ModbusTimeoutCustomized = this.ModbusTimeoutCustomized,
             ModbusPins = this.ModbusPins.Select(p => p.Clone()).ToList(),
 
             // Modbus Write node properties
@@ -555,6 +558,7 @@ public class ProjectNodeData
             ModbusWriteTriggerMode = this.ModbusWriteTriggerMode,
             ModbusWriteCyclicIntervalMs = this.ModbusWriteCyclicIntervalMs,
             ModbusWriteTimeoutMs = this.ModbusWriteTimeoutMs,
+            ModbusWriteTimeoutCustomized = this.ModbusWriteTimeoutCustomized,
             ModbusWriteDeadband = this.ModbusWriteDeadband,
             ModbusWritePins = this.ModbusWritePins.Select(p => p.Clone()).ToList(),
 

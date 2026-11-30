@@ -65,6 +65,13 @@ public partial class ModbusReadNodeViewModel : GraphNodeViewModel
     [ObservableProperty]
     private uint _timeoutMs = 300;
 
+    /// <summary>
+    /// Cho biết thông số TimeoutMs đã được người dùng tùy chỉnh riêng cho khối này hay chưa.
+    /// Nếu false, nốt sẽ kế thừa ResponseTimeoutMs từ Cổng RS-485 ở System Tab.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isTimeoutCustomized;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]
     [NotifyPropertyChangedFor(nameof(ReadModeName))]

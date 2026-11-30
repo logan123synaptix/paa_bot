@@ -52,12 +52,12 @@ public sealed class ProductDefinition
     public SPLC_HardwareCapabilities HardwareCapabilities { get; }
 
     /// <summary>
-    /// Năng lực xuất bản viễn trắc MQTT Publish (0x0C00).
+    /// Năng lực xuất bản viễn trắc MQTT Publish (0x2000).
     /// </summary>
     public bool SupportsMqttPublish => (HardwareCapabilities & SPLC_HardwareCapabilities.MQTT_PUB) != 0;
 
     /// <summary>
-    /// Năng lực nhận dữ liệu điều khiển MQTT Subscribe (0x0D80).
+    /// Năng lực nhận dữ liệu điều khiển MQTT Subscribe (0x2300).
     /// </summary>
     public bool SupportsMqttSubscribe => (HardwareCapabilities & SPLC_HardwareCapabilities.MQTT_SUB) != 0;
 

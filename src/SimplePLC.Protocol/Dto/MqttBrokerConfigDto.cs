@@ -2,7 +2,7 @@ namespace SimplePLC.Protocol.Dto;
 
 /// <summary>
 /// DTO chứa thông tin cấu hình kết nối MQTT Broker cấp hệ thống / dự án.
-/// Được đóng gói và triển khai xuống MCU tại phân vùng Modbus Holding Registers 0x0E00.
+/// Được đóng gói và triển khai xuống MCU tại phân vùng Modbus Holding Registers 0x2500.
 /// </summary>
 public sealed class MqttBrokerConfigDto
 {

@@ -196,8 +196,8 @@ Trong thực tiễn tích hợp hệ thống tủ bảng điện và trạm thu 
 Thao tác nhấn **Apply Blueprint** sẽ khởi tạo một bản vẽ sạch độc lập cho kiến trúc mẫu đó trên [Sơ đồ Logic — Logic Graph](/vi/workspaces/logic-graph-tab) hiện hành. Nếu dự án đang mở của bạn có chứa các nhánh mạch tự vẽ chưa lưu, hãy nhấn `Ctrl+S` để lưu tệp `.synx` trước—hoặc mở thêm một cửa sổ dự án nháp để áp dụng mẫu rồi sao chép (`Ctrl+C`) và dán (`Ctrl+V`) cụm nhánh đó ghép vào dự án tổng.
 :::
 
-- **Đối chiếu Năng lực Phần cứng với Các Mẫu IIoT & RS-485:** Các mẫu thuộc Nhóm 6 và Nhóm 7 (`MQTT_PUB`, `MQTT_SUB`, `MB_READ`, `MB_WRITE`) yêu cầu thiết bị mục tiêu có trang bị giao tiếp Wi-Fi/Ethernet hoặc cổng thu phát RS-485. Hãy kiểm tra đúng biến thể phần cứng tại [Không gian Thiết bị — Device](/vi/workspaces/device-tab) (`Ctrl+1`) trước khi thực hiện nạp xuống hiện trường (`Ctrl+F5`).
-- **Đồng bộ Đồng hồ RTC cho Các Mẫu Lập lịch Qua Nửa đêm:** Khi triển khai mẫu *Đèn An ninh Vành đai Qua Nửa đêm `18:00–06:00`*, đừng quên đồng bộ giờ chuẩn và độ lệch múi giờ cho bộ điều khiển qua công cụ **Device → Sync Clock** (xem tại [Không gian Thiết bị — Device](/vi/workspaces/device-tab)) để khung giờ đóng/cắt vận hành chính xác tuyệt đối theo ca nhà máy.
+- **Đối chiếu Năng lực Phần cứng với Các Mẫu IIoT & RS-485:** Các mẫu thuộc Nhóm 6 và Nhóm 7 (`MQTT_PUB`, `MQTT_SUB`, `MB_READ`, `MB_WRITE`) yêu cầu thiết bị mục tiêu có trang bị giao tiếp Wi-Fi/Ethernet hoặc cổng thu phát RS-485. Hãy kiểm tra đúng biến thể phần cứng tại [Không gian Hệ thống — System](/vi/workspaces/system-tab) (`Ctrl+1`) trước khi thực hiện nạp xuống hiện trường (`Ctrl+F5`).
+- **Đồng bộ Đồng hồ RTC cho Các Mẫu Lập lịch Qua Nửa đêm:** Khi triển khai mẫu *Đèn An ninh Vành đai Qua Nửa đêm `18:00–06:00`*, đừng quên đồng bộ giờ chuẩn và độ lệch múi giờ cho bộ điều khiển qua công cụ **Device → Sync Clock** (xem tại [Không gian Hệ thống — System](/vi/workspaces/system-tab)) để khung giờ đóng/cắt vận hành chính xác tuyệt đối theo ca nhà máy.
 
 ---
 

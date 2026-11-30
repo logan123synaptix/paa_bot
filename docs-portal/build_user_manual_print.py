@@ -53,7 +53,7 @@ CHAPTER_MAPPINGS = {
             "num": 3,
             "title": "Chương 3: 7 Phân hệ Không gian Làm việc (Workspaces)",
             "files": [
-                ("3.1", "Không gian Thiết bị (Device Workspace)", "workspaces/device-tab.md"),
+                ("3.1", "Không gian Hệ thống (System Workspace)", "workspaces/system-tab.md"),
                 ("3.2", "Không gian Sơ đồ Logic (Logic Graph Canvas)", "workspaces/logic-graph-tab.md"),
                 ("3.3", "Danh mục Biến (Tag Catalog)", "workspaces/tag-catalog-tab.md"),
                 ("3.4", "Bảng Luật Logic (Rule Table)", "workspaces/rule-table-tab.md"),
@@ -179,7 +179,7 @@ CHAPTER_MAPPINGS = {
             "num": 3,
             "title": "Chapter 3: The 7 Engineering Workspaces",
             "files": [
-                ("3.1", "Device Hardware Configuration Workspace", "workspaces/device-tab.md"),
+                ("3.1", "System Configuration Workspace", "workspaces/system-tab.md"),
                 ("3.2", "Visual Logic Graph Design Canvas", "workspaces/logic-graph-tab.md"),
                 ("3.3", "Global Tag Catalog Management", "workspaces/tag-catalog-tab.md"),
                 ("3.4", "Declarative Rule Table Workspace", "workspaces/rule-table-tab.md"),

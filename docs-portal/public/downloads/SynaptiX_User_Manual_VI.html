@@ -1555,7 +1555,7 @@
             </div>
             
                 <div class="toc-item-sub">
-                  <span class="toc-title">3.1 Không gian Thiết bị (Device Workspace)</span>
+                  <span class="toc-title">3.1 Không gian Hệ thống (System Workspace)</span>
                   <span class="toc-dots"></span>
                   <span class="toc-page">29</span>
                 </div>
@@ -1563,7 +1563,7 @@
                 <div class="toc-item-sub">
                   <span class="toc-title">3.2 Không gian Sơ đồ Logic (Logic Graph Canvas)</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">33</span>
+                  <span class="toc-page">32</span>
                 </div>
                 
                 <div class="toc-item-sub">
@@ -2745,9 +2745,9 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 </div></div>
 <h3 class="subsection-title">Quy trình Cài đặt &amp; Khởi chạy Lần đầu</h3>
 <h4>1. Cài đặt Đồ họa Từng Bước qua Setup Wizard (Khuyến nghị)</h4>
-<p>Bộ cài đặt chính thức <code>SynaptiX_IDE_Setup_v2.15.0.exe</code> được phát triển trên nền tảng Inno Setup 6 với thuật toán nén siêu đặc LZMA2, giúp kỹ sư hoàn tất cài đặt toàn diện trong chưa đầy 30 giây:</p>
+<p>Bộ cài đặt chính thức <code>SynaptiX_IDE_Setup_v2.15.12.exe</code> được phát triển trên nền tảng Inno Setup 6 với thuật toán nén siêu đặc LZMA2, giúp kỹ sư hoàn tất cài đặt toàn diện trong chưa đầy 30 giây:</p>
 <h5>Bước 1: Khởi động Trình Cài đặt &amp; Màn hình Chào mừng</h5>
-<p>Tải tệp <code>SynaptiX_IDE_Setup_v2.15.0.exe</code> từ cổng phát hành <a href="https://synaptix-io.com/downloads">synaptix-io.com</a>. Nhấp đúp vào tệp tin và xác nhận quyền quản trị Windows UAC. Màn hình chào mừng sẽ hiển thị thông tin phiên bản chính thức:</p>
+<p>Tải tệp <code>SynaptiX_IDE_Setup_v2.15.12.exe</code> từ cổng phát hành <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> hoặc <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Nhấp đúp vào tệp tin và xác nhận quyền quản trị Windows UAC. Màn hình chào mừng sẽ hiển thị thông tin phiên bản chính thức:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="Màn hình Chào mừng Cài đặt SynaptiX IDE" /></p>
 <p>Nhấn <strong>Next &gt;</strong> để tiếp tục.</p>
 <h5>Bước 2: Chấp thuận Thỏa thuận Giấy phép Sử dụng (EULA)</h5>
@@ -2777,10 +2777,10 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <h4>2. Triển khai Tự động Không Can thiệp trong Mạng Nhà máy (Silent Enterprise Rollout)</h4>
 <p>Đối với các quản trị viên hệ thống công nghệ thông tin/công nghệ vận hành (IT/OT) cần cài đặt đồng loạt trên hàng chục máy trạm SCADA qua Active Directory GPO, InTune hoặc SCCM, trình cài đặt hỗ trợ đầy đủ các tham số dòng lệnh:</p>
 <pre><code class="language-powershell"># Cài đặt hoàn toàn tự động, ẩn toàn bộ hộp thoại và không khởi động lại máy
-.\SynaptiX_IDE_Setup_v2.15.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.12.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Chỉ định thư mục cài đặt tùy chỉnh
-.\SynaptiX_IDE_Setup_v2.15.0.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.12.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Gỡ bỏ cài đặt sạch sẽ tự động
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -2895,7 +2895,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
     <span style="color: #60a5fa;">[Cụm Kết nối: USB CDC / Modbus TCP • F4]</span>
   </div>
   <div class="synx-ide-navtabs">
-    <span class="synx-ide-tab">Ctrl+1 Device</span>
+    <span class="synx-ide-tab">Ctrl+1 Hệ thống</span>
     <span class="synx-ide-tab is-active">Ctrl+2 Logic Graph</span>
     <span class="synx-ide-tab">Ctrl+3 Tag Catalog</span>
     <span class="synx-ide-tab">Ctrl+4 Rule Table</span>
@@ -2948,6 +2948,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <li><strong>Gỡ lỗi trực tuyến (<code>F8</code> — Live Debug):</strong> Truyền trực tiếp giá trị biến và tô sáng luồng dây dẫn đang dẫn điện ở tốc độ 20 FPS ngay trên sơ đồ.</li>
 </ul>
 </li>
+<li><strong>Kiểm soát Năng lực Phần cứng Động (Hardware Capability Gating):</strong> Thanh Menu <code>Thiết bị</code> và các hộp thoại cấu hình tự động thích ứng với cấu hình phần cứng mục tiêu (<code>Device Preset</code>). Nếu thiết bị đang chọn là dòng Remote I/O thuần túy (không có phần cứng mạng), toàn bộ nhóm cấu hình MQTT/Wi-Fi/Ethernet sẽ được tự động ẩn hoặc khóa an toàn, ngăn ngừa việc cấu hình nhầm các chức năng phần cứng không tồn tại.</li>
 <li><strong>Nút Bật/Tắt AI Chatbox (<code>Ctrl+Space</code>):</strong> Đóng/mở bảng trợ lý kỹ thuật <a href="/vi/tools/ai-copilot">SynaptiX AI Copilot</a> bên cạnh phải.</li>
 <li><strong>Chuyển đổi Ngôn ngữ Tức thời (<code>VI</code> / <code>EN</code>):</strong> Đặt tại <strong>Công cụ (Tools) -&gt; Ngôn ngữ (Language)</strong>, chuyển đổi đồng bộ 100% nhãn giao diện, chú giải và thông báo lỗi ngay lập tức không cần khởi động lại.</li>
 </ul>
@@ -2965,9 +2966,9 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <tbody>
 <tr>
 <td style="text-align:center"><code>Ctrl+1</code></td>
-<td style="text-align:left">1. Thiết bị (Device)</td>
-<td style="text-align:left">Kiểm tra định danh phần cứng, phiên bản FW/HW, phân bổ tài nguyên, cấu hình RS-485, MQTT/Wi-Fi và đồng bộ RTC.</td>
-<td style="text-align:left"><a href="/vi/workspaces/device-tab">Tab Thiết bị — Device</a></td>
+<td style="text-align:left">1. Hệ thống (System)</td>
+<td style="text-align:left">Cấu hình tham số hệ thống, ngoại vi RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee, kết nối thiết bị và đồng bộ RTC.</td>
+<td style="text-align:left"><a href="/vi/workspaces/system-tab">Tab Hệ thống — System</a></td>
 </tr>
 <tr>
 <td style="text-align:center"><code>Ctrl+2</code></td>
@@ -3069,6 +3070,20 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Chế độ Toàn màn hình Khi Làm việc Trên Laptop Hiện trường (`F11`) ]</span></div><div class="callout-body">
 <p>Nhấn phím <code>F11</code> bất kỳ lúc nào để bật/tắt chế độ Toàn màn hình (Full Screen), giúp mở rộng tối đa diện tích mặt vẽ sơ đồ và đồ thị xu hướng trên các màn hình laptop kỹ thuật kích thước gọn <code>1366 x 768</code>.</p>
 </div></div>
+<h3 class="subsection-title">Hệ thống Thông báo Trạng thái Nổi Công nghiệp (Industrial Toast Notifications)</h3>
+<p>Bắt đầu từ phiên bản v2.15.8, SynaptiX IDE tích hợp <strong>Hệ thống Thông báo Trạng thái Nổi (<code>ToastNotificationService</code>)</strong> neo tại góc dưới cùng bên phải màn hình:</p>
+<ul>
+<li><strong>Thông báo Không Chặn (Non-Blocking):</strong> Cho phép kỹ sư theo dõi kết quả nạp chương trình Flash thành công, tiến trình kiểm tra bản cập nhật mới, trạng thái kết nối phần cứng và kết quả lưu dự án mà không làm gián đoạn thao tác vẽ mạch hay mở các hộp thoại modal gây phiền nhiễu.</li>
+<li><strong>Phân loại Trạng thái theo Chuẩn ANSI/ISA-101:</strong>
+<ul>
+<li><strong>Thông tin (Info - Xanh dầu <code>#006487</code>):</strong> Tiến trình sao lưu dự án, kiểm tra cổng truyền thông, đồng bộ đồng hồ RTC.</li>
+<li><strong>Thành công (Success - Xanh lục <code>#107C41</code>):</strong> Triển khai nguyên tử thành công xuống phần cứng, kiểm tra kết nối MQTT/Modbus đạt yêu cầu.</li>
+<li><strong>Cảnh báo (Warning - Vàng hổ phách <code>#C05621</code>):</strong> Pin RTC yếu, tài nguyên quy tắc đạt ngưỡng cao (&gt;80%).</li>
+<li><strong>Lỗi (Error - Đỏ thẫm <code>#B91C1C</code>):</strong> Lỗi đường truyền COM/Ethernet bị ngắt đột ngột, lỗi CRC khi nạp mã.</li>
+</ul>
+</li>
+<li><strong>Hàng đợi Tự đóng &amp; Tương tác:</strong> Mỗi thông báo tự động mờ dần và đóng sau 4–6 giây, hoặc có thể đóng nhanh bằng nút <code>[x]</code>.</li>
+</ul>
 <h3 class="subsection-title">Bước Tiếp theo</h3>
 <ul>
 <li><a href="/vi/getting-started/quickstart-first-project">Dự án Đầu tiên trong 10 Phút</a> — Áp dụng thực tế toàn bộ 6 phân vùng qua bài thực hành thiết kế mạch làm mát bảo vệ quá nhiệt hoàn chỉnh.</li>
@@ -3323,7 +3338,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_live_watch.png" alt="Giám sát Giá trị Biến 20 FPS và Đồ thị Xu hướng trong Live Watch" /></p>
 <h3 class="subsection-title">Lộ trình Khám phá Tiếp theo</h3>
 <ul>
-<li><strong>Làm chủ Toàn bộ 7 Không gian Làm việc:</strong> Tra cứu chi tiết từng tính năng chuyên sâu tại <a href="/vi/workspaces/device-tab">Chương 03 — Không gian Làm việc (7 Tab)</a>.</li>
+<li><strong>Làm chủ Toàn bộ 7 Không gian Làm việc:</strong> Tra cứu chi tiết từng tính năng chuyên sâu tại <a href="/vi/workspaces/system-tab">Chương 03 — Không gian Làm việc (7 Tab)</a>.</li>
 <li><strong>Khai thác Đầy đủ 18 Khối Hàm Công nghiệp:</strong> Mở rộng bài toán với khối hiệu chuẩn <a href="/vi/blocks/scale"><code>SCALE</code></a>, chống nhiễu <a href="/vi/blocks/ton"><code>TON</code></a>, đọc đồng hồ RS-485 <a href="/vi/blocks/mb-read"><code>MB_READ</code></a> và bắn cảnh báo đám mây <a href="/vi/blocks/mqtt-pub"><code>MQTT_PUB</code></a> tại <a href="/vi/blocks/overview">Chương 04 — Từ điển Khối hàm</a>.</li>
 <li><strong>Tăng tốc Thiết kế với Thư viện Mẫu &amp; AI Copilot:</strong> Khởi tạo mạch mẫu trong 1 cú nhấp chuột với <a href="/vi/workspaces/blueprints-tab">Blueprints (<code>Ctrl+5</code>)</a> hoặc ra lệnh bằng ngôn ngữ tự nhiên cho <a href="/vi/tools/ai-copilot">SynaptiX AI Copilot (<code>Ctrl+Space</code>)</a>.</li>
 </ul>
@@ -3334,285 +3349,168 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 </div><div class="chapter-start" id="ch3"><h1 class="chapter-main-title">Chương 3: 7 Phân hệ Không gian Làm việc (Workspaces)</h1>
 
     <section class="section-container" id="sec-3-1">
-      <h2 class="section-title"><span class="sec-num">3.1</span> Không gian Thiết bị (Device Workspace)</h2>
+      <h2 class="section-title"><span class="sec-num">3.1</span> Không gian Hệ thống (System Workspace)</h2>
       <div class="section-body">
         <h3 class="subsection-title">1. Mục đích &amp; Vai trò Vận hành</h3>
-<p><strong>Không gian Thiết bị — Device Workspace</strong> (<code>Ctrl+1</code>) là trung tâm nghiệm thu phần cứng và quản trị kết nối truyền thông của SynaptiX IDE. Trước khi thiết kế các mạng luật điều khiển tất định hoặc giám sát tín hiệu hiện trường, kỹ sư sử dụng không gian này để thiết lập kênh giao tiếp vật lý hoặc mô phỏng, kiểm tra năng lực phần cứng mục tiêu, đồng bộ đồng hồ thời gian thực (RTC) và cấu hình các bus ngoại vi tích hợp trên bo mạch.</p>
-<p>Xét theo vòng đời kỹ thuật nhà máy, <strong>Device Workspace</strong> đảm nhiệm bốn vai trò cốt lõi:</p>
+<p><strong>Không gian Hệ thống — System Workspace</strong> (<code>Ctrl+1</code>) là trung tâm quản trị cấu hình hệ thống, thiết lập bus truyền thông công nghiệp và giám sát kết nối thiết bị của SynaptiX IDE. Mọi thiết bị phần cứng trong hệ sinh thái SynaptiX—từ module I/O phân tán (Remote I/O), bộ ghi dữ liệu (Data Logger), bộ chuyển đổi giao thức (Gateway) đến bộ truyền tin chuyên dụng (DTU)—đều quản lý toàn bộ tham số ngoại vi tại không gian này.</p>
+<p>Xét theo vòng đời kỹ thuật nhà máy, <strong>System Workspace</strong> đảm nhiệm 4 vai trò cốt lõi:</p>
 <ol>
-<li><strong>Lựa chọn Giao thức &amp; Quản lý Phiên kết nối (<code>F4</code>):</strong> Chuyển đổi tức thời giữa cáp cấu hình nối tiếp cục bộ (USB CDC), mạng Ethernet công nghiệp (Modbus TCP), hoặc bộ mô phỏng chu kỳ chính xác tích hợp sẵn (<code>SIMULATOR (VIRTUAL)</code>), đi kèm cơ chế tự động khôi phục phiên khi đứt cáp tạm thời.</li>
-<li><strong>Nhận diện Phần cứng &amp; Khám phá Năng lực Thiết bị:</strong> Truy vấn SynaptiX Edge Controller để đọc phân lớp thiết bị, cấu hình I/O vật lý, phiên bản firmware, chuẩn giao thức truyền thông và hạn mức tài nguyên—tự động đồng bộ <a href="/vi/workspaces/tag-catalog-tab">Danh mục Biến — Tag Catalog</a> và hộp công cụ khối hàm trên <a href="/vi/workspaces/logic-graph-tab">Sơ đồ Logic — Logic Graph</a> khớp tuyệt đối với phần cứng thực tế.</li>
-<li><strong>Đồng bộ Đồng hồ Thời gian Thực (RTC) &amp; Múi giờ:</strong> Đọc vi mạch RTC có pin nuôi dự phòng (hoặc bộ đếm <code>SysTick</code>), chẩn đoán trạng thái pin CMOS/nguồn nuôi và ghi chuẩn thời gian Epoch UTC kèm độ lệch múi giờ mà không tự ý ghi đè lịch vận hành của nhà máy khi vừa cắm cáp.</li>
-<li><strong>Cấu hình Ngoại vi &amp; DTU Hợp nhất:</strong> Tích hợp <strong>Device Configuration Studio</strong> bố cục 3 cột ngay trong Tab 1 để thiết lập cổng RS-485 Modbus, mạng Wi-Fi, kết nối đám mây MQTT/TLS và chu kỳ đóng gói bản tin telemetry.</li>
+<li><strong>Quản trị Kết nối &amp; Lựa chọn Kênh Truyền thông (<code>F4</code>):</strong> Chuyển đổi tức thời giữa cáp lập trình nối tiếp cục bộ (USB CDC), mạng Ethernet/Wi-Fi công nghiệp (Modbus TCP) và bộ mô phỏng chu kỳ chính xác tích hợp (<code>SIMULATOR (VIRTUAL)</code>), đi kèm cơ chế tự động khôi phục phiên khi đường truyền gián đoạn tạm thời.</li>
+<li><strong>Khai phá Năng lực Phần cứng (<code>HardwareCapabilities</code>):</strong> Tự động truy vấn thiết bị mục tiêu để nhận diện lớp phần cứng (<code>DeviceClass</code>), biến thể I/O (<code>DeviceVariant</code>), chuẩn firmware và hạn mức bộ nhớ. Hệ thống tự động kích hoạt hoặc ẩn các phân hệ ngoại vi tương ứng, bảo đảm giao diện phản ánh trung thực 100% năng lực vật lý của thiết bị.</li>
+<li><strong>Cấu hình Ngoại vi Mạng &amp; IoT Hợp nhất (3 Cột):</strong> Cung cấp giao diện trực quan cấu hình 6 phân hệ truyền thông: <strong>RS-485 Modbus</strong>, <strong>Wi-Fi</strong>, <strong>MQTT Cloud Uplink</strong>, <strong>HTTP REST Client</strong>, <strong>Raw TCP Socket</strong> và <strong>Zigbee Wireless Mesh</strong>.</li>
+<li><strong>Giám sát Khung truyền Thời gian thực (Live Wire Frame Inspector):</strong> Tích hợp bộ bắt và giải mã gói tin truyền thông trực tiếp, hiển thị từng byte nhị phân Hex, mã hàm Function Code, kiểm tra lỗi CRC và đo độ trễ đường truyền (Latency) giúp kỹ sư chẩn đoán sự cố ngay tại tủ điện mà không cần máy hiện sóng hay thiết bị bắt gói tin rời.</li>
 </ol>
-<div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ GIẢ LẬP HỒ SƠ PHẦN CỨNG KHI THIẾT KẾ OFFLINE ]</span></div><div class="callout-body">
-<p>Khi thiết kế chương trình ngoại tuyến chưa cắm phần cứng thực tế, bạn có thể chọn <strong>Hồ sơ Thiết bị (Device Preset)</strong> (<code>Remote I/O</code>, <code>IIoT Gateway</code>, <code>Datalogger</code>, hoặc <code>Edge Controller</code>) trên thanh công cụ hoặc kết nối vào <code>SIMULATOR (VIRTUAL)</code>. SynaptiX IDE sẽ áp dụng ngay số lượng chân I/O và cơ chế khóa/mở khối hàm tương ứng để bản vẽ offline tương thích 1:1 với thiết bị ngoài tủ điện.</p>
+<div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ TỰ ĐỘNG ẨN TAB CHO THIẾT BỊ KHÔNG CÓ NGOẠI VI TRUYỀN THÔNG ]</span></div><div class="callout-body">
+<p>Đối với các dòng thiết bị không trang bị ngoại vi truyền thông (ví dụ module Remote I/O cơ bản không mạng), Tab <strong>Hệ thống</strong> sẽ tự động ẩn hoàn toàn khỏi thanh điều hướng (<code>HasSystemTab == false</code>). Khi đó, SynaptiX IDE sẽ mở trực tiếp vào Tab <strong>Sơ đồ Logic</strong> (<code>Ctrl+2</code>) để kỹ sư bắt đầu lập trình FBD ngay lập tức.</p>
 </div></div>
-<h3 class="subsection-title">2. Bố cục Trực quan &amp; Tham chiếu Điều khiển</h3>
-<p>Quy trình làm việc tại <strong>Device Workspace</strong> kết hợp xuyên suốt giữa <strong>Thanh Kết nối Nhanh (Top Quick-Connect Bar)</strong>, bảng <strong>Định danh &amp; Hồ sơ Phần cứng (Device Identity)</strong>, hộp thoại <strong>Đồng bộ Đồng hồ RTC</strong> và không gian <strong>Device Configuration Studio 3 Cột</strong> bên trong Tab 1.</p>
-<h4>2.1. Bảng Định danh Thiết bị &amp; Hồ sơ Phần cứng (Device Identity)</h4>
-<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_device_info.png" alt="Định danh Thiết bị và Hồ sơ Phần cứng SynaptiX" /></p>
-<p>Ngay khi bắt tay kết nối thành công bằng phím <code>F4</code> (hoặc mở menu <strong>Device → Device Info</strong>), SynaptiX IDE truy vấn <strong>SynaptiX Device</strong> và hiển thị hợp đồng phần cứng qua bốn nhóm thông số chuẩn hóa:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Trường Thông tin / Điều khiển</th>
-<th style="text-align:left">Khu vực Giao diện</th>
-<th style="text-align:left">Mô tả &amp; Hành vi Vận hành</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">Chuyển mạch Giao thức (<code>USB CDC</code> / <code>Modbus TCP</code>)</td>
-<td style="text-align:left">Thanh Kết nối Nhanh</td>
-<td style="text-align:left">Nút gạt chọn phương thức truyền dẫn. Chế độ <code>USB CDC</code> hiển thị danh sách cổng COM và nút làm mới; chế độ <code>Modbus TCP</code> hiển thị ô nhập địa chỉ <code>Host : Port</code> (mặc định <code>127.0.0.1 : 502</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Bộ chọn Cổng Đích / Endpoint</td>
-<td style="text-align:left">Thanh Kết nối Nhanh</td>
-<td style="text-align:left">Liệt kê các cổng nối tiếp USB CDC trên Windows cùng mục ảo <code>SIMULATOR (VIRTUAL)</code> ở chế độ Serial, hoặc địa chỉ IPv4 và cổng TCP ở chế độ Ethernet.</td>
-</tr>
-<tr>
-<td style="text-align:left">Nút Kết nối / Ngắt kết nối (<code>F4</code>)</td>
-<td style="text-align:left">Thanh Kết nối Nhanh</td>
-<td style="text-align:left">Khởi tạo hoặc đóng phiên truyền thông. Phản hồi rõ 5 trạng thái tất định: <code>Disconnected</code>, <code>Connecting</code>, <code>Connected</code>, <code>Reconnecting</code> (tự động thử lại khi nhiễu/rút cáp) và <code>Restarting</code>.</td>
-</tr>
-<tr>
-<td style="text-align:left">Nhãn Dòng Thiết bị &amp; Phân lớp</td>
-<td style="text-align:left">Tiêu đề Định danh</td>
-<td style="text-align:left">Hiển thị phân lớp phần cứng (<code>Remote I/O</code>, <code>Gateway</code>, <code>Datalogger</code>, hoặc <code>Controller</code>) cùng biến thể cấu hình I/O vật lý (ví dụ: <code>8DI / 8DO / 4AI</code> hoặc <code>16DI / 16DO</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Phiên bản Phần cứng &amp; Firmware</td>
-<td style="text-align:left">Thông số Phiên bản</td>
-<td style="text-align:left">Báo cáo phiên bản mạch in (<code>HW v...</code>), bản dựng firmware SynaptiX Runtime đang chạy (<code>FW v...</code>), chuẩn khung truyền (<code>Wire Profile V2</code>) và định dạng tập luật (<code>Rule Format v2.0</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Ma trận Tài nguyên Phần cứng</td>
-<td style="text-align:left">Hạn mức Bộ nhớ</td>
-<td style="text-align:left">Hiển thị chính xác số lượng biến theo từng phân vùng (<code>DI</code>, <code>DO</code>, <code>AI</code>, <code>VFLAG</code>, <code>VREG</code>, <code>VREG_RETAIN</code>, <code>COUNTER</code>) và ngân sách luật ECA tối đa (<code>MaxRules = 100</code>).</td>
-</tr>
-<tr>
-<td style="text-align:left">Chẩn đoán Kênh truyền &amp; Slave ID</td>
-<td style="text-align:left">Trạng thái Đường truyền</td>
-<td style="text-align:left">Hiển thị tên cổng đang mở, tốc độ truyền UART hoặc trạng thái socket TCP, địa chỉ Modbus Slave ID và độ ổn định phản hồi gói tin.</td>
-</tr>
-</tbody>
-</table>
-<h4>2.2. Hộp thoại Đồng bộ Đồng hồ Thời gian Thực (RTC Sync)</h4>
-<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_rtc_sync.png" alt="Hộp thoại Đồng bộ Đồng hồ Thời gian Thực RTC" /></p>
-<p>Truy cập từ menu <strong>Device → Sync Clock</strong>, công cụ đồng bộ RTC đảm bảo độ chính xác thời gian thực cho các luật lịch biểu (<code>TIME_WINDOW</code>), bộ đếm ca sản xuất và nhãn thời gian chuẩn ISO-8601 trên gói tin MQTT:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Điều khiển / Chỉ báo</th>
-<th style="text-align:left">Chức năng &amp; Hành vi Kỹ thuật</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">Nhãn Nguồn Xung nhịp (<code>Hardware RTC IC</code> vs <code>Software Clock</code>)</td>
-<td style="text-align:left">Cho biết SynaptiX Edge Controller đang duy trì thời gian bằng vi mạch RTC thạch anh có pin nuôi độc lập hay bộ đếm mềm <code>SysTick</code> trên vi điều khiển.</td>
-</tr>
-<tr>
-<td style="text-align:left">Cảnh báo Pin yếu / Mất nguồn RTC</td>
-<td style="text-align:left">Phát cảnh báo rõ ràng nếu điện áp pin nuôi dự phòng xuống thấp hoặc thiết bị vừa mất nguồn trên dòng không có pin RTC, giúp kỹ sư kiểm tra trước khi chạy lịch tự động.</td>
-</tr>
-<tr>
-<td style="text-align:left">Thời gian Hiện hành trên Thiết bị</td>
-<td style="text-align:left">Đọc trực tiếp giờ nội bộ và độ lệch UTC đang lưu trong SynaptiX Runtime mà không tự ý ghi đè cấu hình của bộ điều khiển khi kết nối.</td>
-</tr>
-<tr>
-<td style="text-align:left">Bộ chọn Múi giờ (Timezone Selector)</td>
-<td style="text-align:left">Hỗ trợ chế độ <code>[Default] Current PC Time</code> (kế thừa múi giờ của máy tính kỹ thuật) hoặc chọn tường minh bất kỳ múi giờ tiêu chuẩn nào từ <code>UTC-12:00</code> đến <code>UTC+14:00</code>.</td>
-</tr>
-<tr>
-<td style="text-align:left">Ghi đè Ngày/Giờ Thủ công</td>
-<td style="text-align:left">Ô nhập định dạng <code>YYYY-MM-DD HH:mm:ss</code> tích hợp cơ chế chống dữ liệu sai (Bad-Data Defense), phục vụ kiểm thử kịch bản giao ca, qua nửa đêm hoặc hệ thống mạng cô lập (air-gapped).</td>
-</tr>
-<tr>
-<td style="text-align:left">Khung Xem trước Trực tiếp (1 Hz)</td>
-<td style="text-align:left">Cập nhật mỗi giây hiển thị chính xác thời gian cục bộ và độ lệch UTC sẽ được nạp xuống phần cứng khi nhấn nút Sync Clock.</td>
-</tr>
-</tbody>
-</table>
-<h4>2.3. Không gian Cấu hình Thiết bị 3 Cột (Device Configuration Studio)</h4>
-<p>Phần thân chính của Tab 1 (<code>Ctrl+1</code>) tích hợp không gian cấu hình ngoại vi 3 cột trực quan:</p>
+<h3 class="subsection-title">2. Bố cục Trực quan &amp; Kiến trúc 3 Cột (System Workspace Anatomy)</h3>
+<p>Phần thân chính của <strong>System Workspace</strong> được thiết kế theo kiến trúc 3 cột công nghiệp chuẩn ANSI/ISA-101, tối ưu hóa thao tác cấu hình từ trái qua phải:</p>
+<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_system_workspace.png" alt="Không gian Cấu hình Hệ thống SynaptiX IDE" /></p>
+<h4>Bảng Phân vùng Kiến trúc 3 Cột</h4>
 <table>
 <thead>
 <tr>
 <th style="text-align:left">Phân vùng Giao diện</th>
-<th style="text-align:left">Phím tắt &amp; Phân mục Con</th>
+<th style="text-align:left">Chiều rộng / Vị trí</th>
+<th style="text-align:left">Thành phần Trọng tâm</th>
 <th style="text-align:left">Vai trò Vận hành</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left">Cột Trái — Điều hướng Phân hệ</td>
-<td style="text-align:left"><code>Ctrl+Shift+B</code> (<code>RS-485 Modbus</code>)<br/><code>Ctrl+Shift+W</code> (<code>Wi-Fi Network</code>)<br/><code>Ctrl+Shift+M</code> (<code>Cloud Uplink</code>)<br/><code>Timing &amp; Payload</code> • <code>Quick Wizard</code></td>
-<td style="text-align:left">Hiển thị huy hiệu trạng thái sẵn sàng của từng giao diện phần cứng, mở trình thuật sĩ Quick Wizard 3 bước và cung cấp nút Save Configuration.</td>
+<td style="text-align:left"><strong>Cột 1: Điều hướng Phân hệ (Subsystems Nav)</strong></td>
+<td style="text-align:left"><code>220px</code> • Trái</td>
+<td style="text-align:left">Danh sách 6 phân hệ ngoại vi kèm huy hiệu trạng thái &amp; nút <strong>Lưu Cấu hình</strong></td>
+<td style="text-align:left">Cho phép chuyển mạch nhanh giữa các bus truyền thông (<code>RS-485</code>, <code>Wi-Fi</code>, <code>MQTT</code>, <code>HTTP</code>, <code>TCP</code>, <code>Zigbee</code>). Tự động hiển thị/ẩn dựa theo cờ năng lực phần cứng của thiết bị.</td>
 </tr>
 <tr>
-<td style="text-align:left">Cột Giữa — Biểu mẫu Tham số</td>
-<td style="text-align:left">Các thẻ cấu hình chuyên biệt theo phân hệ</td>
-<td style="text-align:left">Cung cấp trường nhập chuẩn hóa cho tốc độ Baud/Parity RS-485 (<code>9600</code>–<code>115200</code>), SSID/mật khẩu Wi-Fi, địa chỉ MQTT Broker/chứng chỉ TLS và chu kỳ phát JSON.</td>
+<td style="text-align:left"><strong>Cột 2: Biểu mẫu Tham số (Parameter Form)</strong></td>
+<td style="text-align:left">Linh hoạt • Giữa</td>
+<td style="text-align:left">Bảng thiết lập cổng, tốc độ Baud, danh sách quét thanh ghi, thông số mạng IP và chứng chỉ</td>
+<td style="text-align:left">Cung cấp các trường nhập dữ liệu tích hợp cơ chế bảo vệ chống nhập sai (Bad-Data Defense), chuyển mạch chế độ Master/Slave và bộ chọn định dạng dữ liệu.</td>
 </tr>
 <tr>
-<td style="text-align:left">Cột Phải — Thanh Kiểm tra Ngữ cảnh</td>
-<td style="text-align:left">Bảng Phân tích &amp; Sẵn sàng Thực thi</td>
-<td style="text-align:left">Cung cấp sơ đồ đấu dây nhanh, tóm tắt vùng thanh ghi Modbus Slave, ước tính kích thước gói tin và cảnh báo tiền kiểm tra.</td>
-</tr>
-<tr>
-<td style="text-align:left">Lệnh Quản trị Thiết bị (Menu Device)</td>
-<td style="text-align:left"><code>F6</code> (Upload from Device)<br/><code>Ctrl+F5</code> (Atomic Deploy)<br/><code>Reboot Device</code> • <code>Factory Reset</code></td>
-<td style="text-align:left">Đọc ngược toàn bộ cấu hình từ thiết bị lên IDE, nạp nguyên tử hai pha, khởi động lại mềm bộ điều khiển hoặc khôi phục cài đặt gốc (có hộp thoại xác nhận an toàn).</td>
+<td style="text-align:left"><strong>Cột 3: Giám sát Ngữ cảnh (Live Context Inspector)</strong></td>
+<td style="text-align:left"><code>340px</code> • Phải</td>
+<td style="text-align:left">Bắt gói tin Hex thời gian thực, sơ đồ chân đấu dây nhanh &amp; đo tải đường truyền</td>
+<td style="text-align:left">Hiển thị chuỗi TX/RX thực tế trên đường truyền, mã lỗi CRC, ước tính dung lượng gói tin và sơ đồ đấu dây chân chống nhiễu.</td>
 </tr>
 </tbody>
 </table>
-<h3 class="subsection-title">3. Quy trình Thao tác Chuẩn từng Bước</h3>
-<h4>Quy trình 3.1: Kết nối tới Bộ Điều khiển Vật lý hoặc Bộ Mô phỏng Ảo</h4>
-<ol>
-<li>Nhấn <code>Ctrl+1</code> để mở <strong>Không gian Thiết bị (Device Workspace)</strong>.</li>
-<li>Trên <strong>Thanh Kết nối Nhanh</strong>, chọn phương thức kết nối phù hợp:
+<h3 class="subsection-title">3. Ma trận 6 Phân hệ Ngoại vi Truyền thông</h3>
+<p>Tùy theo cấu hình phần cứng mục tiêu, Tab Hệ thống cung cấp các phân hệ chuyên biệt:</p>
+<pre><code class="language-mermaid">flowchart LR
+    subgraph Target[&quot;Thiết bị Phần cứng Mục tiêu&quot;]
+        direction TB
+        HW[&quot;SynaptiX Hardware&lt;br/&gt;(Remote IO / Gateway / DTU)&quot;]
+    end
+
+    subgraph Subsystems[&quot;6 Phân hệ Ngoại vi trong System Workspace&quot;]
+        direction TB
+        S1[&quot;01. RS-485 Modbus&lt;br/&gt;Master / Slave / Passthrough&quot;]
+        S2[&quot;02. Wi-Fi Network&lt;br/&gt;Station / SoftAP / Static IP&quot;]
+        S3[&quot;03. MQTT Cloud Uplink&lt;br/&gt;AWS IoT / EMQX / TLS mTLS&quot;]
+        S4[&quot;04. HTTP REST Client&lt;br/&gt;POST / PUT Webhook Uplink&quot;]
+        S5[&quot;05. Raw TCP Socket&lt;br/&gt;Industrial Client Socket&quot;]
+        S6[&quot;06. Zigbee Wireless Mesh&lt;br/&gt;Coordinator / Router / Leaves&quot;]
+    end
+
+    HW --&gt; S1
+    HW --&gt; S2
+    HW --&gt; S3
+    HW --&gt; S4
+    HW --&gt; S5
+    HW --&gt; S6
+</code></pre>
+<h4>3.1. Phân hệ <code>01. RS-485 Modbus</code></h4>
 <ul>
-<li><strong>Kết nối Cáp USB Cục bộ:</strong> Gạt sang <code>USB CDC</code>, nhấn biểu tượng <strong>Làm mới cổng COM</strong> nếu vừa cắm cáp và chọn đúng cổng <code>COMx</code> (hoặc chọn <code>SIMULATOR (VIRTUAL)</code> để chạy thử nghiệm không cần phần cứng).</li>
-<li><strong>Kết nối Mạng Ethernet / Gateway:</strong> Gạt sang <code>Modbus TCP</code> rồi nhập địa chỉ IPv4 và cổng TCP của thiết bị (mặc định <code>502</code>).</li>
+<li><strong>Chế độ Modbus Master:</strong> Quét định kỳ danh sách cảm biến, đồng hồ điện năng, biến tần (<code>Slave ID 1..247</code>, hàm đọc <code>FC01..FC04</code>, ghi <code>FC05..FC16</code>, kiểu dữ liệu <code>INT16</code>, <code>UINT16</code>, <code>INT32</code>, <code>REAL/Float32</code>, <code>BOOL</code>, đảo thứ tự byte <code>ABCD</code>, <code>CDAB</code>, <code>BADC</code>, <code>DCBA</code>).</li>
+<li><strong>Chế độ Modbus Slave:</strong> Cấu hình trạm ngoại vi phục vụ hệ thống SCADA/HMI trung tâm đọc ghi thanh ghi theo <a href="/vi/tools/rs485-and-scada-slave">Bản đồ Thanh ghi SCADA Cố định</a>.</li>
+<li><strong>Chế độ Truyền Trong suốt (Passthrough):</strong> Bắt và chuyển tiếp toàn bộ luồng byte thô (cân điện tử, đầu đọc barcode) dựa theo khoảng ngắt khung <code>FrameTimeoutDelayMs</code> (<code>20 ms</code>).</li>
 </ul>
-</li>
-<li>Nhấn phím <code>F4</code> (hoặc bấm nút <strong>Connect</strong>).</li>
-<li>Quan sát huy hiệu trạng thái chuyển từ <code>Connecting</code> sang <code>Connected</code> (màu xanh lá chuẩn ISA-101) và kiểm tra bảng <strong>Device Identity</strong> để xác nhận phiên bản firmware cùng cấu hình I/O.</li>
-<li>Xác nhận SynaptiX IDE đã tự động đồng bộ hồ sơ phần cứng trong <a href="/vi/workspaces/tag-catalog-tab">Danh mục Biến — Tag Catalog</a> khớp với số kênh <code>DI</code>, <code>DO</code>, <code>AI</code> thực tế của thiết bị.</li>
-</ol>
-<div class="synx-node-chain" style="margin-bottom: 12px;">
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M2,8 L12,8 M8,4 L12,8 L8,12" /></svg>
-        <span>BƯỚC 1</span>
-      </div>
-      <span class="synx-node-status">MEDIUM</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in" style="visibility: hidden;">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Chọn Giao Thức</span>
-        <span class="synx-node-alias">Cổng Kết Nối</span>
-        <span class="synx-node-val">USB CDC / TCP :502</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Connect</span>
-  </div>
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M3.5,6 L8,9 L3.5,12 M9.5,7 L13,7 M9.5,10.5 L13,10.5" /></svg>
-        <span>BƯỚC 2</span>
-      </div>
-      <span class="synx-node-status">HANDSHAKE</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Bắt Tay Kết Nối</span>
-        <span class="synx-node-alias">Phím Nhanh F4</span>
-        <span class="synx-node-val">Huy Hiệu Connected</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Read FW</span>
-  </div>
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M8,1.5 L13.5,4 L13.5,9.5 Q13.5,13.5 8,15 Q2.5,13.5 2.5,9.5 L2.5,4 Z" /></svg>
-        <span>BƯỚC 3</span>
-      </div>
-      <span class="synx-node-status">IDENTIFY</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Nhận Diện Target</span>
-        <span class="synx-node-alias">Hồ Sơ Phần Cứng</span>
-        <span class="synx-node-val">Đọc FW &amp; I/O Map</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Sync</span>
-  </div>
-  <div class="synx-canvas-node is-step">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M2,13 L5,13 L5,9.5 L8,9.5 L8,6 L11,6 L11,3 L14,3" /></svg>
-        <span>BƯỚC 4</span>
-      </div>
-      <span class="synx-node-status">SYNC</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Tự Động Đồng Bộ</span>
-        <span class="synx-node-alias">Cập Nhật Danh Mục</span>
-        <span class="synx-node-val">Tag Catalog &amp; Toolbox</span>
-      </div>
-      <div class="synx-node-pin is-out">Out ●</div>
-    </div>
-  </div>
-  <div class="synx-node-wire">
-    <div class="synx-wire-line"></div>
-    <span class="synx-wire-badge">Ready</span>
-  </div>
-  <div class="synx-canvas-node is-step is-done">
-    <div class="synx-node-header">
-      <div class="synx-node-header-left">
-        <svg class="synx-node-icon" viewBox="0 0 16 16"><path d="M2,8 L4,8 M12,8 L14,8 M4,4.5 A3.5,3.5 0 1 1 4,11.5" /></svg>
-        <span>BƯỚC 5</span>
-      </div>
-      <span class="synx-node-status is-active">● READY</span>
-    </div>
-    <div class="synx-node-body">
-      <div class="synx-node-pin is-in">● In</div>
-      <div class="synx-node-content">
-        <span class="synx-node-tag">Phiên Sẵn Sàng</span>
-        <span class="synx-node-alias">Giám Sát &amp; Nạp</span>
-        <span class="synx-node-val">Live Watch / Deploy</span>
-      </div>
-      <div class="synx-node-pin is-out" style="visibility: hidden;">Out ●</div>
-    </div>
-  </div>
-</div>
-<h4>Quy trình 3.2: Đồng bộ Đồng hồ Thời gian Thực (RTC) cho Thiết bị</h4>
+<h4>3.2. Phân hệ <code>02. Wi-Fi Network</code></h4>
+<ul>
+<li>Hỗ trợ băng tần 2.4 GHz chuẩn công nghiệp.</li>
+<li>Chế độ <strong>Station (STA)</strong> kết nối vào mạng Wi-Fi nhà máy hoặc <strong>SoftAP</strong> phục vụ bảo trì tại chỗ.</li>
+<li>Cấu hình linh hoạt giữa <strong>DHCP</strong> tự động và <strong>IP Tĩnh (Static IPv4)</strong> (<code>IP</code>, <code>Subnet Mask</code>, <code>Gateway</code>, <code>Primary/Secondary DNS</code>).</li>
+<li>Quét và hiển thị cường độ tín hiệu sóng không dây (<code>dBm</code>) kèm địa chỉ MAC phần cứng.</li>
+</ul>
+<h4>3.3. Phân hệ <code>03. MQTT Cloud Uplink</code></h4>
+<ul>
+<li>Kết nối tới Broker trung tâm (AWS IoT Core, ThingsBoard, EMQX, HiveMQ, Mosquitto).</li>
+<li>Cổng kết nối tiêu chuẩn <code>1883</code> (TCP không mã hóa) và <code>8883</code> (Bảo mật TLS với chứng chỉ Root CA / mutual TLS mTLS).</li>
+<li>Cấu hình Publish Topic, Subscribe Topic, mức chất lượng dịch vụ (<code>QoS 0/1/2</code>), cờ lưu trữ <code>Retain</code>.</li>
+<li>Thiết lập bản tin di chúc <strong>Last Will and Testament (LWT)</strong> báo cáo sự cố ngắt kết nối đột ngột của thiết bị.</li>
+</ul>
+<h4>3.4. Phân hệ <code>04. HTTP REST Client</code></h4>
+<ul>
+<li>Đẩy dữ liệu trực tiếp lên các Web API / Webhook máy chủ doanh nghiệp (ERP, MES, Cloud Ingestion).</li>
+<li>Phương thức hỗ trợ: <code>POST</code> hoặc <code>PUT</code> chuẩn RFC 9110.</li>
+<li>Thiết lập Custom Headers (ví dụ: <code>Authorization: Bearer &lt;token&gt;</code>, <code>Content-Type: application/json</code>).</li>
+<li>Kích hoạt gửi định kỳ theo chu kỳ giây hoặc tức thời khi có biến động dữ liệu (<code>OnDataChanged</code>).</li>
+</ul>
+<h4>3.5. Phân hệ <code>05. Raw TCP Socket</code></h4>
+<ul>
+<li>Tạo kết nối Socket TCP/IP công nghiệp thuần túy tới máy chủ giám sát nội bộ hoặc trạm thu thập dữ liệu tập trung.</li>
+<li>Cơ chế Heartbeat Ping định kỳ giữ phiên sống (Keep-Alive) qua mạng không dây 4G/LTE.</li>
+<li>Tự động kết nối lại khi đứt kết nối (<code>Auto Reconnect Delay</code>).</li>
+</ul>
+<h4>3.6. Phân hệ <code>06. Zigbee Wireless Mesh</code></h4>
+<ul>
+<li>Quản trị nút điều phối mạng <strong>Zigbee Coordinator</strong> gắn trên thiết bị.</li>
+<li>Giám sát cây tô-pô mạng dạng Mesh: các trạm lặp (Routers) và nút cảm biến đầu cuối (End-Devices).</li>
+<li>Thu nhận dữ liệu không dây từ các cảm biến nhiệt độ, áp suất, độ ẩm phân tán và ánh xạ tự động vào <a href="/vi/workspaces/tag-catalog-tab">Danh mục Biến — Tag Catalog</a>.</li>
+</ul>
+<h3 class="subsection-title">4. Thanh Kết nối Nhanh &amp; Lệnh Quản trị Thiết bị (Menu Device)</h3>
+<h4>4.1. Thanh Kết nối Nhanh (Top Quick-Connect Bar)</h4>
+<p>Nằm ngay dưới thanh menu chính, cho phép thao tác kết nối tức thì:</p>
+<ul>
+<li><strong>Nút chuyển đổi giao thức:</strong> Gạt chọn giữa <code>USB CDC</code> (cáp nối tiếp) và <code>Modbus TCP</code> (mạng Ethernet).</li>
+<li><strong>Bộ chọn Cổng:</strong> Liệt kê các cổng COM hiện hành, mục ảo <code>SIMULATOR (VIRTUAL)</code> hoặc ô nhập địa chỉ <code>Host : Port</code>.</li>
+<li><strong>Nút Kết nối / Ngắt kết nối (<code>F4</code>):</strong> Khởi tạo hoặc ngắt phiên kết nối.</li>
+<li><strong>Huy hiệu trạng thái:</strong> Phản hồi 5 trạng thái tất định: <code>Disconnected</code> (Xám), <code>Connecting</code> (Cam), <code>Connected</code> (Xanh lá chuẩn ISA-101), <code>Reconnecting</code> (Vàng chớp nháy), <code>Restarting</code> (Xanh dương).</li>
+</ul>
+<h4>4.2. Các Lệnh Quản trị Thiết bị Cốt lõi</h4>
+<ul>
+<li><strong>Đọc Cấu hình từ Thiết bị (<code>F6</code> — Upload from Device):</strong> Tải toàn bộ cấu hình mạng, bảng quét RS-485 và thuật toán logic đang lưu trên Flash vi điều khiển về SynaptiX IDE.</li>
+<li><strong>Nạp Cấu hình Nguyên tử (<code>Ctrl+F5</code> — Atomic Deploy):</strong> Biên dịch và nạp đồng thời cấu hình hệ thống cùng tập luật điều khiển xuống bộ nhớ thiết bị theo quy trình 2 pha an toàn tuyệt đối.</li>
+<li><strong>Đồng bộ Đồng hồ RTC (<code>Sync Clock</code>):</strong> Đọc và ghi đồng thời chuẩn thời gian Epoch UTC kèm độ lệch múi giờ xuống vi mạch RTC tích hợp trên phần cứng (hoặc bộ đếm <code>SysTick</code>).</li>
+<li><strong>Khởi động lại Mềm (<code>Soft Reboot</code>):</strong> Gửi mã lệnh khởi động lại vi điều khiển mà không cần rút nguồn điện tủ điều khiển.</li>
+<li><strong>Khôi phục Cài đặt Gốc (<code>Factory Reset</code>):</strong> Xóa toàn bộ cấu hình trên bộ nhớ Flash và đưa thiết bị về trạng thái xuất xưởng (yêu cầu xác nhận an toàn 2 bước).</li>
+</ul>
+<h3 class="subsection-title">5. Quy trình Thao tác Chuẩn từng Bước</h3>
+<h4>Quy trình 5.1: Kết nối và Khởi tạo Cấu hình Hệ thống</h4>
+<pre><code class="language-mermaid">sequenceDiagram
+    autonumber
+    actor Engineer as Kỹ sư Tự động hóa
+    participant IDE as SynaptiX IDE (Tab System)
+    participant Target as Thiết bị Phần cứng (Target MCU)
+
+    Engineer-&gt;&gt;IDE: Cắm cáp, chọn USB CDC / TCP và nhấn F4
+    IDE-&gt;&gt;Target: Bắt tay kết nối (Handshake &amp; Read Hardware Capabilities)
+    Target--&gt;&gt;IDE: Trả về DeviceClass, Variant, FW Version, Cờ ngoại vi
+    IDE-&gt;&gt;IDE: Hiển thị trạng thái Connected, lọc các phân hệ hợp lệ
+    Engineer-&gt;&gt;IDE: Cấu hình tham số RS-485 / Wi-Fi / MQTT
+    Engineer-&gt;&gt;IDE: Nhấn Save Configuration &amp; nhấn Ctrl+F5 (Deploy)
+    IDE-&gt;&gt;Target: Nạp cấu hình nguyên tử xuống Flash ROM
+    Target--&gt;&gt;IDE: Xác nhận Checksum hợp lệ &amp; kích hoạt vận hành
+</code></pre>
 <ol>
-<li>Khi phiên kết nối đang ở trạng thái <code>Connected</code>, chọn menu <strong>Device → Sync Clock</strong> trên thanh lệnh chính.</li>
-<li>Kiểm tra <strong>Nhãn Nguồn Xung nhịp</strong> và đảm bảo không có cảnh báo sụt áp pin dự phòng RTC.</li>
-<li>Giữ nguyên tùy chọn <code>[Default] Current PC Time</code> nếu muốn đồng bộ theo giờ và múi giờ của máy tính kỹ thuật, hoặc chọn múi giờ cố định của nhà máy trong ô <strong>Timezone Selector</strong>.</li>
-<li><em>(Tùy chọn)</em> Bật chế độ <strong>Manual Date/Time Override</strong> và nhập chuỗi <code>YYYY-MM-DD HH:mm:ss</code> nếu cần giả lập thời điểm chuyển ca hoặc kiểm thử luật hẹn giờ qua nửa đêm.</li>
-<li>Đối chiếu thông số tại <strong>Khung Xem trước Trực tiếp</strong>, sau đó nhấn <strong>Sync Clock</strong> để ghi đồng thời chuẩn Epoch UTC và độ lệch múi giờ xuống SynaptiX Edge Controller.</li>
+<li>Nhấn <code>Ctrl+1</code> để mở <strong>Không gian Hệ thống (System Workspace)</strong>.</li>
+<li>Trên <strong>Thanh Kết nối Nhanh</strong>, chọn cổng kết nối (<code>COMx</code> hoặc địa chỉ IP) rồi nhấn <code>F4</code>.</li>
+<li>Kiểm tra huy hiệu chuyển sang <code>Connected</code> (màu xanh lá) và quan sát danh sách các phân hệ ngoại vi hợp lệ được mở ở cột bên trái.</li>
+<li>Chọn phân hệ cần cấu hình (ví dụ <code>RS-485 Modbus</code>), nhập các thông số Baudrate, Parity và khai báo danh sách cảm biến cần đọc.</li>
+<li>Quan sát khung <strong>Live Wire Frame Inspector</strong> ở cột phải để xác nhận các gói tin TX/RX phản hồi tốt (mã lỗi CRC OK, độ trễ thấp).</li>
+<li>Nhấn nút <strong>Lưu Cấu hình</strong>, sau đó nhấn <code>Ctrl+F5</code> để nạp toàn bộ tham số xuống phần cứng.</li>
 </ol>
-<h4>Quy trình 3.3: Cấu hình Ngoại vi RS-485, Wi-Fi và Đám mây IIoT</h4>
-<ol>
-<li>Tại thanh điều hướng bên trái của <strong>Device Workspace</strong> (<code>Ctrl+1</code>), chọn <strong>RS-485 Modbus</strong> (<code>Ctrl+Shift+B</code>) để thiết lập tốc độ Baud, bit dữ liệu, Parity, Stop bits và địa chỉ SCADA Slave ID nội bộ. Xem chi tiết bản đồ thanh ghi tại <a href="/vi/tools/rs485-and-scada-slave">Cấu hình RS-485 &amp; Bản đồ SCADA Slave</a>.</li>
-<li>Chọn <strong>Wi-Fi Network</strong> (<code>Ctrl+Shift+W</code>) và <strong>Cloud Uplink</strong> (<code>Ctrl+Shift+M</code>) trên các dòng thiết bị hỗ trợ mạng để khai báo thông tin trạm Wi-Fi, máy chủ MQTT Broker, chứng chỉ bảo mật TLS và cấu trúc chủ đề (Topic). Tham khảo chuyên sâu tại <a href="/vi/tools/mqtt-and-wifi-config">Cấu hình MQTT TLS &amp; Mạng Wi-Fi</a> và <a href="/vi/tools/dtu-gateway-studio">Không gian DTU Gateway Studio</a>.</li>
-<li>Nhấn <strong>Save Configuration</strong> ở cột trái, sau đó nhấn <code>Ctrl+F5</code> (<strong>Atomic Deploy</strong>) hoặc chuyển sang <a href="/vi/workspaces/deploy-tab">Không gian Triển khai — Deploy</a> để nạp đồng bộ cấu hình ngoại vi và luật điều khiển xuống phần cứng.</li>
-</ol>
-<h3 class="subsection-title">4. Thực hành Kỹ thuật Tốt nhất &amp; Xử lý Tình huống Biên</h3>
-<div class="callout callout-warning"><div class="callout-header"><span class="callout-prefix">[ BẢO TOÀN MÚI GIỜ KHI KẾT NỐI THỤ ĐỘNG ]</span></div><div class="callout-body">
-<p>Thao tác kết nối vào SynaptiX Edge Controller bằng phím <code>F4</code> chỉ thực hiện <strong>đọc không phá hủy (non-destructive read)</strong> thông tin RTC và hồ sơ phần cứng. SynaptiX IDE tuyệt đối không tự động ghi đè giờ hay múi giờ của thiết bị ngay lúc cắm cáp—ngăn ngừa rủi ro khi kỹ sư truy cập từ xa ở múi giờ khác vô tình làm lệch các khung giờ <code>TIME_WINDOW</code> đang điều khiển dây chuyền. Đồng hồ chỉ cập nhật khi bạn chủ động nhấn <strong>Sync Clock</strong>.</p>
+<h3 class="subsection-title">6. Thực hành Kỹ thuật Tốt nhất &amp; An toàn Vận hành</h3>
+<div class="callout callout-warning"><div class="callout-header"><span class="callout-prefix">[ KHÔNG THAY ĐỔI ĐỊA CHỈ IP HOẶC BAUDRATE KHI ĐANG VẬN HÀNH DÂY CHUYỀN ]</span></div><div class="callout-body">
+<p>Việc thay đổi tốc độ truyền UART RS-485 hoặc chuyển đổi từ IP Tĩnh sang DHCP sẽ lập tức ngắt quãng luồng truyền thông hiện tại của trạm. Hãy chỉ thực hiện thay đổi tham số mạng trong các khung giờ bảo trì hoặc khi dây chuyền đang ở trạng thái dừng an toàn (Safe Stop).</p>
 </div></div>
 <ul>
-<li><strong>Tự động Khôi phục Kết nối khi Nhiễu Công nghiệp (<code>Reconnecting</code>):</strong> Trong môi trường tủ điện có biến tần công suất lớn hoặc khi đóng/cắt nguồn thử nghiệm, cổng USB hoặc phiên TCP có thể gián đoạn thoáng qua. SynaptiX IDE sẽ tự động chuyển sang trạng thái <code>Reconnecting</code>—thực hiện chu kỳ thử lại nhanh rồi chuyển sang chế độ lắng nghe nền không gây đơ giao diện—và khôi phục phiên giám sát ngay khi <strong>SynaptiX Device</strong> hoạt động trở lại.</li>
-<li><strong>Khóa Khối hàm Theo Năng lực Phần cứng Thực tế:</strong> Khi kết nối vào dòng thiết bị <strong>Remote I/O</strong> tinh gọn không trang bị chip Wi-Fi/Ethernet, các khối truyền thông IP (<code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>HTTP_CLIENT</code>, <code>TCP_CLIENT</code>) sẽ tự động chuyển sang trạng thái khóa kèm chú giải rõ ràng trên <a href="/vi/workspaces/logic-graph-tab">Sơ đồ Logic — Logic Graph</a>, loại bỏ hoàn toàn lỗi thiết kế vượt quá khả năng thực thi của phần cứng.</li>
-<li><strong>Luôn Đọc Cấu hình Hiện trường (<code>F6</code>) Trước khi Chỉnh sửa:</strong> Khi tiếp nhận bảo trì một bộ điều khiển đang vận hành thực tế tại nhà máy, hãy luôn nhấn <code>F6</code> (<strong>Upload from Device</strong>) trước tiên để tải toàn bộ tập luật, khối hàm, thông số RS-485 và cấu hình MQTT từ thiết bị về SynaptiX IDE nhằm sao lưu dự phòng trước khi can thiệp.</li>
+<li><strong>Kiểm tra Trở Đầu cuối RS-485 (120 $\Omega$):</strong> Đảm bảo gạt bật công tắc trở đầu cuối 120 $\Omega$ tại hai điểm mút xa nhất của tuyến cáp RS-485 và tắt điện trở tại các trạm trung gian để triệt tiêu sóng phản xạ gây lỗi CRC.</li>
+<li><strong>Sử dụng Chức năng Đọc Cấu hình (<code>F6</code>) Trước khi Can thiệp:</strong> Luôn luôn nhấn <code>F6</code> để tải bản cấu hình đang lưu trên thiết bị về máy tính làm bản lưu trữ dự phòng (Backup) trước khi nạp cấu hình mới.</li>
+<li><strong>Bảo mật Chứng chỉ MQTT TLS:</strong> Khi đưa thiết bị vào mạng Internet, luôn sử dụng cổng bảo mật <code>8883</code> với chứng chỉ CA và khóa riêng tư mTLS để ngăn chặn các cuộc tấn công nghe lén hoặc giả mạo lệnh điều khiển.</li>
 </ul>
 
       </div>
@@ -3785,7 +3683,14 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 </tr>
 </tbody>
 </table>
-<h4>2.3. Bảng Phím tắt Điều hướng, Biên tập &amp; Căn chỉnh Đa khối</h4>
+<h4>2.3. Đấu nối Đa Ngõ Ra Fan-Out (Multi-Action Fan-Out Wiring)</h4>
+<p>Từ phiên bản v2.15.11, Logic Graph Canvas hỗ trợ cơ chế <strong>Phân nhánh Đa ngõ ra (Fan-Out Wiring)</strong> trực tiếp từ các khối hàm có trạng thái và khối tính toán:</p>
+<ul>
+<li><strong>Kéo Dây Song Song Tự Do:</strong> Từ một cổng ngõ ra duy nhất (như chân <code>Q</code> của bộ định thời <code>TON</code>, <code>TOF</code>, <code>TP</code>, <code>CYCLE</code>, chân <code>Q</code> của bộ đếm <code>CTU</code>, <code>CTD</code>, hoặc ngõ ra <code>Out</code> của khối <code>SCALE</code>, <code>MATH</code>), kỹ sư có thể kéo đồng thời nhiều đường dây nối tới các khối <code>ACTION</code> khác nhau (ví dụ: khi hết thời gian trễ <code>TON</code>, bật đồng thời cuộn hút <code>DO0 = 1</code>, còi báo <code>DO1 = 1</code> và cờ trạng thái <code>VFLAG0 = 1</code>).</li>
+<li><strong>Cơ chế Hạ cấp Tự động (<code>Macro Lowering</code>):</strong> Trình biên dịch quy tắc tự động phân bổ khối hành động đầu tiên làm biến chỉ huy chính (<code>primaryQTag</code>), sau đó nhân bản và đồng bộ hóa các cặp quy tắc BẬT/TẮT cho tất cả các nhánh hạ tầng liên kết mà không cần kỹ sư phải tạo khối trung gian phức tạp.</li>
+<li><strong>Thẩm định Nhóm Ghi Có Kiểm soát (<code>Controlled Multi-Writer Group</code>):</strong> Bộ kiểm tra xung đột ghi (<code>WriteConflictValidator</code>) tự động nhận diện và hợp thức hóa các quy tắc phân nhánh của cùng một macro Timer/Counter, bảo vệ người dùng khỏi báo động giả lỗi xung đột ghi (<code>ErrConflictingWriters</code>), đồng thời duy trì khả năng ngăn chặn các nguồn ghi ngoài can thiệp trái phép.</li>
+</ul>
+<h4>2.4. Bảng Phím tắt Điều hướng, Biên tập &amp; Căn chỉnh Đa khối</h4>
 <p>Để trình bày các bản vẽ nhiều nhánh đạt chuẩn hồ sơ kỹ thuật tủ bảng điện, SynaptiX IDE trang bị hệ thống phím tắt thao tác nhanh chuẩn phần mềm CAD công nghiệp:</p>
 <table>
 <thead>
@@ -3879,7 +3784,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <ul>
 <li><strong>Cơ chế Chống Nhập Dữ liệu Sai (Bad-Data Defense) tại Inspector:</strong> Mọi ô nhập ngưỡng số, thời gian đặt (<code>PT</code>) và giá trị đặt bộ đếm (<code>PV</code>) trong Bảng Thuộc tính đều tuân thủ hợp đồng bộ nhớ vật lý chuẩn IEC 61131-3. Nếu kỹ sư gõ nhầm số thập phân <code>&quot;25.5&quot;</code> hoặc ký tự <code>&quot;abc&quot;</code> vào tham số kiểu nguyên <code>INT32</code>, ngay khi rời ô (<code>LostFocus</code>) hoặc nhấn <code>Enter</code>, ô nhập sẽ tự động khôi phục về giá trị nguyên hợp lệ gần nhất—đảm bảo sự trung thực tuyệt đối giữa giao diện IDE và bộ nhớ SynaptiX Runtime.</li>
 <li><strong>Quản lý Ngân sách Luật khi Dùng Khối Hàm Trạng thái (Macro Blocks):</strong> Một chuỗi điều khiển tiêu chuẩn (<code>INPUT → TRIGGER → COMPARATOR → GUARD → ACTION</code>) biên dịch thành <strong>1 luật ECA</strong>, trong khi các khối hàm chuẩn IEC có bộ nhớ trạng thái sẽ tự động hạ cấp thành tổ hợp nhiều luật phối hợp khi nhấn <code>F7</code> (<code>TON</code>, <code>TOF</code>, <code>TP</code> sinh <strong>2 luật</strong>/khối; <code>CTU</code>, <code>CTD</code> sinh <strong>4 luật</strong>/khối). Hãy theo dõi thanh phần trăm dung lượng trên tổng ngân sách 100 luật tại <a href="/vi/workspaces/rule-table-tab">Bảng Luật — Rule Table</a>.</li>
-<li><strong>Mở khóa Toàn bộ Khối hàm trong Chế độ Thiết kế Thử nghiệm (Sandbox):</strong> Khi làm việc ngoại tuyến với hồ sơ <strong>Edge Controller</strong> đầy đủ (hoặc chế độ Sandbox), toàn bộ 20 khối hàm bao gồm cả nhóm RS-485 và IIoT Cloud đều được mở khóa để kỹ sư phác thảo giải pháp nhanh. Trước khi mang ra hiện trường, hãy chọn đúng biến thể phần cứng thực tế tại <a href="/vi/workspaces/device-tab">Không gian Thiết bị — Device</a> và nhấn <code>F7</code> để trình biên dịch kiểm chứng tính tương thích phần cứng.</li>
+<li><strong>Mở khóa Toàn bộ Khối hàm trong Chế độ Thiết kế Thử nghiệm (Sandbox):</strong> Khi làm việc ngoại tuyến với hồ sơ <strong>Edge Controller</strong> đầy đủ (hoặc chế độ Sandbox), toàn bộ 20 khối hàm bao gồm cả nhóm RS-485 và IIoT Cloud đều được mở khóa để kỹ sư phác thảo giải pháp nhanh. Trước khi mang ra hiện trường, hãy chọn đúng biến thể phần cứng thực tế tại <a href="/vi/workspaces/system-tab">Không gian Hệ thống — System</a> và nhấn <code>F7</code> để trình biên dịch kiểm chứng tính tương thích phần cứng.</li>
 </ul>
 
       </div>
@@ -4551,8 +4456,8 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <p>Thao tác nhấn <strong>Apply Blueprint</strong> sẽ khởi tạo một bản vẽ sạch độc lập cho kiến trúc mẫu đó trên <a href="/vi/workspaces/logic-graph-tab">Sơ đồ Logic — Logic Graph</a> hiện hành. Nếu dự án đang mở của bạn có chứa các nhánh mạch tự vẽ chưa lưu, hãy nhấn <code>Ctrl+S</code> để lưu tệp <code>.synx</code> trước—hoặc mở thêm một cửa sổ dự án nháp để áp dụng mẫu rồi sao chép (<code>Ctrl+C</code>) và dán (<code>Ctrl+V</code>) cụm nhánh đó ghép vào dự án tổng.</p>
 </div></div>
 <ul>
-<li><strong>Đối chiếu Năng lực Phần cứng với Các Mẫu IIoT &amp; RS-485:</strong> Các mẫu thuộc Nhóm 6 và Nhóm 7 (<code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>MB_READ</code>, <code>MB_WRITE</code>) yêu cầu thiết bị mục tiêu có trang bị giao tiếp Wi-Fi/Ethernet hoặc cổng thu phát RS-485. Hãy kiểm tra đúng biến thể phần cứng tại <a href="/vi/workspaces/device-tab">Không gian Thiết bị — Device</a> (<code>Ctrl+1</code>) trước khi thực hiện nạp xuống hiện trường (<code>Ctrl+F5</code>).</li>
-<li><strong>Đồng bộ Đồng hồ RTC cho Các Mẫu Lập lịch Qua Nửa đêm:</strong> Khi triển khai mẫu <em>Đèn An ninh Vành đai Qua Nửa đêm <code>18:00–06:00</code></em>, đừng quên đồng bộ giờ chuẩn và độ lệch múi giờ cho bộ điều khiển qua công cụ <strong>Device → Sync Clock</strong> (xem tại <a href="/vi/workspaces/device-tab">Không gian Thiết bị — Device</a>) để khung giờ đóng/cắt vận hành chính xác tuyệt đối theo ca nhà máy.</li>
+<li><strong>Đối chiếu Năng lực Phần cứng với Các Mẫu IIoT &amp; RS-485:</strong> Các mẫu thuộc Nhóm 6 và Nhóm 7 (<code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>MB_READ</code>, <code>MB_WRITE</code>) yêu cầu thiết bị mục tiêu có trang bị giao tiếp Wi-Fi/Ethernet hoặc cổng thu phát RS-485. Hãy kiểm tra đúng biến thể phần cứng tại <a href="/vi/workspaces/system-tab">Không gian Hệ thống — System</a> (<code>Ctrl+1</code>) trước khi thực hiện nạp xuống hiện trường (<code>Ctrl+F5</code>).</li>
+<li><strong>Đồng bộ Đồng hồ RTC cho Các Mẫu Lập lịch Qua Nửa đêm:</strong> Khi triển khai mẫu <em>Đèn An ninh Vành đai Qua Nửa đêm <code>18:00–06:00</code></em>, đừng quên đồng bộ giờ chuẩn và độ lệch múi giờ cho bộ điều khiển qua công cụ <strong>Device → Sync Clock</strong> (xem tại <a href="/vi/workspaces/system-tab">Không gian Hệ thống — System</a>) để khung giờ đóng/cắt vận hành chính xác tuyệt đối theo ca nhà máy.</li>
 </ul>
 
       </div>
@@ -4758,7 +4663,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 </ol>
 <h3 class="subsection-title">4. Thực hành Kỹ thuật Tốt nhất &amp; Xử lý Tình huống Biên</h3>
 <div class="callout callout-warning"><div class="callout-header"><span class="callout-prefix">[ XỬ LÝ CHÊNH LỆCH NĂNG LỰC PHẦN CỨNG KHI TRIỂN KHAI ]</span></div><div class="callout-body">
-<p>Nếu một dự án được thiết kế trên cấu hình <strong>IIoT Edge Controller</strong> đầy đủ (có chứa khối <code>MQTT_PUB</code> hoặc cấu hình <code>Wi-Fi</code>) nhưng khi ra hiện trường lại cắm nhầm vào biến thể <strong>RS-485 Remote I/O</strong> không có phần cứng mạng, <strong>Bộ Tiền Kiểm tra (Pre-Flight Verifier)</strong> sẽ phát hiện ngay sự khác biệt năng lực—cảnh báo hoặc cô lập phân hệ mạng không tương thích trong khi vẫn bảo vệ an toàn các luật điều khiển I/O cốt lõi. Hãy luôn đối chiếu đúng hồ sơ thiết bị tại <a href="/vi/workspaces/device-tab">Không gian Thiết bị — Device</a> (<code>Ctrl+1</code>) trước khi ký nghiệm thu.</p>
+<p>Nếu một dự án được thiết kế trên cấu hình <strong>IIoT Edge Controller</strong> đầy đủ (có chứa khối <code>MQTT_PUB</code> hoặc cấu hình <code>Wi-Fi</code>) nhưng khi ra hiện trường lại cắm nhầm vào biến thể <strong>RS-485 Remote I/O</strong> không có phần cứng mạng, <strong>Bộ Tiền Kiểm tra (Pre-Flight Verifier)</strong> sẽ phát hiện ngay sự khác biệt năng lực—cảnh báo hoặc cô lập phân hệ mạng không tương thích trong khi vẫn bảo vệ an toàn các luật điều khiển I/O cốt lõi. Hãy luôn đối chiếu đúng hồ sơ thiết bị tại <a href="/vi/workspaces/system-tab">Không gian Hệ thống — System</a> (<code>Ctrl+1</code>) trước khi ký nghiệm thu.</p>
 </div></div>
 <ul>
 <li><strong>Khôi phục Nhanh Sau Sự cố Mất điện Giữa Chừng:</strong> Nếu nguồn điện nhà xưởng bị cúp đúng lúc đang chạy <strong>Bước 2 (Truyền Vùng đệm Pha 1)</strong> hoặc <strong>Bước 3 (Kiểm tra Checksum)</strong>, bạn chỉ cần cấp điện trở lại, chờ SynaptiX IDE tự động chuyển từ <code>Reconnecting</code> sang <code>Connected</code> rồi nhấn lại <code>Ctrl+F5</code>. Thiết bị luôn khởi động an toàn trên bản cấu hình hợp lệ liền trước mà không bao giờ bị treo lỗi bộ nhớ.</li>
@@ -6137,7 +6042,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
   </div>
 </div>
 <div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Đồng bộ Đồng hồ RTC Trước khi Vận hành ]</span></div><div class="callout-body">
-<p>Trước khi nạp các luật sử dụng <code>TIME_WINDOW</code> xuống thiết bị hiện trường, hãy mở <a href="/vi/workspaces/device-tab">Tab Thiết bị — Device (<code>Ctrl+1</code>)</a> để đồng bộ thời gian thực từ máy tính kỹ thuật xuống bộ điều khiển biên SynaptiX Edge Controller.</p>
+<p>Trước khi nạp các luật sử dụng <code>TIME_WINDOW</code> xuống thiết bị hiện trường, hãy mở <a href="/vi/workspaces/system-tab">Tab Hệ thống — System (<code>Ctrl+1</code>)</a> để đồng bộ thời gian thực từ máy tính kỹ thuật xuống bộ điều khiển biên SynaptiX Edge Controller.</p>
 </div></div>
       </div>
     </section>
@@ -7125,7 +7030,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <td style="text-align:left">Ngõ ra (Output)</td>
 <td style="text-align:left">Giá trị / Dữ liệu (<code>IsEvent = false</code>)</td>
 <td style="text-align:left"><code>BOOL</code> (<code>0</code> / <code>1</code>)</td>
-<td style="text-align:left">Ngõ ra nhị phân trễ đóng gắn với <code>OutputTag</code>; kéo dây sang khối <a href="/vi/blocks/action"><code>ACTION</code></a>, <a href="/vi/blocks/mqtt-pub"><code>MQTT_PUB</code></a>, <a href="/vi/blocks/http-client"><code>HTTP_CLIENT</code></a> hoặc <a href="/vi/blocks/tcp-client"><code>TCP_CLIENT</code></a>.</td>
+<td style="text-align:left">Ngõ ra nhị phân trễ đóng gắn với <code>OutputTag</code>; kéo dây sang khối <a href="/vi/blocks/action"><code>ACTION</code></a>, <a href="/vi/blocks/mqtt-pub"><code>MQTT_PUB</code></a>, <a href="/vi/blocks/http-client"><code>HTTP_CLIENT</code></a> hoặc <a href="/vi/blocks/tcp-client"><code>TCP_CLIENT</code></a>. Hỗ trợ đấu nối phân nhánh Fan-Out tới nhiều khối <code>ACTION</code> đồng thời.</td>
 </tr>
 </tbody>
 </table>
@@ -11112,7 +11017,7 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
 <td style="text-align:left">Username / Password</td>
 <td style="text-align:left"><em>(Trống)</em></td>
 <td style="text-align:left">Tối đa <code>32</code> ký tự ASCII/trường</td>
-<td style="text-align:left">Tài khoản xác thực cho các Broker dùng mật khẩu (EMQX, HiveMQ Cloud, Mosquitto, RabbitMQ). Để trống nếu Broker xác thực thuần bằng chứng chỉ mTLS (như AWS IoT Core).</td>
+<td style="text-align:left">Tài khoản xác thực cho các Broker dùng mật khẩu (EMQX, HiveMQ Cloud, Mosquitto, RabbitMQ). Mật khẩu được bảo vệ bởi Windows DPAPI (<code>CredentialProtectionService</code>), luôn che giấu trên màn hình và không lưu dạng plain-text. Để trống nếu Broker xác thực thuần bằng chứng chỉ mTLS (như AWS IoT Core).</td>
 </tr>
 <tr>
 <td style="text-align:left">Chu kỳ Keep-Alive</td>
@@ -11424,7 +11329,8 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
     <section class="section-container" id="sec-7-1">
       <h2 class="section-title"><span class="sec-num">7.1</span> DTU Gateway Studio & Trình Cấu hình Nhanh</h2>
       <div class="section-body">
-        <p><strong>DTU Gateway Studio</strong> là không gian làm việc chuyên biệt không cần viết mã (No-Code) dùng để cấu hình cầu nối dữ liệu từ chuẩn nối tiếp hiện trường RS-485 lên hạ tầng Cloud / SCADA ngay trong SynaptiX IDE. Khi khởi tạo dự án mới với cấu hình <strong>SynaptiX DTU (<code>SYNX-DTU-485</code>)</strong>, DTU Gateway Studio sẽ tự động mở làm màn hình làm việc chính. Đối với các dự án lai trên SynaptiX Controller hoặc SynaptiX Gateway, kỹ sư có thể gọi nhanh công cụ này bất kỳ lúc nào bằng phím tắt <code>Ctrl+Shift+D</code> (hoặc vào menu <strong>Thiết bị -&gt; Cấu hình DTU Gateway...</strong>).</p>
+        <p>Dòng thiết bị <strong>SynaptiX DTU (<code>SYNX-DTU-485</code>)</strong> và <strong>SynaptiX Gateway (<code>SYNX-GW-220</code>)</strong> là các giải pháp phần cứng chuyển đổi và truyền nhận dữ liệu chuyên dụng trong hệ sinh thái SynaptiX. Với trang bị tới 4 cổng RS-485 độc lập kết hợp kênh truyền thông Wi-Fi, Ethernet và 4G/LTE, thiết bị DTU tối ưu cho bài toán thu thập dữ liệu từ hàng chục cụm cảm biến hiện trường và đóng gói đẩy lên hạ tầng Cloud / SCADA doanh nghiệp mà không cần viết mã logic FBD phức tạp.</p>
+<p>Khi khởi tạo dự án với mẫu thiết bị <strong>SynaptiX DTU</strong>, toàn bộ thông số cầu nối dữ liệu, bảng quét Modbus và định dạng bản tin JSON được cấu hình trực quan ngay trong <a href="/vi/workspaces/system-tab">Không gian Hệ thống — System Workspace (<code>Ctrl+1</code>)</a>. Đối với các dòng thiết bị lai có I/O như SynaptiX Controller hay Remote I/O có mạng, kỹ sư cũng dễ dàng cấu hình các phân hệ truyền thông tương tự qua Tab Hệ thống.</p>
 <div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Hướng dẫn Cấu hình Nhanh Cầu nối DTU Gateway ]</span></div><div class="callout-body">
 <p>Chỉ cần thực hiện 4 bước tuần tự theo danh mục điều hướng bên trái giao diện:</p>
 <ol>
@@ -11869,10 +11775,21 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
         <p><strong>SynaptiX AI Copilot</strong> là trợ lý kỹ thuật tự động hóa công nghiệp được nhúng trực tiếp bên trong SynaptiX IDE. Chỉ cần nhấn <code>Ctrl+Space</code> từ bất kỳ màn hình nào để mở bảng trợ lý rộng 380 px bên cạnh, mô tả bài toán điều khiển hoặc thu thập dữ liệu bằng tiếng Việt hoặc tiếng Anh tự nhiên — Copilot sẽ tự động cấp phát biến Tag đúng kiểu vật lý, thiết kế chuỗi luật 4 tầng, khối hẹn giờ/bộ đếm, hàm quy đổi tuyến tính, bộ quét RS-485 Modbus và đường ống đẩy dữ liệu JSON lên MQTT.</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_ai_copilot.png" alt="Bảng Trợ lý Kỹ thuật SynaptiX AI Copilot &amp; Tổng hợp Sơ đồ Khối" /></p>
 <h3 class="subsection-title">1. Thiết lập Ban đầu &amp; Nhận thức Ngữ cảnh Dự án</h3>
-<h4>1.1 Cấu hình Khóa API &amp; Mô hình AI</h4>
+<h4>1.1 Cấu hình Khóa API, Nhà cung cấp Đa nền tảng &amp; Bảo vệ Thông tin Xác thực</h4>
 <ol>
 <li>Nhấn <code>Ctrl+Space</code> để mở bảng <strong>SynaptiX AI</strong>, sau đó nhấp vào nút bánh răng <strong>[Cài đặt]</strong> ở góc trên.</li>
-<li>Nhập <strong>Gemini API Key</strong>, chọn mô hình phản hồi tốc độ cao (<code>gemini-3.8-flash</code> mặc định, <code>gemini-3.7-flash</code> hoặc <code>gemini-3.6-flash</code>), và nhấn <strong>Lưu cài đặt</strong>. Khóa bảo mật chỉ lưu cục bộ trên máy trạm của kỹ sư, tuyệt đối không bị đính kèm vào tệp dự án khi chia sẻ.</li>
+<li><strong>Lựa chọn Nhà cung cấp AI (Provider):</strong>
+<ul>
+<li><strong>Google Gemini:</strong> Chọn mô hình phản hồi tốc độ cao (<code>gemini-3.8-flash</code> mặc định, <code>gemini-3.7-flash</code> hoặc <code>gemini-3.6-flash</code>).</li>
+<li><strong>OpenAI &amp; Mô hình Cục bộ tương thích:</strong> Hỗ trợ kết nối với <code>OpenAI (GPT-4o, GPT-4o-mini)</code>, <code>Azure OpenAI</code> hoặc các máy chủ mô hình cục bộ chuẩn OpenAI endpoint (Ollama, vLLM, LMStudio) phục vụ các nhà máy có yêu cầu cô lập mạng tuyệt đối.</li>
+</ul>
+</li>
+<li><strong>Bảo vệ Thông tin Xác thực bằng DPAPI (Credential Protection):</strong>
+<ul>
+<li>Khóa API và mật khẩu kết nối được bảo vệ bởi dịch vụ mã hóa Windows DPAPI (<code>CredentialProtectionService</code>) với phạm vi <code>CurrentUser</code>.</li>
+<li>Thông tin nhạy cảm luôn được che giấu (<code>masked</code>) trên giao diện, không bao giờ xuất hiện trong file log hay bị lưu đính kèm vào tệp dự án <code>.splc</code> khi chia sẻ ra ngoài.</li>
+</ul>
+</li>
 </ol>
 <h4>1.2 Thanh Ngữ cảnh Trực tiếp &amp; Chip Gợi ý Thông minh</h4>
 <p>Khác biệt hoàn toàn với các công cụ hỏi đáp AI rời rạc trên trình duyệt không hề biết cấu hình phần cứng của bạn, SynaptiX AI Copilot đọc trực tiếp ngữ cảnh dự án thời gian thực:</p>
@@ -11985,12 +11902,16 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
 <td style="text-align:left">Xây dựng trọn vẹn đường ống <code>INPUT -&gt; TRIGGER -&gt; COMPARATOR -&gt; GUARD -&gt; ACTION</code> với cơ chế tự giữ <code>Set</code> / <code>Reset</code> và cổng khóa an toàn dừng khẩn cấp E-Stop.</td>
 </tr>
 <tr>
-<td style="text-align:left">Định thời, Đếm &amp; Quy đổi</td>
-<td style="text-align:left">Nối dây bộ trễ đóng <a href="/vi/blocks/ton"><code>TON</code></a>, trễ ngắt quạt làm mát <a href="/vi/blocks/tof"><code>TOF</code></a>, phát xung <a href="/vi/blocks/tp"><code>TP</code></a>, đếm sản phẩm <a href="/vi/blocks/ctu"><code>CTU</code></a> và tuyến tính hóa cảm biến <code>4..20 mA</code> bằng <a href="/vi/blocks/scale"><code>SCALE</code></a>.</td>
+<td style="text-align:left">Định thời, Đếm, Quy đổi &amp; Toán học</td>
+<td style="text-align:left">Nối dây bộ trễ đóng <a href="/vi/blocks/ton"><code>TON</code></a>, trễ ngắt <a href="/vi/blocks/tof"><code>TOF</code></a>, phát xung <a href="/vi/blocks/tp"><code>TP</code></a>, đếm sản phẩm <a href="/vi/blocks/ctu"><code>CTU</code></a>, tuyến tính hóa <a href="/vi/blocks/scale"><code>SCALE</code></a> và bộ số học ALU <a href="/vi/blocks/math"><code>MATH</code></a>. Hỗ trợ kéo dây đa ngõ ra Fan-Out tới nhiều Action đồng thời.</td>
 </tr>
 <tr>
-<td style="text-align:left">Truyền thông RS-485 &amp; IIoT</td>
-<td style="text-align:left">Khởi tạo khối đọc <a href="/vi/blocks/mb-read"><code>MB_READ</code></a>, khối đóng gói JSON đa biến <a href="/vi/blocks/mqtt-pub"><code>MQTT_PUB</code></a> và khối nhận lệnh điều khiển <a href="/vi/blocks/mqtt-sub"><code>MQTT_SUB</code></a>.</td>
+<td style="text-align:left">Truyền thông RS-485 &amp; Ngoại vi</td>
+<td style="text-align:left">Khởi tạo khối đọc <a href="/vi/blocks/mb-read"><code>MB_READ</code></a>, ghi <a href="/vi/blocks/mb-write"><code>MB_WRITE</code></a>, khối xuất xung cọc cứng <a href="/vi/blocks/direct-write"><code>DIRECT_WRITE</code></a> với thông số thanh ghi Modbus chuẩn theo thiết bị ngoại vi thực tế.</td>
+</tr>
+<tr>
+<td style="text-align:left">Điện toán Biên IIoT &amp; MQTT</td>
+<td style="text-align:left">Khởi tạo khối đóng gói JSON đa biến <a href="/vi/blocks/mqtt-pub"><code>MQTT_PUB</code></a> và khối nhận lệnh điều khiển <a href="/vi/blocks/mqtt-sub"><code>MQTT_SUB</code></a> kèm cấu hình topic, QoS và trích xuất trường tự động.</td>
 </tr>
 <tr>
 <td style="text-align:left">Chẩn đoán &amp; Sửa lỗi Biên dịch</td>
@@ -11998,6 +11919,29 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
 </tr>
 </tbody>
 </table>
+<h4>2.1 Trí tuệ Ngoại vi Công nghiệp (<code>Peripheral Intelligence</code>)</h4>
+<p>Khác với việc phỏng đoán thanh ghi thông thường, Copilot được tích hợp <strong>Bộ Đăng ký Bản mẫu Ngoại vi (<code>PeripheralTemplateRegistry</code>)</strong> chứa cơ sở tri thức phần cứng chuẩn công nghiệp:</p>
+<ul>
+<li><strong>Đồng hồ Đo Điện năng Thông minh (Smart Energy Meters):</strong> Tự động điền đúng địa chỉ thanh ghi Modbus RTU cho Điện áp pha ($V$), Dòng điện ($A$), Công suất hoạt động ($kW$), Hệ số công suất ($cos\phi$) và Điện năng tiêu thụ ($kWh$) từ các dòng Schneider, Selec, Acrel.</li>
+<li><strong>Biến tần &amp; Khởi động mềm (VFD / Inverters):</strong> Cấu hình chuẩn thanh ghi Lệnh chạy/dừng (<code>Control Word</code>), Tần số đặt (<code>Frequency Reference</code>), Tần số phản hồi, Dòng điện động cơ và Mã lỗi từ các dòng Delta, INVT, Yaskawa, Danfoss.</li>
+<li><strong>Cảm biến Môi trường &amp; Khí tượng:</strong> Bản mẫu trích xuất nhiệt độ RTD/PT100, độ ẩm, áp suất đường ống qua chuẩn Modbus hoặc bộ chuyển đổi tín hiệu tương tự <code>4..20 mA</code>.</li>
+</ul>
+<h4>2.2 5 Hình mẫu Kiến trúc Công nghiệp (5 Industrial Archetypes)</h4>
+<p>Khi phân tích yêu cầu từ người dùng, Copilot tự động nhận diện và áp dụng cấu trúc phù hợp nhất:</p>
+<ol>
+<li><strong>Chu trình Tuần tự / Máy trạng thái (State Machine):</strong> Tự động phân rã thành các bước kế tiếp (<code>Step 1</code> $\rightarrow$ <code>Step 2</code> $\rightarrow$ <code>Step N</code>) sử dụng cờ nhớ <code>VFLAG</code> hoặc thanh ghi trạng thái <code>VREG</code>.</li>
+<li><strong>Khóa Liên động &amp; Cảnh báo An toàn (Safety Interlock &amp; Alarm):</strong> Ưu tiên các điều kiện dừng khẩn cấp E-Stop, áp suất tới hạn, quá nhiệt rơ-le và duy trì trạng thái ngắt an toàn Fail-Safe.</li>
+<li><strong>Điều tiết Tương tự &amp; Tuyến tính (Analog Regulation):</strong> Kết hợp khối đo lường <code>AI</code>, chuẩn hóa <code>SCALE</code>, khối tính toán <code>MATH</code> và khối so sánh ngưỡng có vùng trễ (Hysteresis) để chống dao động bật/tắt liên tục.</li>
+<li><strong>Thu thập &amp; Đẩy Dữ liệu Biên (Edge Telemetry Ingestion):</strong> Tối ưu hóa chu kỳ quét Modbus, gom nhóm thanh ghi liên tục và ánh xạ vào bản tin JSON MQTT gọn nhẹ tiết kiệm băng thông.</li>
+<li><strong>Mẻ Sản xuất &amp; Quản lý Công thức (Recipe &amp; Batch Execution):</strong> Quản lý các tham số mẻ trên vùng nhớ Flash lưu giữ bền vững <code>VREG_RETAIN</code> không mất dữ liệu khi mất nguồn.</li>
+</ol>
+<h4>2.3 Cơ chế Giao dịch Bản vẽ Nháp (Draft Graph Transactions)</h4>
+<p>Mọi đề xuất chỉnh sửa hoặc sinh mới từ Copilot đều được bao bọc trong một <strong>Giao dịch Bản vẽ Nháp (Draft Graph Transaction)</strong>:</p>
+<ul>
+<li>Sơ đồ được sinh thử nghiệm và kiểm tra tính toàn vẹn (tránh xung đột trùng tên biến hoặc tràn tài nguyên phần cứng).</li>
+<li>Người dùng có thể đối chiếu trực quan (Diff View) các khối mới/thay đổi trước khi chấp nhận.</li>
+<li>Thao tác áp dụng (<code>Apply</code>) được ghi nhận như một bước hoàn tác nguyên tử duy nhất — nhấn <code>Ctrl+Z</code> để hủy toàn bộ thay đổi ngay lập tức.</li>
+</ul>
 <h3 class="subsection-title">3. Mẫu Câu lệnh Kỹ thuật Chuẩn Công nghiệp (Prompt Patterns)</h3>
 <p>Các câu mô tả mơ hồ dễ dẫn tới mạch thiếu điều kiện bảo vệ. Khi viết câu lệnh đặc tả rõ <strong>1) Tên chân Tag &amp; Kiểu tín hiệu</strong>, <strong>2) Ngưỡng tác động &amp; Đơn vị kỹ thuật</strong>, <strong>3) Độ trễ chống nhiễu / Vùng trễ (Hysteresis)</strong> và <strong>4) Khóa an toàn E-Stop</strong>, Copilot sẽ sinh ngay sơ đồ đạt chuẩn tủ điện công nghiệp ngay từ lần đầu:</p>
 <table>
@@ -12664,8 +12608,8 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
 <tr>
 <td style="text-align:left"><code>Ctrl+1</code></td>
 <td style="text-align:left"><code>Ctrl+NumPad1</code></td>
-<td style="text-align:left"><a href="/vi/workspaces/device-tab">1. Thiết bị — Device</a> <em>(hoặc <a href="/vi/tools/dtu-gateway-studio">DTU Studio</a> trên Preset DTU)</em></td>
-<td style="text-align:left">Chọn cấu hình phần cứng, kết nối USB/TCP, đồng bộ đồng hồ thực RTC &amp; chẩn đoán sức khỏe trạm.</td>
+<td style="text-align:left"><a href="/vi/workspaces/system-tab">1. Hệ thống — System</a></td>
+<td style="text-align:left">Cấu hình tham số hệ thống, ngoại vi truyền thông (RS-485, Wi-Fi, MQTT, HTTP, TCP, Zigbee), kết nối thiết bị &amp; đồng bộ RTC.</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>Ctrl+2</code></td>
@@ -12939,6 +12883,12 @@ Khối <code>MATH</code> thực hiện phép trừ đại số để suy ra kh�
 <td style="text-align:left"><code>Ctrl+Shift+G</code></td>
 <td style="text-align:left">Bắt dính Toàn bộ vào Lưới</td>
 <td style="text-align:left">Làm tròn tọa độ mọi khối trên bản vẽ khớp chính xác vào mắt lưới tiêu chuẩn <code>20 px</code>.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Ctrl+Alt+G</code></td>
+<td style="text-align:left">—</td>
+<td style="text-align:left">Bật / Tắt Hiển thị Lưới Kỹ thuật</td>
+<td style="text-align:left">Ẩn hoặc hiện lưới ô vuông kỹ thuật <code>20 px</code> bám theo tỷ lệ phóng thu trên Canvas.</td>
 </tr>
 </tbody>
 </table>

@@ -84,8 +84,8 @@ public class RuleTableWriterMqttFailSafeTests
         // Verify wire logs generated
         Assert.Contains(logs, l => l.Contains("[CAPS] Reading hardware capabilities at 0x0A08"));
         Assert.Contains(logs, l => l.Contains("[CAPS] MCU capabilities: 0x") && l.Contains("MQTT_PUB: True"));
-        Assert.Contains(logs, l => l.Contains("[MQTT PUB] Writing 96 registers to 0x0C00"));
-        Assert.Contains(logs, l => l.Contains("[MQTT Broker] Writing 96 registers to 0x0E00"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X04}"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT Broker] Writing 96 registers to 0x{ModbusRegisterMap.MqttBrokerConfigBaseAddress:X04}"));
     }
 
     [Fact]

@@ -195,7 +195,7 @@ SynaptiX IDE tracks a **Semantic Program Hash** computed strictly over compiled 
 ## 4. Engineering Best Practices & Edge Cases
 
 ::: warning HARDWARE CAPABILITY MISMATCH HANDLING
-If a project authored for a full **IIoT Edge Controller** contains `MQTT_PUB` or `Wi-Fi` configurations, and you connect to a compact **RS-485 Remote I/O** variant that lacks network silicon, the **Pre-Flight Verifier** detects the capability delta automatically—flagging or gating unsupported network subsystems while protecting valid core I/O rules. Always align your target preset in the [Device Workspace](/workspaces/device-tab) (`Ctrl+1`) before final sign-off.
+If a project authored for a full **IIoT Edge Controller** contains `MQTT_PUB` or `Wi-Fi` configurations, and you connect to a compact **RS-485 Remote I/O** variant that lacks network silicon, the **Pre-Flight Verifier** detects the capability delta automatically—flagging or gating unsupported network subsystems while protecting valid core I/O rules. Always align your target preset in the [System Workspace](/workspaces/system-tab) (`Ctrl+1`) before final sign-off.
 :::
 
 - **Recovering from Mid-Deploy Power Interruption:** If plant power drops during **Step 2 (Phase 1 Staging)** or **Step 3 (Checksum Verification)**, simply restore cabinet power, wait for SynaptiX IDE to transition from `Reconnecting` back to `Connected`, and press `Ctrl+F5` again. The controller boots cleanly on its previous committed Flash image without corruption.
@@ -206,7 +206,7 @@ If a project authored for a full **IIoT Edge Controller** contains `MQTT_PUB` or
 ## Related Documentation
 
 - [Deterministic Execution Pipeline](/concepts/execution-pipeline)
-- [1. Device Workspace (`Ctrl+1`)](/workspaces/device-tab)
+- [1. System Workspace (`Ctrl+1`)](/workspaces/system-tab)
 - [4. Rule Table (`Ctrl+4`)](/workspaces/rule-table-tab)
 - [7. Live Watch & Trends (`Ctrl+7`)](/workspaces/live-watch-tab)
 - [Error Codes & Troubleshooting](/appendices/error-codes-and-troubleshooting)
