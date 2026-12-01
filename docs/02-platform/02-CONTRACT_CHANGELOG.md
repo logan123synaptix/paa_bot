@@ -1,5 +1,25 @@
 # SimplePLC Platform Contract Changelog
 
+## [2.16.1 / Studio v2.16.1] - 2026-11-30 (MQTT IIOT ZERO-GAP EXPANSION: PUB 512B, SUB 480B, CONTIGUOUS MEMORY MAP 0x2000..0x2DE5 & DUAL-PHASE COMMIT)
+
+### Added & Standardized (Firmware MCU & App Studio Alignment)
+- **1. Quy Hoạch Bản Đồ Bộ Nhớ Liền Mạch Zero-Gap `0x2000..0x2DE5` (Không Ô Trống)**:
+  - `0x2000..0x28FF`: 8 Blocks MQTT Telemetry Publish (2,304 registers = 4,608 bytes). Mỗi block 288 registers (0x120), gồm Header 32 regs + Template 256 regs (512 bytes chuỗi mẫu).
+  - `0x2900..0x2CFF`: 8 Blocks MQTT Inbound Subscribe (1,024 registers = 2,048 bytes). Mỗi block 128 registers (0x80), gồm Header 32 regs + 4 Pins $\times$ 24 regs (Key 32 bytes ASCII = 16 regs, Tag 1 reg, DataType 1 reg, Default 2 regs, Scale 4 regs), buffer nhận bản tin tối đa 480 bytes.
+  - `0x2D00..0x2D5F`: Cấu hình MQTT Broker cấp hệ thống (96 registers).
+  - `0x2D60..0x2D7F`: Cấu hình thông điệp di chúc Last Will & Testament LWT (32 registers).
+  - `0x2D80..0x2DBF`: Vùng đệm nạp phân đoạn chứng chỉ số TLS Staging Buffer (64 registers = 128 bytes).
+  - `0x2DC0..0x2DC6`: Vùng điều khiển & xác thực TLS Staging (7 registers: BlockIndex `0x2DC0`, BlockCrc `0x2DC1`, Commit `0x2DC2 = 0xA5A5`, Status `0x2DC3`, TotalBytes `0x2DC4..0x2DC5`, OverallCrc `0x2DC6`).
+  - `0x2DE0..0x2DE5`: Vùng chốt toàn bộ cấu hình MQTT Global Commit & Status (6 registers: Magic Commit `0x2DE0 = 0xA5A5`, Status `0x2DE1`, ErrorCode `0x2DE2`, ActivePubCount `0x2DE3`, ActiveSubCount `0x2DE4`, Reserved `0x2DE5`).
+- **2. Tách Bạch Hai Cơ Chế Commit (Dual-Phase Commit Architecture)**:
+  - `0x2DC2`: Chốt riêng chứng chỉ số TLS vào Keystore Flash sau khi nạp xong các chunk 128B.
+  - `0x2DE0`: Chốt toàn bộ cấu hình MQTT (Broker, Will, 8 Pub, 8 Sub) vào cấu hình hoạt động của runtime MQTT.
+- **3. Cơ Chế Thẩm Định Độ Dài Xấu Nhất (Worst-Case Length Calculation)**:
+  - Công thức ước tính độ dài xấu nhất trước khi chốt nạp: số nguyên/thực = 12 ký tự, tag index = 5 ký tự, `{ts}` = 10 ký tự, `{device}` = 32 ký tự.
+  - Cả Studio (khi soạn thảo và biên dịch) và Firmware (khi nhận lệnh commit tại `0x2DE0`) đều kiểm tra độ dài xấu nhất; nếu $> 512$ bytes, từ chối với mã lỗi `ERR_TOO_LONG (0x0004)`.
+- **4. Giải Phóng Hoàn Toàn Vùng Cũ**:
+  - Giải phóng `0x0C00..0x0FFF` và `0x1800..0x19FF` (Pub/Sub ext cũ) thành vùng dự phòng.
+
 ## [2.16.0 / Studio v2.16.0] - 2026-11-30 (MQTT IIOT CLOUD ZONE 0x2000 EXPANSION: 8 PUB + 8 SUB ARCHITECTURAL CLEAN REDESIGN)
 
 ### Added & Standardized (Firmware MCU & App Studio Alignment)

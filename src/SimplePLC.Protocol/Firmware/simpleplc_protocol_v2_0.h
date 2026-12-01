@@ -168,14 +168,14 @@ extern "C" {
 
 #define SPLC_FB_COUNTER_RETAIN_NONE       0xFFFF  /* Sentinel: Counter not bound to retain tag */
 
-/* --- 2.7 MQTT IIoT Telemetry & Broker Subsystem V2 (0x2000 - 0x25FF) --- */
-#define SPLC_ADDR_MQTT_TELEMETRY          0x2000  /* 768 regs: 8 Blocks * 96 regs (FC03/FC16, RW) */
-#define SPLC_LEN_MQTT_TELEMETRY_TOTAL     768
+/* --- 2.7 MQTT IIoT Telemetry & Broker Subsystem V2 (0x2000 - 0x2DE5) --- */
+#define SPLC_ADDR_MQTT_TELEMETRY          0x2000  /* 2304 regs: 8 Blocks * 288 regs (FC03/FC16, RW) */
+#define SPLC_LEN_MQTT_TELEMETRY_TOTAL     2304
 #define SPLC_MQTT_MAX_TELEMETRY_BLOCKS    8
-#define SPLC_MQTT_REGS_PER_BLOCK          96      /* 96 regs = 192 bytes per block */
-#define SPLC_MQTT_BYTES_PER_BLOCK         192
+#define SPLC_MQTT_REGS_PER_BLOCK          288     /* 288 regs = 576 bytes per block */
+#define SPLC_MQTT_BYTES_PER_BLOCK         576
 #define SPLC_MQTT_MAX_TOPIC_CHARS         32
-#define SPLC_MQTT_MAX_TEMPLATE_CHARS      128
+#define SPLC_MQTT_MAX_TEMPLATE_CHARS      512     /* 512 bytes template */
 #define SPLC_MQTT_MAX_TAGS_PER_BLOCK      8
 
 /* Telemetry Control Flags Bitmask (Offset +0 in Block) */
@@ -188,13 +188,14 @@ extern "C" {
 #define SPLC_MQTT_CTRL_PAYLOAD_MASK       0x00C0
 #define SPLC_MQTT_CTRL_PAYLOAD_SHIFT      6
 
-#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2300  /* 512 regs: 8 Blocks * 64 regs (FC03/FC16, RW) */
-#define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     512
+#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2900  /* 1024 regs: 8 Blocks * 128 regs (FC03/FC16, RW) */
+#define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     1024
 #define SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS    8
-#define SPLC_MQTT_REGS_PER_SUB_BLOCK      64
-#define SPLC_MQTT_BYTES_PER_SUB_BLOCK     128
+#define SPLC_MQTT_REGS_PER_SUB_BLOCK      128     /* 128 regs = 256 bytes per block */
+#define SPLC_MQTT_BYTES_PER_SUB_BLOCK     256
 #define SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK  4
-#define SPLC_MQTT_MAX_JSON_KEY_CHARS      12
+#define SPLC_MQTT_MAX_JSON_KEY_CHARS      24      /* 24 bytes null-padded (12 regs) */
+#define SPLC_MQTT_MAX_INBOUND_PAYLOAD_BYTES 480   /* Buffer payload đến tối đa 480 bytes */
 
 /* Subscribe Control Flags Bitmask (Offset +0 in Block) */
 #define SPLC_MQTT_SUB_CTRL_ENABLED_BIT       0x0001
@@ -205,20 +206,20 @@ extern "C" {
 #define SPLC_MQTT_SUB_CTRL_FAILSAFE_MASK     0x0060
 #define SPLC_MQTT_SUB_CTRL_FAILSAFE_SHIFT    5
 
-#define SPLC_ADDR_MQTT_BROKER             0x2500  /* 96 regs (192 B): SPLC_MqttBrokerConfig_t (FC03/FC16, RW) */
+#define SPLC_ADDR_MQTT_BROKER             0x2D00  /* 96 regs (192 B): SPLC_MqttBrokerConfig_t (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_BROKER              96
 #define SPLC_MQTT_BROKER_HOST_MAX_CHARS   64
 #define SPLC_MQTT_BROKER_CRED_MAX_CHARS   32
 
-/* Broker Control Flags Bitmask (Offset +0 at 0x2500) */
+/* Broker Control Flags Bitmask (Offset +0 at 0x2D00) */
 #define SPLC_BROKER_CTRL_ENABLED_BIT      0x0001
 #define SPLC_BROKER_CTRL_USE_TLS_BIT      0x0002
 #define SPLC_BROKER_CTRL_CLEAN_SESSION_BIT 0x0004
 #define SPLC_BROKER_CTRL_VERSION_MASK     0x0018
 #define SPLC_BROKER_CTRL_VERSION_SHIFT    3
 
-/* --- 2.7.1 MQTT Last Will & Testament (LWT) (0x2560 - 0x257F, SPLC-SPEC-MQTT-004) --- */
-#define SPLC_ADDR_MQTT_WILL               0x2560  /* 32 regs (64 B): SPLC_MqttWillConfig_t (FC03/FC16, RW) */
+/* --- 2.7.1 MQTT Last Will & Testament (LWT) (0x2D60 - 0x2D7F, SPLC-SPEC-MQTT-004) --- */
+#define SPLC_ADDR_MQTT_WILL               0x2D60  /* 32 regs (64 B): SPLC_MqttWillConfig_t (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_WILL                32
 #define SPLC_MQTT_WILL_TOPIC_MAX_CHARS    32
 #define SPLC_MQTT_WILL_PAYLOAD_MAX_CHARS  30
@@ -227,17 +228,25 @@ extern "C" {
 #define SPLC_MQTT_WILL_CTRL_QOS_MASK      0x000C
 #define SPLC_MQTT_WILL_CTRL_QOS_SHIFT     2
 
-/* --- 2.8 MQTT TLS Certificate Staging Buffer (0x2580 - 0x25C6, SPLC-SPEC-MQTT-003) --- */
-#define SPLC_ADDR_MQTT_TLS_STAGING        0x2580  /* 64 regs (128 B): SPLC_CertChunk_t (FC16, WO) */
+/* --- 2.8 MQTT TLS Certificate Staging Buffer (0x2D80 - 0x2DC6, SPLC-SPEC-MQTT-003) --- */
+#define SPLC_ADDR_MQTT_TLS_STAGING        0x2D80  /* 64 regs (128 B): SPLC_CertChunk_t (FC16, WO) */
 #define SPLC_LEN_MQTT_TLS_STAGING_CHUNK   64
-#define SPLC_ADDR_MQTT_TLS_ACK            0x25C0  /* 1 reg: ACK chunk index (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_ERROR          0x25C1  /* 1 reg: Error Code (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_COMMIT         0x25C2  /* 1 reg: Commit 0xA5A5 (FC06/FC16, WO) */
-#define SPLC_ADDR_MQTT_TLS_ACTIVE_MASK    0x25C3  /* 1 reg: Active Cert Type Mask (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_CRC_ROOT_CA    0x25C4  /* 1 reg: CRC-16 of stored Root CA (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_CRC_CLIENT_CERT 0x25C5 /* 1 reg: CRC-16 of stored Client Cert (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_CRC_CLIENT_KEY 0x25C6  /* 1 reg: CRC-16 of stored Client Key (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_ACK            0x2DC0  /* 1 reg: ACK chunk index (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_ERROR          0x2DC1  /* 1 reg: Error Code (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_COMMIT         0x2DC2  /* 1 reg: Commit 0xA5A5 (FC06/FC16, WO) */
+#define SPLC_ADDR_MQTT_TLS_STATUS         0x2DC3  /* 1 reg: TLS Status (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_TOTAL_BYTES_HI 0x2DC4  /* 1 reg: Total Bytes HI (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_TOTAL_BYTES_LO 0x2DC5  /* 1 reg: Total Bytes LO (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_CRC_FLASH      0x2DC6  /* 1 reg: CRC-16 of stored cert in Flash (FC03, RO) */
 #define SPLC_MQTT_CERT_PAYLOAD_MAX_BYTES  120
+
+/* --- 2.9 MQTT Global Commit & Status Control (0x2DE0 - 0x2DE5) --- */
+#define SPLC_ADDR_MQTT_COMMIT             0x2DE0  /* 1 reg: Write 0xA5A5 to commit whole MQTT config */
+#define SPLC_ADDR_MQTT_STATUS             0x2DE1  /* 1 reg: 0=IDLE, 1=VERIFYING, 2=SUCCESS, 3=ERROR */
+#define SPLC_ADDR_MQTT_ERROR              0x2DE2  /* 1 reg: 0=NONE, 1=TOPIC_EMPTY, 2=BROKER_INVALID, 3=JSON_SYNTAX, 4=TOO_LONG */
+#define SPLC_ADDR_MQTT_ACTIVE_PUB_COUNT   0x2DE3  /* 1 reg: Active valid pub blocks (0..8) */
+#define SPLC_ADDR_MQTT_ACTIVE_SUB_COUNT   0x2DE4  /* 1 reg: Active valid sub blocks (0..8) */
+#define SPLC_ADDR_MQTT_RESERVED           0x2DE5  /* 1 reg: Reserved (0x0000) */
 
 /* --- 2.9 Modbus RTU Master Poller Space (0x1000 - 0x10FF) --- */
 #define SPLC_ADDR_MODBUS_MASTER           0x1000  /* 256 regs: 4 Blocks * 64 regs (FC03/FC16, RW) */
@@ -740,7 +749,7 @@ typedef enum {
     SPLC_COUNTER_MODE_CTD         = 2  /* Count Down */
 } SPLC_CounterMode_t;
 
-/* MQTT IIoT Subsystem Enums (0x0C00..0x0E5F) */
+/* MQTT IIoT Subsystem Enums (0x2000..0x2DE5) */
 typedef enum {
     SPLC_MQTT_MODE_ON_CHANGE      = 0, /* Event driven on tag value change */
     SPLC_MQTT_MODE_COV            = 1, /* Change of Value with Deadband */
@@ -952,12 +961,12 @@ typedef struct SPLC_PACKED {
     /* Offset +16..31: MQTT Topic (32 bytes ASCII null-padded, 2 chars/reg Big-Endian) */
     char     topic[SPLC_MQTT_MAX_TOPIC_CHARS];
 
-    /* Offset +32..95: Custom JSON Payload Template (128 bytes ASCII null-padded) */
+    /* Offset +32..287: Custom JSON Payload Template (512 bytes ASCII null-padded = 256 regs) */
     char     payload_template[SPLC_MQTT_MAX_TEMPLATE_CHARS];
 } SPLC_MqttTelemetryBlock_t;
 
 /**
- * @brief MQTT System Broker Configuration Record (96 registers = 192 bytes at 0x2500).
+ * @brief MQTT System Broker Configuration Record (96 registers = 192 bytes at 0x2D00).
  * System-wide Broker endpoint, credentials, connection parameters and MCU live status feedback.
  */
 typedef struct SPLC_PACKED {
@@ -995,8 +1004,8 @@ typedef struct SPLC_PACKED {
 } SPLC_MqttBrokerConfig_t;
 
 /**
- * @brief MQTT Subscription Pin Binding Record (10 registers = 20 bytes).
- * Defines target tag index, data type, default/failsafe value, and JSON key string.
+ * @brief MQTT Subscription Pin Binding Record (16 registers = 32 bytes).
+ * Defines target tag index, data type, default/failsafe value, and JSON key string (24 bytes).
  */
 typedef struct SPLC_PACKED {
     uint16_t target_tag_index;
@@ -1006,25 +1015,26 @@ typedef struct SPLC_PACKED {
         int32_t  default_val_int;
         float    default_val_real;
     };
-    char     json_key[SPLC_MQTT_MAX_JSON_KEY_CHARS]; /* 12 bytes null-padded */
+    char     json_key[SPLC_MQTT_MAX_JSON_KEY_CHARS]; /* 24 bytes null-padded (12 registers) */
 } SPLC_MqttSubPinBinding_t;
 
 /**
- * @brief MQTT Subscription Block Wire Record (64 registers = 128 bytes at 0x2300 + (idx * 64)).
- * Defines inbound MQTT topic subscription, QoS, fail-safe timeout, and up to 4 pin bindings.
+ * @brief MQTT Subscription Block Wire Record (128 registers = 256 bytes at 0x2900 + (idx * 128)).
+ * Defines inbound MQTT topic subscription, QoS, fail-safe timeout, 4 pin bindings, and 40 regs reserved.
  */
 typedef struct SPLC_PACKED {
     uint16_t control_flags;
-    uint16_t reserved;
-    uint32_t failsafe_timeout_ms;
-    uint16_t pin_count;
-    uint16_t reserved_pins[3];
-    char     topic[SPLC_MQTT_MAX_TOPIC_CHARS]; /* 32 bytes null-padded */
-    SPLC_MqttSubPinBinding_t pins[SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK]; /* 4 pins * 20 bytes = 80 bytes */
+    uint16_t reserved;                         /* Offset +1: Phải ghi 0x0000 */
+    uint32_t failsafe_timeout_ms;              /* Offset +2..3 */
+    uint16_t pin_count;                        /* Offset +4 */
+    uint16_t reserved_pins[3];                 /* Offset +5..7: Phải ghi 0x0000 */
+    char     topic[SPLC_MQTT_MAX_TOPIC_CHARS]; /* Offset +8..23: 32 bytes null-padded (16 regs) */
+    SPLC_MqttSubPinBinding_t pins[SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK]; /* Offset +24..87: 4 pins * 32 bytes = 128 bytes (64 regs) */
+    uint16_t reserved_padding[40];             /* Offset +88..127: 40 registers = 80 bytes (Phải ghi 0x0000) */
 } SPLC_MqttSubscriptionBlock_t;
 
 /**
- * @brief MQTT TLS Certificate Staging Chunk Wire Record (64 registers = 128 bytes at 0x0F00).
+ * @brief MQTT TLS Certificate Staging Chunk Wire Record (64 registers = 128 bytes at 0x2D80).
  * SPLC-SPEC-MQTT-003: Chunked transfer of X.509 CA/Client certificates.
  */
 typedef struct SPLC_PACKED {
@@ -1235,7 +1245,7 @@ typedef struct SPLC_PACKED {
 } SPLC_ModbusSlaveMapEntry_t;
 
 /**
- * @brief MQTT Last Will & Testament (LWT) Record (32 registers = 64 bytes at 0x0E60).
+ * @brief MQTT Last Will & Testament (LWT) Record (32 registers = 64 bytes at 0x2D60).
  * SPLC-SPEC-MQTT-004.
  */
 typedef struct SPLC_PACKED {
@@ -1335,9 +1345,9 @@ _Static_assert(sizeof(SPLC_DiagBlock_t)             == 10,  "DiagBlock must be 1
 _Static_assert(sizeof(SPLC_FbTimerRecord_t)         == 16,  "FbTimer must be 16 bytes (8 regs)");
 _Static_assert(sizeof(SPLC_FbCounterRecord_t)       == 16,  "FbCounter must be 16 bytes (8 regs)");
 _Static_assert(sizeof(SPLC_RuleRecord_t)            == 32,  "RuleRecord must be 32 bytes (16 regs)");
-_Static_assert(sizeof(SPLC_MqttTelemetryBlock_t)    == 192, "MqttTelemetryBlock must be 192 bytes (96 regs)");
-_Static_assert(sizeof(SPLC_MqttSubPinBinding_t)     == 20,  "MqttSubPinBinding must be 20 bytes (10 regs)");
-_Static_assert(sizeof(SPLC_MqttSubscriptionBlock_t) == 128, "MqttSubscriptionBlock must be 128 bytes (64 regs)");
+_Static_assert(sizeof(SPLC_MqttTelemetryBlock_t)    == 576, "MqttTelemetryBlock must be 576 bytes (288 regs)");
+_Static_assert(sizeof(SPLC_MqttSubPinBinding_t)     == 32,  "MqttSubPinBinding must be 32 bytes (16 regs)");
+_Static_assert(sizeof(SPLC_MqttSubscriptionBlock_t) == 256, "MqttSubscriptionBlock must be 256 bytes (128 regs)");
 _Static_assert(sizeof(SPLC_CertChunk_t)          == 128, "CertChunk must be 128 bytes (64 regs)");
 _Static_assert(sizeof(SPLC_MqttBrokerConfig_t)      == 192, "MqttBrokerConfig must be 192 bytes (96 regs)");
 _Static_assert(sizeof(SPLC_ModbusMasterPinBinding_t)== 24,  "ModbusMasterPinBinding must be 24 bytes (12 regs)");

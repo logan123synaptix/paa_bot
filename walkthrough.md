@@ -2665,4 +2665,77 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
   - `validate-backend-arch.ps1`: **[PASS] 0 vi phạm**.
   - `validate-tdd-docs.ps1`: **[PASS] 0 vi phạm**.
 
+---
+
+## 51. Tái Cấu Trúc Zero-Gap Contiguous Memory Map & Nâng Cấp Bộ Đệm MQTT Telemetry 512 Bytes / Subscribe 480 Bytes (SPLC v2.16.1)
+
+### 51.1. Bối Cảnh & Các Thỏa Thuận Kiến Trúc Với Team Firmware
+1. **Dải địa chỉ Zero-Gap Contiguous (`0x2000..0x2DE5`):**
+   - Thay thế việc phân mảnh địa chỉ rời rạc (`0x2000`, `0x2300`, `0x2500`, `0x2560`, `0x2580`) thành một không gian bộ nhớ liền kề duy nhất:
+     - **0x2000..0x28FF:** 8 khối MQTT Telemetry Publish ($8 \times 288 = 2.304$ thanh ghi).
+     - **0x2900..0x2CFF:** 8 khối MQTT Inbound Subscribe ($8 \times 128 = 1.024$ thanh ghi).
+     - **0x2D00..0x2D5F:** MQTT Broker System Config ($96$ thanh ghi).
+     - **0x2D60..0x2D7F:** MQTT Last Will & Testament ($32$ thanh ghi).
+     - **0x2D80..0x2DC6:** MQTT TLS / mTLS Certificate Staging ($71$ thanh ghi).
+     - **0x2DC7..0x2DDF:** Reserved Gap dự phòng mở rộng ($25$ thanh ghi, MCU trả lỗi 0x02 nếu truy cập).
+     - **0x2DE0..0x2DE5:** MQTT Global Commit & Status Control ($6$ thanh ghi).
+2. **Kích thước Custom Template Telemetry 512 Bytes & Thuật Toán Worst-Case:**
+   - Mỗi khối Pub mở rộng lên 288 thanh ghi (576 bytes): 32 thanh ghi header/topic + 256 thanh ghi bộ đệm custom template (512 bytes ASCII).
+   - Firmware STM32 cấp phát bộ đệm 513 bytes (512 + NUL).
+   - Bộ tính toán `MqttPayloadLengthCalculator` tính độ dài bung giá trị xấu nhất:
+     $$L_{worst} = L_{static} + \sum (\text{MaxExpanded} - \text{PlaceholderLen}) \le 512\text{ bytes}$$
+     với `{val}` = 12 ký tự, `{tag}` = 5 ký tự, `{ts}` = 10 ký tự, `{device}` = 32 ký tự.
+3. **Kích thước Subscribe Block 128 Thanh Ghi (256 Bytes) & Inbound Payload 480 Bytes:**
+   - Mỗi khối Sub gồm 24 thanh ghi header/topic + 4 pins $\times$ 16 thanh ghi (JSON key 24 ký tự ASCII = 12 thanh ghi) + 40 thanh ghi đệm tròn 128 thanh ghi (luôn bằng 0x0000; MCU từ chối commit nếu khác 0).
+   - Bộ đệm payload đến (inbound payload) trên firmware nâng lên 480 bytes (JSON parser).
+4. **Cơ Chế Dual-Phase Commit Độc Lập:**
+   - `0x2DC2` (`MqttCertCommitAddress`): Commit riêng cho phân đoạn nạp chứng chỉ TLS vào Keystore.
+   - `0x2DE0` (`MqttGlobalCommitCmdAddress`): Commit toàn cục cấu hình MQTT (Pub, Sub, Broker, Will) bằng Magic `0xA5A5`. Phản hồi trạng thái tại `0x2DE1` (`Status`) và `0x2DE2` (`ErrorCode`), trong đó mã lỗi `4 = ERR_TOO_LONG` khi worst-case payload $> 512$ bytes.
+
+---
+
+### 51.2. Ma Trận Truy Xuất Đầy Đủ (Full Traceability Matrix)
+
+| Hạng mục / Tầng | Tệp tin thực thi | Nội dung cập nhật | Trạng thái |
+|---|---|---|:---:|
+| **Living Docs & ICDs** | `docs/01-architecture/02-CURRENT_ARCHITECTURE.md` | Bản đồ bộ nhớ `0x2000..0x2DE5`, bảng địa chỉ và luồng commit | **PASS** |
+| | `docs/02-platform/01-MASTER_PROFILE_V2_0.md` | Quy trình nạp 7 bước, cập nhật CHKL-15, 17, 18 | **PASS** |
+| | `docs/02-platform/02-CONTRACT_CHANGELOG.md` | Ghi nhận phiên bản v2.16.1 Zero-Gap MQTT & 512B upgrade | **PASS** |
+| | `docs/03-firmware/00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md` | Bảng Modbus Holding Registers dòng 72..76, CHKL-25, sequence diagram | **PASS** |
+| | `docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md` | Khối Pub 288 regs, template 256 regs, công thức worst-case | **PASS** |
+| | `docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md` | Khối Sub 128 regs, 4 pins $\times$ 16 regs, JSON key 24 ký tự, 40 regs đệm 0 | **PASS** |
+| | `src/SimplePLC.Protocol/Firmware/simpleplc_protocol_v2_0.h` | C struct `SPLC_MqttTelemetryBlock_t` (576 B), `SPLC_MqttSubscriptionBlock_t` (256 B), macros & `_Static_assert` | **PASS** |
+| **Unit Tests & Codecs** | `tests/SimplePLC.Protocol.Tests/MqttWorstCaseCalculatorTests.cs` | 10 unit tests kiểm chứng static/worst-case/exceeded lengths | **PASS** |
+| | `tests/SimplePLC.Infrastructure.Tests/Mqtt8Pub8SubArchitectureAcceptanceTests.cs` | Happy Path 8 Pub + 8 Sub, Fault injection worst-case $> 512$ bytes | **PASS** |
+| | `tests/SimplePLC.Protocol.Tests/MqttTelemetryCodecTests.cs` | Roundtrip 288 thanh ghi, 512B template ASCII packing | **PASS** |
+| | `tests/SimplePLC.Protocol.Tests/MqttSubscriptionCodecTests.cs` | Roundtrip 128 thanh ghi, 24-char JSON key, padding = 0x0000 | **PASS** |
+| | `tests/SimplePLC.Infrastructure.Tests/SimulatorRegisterMemoryPartitionTests.cs` | Ranh giới bộ nhớ simulator `0x2000..0x2DE5`, chặn khoảng trống `0x2DC7..0x2DDF` | **PASS** |
+| **Production Code** | `src/SimplePLC.Protocol/Constants/ModbusRegisterMap.cs` | Toàn bộ hằng số địa chỉ, độ dài khối, hàm tính địa chỉ `GetMqtt*` | **PASS** |
+| | `src/SimplePLC.Protocol/Utils/MqttPayloadLengthCalculator.cs` | Triển khai thuật toán tính toán độ dài bung giá trị | **PASS** |
+| | `src/SimplePLC.Protocol/Codec/MqttTelemetryCodec.cs` | Mã hóa/giải mã 288 thanh ghi / 256 thanh ghi template | **PASS** |
+| | `src/SimplePLC.Protocol/Codec/MqttSubscriptionCodec.cs` | Mã hóa/giải mã 128 thanh ghi, JSON key 12 regs, padding 40 regs | **PASS** |
+| | `src/SimplePLC.Infrastructure/Simulator/SimulatorRegisterMemory.cs` | Cập nhật Readable/Writable cho dải `0x2DE0..0x2DE5` | **PASS** |
+| | `src/SimplePLC.Infrastructure/Simulator/McuReferenceSimulator.cs` | Xử lý FC06/FC16 commit `0x2DE0`, thẩm định template & reserved padding | **PASS** |
+| | `src/SimplePLC.Infrastructure/Devices/RuleTableWriter.cs` | Ghi chunked $\le 16$ regs, phát lệnh Global Commit `0x2DE0` và đọc phản hồi | **PASS** |
+| | `src/SimplePLC.Infrastructure/Devices/RuleTableReader.cs` | Đọc chunked FC03 cho toàn bộ bảng Pub (2.304 regs) và Sub (1.024 regs) | **PASS** |
+| **Studio UI & Compiler** | `SimplePLC.Studio/Services/RuleCompiler.cs` | Bắt lỗi biên dịch thời gian thiết kế nếu template $> 512$ bytes worst-case | **PASS** |
+| | `SimplePLC.Studio/ViewModels/MqttPublishNodeViewModel.cs` | Hiển thị bộ đếm ký tự động `X ký tự (Tối đa: Y/512 B)`, cảnh báo trực quan | **PASS** |
+
+---
+
+### 51.3. Kết Quả Kiểm Thử & Nghiệm Thu Toàn Diện
+- **Biên dịch Solution:** `dotnet build SimplePLC.sln` $\rightarrow$ **0 Warning(s), 0 Error(s)**.
+- **Toàn bộ Test Suite:**
+  - `SimplePLC.Domain.Tests`: **55 / 55 passed**
+  - `SimplePLC.Protocol.Tests`: **285 / 285 passed**
+  - `SimplePLC.Application.Tests`: **313 / 313 passed**
+  - `SimplePLC.Infrastructure.Tests`: **233 / 233 passed**
+  - `SimplePLC.Studio.Tests`: **1,730 / 1,730 passed**
+  - **TỔNG CỘNG: 2,616 / 2,616 tests passed (100% PASS RATE)**.
+- **Mã lệnh kiểm tra chất lượng tự động:**
+  - `validate-backend-arch.ps1`: **[PASS] 0 vi phạm Clean Architecture & Real-time**.
+  - `validate-tdd-docs.ps1`: **[PASS] 0 vi phạm XML Docs & TDD Triad**.
+  - `validate-docs.ps1`: **[PASS] 0 vi phạm ICD & VitePress portal build clean**.
+
+
 

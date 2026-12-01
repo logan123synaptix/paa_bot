@@ -171,7 +171,7 @@ public class DeployRulesUseCaseTests
 
         // 1. Logs viễn trắc [CAPS] và [MQTT] phải được chuyển tiếp qua UseCase -> Gateway -> Writer
         Assert.Contains(logs, l => l.Contains("[CAPS] Reading hardware capabilities at 0x0A08"));
-        Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X04}"));
+        Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing {ModbusRegisterMap.MqttRegistersPerBlock} registers to 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X04}"));
         Assert.Contains(logs, l => l.Contains($"[MQTT Broker] Writing 96 registers to 0x{ModbusRegisterMap.MqttBrokerConfigBaseAddress:X04}"));
 
         // 2. Kiểm tra thanh ghi Timer 0x0B00 và MQTT 0x2000 đã được ghi thực sự
@@ -241,7 +241,7 @@ public class DeployRulesUseCaseTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_With8PubAnd8SubBlocks_DeploysAll16BlocksAcross0x2000And0x2300Ranges()
+    public async Task ExecuteAsync_With8PubAnd8SubBlocks_DeploysAll16BlocksAcross0x2000And0x2900Ranges()
     {
         // Arrange
         var fakeClient = new FakeModbusClient();
@@ -310,25 +310,25 @@ public class DeployRulesUseCaseTests
         // Assert
         Assert.True(result.IsSuccess, $"Deploy failed: {result.ErrorCode} - {result.ErrorMessage}");
 
-        // Verify all 8 Pub blocks logged with addresses 0x2000 .. 0x22A0
+        // Verify all 8 Pub blocks logged with addresses 0x2000 .. 0x27E0
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedPubAddr = (ushort)(0x2000 + i * 96);
-            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{expectedPubAddr:X04} (Block {i})..."));
+            ushort expectedPubAddr = (ushort)(0x2000 + i * 288);
+            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 288 registers to 0x{expectedPubAddr:X04} (Block {i})..."));
         }
 
-        // Verify all 8 Sub blocks logged with addresses 0x2300 .. 0x24C0
+        // Verify all 8 Sub blocks logged with addresses 0x2900 .. 0x2C80
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedSubAddr = (ushort)(0x2300 + i * 64);
-            Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 64 registers to 0x{expectedSubAddr:X04} (Block {i})..."));
+            ushort expectedSubAddr = (ushort)(0x2900 + i * 128);
+            Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 128 registers to 0x{expectedSubAddr:X04} (Block {i})..."));
         }
 
         // Verify physical registers in Simulator memory for block 7 of both Pub and Sub
-        var pub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x22A0, 1);
+        var pub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x27E0, 1);
         Assert.True((pub7Control[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0);
 
-        var sub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x24C0, 1);
+        var sub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x2C80, 1);
         Assert.True((sub7Control[0] & ModbusRegisterMap.MqttSubControlBitEnabled) != 0);
     }
 }

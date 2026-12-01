@@ -111,7 +111,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
         results.Add(await RunTestCaseAsync("TC06", "Data Integrity: Special Characters & Complex JSON Escapes", Test06_SpecialJsonEscapesAsync, ct));
         results.Add(await RunTestCaseAsync("TC07", "Memory Safety: Illegal Address Access Rejection (0x3000)", Test07_IllegalAddressAccessAsync, ct));
         results.Add(await RunTestCaseAsync("TC08", "Stress: Rapid Deploy Overwrite Cycles (5 back-to-back)", Test08_RapidStressOverwriteAsync, ct));
-        results.Add(await RunTestCaseAsync("TC09", "Broker Config: Deploy & Verify 0x2500 System Broker Settings", Test09_BrokerConfigDeployAndReadbackAsync, ct));
+        results.Add(await RunTestCaseAsync("TC09", "Broker Config: Deploy & Verify 0x2D00 System Broker Settings", Test09_BrokerConfigDeployAndReadbackAsync, ct));
         results.Add(await RunTestCaseAsync("TC10", "End-to-End Coexistence: Rules + FBs + Telemetry + Broker Config", Test10_FullCoexistenceDeployAsync, ct));
 
         return results;
@@ -242,7 +242,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
     }
 
     /// <summary>
-    /// TC04: Kiểm tra nạp đồng thời 8 khối MQTT (chiếm toàn bộ 768 thanh ghi từ 0x2000 đến 0x22FF).
+    /// TC04: Kiểm tra nạp đồng thời 8 khối MQTT (chiếm toàn bộ 2.304 thanh ghi từ 0x2000 đến 0x28FF).
     /// </summary>
     private async Task<string?> Test04_Full8BlocksConcurrencyAsync(CancellationToken ct)
     {
@@ -278,7 +278,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
                 throw new Exception($"Block {i} IntervalMs mismatch: {dec.IntervalMs}");
         }
 
-        return "Nạp và xác thực thành công 8/8 khối đồng thời (768 thanh ghi Modbus tại 0x2000..0x22FF).";
+        return "Nạp và xác thực thành công 8/8 khối đồng thời (2.304 thanh ghi Modbus tại 0x2000..0x28FF).";
     }
 
     /// <summary>
@@ -345,7 +345,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
 
     /// <summary>
     /// TC07: Thử truy cập ngoài vùng nhớ (địa chỉ unmapped 0x3000) và xác minh MCU từ chối an toàn.
-    /// Lưu ý: 0x2000 là vùng MQTT Telemetry Table (0x2000..0x22FF). Vùng 0x3000 là ngoài toàn bộ bản đồ.
+    /// Lưu ý: 0x2000 là vùng MQTT Telemetry Table (0x2000..0x28FF). Vùng 0x3000 là ngoài toàn bộ bản đồ.
     /// </summary>
     private async Task<string?> Test07_IllegalAddressAccessAsync(CancellationToken ct)
     {
@@ -398,7 +398,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
     }
 
     /// <summary>
-    /// TC09: Kiểm tra nạp và đọc lại cấu hình MQTT Broker cấp hệ thống tại phân vùng 0x2500.
+    /// TC09: Kiểm tra nạp và đọc lại cấu hình MQTT Broker cấp hệ thống tại phân vùng 0x2D00.
     /// </summary>
     private async Task<string?> Test09_BrokerConfigDeployAndReadbackAsync(CancellationToken ct)
     {
@@ -427,7 +427,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
         if (!deployResult.IsSuccess)
             throw new Exception($"Deploy with broker config failed: {deployResult.ErrorMessage}");
 
-        // Đọc lại 96 registers từ 0x0E00
+        // Đọc lại 96 registers từ Broker (0x2D00)
         ushort[] readback = await ReadChunkedAsync(ModbusRegisterMap.MqttBrokerConfigBaseAddress, (ushort)ModbusRegisterMap.MqttBrokerConfigRegisters, ct);
         var decoded = MqttBrokerConfigCodec.Decode(readback);
 
@@ -441,7 +441,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
         if (decoded.Username != "industrial_admin") throw new Exception($"Broker Username mismatch! Got '{decoded.Username}'");
         if (decoded.Password != "P@ssw0rdSecure!") throw new Exception($"Broker Password mismatch! Got '{decoded.Password}'");
 
-        return $"0x2500 Broker Config nạp và đọc lại chính xác tuyệt đối 100%: Host={decoded.Host}, Port={decoded.Port}, TLS={decoded.UseTls}.";
+        return $"0x2D00 Broker Config nạp và đọc lại chính xác tuyệt đối 100%: Host={decoded.Host}, Port={decoded.Port}, TLS={decoded.UseTls}.";
     }
 
     /// <summary>

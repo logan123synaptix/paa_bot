@@ -187,7 +187,7 @@ Nhấn nút **Kiểm tra Kết nối (`Test Connection`)** ngay trong hộp tho�
 Nhằm đảm bảo trải nghiệm vận hành nhất quán và không làm phân mảnh quy trình, SynaptiX IDE **không sử dụng nút nạp chứng chỉ rời**. Toàn bộ việc nạp chứng chỉ được tự động hóa hoàn toàn trong quy trình **Deploy (`F5`)**:
 * **Kiểm tra Đối soát Checksum (`0x0F43..0x0F46`):** Trước khi nạp, Studio đọc mã kiểm tra CRC-16 của các chứng chỉ đang lưu trong Flash MCU.
 * **Tối ưu hóa Tốc độ Deploy:** Nếu chứng chỉ trên thiết bị đã đầy đủ và khớp 100% với file trên máy tính, Studio tự động bỏ qua bước nạp phân đoạn chunk, giúp quá trình nạp logic FBD diễn ra tức thời (<100ms) và bảo vệ số lần xóa/ghi của chip nhớ Flash.
-* **Tự động Cập nhật:** Khi người dùng thay đổi file chứng chỉ mới hoặc nạp vào thiết bị trắng, Studio tự động phân mảnh theo chuẩn `SPLC-SPEC-MQTT-003` (`0x0F00`), bắt tay ACK (`0x0F40`) và chốt Commit nguyên tử (`0x0F42 = 0xA5A5`).
+* **Tự động Cập nhật:** Khi người dùng thay đổi file chứng chỉ mới hoặc nạp vào thiết bị trắng, Studio tự động phân mảnh theo chuẩn `SPLC-SPEC-MQTT-003` (`0x2D80`), bắt tay ACK (`0x2DC0`) và chốt Commit nguyên tử (`0x2DC2 = 0xA5A5`).
 
 ---
 

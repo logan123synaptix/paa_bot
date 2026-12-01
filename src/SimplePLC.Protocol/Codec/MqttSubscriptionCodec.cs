@@ -8,15 +8,16 @@ namespace SimplePLC.Protocol.Codec;
 
 /// <summary>
 /// Codec đóng gói và giải mã các khối MQTT Subscribe theo đặc tả SPLC-SPEC-MQTT-002.
-/// Mỗi khối chiếm đúng 64 thanh ghi (128 bytes):
+/// Mỗi khối chiếm đúng 128 thanh ghi (256 bytes):
 /// - Offset +0..+7: Cờ điều khiển, Timeout FailSafe, Số chân Pin (8 thanh ghi)
 /// - Offset +8..+23: Chuỗi MQTT Topic (16 thanh ghi = 32 bytes ASCII)
-/// - Offset +24..+63: 4 Khối Pin Bindings (4 pins * 10 thanh ghi = 40 thanh ghi)
+/// - Offset +24..+87: 4 Khối Pin Bindings (4 pins * 16 thanh ghi = 64 thanh ghi, JSON Key 24 chars)
+/// - Offset +88..+127: 40 thanh ghi Reserved đệm tròn 128 regs (ghi 0x0000)
 /// </summary>
 public static class MqttSubscriptionCodec
 {
     /// <summary>
-    /// Mã hóa một MqttSubscriptionConfigDto thành 64 thanh ghi Modbus vào Span đích.
+    /// Mã hóa một MqttSubscriptionConfigDto thành 128 thanh ghi Modbus vào Span đích.
     /// </summary>
     public static void EncodeBlock(MqttSubscriptionConfigDto config, Span<ushort> destination)
     {
@@ -62,7 +63,7 @@ public static class MqttSubscriptionCodec
         ushort pinCount = (ushort)Math.Clamp(pins.Count, 0, ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock);
         destination[4] = pinCount;
 
-        // Offset +5..+7: RESERVED_PINS
+        // Offset +5..+7: RESERVED_PINS (phải bằng 0)
         destination[5] = 0;
         destination[6] = 0;
         destination[7] = 0;
@@ -70,11 +71,11 @@ public static class MqttSubscriptionCodec
         // Offset +8..+23: TOPIC (32 bytes ASCII = 16 thanh ghi)
         EncodePackedAscii(config.Topic, destination.Slice(8, 16), ModbusRegisterMap.MqttTopicMaxChars);
 
-        // Offset +24..+63: 4 PIN BINDINGS (mỗi pin 10 thanh ghi = 20 bytes)
+        // Offset +24..+87: 4 PIN BINDINGS (mỗi pin 16 thanh ghi = 32 bytes)
         for (int i = 0; i < ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock; i++)
         {
-            int pinOffset = 24 + (i * 10);
-            var pinSpan = destination.Slice(pinOffset, 10);
+            int pinOffset = 24 + (i * 16);
+            var pinSpan = destination.Slice(pinOffset, 16);
 
             if (i < pins.Count)
             {
@@ -104,9 +105,9 @@ public static class MqttSubscriptionCodec
                     RegisterCodec.EncodeUInt32(intRaw, pinSpan.Slice(2, 2));
                 }
 
-                // +4..+9: JSON_KEY (12 bytes ASCII = 6 thanh ghi)
+                // +4..+15: JSON_KEY (24 bytes ASCII = 12 thanh ghi)
                 string key = !string.IsNullOrWhiteSpace(pin.JsonPath) ? pin.JsonPath : (!string.IsNullOrWhiteSpace(pin.Label) ? pin.Label : pin.Id);
-                EncodePackedAscii(key, pinSpan.Slice(4, 6), ModbusRegisterMap.MqttSubscribeJsonKeyMaxChars);
+                EncodePackedAscii(key, pinSpan.Slice(4, 12), ModbusRegisterMap.MqttSubscribeJsonKeyMaxChars);
             }
             else
             {
@@ -114,10 +115,13 @@ public static class MqttSubscriptionCodec
                 pinSpan[0] = 0xFFFF;
             }
         }
+
+        // Offset +88..+127: RESERVED_PADDING (40 thanh ghi = 80 bytes) - Luôn ghi 0x0000
+        destination.Slice(88, 40).Fill(0);
     }
 
     /// <summary>
-    /// Giải mã 64 thanh ghi Modbus thành đối tượng MqttSubscriptionConfigDto.
+    /// Giải mã 128 thanh ghi Modbus thành đối tượng MqttSubscriptionConfigDto.
     /// </summary>
     public static MqttSubscriptionConfigDto DecodeBlock(ReadOnlySpan<ushort> source)
     {
@@ -147,8 +151,8 @@ public static class MqttSubscriptionCodec
 
         for (int i = 0; i < pinCount; i++)
         {
-            int pinOffset = 24 + (i * 10);
-            var pinSpan = source.Slice(pinOffset, 10);
+            int pinOffset = 24 + (i * 16);
+            var pinSpan = source.Slice(pinOffset, 16);
 
             ushort targetTag = pinSpan[0];
             if (targetTag == 0xFFFF && i >= declaredPinCount) break;
@@ -171,7 +175,7 @@ public static class MqttSubscriptionCodec
                 defVal = (int)RegisterCodec.DecodeUInt32(pinSpan.Slice(2, 2));
             }
 
-            string jsonKey = DecodePackedAscii(pinSpan.Slice(4, 6));
+            string jsonKey = DecodePackedAscii(pinSpan.Slice(4, 12));
 
             pins.Add(new MqttPinBindingDto
             {

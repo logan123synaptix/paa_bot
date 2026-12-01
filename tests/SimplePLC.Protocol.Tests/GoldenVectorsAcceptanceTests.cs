@@ -15,7 +15,7 @@ namespace SimplePLC.Protocol.Tests;
 /// Cung cấp các chuỗi hex chuẩn tham chiếu cho team Firmware (board_dev_gw):
 /// 1. MB_READ (Modbus Master Read Block, 64 thanh ghi = 128 bytes tại 0x1000)
 /// 2. MB_WRITE (Modbus Master Write Block, 64 thanh ghi = 128 bytes tại 0x1100 - Direct & ChannelIndexed)
-/// 3. MQTT SUB (MQTT Subscription Block, 64 thanh ghi = 128 bytes tại 0x2300)
+/// 3. MQTT SUB (MQTT Subscription Block, 128 thanh ghi = 256 bytes tại 0x2900)
 /// 4. DIRECT_WRITE / PULSE_OUT (Direct Actuator Block, 16 thanh ghi = 32 bytes tại 0x1200)
 /// </summary>
 public sealed class GoldenVectorsAcceptanceTests
@@ -292,19 +292,19 @@ public sealed class GoldenVectorsAcceptanceTests
         Assert.Equal(0x1388, registers[3]); // Timeout Low Word
         Assert.Equal(0x0002, registers[4]); // PinCount = 2
 
-        // Pin 0 (offset 24): Target = 1, Type = 1 (Bool), Default = 0
+        // Pin 0 (offset 24, 16 regs): Target = 1, Type = 1 (Bool), Default = 0
         Assert.Equal(0x0001, registers[24]);
         Assert.Equal(0x0001, registers[25]); // Bool
         Assert.Equal(0x0000, registers[26]);
         Assert.Equal(0x0000, registers[27]);
 
-        // Pin 1 (offset 34): Target = 37, Type = 3 (Float), Default = 1500.5f (0x44BB9000)
-        Assert.Equal(0x0025, registers[34]);
-        Assert.Equal(0x0003, registers[35]); // Float
-        Assert.Equal(0x44BB, registers[36]); // Default High Word
-        Assert.Equal(0x9000, registers[37]); // Default Low Word
+        // Pin 1 (offset 40, 16 regs): Target = 37, Type = 3 (Float), Default = 1500.5f (0x44BB9000)
+        Assert.Equal(0x0025, registers[40]);
+        Assert.Equal(0x0003, registers[41]); // Float
+        Assert.Equal(0x44BB, registers[42]); // Default High Word
+        Assert.Equal(0x9000, registers[43]); // Default Low Word
 
-        _output.WriteLine("=== GOLDEN VECTOR: MQTT SUB BLOCK (128 BYTES / 64 REGISTERS) ===");
+        _output.WriteLine("=== GOLDEN VECTOR: MQTT SUB BLOCK (256 BYTES / 128 REGISTERS) ===");
         _output.WriteLine(FormatRegistersHex(registers));
     }
 

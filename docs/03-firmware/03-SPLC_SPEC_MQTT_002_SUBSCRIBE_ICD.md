@@ -12,28 +12,29 @@
 
 Tài liệu này đặc tả giao diện nạp cấu hình nhị phân và kiến trúc xử lý bản tin đến (**Inbound MQTT Subscribe**) cho vi điều khiển mục tiêu (**MCU STM32 / ESP32 / Industrial Gateway**) trong hệ sinh thái **SimplePLC / SynaptiX IDE**.
 
-Trong khi phân hệ **MQTT Telemetry PUB (`0x2000`)** thực hiện thu thập và xuất bản dữ liệu từ PLC lên Broker, phân hệ **MQTT Subscribe (`0x2300`)** đóng vai trò:
-1. Tiếp nhận các bản tin lệnh điều khiển từ xa (Remote Command / Setpoint) từ SCADA, MES, hoặc Cloud.
-2. Trích xuất an toàn các trường dữ liệu (Tokens) từ chuỗi JSON hoặc chuỗi số thô (Raw string).
+Trong khi phân hệ **MQTT Telemetry PUB (`0x2000..0x28FF`)** thực hiện thu thập và xuất bản dữ liệu từ PLC lên Broker (mẫu tối đa 512B), phân hệ **MQTT Subscribe (`0x2900..0x2CFF`)** đóng vai trò:
+1. Tiếp nhận các bản tin lệnh điều khiển từ xa (Remote Command / Setpoint) từ SCADA, MES, hoặc Cloud với kích thước bản tin nhận tối đa **480 bytes**.
+2. Trích xuất an toàn các trường dữ liệu (Tokens) từ chuỗi JSON hoặc chuỗi số thô (Raw string) với khóa JSON lên tới **32 ký tự ASCII**.
 3. Áp dụng giá trị vào bảng biến runtime (`g_tag_store`) theo nguyên tắc **Thread-Safe tại ranh giới chu kỳ quét (Scan Pass Boundary)** của Rule Engine PLC.
 4. Quản lý trạng thái an toàn (**Fail-Safe Watchdog**): Tự động khôi phục giá trị mặc định hoặc reset về 0 nếu mất kết nối mạng hoặc không nhận được tin trong khoảng thời gian quy định ($T_{\text{timeout}}$).
 
 ```
    ┌─────────────────────────────────────────────────────────────────┐
    │                    SynaptiX IDE / Studio                        │
-   │  - Logic Editor: Khối [MQTT SUB] Node (0x2300..0x24FF)          │
+   │  - Logic Editor: Khối [MQTT SUB] Node (0x2900..0x2CFF)          │
    └──────────────────────────────┬──────────────────────────────────┘
                                   │ Modbus RTU FC16 Chunks
                                   ▼
    ┌─────────────────────────────────────────────────────────────────┐
    │                  MCU STM32 / ESP32 Firmware                     │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x2300: 8x Subscribe Blocks (512 regs / 1024 bytes)       │  │
-   │  │ (Topic, QoS, FailSafe Timeout, 4x Pin Bindings)           │  │
+   │  │ 0x2900: 8x Subscribe Blocks (1024 regs / 2048 bytes)      │  │
+   │  │ (Header 32 regs, 4x Pins x 24 regs = 96 regs, Key 32B)    │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │                                                                 │
    │  ┌───────────────────────────┬───────────────────────────────┐  │
    │  │ MQTT Client Callback Task │ FreeRTOS Inbound Queue (Ring) │  │
+   │  │ (Buffer max 480 bytes)    │ (Zero-Allocation Token Walk)  │  │
    │  └─────────────┬─────────────┴───────────────┬───────────────┘  │
    │                │ Nhận bản tin từ Broker      │                  │
    │                ▼                             ▼                  │
@@ -51,38 +52,39 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x2000`)** thực hiện thu thập 
 
 ---
 
-## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS (`0x2300..0x24FF`)
+## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS (`0x2900..0x2CFF`)
 
 ### 2.1. Địa chỉ và Phân vùng
-- **Dải địa chỉ Modbus:** `0x2300 - 0x24FF` (512 Holding Registers = 1024 Bytes)
-- **Số lượng khối đăng ký:** 8 Blocks (Block 0: `0x2300`, Block 1: `0x2340`, ..., Block 7: `0x24C0`)
-- **Độ dài mỗi khối:** 64 Holding Registers = 128 Bytes
+- **Dải địa chỉ Modbus:** `0x2900 - 0x2CFF` (1024 Holding Registers = 2048 Bytes)
+- **Số lượng khối đăng ký:** 8 Blocks (Block 0: `0x2900`, Block 1: `0x2980`, ..., Block 7: `0x2C80`)
+- **Độ dài mỗi khối:** 128 Holding Registers = 256 Bytes
 - **Cơ chế ghi:** Modbus FC16 (Write Multiple Registers)
 - **Cơ chế đọc:** Modbus FC03 (Read Holding Registers)
 
-### 2.2. Chi tiết Cấu trúc 1 Khối Subscribe (64 Registers = 128 Bytes)
+### 2.2. Chi tiết Cấu trúc 1 Khối Subscribe (128 Registers = 256 Bytes)
 
 | Địa chỉ Offset | Tên trường | Kiểu dữ liệu | Mô tả chi tiết |
 | :---: | :--- | :--- | :--- |
 | `+0` | `CONTROL_FLAGS` | `uint16` | **Bit 0:** Enable (1 = Bật khối nhận tin, 0 = Tắt)<br>**Bit 1..2:** QoS level (0 = At most once, 1 = At least once, 2 = Exactly once)<br>**Bit 3:** Queue Mode (0 = Latest Only - ghi đè bản tin mới nhất, 1 = FIFO Queue)<br>**Bit 4:** Ignore Retained (1 = Bỏ qua bản tin retained khi vừa boot, tránh nhận lệnh cũ)<br>**Bit 5..6:** Fail-Safe Action (0 = Giữ nguyên giá trị cũ, 1 = Reset về 0, 2 = Set về Default Value) |
-| `+1` | `RESERVED` | `uint16` | Dự phòng căn gióng byte (`0x0000`) |
+| `+1` | `RESERVED` | `uint16` | Dự phòng căn gióng byte (ghi `0x0000`) |
 | `+2..+3` | `FAILSAFE_TIMEOUT_MS` | `uint32` | Thời gian timeout mất tin (ms) trước khi kích hoạt Fail-Safe (Big-Endian uint32). Giá trị `0` = Vô hiệu hóa watchdog timeout. |
 | `+4` | `PIN_COUNT` | `uint16` | Số lượng chân dữ liệu trích xuất từ payload (1..4 chân) |
-| `+5..+7` | `RESERVED_PINS` | `uint16[3]` | Dự phòng cho mở rộng tương lai (`0x0000`) |
+| `+5..+7` | `RESERVED_PINS` | `uint16[3]` | Dự phòng cho mở rộng tương lai (ghi `0x0000`) |
 | `+8..+23` | `TOPIC` | `char[32]` | Chuỗi MQTT Topic đăng ký (32 bytes ASCII null-padded, 2 ký tự/reg Big-Endian). Hỗ trợ các wildcard chuẩn MQTT `+` (đơn tầng) và `#` (đa tầng). |
-| `+24..+33` | `PIN_0` | `PinBinding` | Cấu hình chân dữ liệu 0 (10 registers = 20 bytes) |
-| `+34..+43` | `PIN_1` | `PinBinding` | Cấu hình chân dữ liệu 1 (10 registers = 20 bytes) |
-| `+44..+53` | `PIN_2` | `PinBinding` | Cấu hình chân dữ liệu 2 (10 registers = 20 bytes) |
-| `+54..+63` | `PIN_3` | `PinBinding` | Cấu hình chân dữ liệu 3 (10 registers = 20 bytes) |
+| `+24..+39` | `PIN_0` | `PinBinding` | Cấu hình chân dữ liệu 0 (16 registers = 32 bytes) |
+| `+40..+55` | `PIN_1` | `PinBinding` | Cấu hình chân dữ liệu 1 (16 registers = 32 bytes) |
+| `+56..+71` | `PIN_2` | `PinBinding` | Cấu hình chân dữ liệu 2 (16 registers = 32 bytes) |
+| `+72..+87` | `PIN_3` | `PinBinding` | Cấu hình chân dữ liệu 3 (16 registers = 32 bytes) |
+| `+88..+127` | `RESERVED_PADDING` | `uint16[40]` | Vùng đệm căn lề tròn 128 regs (ghi `0x0000`, MCU từ chối commit nếu != 0) |
 
-### 2.3. Cấu trúc Chân Dữ Liệu `PinBinding` (10 Registers = 20 Bytes)
+### 2.3. Cấu trúc Chân Dữ Liệu `PinBinding` (16 Registers = 32 Bytes)
 
 | Offset con | Tên trường | Kiểu dữ liệu | Mô tả chi tiết |
 | :---: | :--- | :--- | :--- |
 | `+0` | `TARGET_TAG_INDEX` | `uint16` | Chỉ số Tag mục tiêu trong `g_tag_store` (0..127) nhận giá trị (VFLAG, VREG, DO...). |
 | `+1` | `DATA_TYPE` | `uint16` | Kiểu dữ liệu đích:<br>`1` = `BOOL` (0 hoặc 1)<br>`2` = `INT32` / `DINT` (Số nguyên có dấu 32-bit)<br>`3` = `REAL` (Số thực 32-bit IEEE 754) |
 | `+2..+3` | `DEFAULT_VALUE_RAW` | `uint32` | Giá trị mặc định / Giá trị an toàn Fail-safe (Big-Endian uint32 hoặc float32). |
-| `+4..+9` | `JSON_KEY` | `char[12]` | Khóa JSON cần bóc tách (12 bytes ASCII null-padded, ví dụ: `"cmd"`, `"speed"`, `"setpoint"`). Nếu payload nhận về là chuỗi số đơn (Raw value) thì để trống byte đầu tiên (`json_key[0] == '\0'`). |
+| `+4..+15` | `JSON_KEY` | `char[24]` | Khóa JSON cần bóc tách (24 bytes ASCII null-padded, ví dụ: `"cmd"`, `"speed"`, `"setpoint"`, `"values.grid"`). Nếu payload nhận về là chuỗi số đơn (Raw value) thì để trống byte đầu tiên (`json_key[0] == '\0'`). |
 
 ---
 
@@ -91,13 +93,14 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x2000`)** thực hiện thu thập 
 Được định nghĩa trong header [`simpleplc_protocol_v2_0.h`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Firmware/simpleplc_protocol_v2_0.h):
 
 ```c
-#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2300  /* 512 regs: 8 Blocks * 64 regs (FC03/FC16, RW) */
-#define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     512
+#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2900  /* 1024 regs: 8 Blocks * 128 regs (FC03/FC16, RW) */
+#define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     1024
 #define SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS    8
-#define SPLC_MQTT_REGS_PER_SUB_BLOCK      64
-#define SPLC_MQTT_BYTES_PER_SUB_BLOCK     128
+#define SPLC_MQTT_REGS_PER_SUB_BLOCK      128
+#define SPLC_MQTT_BYTES_PER_SUB_BLOCK     256
 #define SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK  4
-#define SPLC_MQTT_MAX_JSON_KEY_CHARS      12
+#define SPLC_MQTT_MAX_JSON_KEY_CHARS      24
+#define SPLC_MQTT_MAX_INBOUND_PAYLOAD_BYTES 480
 
 /* Bitmask cờ điều khiển Subscribe Block */
 #define SPLC_MQTT_SUB_CTRL_ENABLED_BIT       0x0001
@@ -116,17 +119,18 @@ typedef struct SPLC_PACKED {
         int32_t  default_val_int;
         float    default_val_real;
     };
-    char     json_key[SPLC_MQTT_MAX_JSON_KEY_CHARS]; /* 12 bytes null-padded */
+    char     json_key[SPLC_MQTT_MAX_JSON_KEY_CHARS]; /* 24 bytes null-padded (12 registers) */
 } SPLC_MqttSubPinBinding_t;
 
 typedef struct SPLC_PACKED {
     uint16_t control_flags;
-    uint16_t reserved;
+    uint16_t reserved;                         /* Phải ghi 0x0000 */
     uint32_t failsafe_timeout_ms;
     uint16_t pin_count;
-    uint16_t reserved_pins[3];
-    char     topic[SPLC_MQTT_MAX_TOPIC_CHARS]; /* 32 bytes null-padded */
-    SPLC_MqttSubPinBinding_t pins[SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK]; /* 4 pins * 20 bytes = 80 bytes */
+    uint16_t reserved_pins[3];                 /* Phải ghi 0x0000 */
+    char     topic[SPLC_MQTT_MAX_TOPIC_CHARS]; /* 32 bytes null-padded (16 registers) */
+    SPLC_MqttSubPinBinding_t pins[SPLC_MQTT_MAX_PINS_PER_SUB_BLOCK]; /* 4 pins * 32 bytes = 128 bytes (64 registers) */
+    uint16_t reserved_padding[40];             /* 40 registers = 80 bytes (Phải ghi 0x0000, đệm tròn 128 regs) */
 } SPLC_MqttSubscriptionBlock_t;
 ```
 
@@ -136,7 +140,7 @@ typedef struct SPLC_PACKED {
 
 ### 4.1. Khởi Tạo & Đăng Ký Topic Khi Có Kết Nối MQTT Broker
 Khi MQTT Client Task của MCU kết nối thành công với Broker:
-1. Duyệt qua 8 khối Subscribe tại `0x2300`:
+1. Duyệt qua 8 khối Subscribe tại `0x2900`:
 2. Nếu `(block.control_flags & SPLC_MQTT_SUB_CTRL_ENABLED_BIT) != 0`:
    - Lấy chuỗi `block.topic`.
    - Lấy QoS từ `(block.control_flags & SPLC_MQTT_SUB_CTRL_QOS_MASK) >> 1`.
@@ -150,7 +154,7 @@ Khi Broker đẩy bản tin về qua hàm callback MQTT:
   typedef struct {
       uint8_t  sub_block_idx;      /* 0 đến 7 */
       uint16_t payload_len;
-      char     payload[128];       /* Giới hạn payload buffer 128 bytes */
+      char     payload[480];       /* Giới hạn inbound payload buffer 480 bytes */
   } SPLC_MqttInboundMsg_t;
   ```
 
@@ -160,7 +164,7 @@ Tại đầu mỗi chu kỳ 10ms của PLC Engine, trước khi chạy Rule Logi
 2. Lấy bản tin ra và giải mã:
    - **Chế độ Raw chuỗi đơn:** Nếu `pins[i].json_key[0] == '\0'` hoặc `json_key` bắt đầu bằng `"raw"` / `"pos["`: Trích xuất số thô trực tiếp (`strtod()` / `strtol()`).
    - **Chế độ Direct Path Walk (Zero-Allocation Token Walk):**
-     - SimplePLC Studio đã tự động duyệt DFS/Lenient trên App và ghi trực tiếp đường dẫn chính xác (ví dụ `values.grid` hoặc `grid`) vào cấu trúc `pins[i].json_key` qua Modbus `0x2300`.
+     - SimplePLC Studio đã tự động duyệt DFS/Lenient trên App và ghi trực tiếp đường dẫn chính xác (ví dụ `values.grid` hoặc `grid`) vào cấu trúc `pins[i].json_key` qua Modbus `0x2900`.
      - Firmware MCU sử dụng bộ phân tích token zero-allocation `jsmn` (với mảng tĩnh `jsmntok_t tokens[32]` trên stack, **tuyệt đối không cấp phát heap `malloc`**).
      - MCU tách `json_key` theo dấu `.` để duyệt trực tiếp qua các cấp token tương ứng trong $O(1)$ đến $O(k)$ bước ($k \le 4$).
      - So khớp tên khóa không phân biệt hoa thường và bỏ qua ký tự `_`/`-` nếu cần.

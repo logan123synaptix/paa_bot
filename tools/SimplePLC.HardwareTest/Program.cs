@@ -1123,7 +1123,7 @@ internal class Program
         Console.WriteLine($"Studio Client Port: {studioPort} (Simulates Studio Modbus Master via USB-CDC)");
         Console.WriteLine($"Baud Rate:          {baudRate} bps, 8-N-1");
         Console.WriteLine($"Base Address:       0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X4} (Holding Registers)");
-        Console.WriteLine($"Block Size:         {ModbusRegisterMap.MqttRegistersPerBlock} registers (192 bytes / block)");
+        Console.WriteLine($"Block Size:         {ModbusRegisterMap.MqttRegistersPerBlock} registers (576 bytes / block)");
         Console.WriteLine($"Max Blocks:         {ModbusRegisterMap.MqttMaxBlocks} blocks (Total {ModbusRegisterMap.MqttTableTotalLength} registers: 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X4} - 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress + ModbusRegisterMap.MqttTableTotalLength - 1:X4})");
         Console.WriteLine("--------------------------------------------------------------------------------");
 
@@ -1319,7 +1319,7 @@ internal class Program
             Console.ResetColor();
             passedSteps++;
 
-            // STEP 4: Đọc ngược và Xác thực Khối 0 (Standard JSON) tại 0x0C00 (96 registers)
+            // STEP 4: Đọc ngược và Xác thực Khối 0 (Standard JSON) tại MqttTelemetryTableBaseAddress (0x2000)
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("--------------------------------------------------------------------------------");
             Console.WriteLine($"BƯỚC 4: Đọc ngược Khối 0 tại 0x{ModbusRegisterMap.MqttTelemetryTableBaseAddress:X4} (96 regs / 192 bytes) & Verify Fields");

@@ -1277,17 +1277,24 @@ public sealed class McuReferenceSimulator
             return Task.CompletedTask;
         }
 
-        // Xử lý nạp phân đoạn chứng chỉ MQTT TLS (0x0F00..0x0F3F)
+        // Xử lý nạp phân đoạn chứng chỉ MQTT TLS (0x2D80..0x2DBF)
         if (startAddress == ModbusRegisterMap.MqttCertStagingBaseAddress)
         {
             HandleMqttCertChunkWrite(span);
             return Task.CompletedTask;
         }
 
-        // Xử lý lệnh Commit chứng chỉ MQTT TLS qua FC16 ghi 0x0F42
+        // Xử lý lệnh Commit chứng chỉ MQTT TLS qua FC16 ghi 0x2DC2
         if (startAddress == ModbusRegisterMap.MqttCertCommitAddress)
         {
             HandleMqttCertCommit(span[0]);
+            return Task.CompletedTask;
+        }
+
+        // Xử lý lệnh Commit toàn cục MQTT qua FC16 ghi 0x2DE0
+        if (startAddress == ModbusRegisterMap.MqttGlobalCommitCmdAddress)
+        {
+            HandleMqttGlobalCommit(span[0]);
             return Task.CompletedTask;
         }
 
@@ -1372,6 +1379,12 @@ public sealed class McuReferenceSimulator
         if (address == ModbusRegisterMap.MqttCertCommitAddress)
         {
             HandleMqttCertCommit(value);
+            return Task.CompletedTask;
+        }
+
+        if (address == ModbusRegisterMap.MqttGlobalCommitCmdAddress)
+        {
+            HandleMqttGlobalCommit(value);
             return Task.CompletedTask;
         }
 
@@ -1689,6 +1702,81 @@ public sealed class McuReferenceSimulator
 
         _stagedCertBuffer.Clear();
         _memory.InternalWrite(ModbusRegisterMap.MqttCertStatusAddress, 0); // OK
+    }
+
+    private void HandleMqttGlobalCommit(ushort commitCommand)
+    {
+        if (commitCommand != ModbusRegisterMap.MqttGlobalCommitMagic)
+        {
+            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 1); // INVALID_CMD / BAD_MAGIC
+            return;
+        }
+
+        // Chuyển sang VERIFYING (1)
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 1);
+
+        ushort activePubCount = 0;
+        // Kiểm tra 8 khối Pub
+        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        {
+            ushort blockAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
+            ushort control = _memory.InternalRead(blockAddr);
+            if ((control & ModbusRegisterMap.MqttControlBitEnabled) != 0)
+            {
+                activePubCount++;
+                ushort payloadModeVal = (ushort)((control & ModbusRegisterMap.MqttControlPayloadModeMask) >> ModbusRegisterMap.MqttControlPayloadModeShift);
+                if (payloadModeVal == 2) // Custom
+                {
+                    var templateRegs = _memory.ReadRegisters((ushort)(blockAddr + 32), ModbusRegisterMap.MqttTemplateRegisters);
+                    string template = MqttTelemetryCodec.DecodePackedAscii(templateRegs);
+                    var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(template);
+                    if (calc.IsExceeded)
+                    {
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 4); // SPLC_ERROR_MQTT_TOO_LONG (4)
+                        return;
+                    }
+                }
+            }
+        }
+
+        ushort activeSubCount = 0;
+        // Kiểm tra 8 khối Sub
+        for (int i = 0; i < ModbusRegisterMap.MqttSubscribeMaxBlocks; i++)
+        {
+            ushort blockAddr = ModbusRegisterMap.GetMqttSubscribeBlockAddress(i);
+            ushort control = _memory.InternalRead(blockAddr);
+            if ((control & ModbusRegisterMap.MqttSubControlBitEnabled) != 0)
+            {
+                activeSubCount++;
+                // Kiểm tra các offset dự trữ: +1, +5..+7, +88..+127 phải bằng 0x0000
+                if (_memory.InternalRead((ushort)(blockAddr + 1)) != 0 ||
+                    _memory.InternalRead((ushort)(blockAddr + 5)) != 0 ||
+                    _memory.InternalRead((ushort)(blockAddr + 6)) != 0 ||
+                    _memory.InternalRead((ushort)(blockAddr + 7)) != 0)
+                {
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 2); // SPLC_ERROR_MQTT_INVALID_CONFIG
+                    return;
+                }
+
+                for (int r = 88; r < 128; r++)
+                {
+                    if (_memory.InternalRead((ushort)(blockAddr + r)) != 0)
+                    {
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 2); // SPLC_ERROR_MQTT_INVALID_CONFIG
+                        return;
+                    }
+                }
+            }
+        }
+
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, activePubCount);
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveSubCountAddress, activeSubCount);
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 0); // OK
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2); // SUCCESS (READY)
     }
 
     private void ExecuteCommitProcess()

@@ -8,7 +8,7 @@ namespace SimplePLC.Protocol.Tests;
 
 /// <summary>
 /// Kiểm thử bộ mã hóa/giải mã cấu hình Last Will and Testament (LWT) theo chuẩn SPLC-SPEC-MQTT-004.
-/// Địa chỉ thanh ghi: 0x2560..0x257F (32 holding registers = 64 bytes).
+/// Địa chỉ thanh ghi: 0x2D60..0x2D7F (32 holding registers = 64 bytes).
 /// </summary>
 public sealed class MqttWillConfigCodecTests
 {

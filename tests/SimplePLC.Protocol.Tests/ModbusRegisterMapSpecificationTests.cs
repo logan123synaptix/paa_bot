@@ -170,44 +170,54 @@ public class ModbusRegisterMapSpecificationTests
     [Trait("Specification", "SPLC-MODBUS-MAP-SEC-2-CLOUD-ZONE")]
     public void SpecSection2_CloudZoneRegisterAddressBoundaries_MatchConstants()
     {
-        // 0x2000..0x22FF: MQTT Telemetry Table (8 blocks * 96 registers = 768 registers = 1536 bytes)
+        // 0x2000..0x28FF: MQTT Telemetry Table (8 blocks * 288 registers = 2304 registers = 4608 bytes)
         Assert.Equal(0x2000, ModbusRegisterMap.MqttTelemetryTableBaseAddress);
         Assert.Equal(8, ModbusRegisterMap.MqttMaxBlocks);
-        Assert.Equal(96, ModbusRegisterMap.MqttRegistersPerBlock);
-        Assert.Equal(192, ModbusRegisterMap.MqttBytesPerBlock);
-        Assert.Equal(768, ModbusRegisterMap.MqttTableTotalLength);
+        Assert.Equal(288, ModbusRegisterMap.MqttRegistersPerBlock);
+        Assert.Equal(576, ModbusRegisterMap.MqttBytesPerBlock);
+        Assert.Equal(2304, ModbusRegisterMap.MqttTableTotalLength);
 
-        // 0x2300..0x24FF: MQTT Subscribe Inbound Table (8 blocks * 64 registers = 512 registers = 1024 bytes)
-        Assert.Equal(0x2300, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
+        // 0x2900..0x2CFF: MQTT Subscribe Inbound Table (8 blocks * 128 registers = 1024 registers = 2048 bytes)
+        Assert.Equal(0x2900, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
         Assert.Equal(8, ModbusRegisterMap.MqttSubscribeMaxBlocks);
-        Assert.Equal(64, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
-        Assert.Equal(128, ModbusRegisterMap.MqttSubscribeBytesPerBlock);
-        Assert.Equal(512, ModbusRegisterMap.MqttSubscribeTableTotalLength);
+        Assert.Equal(128, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
+        Assert.Equal(256, ModbusRegisterMap.MqttSubscribeBytesPerBlock);
+        Assert.Equal(1024, ModbusRegisterMap.MqttSubscribeTableTotalLength);
 
-        // 0x2500..0x255F: MQTT Broker Configuration (96 registers = 192 bytes)
-        Assert.Equal(0x2500, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
+        // 0x2D00..0x2D5F: MQTT Broker Configuration (96 registers = 192 bytes)
+        Assert.Equal(0x2D00, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
         Assert.Equal(96, ModbusRegisterMap.MqttBrokerConfigRegisters);
         Assert.Equal(192, ModbusRegisterMap.MqttBrokerConfigBytes);
 
-        // 0x2560..0x257F: MQTT Last Will & Testament (32 registers = 64 bytes)
-        Assert.Equal(0x2560, ModbusRegisterMap.MqttWillConfigBaseAddress);
+        // 0x2D60..0x2D7F: MQTT Last Will & Testament (32 registers = 64 bytes)
+        Assert.Equal(0x2D60, ModbusRegisterMap.MqttWillConfigBaseAddress);
         Assert.Equal(32, ModbusRegisterMap.MqttWillConfigRegisters);
         Assert.Equal(64, ModbusRegisterMap.MqttWillConfigBytes);
 
-        // 0x2580..0x25C6: MQTT TLS Certificate Staging Buffer
-        Assert.Equal(0x2580, ModbusRegisterMap.MqttCertStagingBaseAddress);
+        // 0x2D80..0x2DC6: MQTT TLS Certificate Staging Buffer & Control
+        Assert.Equal(0x2D80, ModbusRegisterMap.MqttCertStagingBaseAddress);
         Assert.Equal(64, ModbusRegisterMap.MqttCertChunkRegisters);
         Assert.Equal(128, ModbusRegisterMap.MqttCertChunkBytes);
         Assert.Equal(120, ModbusRegisterMap.MqttCertPayloadMaxBytes);
 
-        // TLS Feedback & Telemetry Status Registers
-        Assert.Equal(0x25C0, ModbusRegisterMap.MqttCertAckAddress);
-        Assert.Equal(0x25C1, ModbusRegisterMap.MqttCertStatusAddress);
-        Assert.Equal(0x25C2, ModbusRegisterMap.MqttCertCommitAddress);
-        Assert.Equal(0x25C3, ModbusRegisterMap.MqttCertActiveTypeMaskAddress);
-        Assert.Equal(0x25C4, ModbusRegisterMap.MqttCertCrcRootCaAddress);
-        Assert.Equal(0x25C5, ModbusRegisterMap.MqttCertCrcClientCertAddress);
-        Assert.Equal(0x25C6, ModbusRegisterMap.MqttCertCrcClientKeyAddress);
+        // TLS Feedback & Telemetry Status Registers (0x2DC0..0x2DC6)
+        Assert.Equal(0x2DC0, ModbusRegisterMap.MqttCertAckAddress);
+        Assert.Equal(0x2DC1, ModbusRegisterMap.MqttCertStatusAddress);
+        Assert.Equal(0x2DC2, ModbusRegisterMap.MqttCertCommitAddress);
+        Assert.Equal(0x2DC3, ModbusRegisterMap.MqttCertActiveTypeMaskAddress);
+        Assert.Equal(0x2DC4, ModbusRegisterMap.MqttCertCrcRootCaAddress);
+        Assert.Equal(0x2DC5, ModbusRegisterMap.MqttCertCrcClientCertAddress);
+        Assert.Equal(0x2DC6, ModbusRegisterMap.MqttCertCrcClientKeyAddress);
+
+        // 0x2DE0..0x2DE5: MQTT Global Commit & Status Control (6 registers)
+        Assert.Equal(0x2DE0, ModbusRegisterMap.MqttGlobalCommitBaseAddress);
+        Assert.Equal(6, ModbusRegisterMap.MqttGlobalCommitRegisters);
+        Assert.Equal(0x2DE0, ModbusRegisterMap.MqttGlobalCommitCmdAddress);
+        Assert.Equal(0x2DE1, ModbusRegisterMap.MqttGlobalCommitStatusAddress);
+        Assert.Equal(0x2DE2, ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress);
+        Assert.Equal(0x2DE3, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress);
+        Assert.Equal(0x2DE4, ModbusRegisterMap.MqttGlobalCommitActiveSubCountAddress);
+        Assert.Equal(0x2DE5, ModbusRegisterMap.MqttGlobalCommitReservedAddress);
     }
 
     [Fact]
@@ -240,7 +250,8 @@ public class ModbusRegisterMapSpecificationTests
             ("MqttBroker", ModbusRegisterMap.MqttBrokerConfigBaseAddress, ModbusRegisterMap.MqttBrokerConfigRegisters),
             ("MqttWill", ModbusRegisterMap.MqttWillConfigBaseAddress, ModbusRegisterMap.MqttWillConfigRegisters),
             ("MqttTlsStaging", ModbusRegisterMap.MqttCertStagingBaseAddress, ModbusRegisterMap.MqttCertChunkRegisters),
-            ("MqttTlsFeedback", ModbusRegisterMap.MqttCertAckAddress, 7), // 0x25C0..0x25C6
+            ("MqttTlsFeedback", ModbusRegisterMap.MqttCertAckAddress, 7), // 0x2DC0..0x2DC6
+            ("MqttGlobalCommit", ModbusRegisterMap.MqttGlobalCommitBaseAddress, ModbusRegisterMap.MqttGlobalCommitRegisters), // 0x2DE0..0x2DE5
             ("ConfigStatusAndControl", ModbusRegisterMap.ConfigStatusAddress, 6), // 0x9000..0x9005
             ("StagingRuleTable", ModbusRegisterMap.StagingRuleTableBaseAddress, ModbusRegisterMap.StagingRuleTableMaxLength),
             ("CommitCommand", ModbusRegisterMap.CommitCommandAddress, 1),

@@ -112,6 +112,29 @@ public class MqttTelemetryCodecTests
     }
 
     [Fact]
+    public void Encode_Decode_CustomMode_512BytesTemplate_Roundtrip_PreservesFullString()
+    {
+        // 500 chars custom template (fits within 512 bytes limit)
+        string customTpl = "{\"data\":\"" + new string('X', 450) + "\",\"val\":{val}}";
+        Assert.True(customTpl.Length <= 512);
+
+        var config = new MqttTelemetryConfigDto
+        {
+            Topic = "sensor/long",
+            PublishMode = "COV",
+            PayloadMode = "Custom",
+            CustomTemplate = customTpl
+        };
+
+        Span<ushort> buffer = stackalloc ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        MqttTelemetryCodec.EncodeBlock(config, buffer);
+
+        var decoded = MqttTelemetryCodec.DecodeBlock(buffer);
+        Assert.Equal("sensor/long", decoded.Topic);
+        Assert.Equal(customTpl, decoded.CustomTemplate);
+    }
+
+    [Fact]
     public void PackedAscii_MatchesExactHexWordsAccordingToSpecification()
     {
         // Kiểm tra chuỗi ví dụ trong Spec Mục 4: "factory/temp"

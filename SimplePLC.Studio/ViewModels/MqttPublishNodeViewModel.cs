@@ -62,6 +62,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     [NotifyPropertyChangedFor(nameof(PreviewPayloadText))]
     [NotifyPropertyChangedFor(nameof(CustomTemplateLength))]
     [NotifyPropertyChangedFor(nameof(CustomTemplateCounterText))]
+    [NotifyPropertyChangedFor(nameof(CustomTemplateWorstCaseLength))]
     [NotifyPropertyChangedFor(nameof(IsCustomTemplateExceeded))]
     [NotifyPropertyChangedFor(nameof(HasCustomTemplateError))]
     [NotifyPropertyChangedFor(nameof(CustomTemplateValidationError))]
@@ -76,8 +77,9 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     }
 
     public int CustomTemplateLength => CustomTemplate?.Length ?? 0;
-    public string CustomTemplateCounterText => $"{CustomTemplateLength} / 128 ký tự";
-    public bool IsCustomTemplateExceeded => CustomTemplateLength > 128;
+    public int CustomTemplateWorstCaseLength => SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate).WorstCaseLength;
+    public string CustomTemplateCounterText => $"{CustomTemplateLength} ký tự (Tối đa: {CustomTemplateWorstCaseLength}/512 B)";
+    public bool IsCustomTemplateExceeded => CustomTemplateLength > 512 || CustomTemplateWorstCaseLength > 512;
 
     public bool HasCustomTemplateError => IsCustomTemplateExceeded || !string.IsNullOrEmpty(CustomTemplateValidationError);
 
@@ -85,8 +87,11 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     {
         get
         {
-            if (IsCustomTemplateExceeded)
-                return "Bản mẫu JSON vượt quá giới hạn 128 ký tự (64 registers) của firmware MCU.";
+            if (CustomTemplateLength > 512)
+                return "Bản mẫu JSON vượt quá giới hạn 512 ký tự (256 registers) của firmware MCU.";
+            var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate);
+            if (calc.IsExceeded)
+                return $"Độ dài dự phòng xấu nhất của bản mẫu ({calc.WorstCaseLength} bytes) vượt quá dung lượng đệm 512 bytes của MCU.";
             if (string.IsNullOrWhiteSpace(CustomTemplate))
                 return string.Empty;
 

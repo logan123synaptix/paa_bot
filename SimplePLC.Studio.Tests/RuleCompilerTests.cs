@@ -5,6 +5,10 @@ using SimplePLC.Studio.ViewModels;
 
 namespace SimplePLC.Studio.Tests;
 
+/// <summary>
+/// Bộ kiểm thử đơn vị cho trình biên dịch luật RuleCompiler cấp Studio.
+/// Xác thực kiểm tra cú pháp, liên kết dây, đa ngôn ngữ và ngưỡng giới hạn phần cứng (MQTT Pub/Sub).
+/// </summary>
 public class RuleCompilerTests
 {
     [Fact]
@@ -132,5 +136,77 @@ public class RuleCompilerTests
 
         Assert.True(result.IsValid, $"Expected Valid, got: {string.Join(", ", result.Diagnostics.Select(d => d.Message))}");
         Assert.Equal(3, result.Rules.Count);
+    }
+
+    [Fact]
+    public void MqttPublishNodeCount_Within8Blocks_DoesNotProduceCapacityError()
+    {
+        var catalog = new TagCatalogViewModel();
+        var nodes = new List<GraphNodeViewModel>();
+        for (int i = 0; i < SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxBlocks; i++)
+        {
+            nodes.Add(new MqttPublishNodeViewModel(topic: $"factory/telemetry/{i}"));
+        }
+        var action = new ActionNodeViewModel(catalog.AllTags.First(t => t.Name == "DO1"));
+        nodes.Add(action);
+
+        var result = new RuleCompiler().Compile(nodes, Array.Empty<ConnectionViewModel>(), catalog);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error &&
+            (d.Message.Contains("exceeds maximum hardware capacity") || d.Message.Contains("vượt quá giới hạn")));
+    }
+
+    [Fact]
+    public void MqttPublishNodeCount_Exceeding8Blocks_ProducesHardwareCapacityError()
+    {
+        var catalog = new TagCatalogViewModel();
+        var nodes = new List<GraphNodeViewModel>();
+        for (int i = 0; i < SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxBlocks + 1; i++)
+        {
+            nodes.Add(new MqttPublishNodeViewModel(topic: $"factory/telemetry/{i}"));
+        }
+        var action = new ActionNodeViewModel(catalog.AllTags.First(t => t.Name == "DO1"));
+        nodes.Add(action);
+
+        var result = new RuleCompiler().Compile(nodes, Array.Empty<ConnectionViewModel>(), catalog);
+
+        Assert.Contains(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error &&
+            (d.Message.Contains("exceeds maximum hardware capacity") || d.Message.Contains("vượt quá giới hạn")));
+    }
+
+    [Fact]
+    public void MqttSubscribeNodeCount_Within8Blocks_DoesNotProduceCapacityError()
+    {
+        var catalog = new TagCatalogViewModel();
+        var nodes = new List<GraphNodeViewModel>();
+        for (int i = 0; i < SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxBlocks; i++)
+        {
+            nodes.Add(new MqttSubscribeNodeViewModel { Topic = $"factory/inbound/{i}" });
+        }
+        var action = new ActionNodeViewModel(catalog.AllTags.First(t => t.Name == "DO1"));
+        nodes.Add(action);
+
+        var result = new RuleCompiler().Compile(nodes, Array.Empty<ConnectionViewModel>(), catalog);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error &&
+            (d.Message.Contains("exceeds maximum hardware capacity") || d.Message.Contains("vượt quá giới hạn")));
+    }
+
+    [Fact]
+    public void MqttSubscribeNodeCount_Exceeding8Blocks_ProducesHardwareCapacityError()
+    {
+        var catalog = new TagCatalogViewModel();
+        var nodes = new List<GraphNodeViewModel>();
+        for (int i = 0; i < SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxBlocks + 1; i++)
+        {
+            nodes.Add(new MqttSubscribeNodeViewModel { Topic = $"factory/inbound/{i}" });
+        }
+        var action = new ActionNodeViewModel(catalog.AllTags.First(t => t.Name == "DO1"));
+        nodes.Add(action);
+
+        var result = new RuleCompiler().Compile(nodes, Array.Empty<ConnectionViewModel>(), catalog);
+
+        Assert.Contains(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error &&
+            (d.Message.Contains("exceeds maximum hardware capacity") || d.Message.Contains("vượt quá giới hạn")));
     }
 }

@@ -11,7 +11,7 @@ using Xunit;
 namespace SimplePLC.Infrastructure.Tests;
 
 /// <summary>
-/// Kiểm thử hợp đồng giao tiếp MQTT Last Will & Testament (LWT, 0x2560) của RuleTableWriter.
+/// Kiểm thử hợp đồng giao tiếp MQTT Last Will & Testament (LWT, 0x2D60) của RuleTableWriter.
 /// Tuân thủ chuẩn SPLC-SPEC-MQTT-004.
 /// </summary>
 public class RuleTableWriterLwtTests

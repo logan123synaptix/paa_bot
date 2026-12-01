@@ -619,6 +619,21 @@ public sealed class RuleCompiler : IRuleCompiler
                         effectivePayloadMode = "Custom";
                     }
 
+                    if (string.Equals(effectivePayloadMode, "Custom", StringComparison.OrdinalIgnoreCase) || mqtt.IsCustomTemplateVisible)
+                    {
+                        var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(effectiveTemplate);
+                        if (calc.IsExceeded)
+                        {
+                            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                                string.Format(LocalizationService.Instance.IsVietnamese
+                                    ? "Bản mẫu MQTT Publish của khối '{0}' vượt quá dung lượng đệm 512 bytes của MCU (Độ dài xấu nhất: {1} bytes)."
+                                    : "MQTT Publish template for node '{0}' exceeds MCU 512-byte buffer capacity (Worst-case length: {1} bytes).",
+                                    mqtt.DisplayTitle, calc.WorstCaseLength),
+                                NodeId: mqtt.Id));
+                        }
+                    }
+
                     graph.Nodes.Add(LogicNode.CreateMqttPublish(
                         mqtt.Id,
                         mqttEnTag,

@@ -166,7 +166,7 @@ public class FunctionBlockGatewayTests
         Assert.True(decodedBlock.Retain);
         Assert.Equal("COV", decodedBlock.PublishMode);
 
-        // Verify MQTT Broker Config written at 0x2500 (96 registers)
+        // Verify MQTT Broker Config written at 0x2D00 (96 registers)
         var brokerRegs = await fakeClient.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttBrokerConfigBaseAddress, ModbusRegisterMap.MqttBrokerConfigRegisters);
         var decodedBroker = SimplePLC.Protocol.Codec.MqttBrokerConfigCodec.Decode(brokerRegs);
         Assert.True(decodedBroker.Enabled);
@@ -223,7 +223,7 @@ public class FunctionBlockGatewayTests
         Assert.True(result.IsSuccess);
         Assert.Equal(1, result.DeployedRuleCount);
 
-        // Verify MQTT Subscribe Block 0 written at 0x2300 (64 registers)
+        // Verify MQTT Subscribe Block 0 written at 0x2900 (128 registers)
         var subRegs = await fakeClient.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttSubscribeTableBaseAddress, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
         var decodedSub = SimplePLC.Protocol.Codec.MqttSubscriptionCodec.DecodeBlock(subRegs);
         Assert.Equal("plant/cmd/furnace_01", decodedSub.Topic);

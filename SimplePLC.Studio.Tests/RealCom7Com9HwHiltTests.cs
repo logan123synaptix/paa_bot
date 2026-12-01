@@ -1364,7 +1364,7 @@ public class RealCom7Com9HwHiltTests
     }
 
     /// <summary>
-    /// Test 25: Verifies MQTT Last Will & Testament (LWT, SPLC-SPEC-MQTT-004) configuration over physical COM wire (0x2560).
+    /// Test 25: Verifies MQTT Last Will & Testament (LWT, SPLC-SPEC-MQTT-004) configuration over physical COM wire (0x2D60).
     /// </summary>
     [Fact]
     public async Task Section2_MqttWill_WhenConfigured_StagedAndVerifiedOverWire()
@@ -1387,10 +1387,10 @@ public class RealCom7Com9HwHiltTests
             var willRegs = new ushort[ModbusRegisterMap.MqttWillConfigRegisters];
             MqttWillConfigCodec.Encode(willDto, willRegs);
 
-            // Write 32 registers over COM9 -> COM7 wire to 0x2560
+            // Write 32 registers over COM9 -> COM7 wire to 0x2D60
             await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.MqttWillConfigBaseAddress, willRegs);
 
-            // Read back 32 registers over COM9 from 0x2560
+            // Read back 32 registers over COM9 from 0x2D60
             var readBack = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttWillConfigBaseAddress, ModbusRegisterMap.MqttWillConfigRegisters);
             var decoded = MqttWillConfigCodec.Decode(readBack);
 
@@ -1407,7 +1407,7 @@ public class RealCom7Com9HwHiltTests
     }
 
     /// <summary>
-    /// Test 26: Verifies MQTT TLS / mTLS Chunked Certificate Staging & Atomic Commit (SPLC-SPEC-MQTT-003) over COM wire.
+    /// Test 26: Verifies MQTT TLS / mTLS Chunked Certificate Staging & Atomic Commit (SPLC-SPEC-MQTT-003) over COM wire (0x2D80..0x2DC6).
     /// </summary>
     [Fact]
     public async Task Section2_MqttTls_WhenCertificateStaged_CommitsAndStoresCrcOverWire()
@@ -1429,19 +1429,19 @@ public class RealCom7Com9HwHiltTests
             for (int i = 0; i < chunks.Count; i++)
             {
                 TlsCertificateCodec.EncodeChunk(chunks[i], chunkRegs);
-                // Write Chunk to 0x0F00 over COM wire
+                // Write Chunk to 0x2D80 over COM wire
                 await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.MqttCertStagingBaseAddress, chunkRegs);
 
-                // Read Ack and Status from 0x0F40..0x0F41
+                // Read Ack and Status from 0x2DC0..0x2DC1
                 var ackRegs = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttCertAckAddress, 2);
                 Assert.Equal(i, ackRegs[0]); // Ack == Chunk Index
                 Assert.Equal(0, ackRegs[1]); // Status == OK (0)
             }
 
-            // Commit Magic 0xA5A5 to 0x0F42
+            // Commit Magic 0xA5A5 to 0x2DC2
             await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttCertCommitAddress, ModbusRegisterMap.MqttCertCommitMagic);
 
-            // Verify Active Mask at 0x0F43 has bit 0 (Root CA) set
+            // Verify Active Mask at 0x2DC3 has bit 0 (Root CA) set
             var maskRegs = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttCertActiveTypeMaskAddress, 2);
             Assert.Equal(0x0001, maskRegs[0] & 0x0001);
 

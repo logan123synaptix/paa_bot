@@ -23,40 +23,50 @@ public sealed class Mqtt8Pub8SubArchitectureAcceptanceTests
     [Fact]
     public void ArchitectureConstants_VerifyCleanHexAlignmentAndCapacity()
     {
-        // 1. Verify 8 Pub blocks at 0x2000
+        // 1. Verify 8 Pub blocks at 0x2000 (each 288 regs = 0x120, total 2304 regs = 0x900)
         Assert.Equal(8, ModbusRegisterMap.MqttMaxBlocks);
-        Assert.Equal(96, ModbusRegisterMap.MqttRegistersPerBlock);
+        Assert.Equal(288, ModbusRegisterMap.MqttRegistersPerBlock);
+        Assert.Equal(576, ModbusRegisterMap.MqttBytesPerBlock);
         Assert.Equal(0x2000, ModbusRegisterMap.MqttTelemetryTableBaseAddress);
-        Assert.Equal(768, ModbusRegisterMap.MqttTableTotalLength);
+        Assert.Equal(2304, ModbusRegisterMap.MqttTableTotalLength);
 
-        // 2. Verify 8 Sub blocks at 0x2300
+        // 2. Verify 8 Sub blocks at 0x2900 (each 128 regs = 0x80, total 1024 regs = 0x400)
         Assert.Equal(8, ModbusRegisterMap.MqttSubscribeMaxBlocks);
-        Assert.Equal(64, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
-        Assert.Equal(0x2300, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
-        Assert.Equal(512, ModbusRegisterMap.MqttSubscribeTableTotalLength);
+        Assert.Equal(128, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
+        Assert.Equal(256, ModbusRegisterMap.MqttSubscribeBytesPerBlock);
+        Assert.Equal(0x2900, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
+        Assert.Equal(1024, ModbusRegisterMap.MqttSubscribeTableTotalLength);
 
-        // 3. Verify Broker and Will at 0x2500 and 0x2560
-        Assert.Equal(0x2500, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
+        // 3. Verify Broker and Will at 0x2D00 and 0x2D60
+        Assert.Equal(0x2D00, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
         Assert.Equal(96, ModbusRegisterMap.MqttBrokerConfigRegisters);
-        Assert.Equal(0x2560, ModbusRegisterMap.MqttWillConfigBaseAddress);
+        Assert.Equal(0x2D60, ModbusRegisterMap.MqttWillConfigBaseAddress);
         Assert.Equal(32, ModbusRegisterMap.MqttWillConfigRegisters);
-        Assert.Equal(0x2580, ModbusRegisterMap.MqttCertStagingBaseAddress);
+        Assert.Equal(0x2D80, ModbusRegisterMap.MqttCertStagingBaseAddress);
+        Assert.Equal(0x2DC2, ModbusRegisterMap.MqttCertCommitAddress);
+
+        // 4. Verify Global Commit & Status at 0x2DE0
+        Assert.Equal(0x2DE0, ModbusRegisterMap.MqttGlobalCommitBaseAddress);
+        Assert.Equal(6, ModbusRegisterMap.MqttGlobalCommitRegisters);
+        Assert.Equal(0x2DE0, ModbusRegisterMap.MqttGlobalCommitCmdAddress);
+        Assert.Equal(0x2DE1, ModbusRegisterMap.MqttGlobalCommitStatusAddress);
+        Assert.Equal(0x2DE2, ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress);
     }
 
     [Fact]
     public void Boundary_BlockAddressCalculations_MatchExpectedHexOffsets()
     {
-        // Pub blocks (0..7): each 96 (0x60) registers
+        // Pub blocks (0..7): each 288 (0x120) registers
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedAddr = (ushort)(0x2000 + i * 0x60);
+            ushort expectedAddr = (ushort)(0x2000 + i * 0x120);
             Assert.Equal(expectedAddr, ModbusRegisterMap.GetMqttBlockAddress(i));
         }
 
-        // Sub blocks (0..7): each 64 (0x40) registers
+        // Sub blocks (0..7): each 128 (0x80) registers
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedAddr = (ushort)(0x2300 + i * 0x40);
+            ushort expectedAddr = (ushort)(0x2900 + i * 0x80);
             Assert.Equal(expectedAddr, ModbusRegisterMap.GetMqttSubscribeBlockAddress(i));
         }
     }
@@ -177,14 +187,17 @@ public sealed class Mqtt8Pub8SubArchitectureAcceptanceTests
         // Assert: Nạp thành công tuyệt đối
         Assert.True(deployResult.IsSuccess, $"Deploy failed: {deployResult.ErrorCode} - {deployResult.ErrorMessage}");
 
-        // Kiểm tra log ghi đủ 8 khối Pub (0x2000..0x22A0) và 8 khối Sub (0x2300..0x24C0)
+        // Kiểm tra log ghi đủ 8 khối Pub (0x2000..0x2800) và 8 khối Sub (0x2900..0x2C80)
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedPubAddr = (ushort)(0x2000 + i * 96);
-            ushort expectedSubAddr = (ushort)(0x2300 + i * 64);
-            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 96 registers to 0x{expectedPubAddr:X04} (Block {i})"));
-            Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 64 registers to 0x{expectedSubAddr:X04} (Block {i})"));
+            ushort expectedPubAddr = (ushort)(0x2000 + i * 288);
+            ushort expectedSubAddr = (ushort)(0x2900 + i * 128);
+            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 288 registers to 0x{expectedPubAddr:X04} (Block {i})"));
+            Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 128 registers to 0x{expectedSubAddr:X04} (Block {i})"));
         }
+
+        // Kiểm tra log ghi Magic Commit 0xA5A5 tới 0x2DE0
+        Assert.Contains(logs, l => l.Contains("[MQTT COMMIT]") && l.Contains("0x2DE0"));
 
         // Đọc ngược và đối soát 8 khối Pub từ Simulator
         var readbackPubs = await reader.ReadActiveMqttTelemetryConfigsAsync(slaveId: 1);
@@ -214,5 +227,59 @@ public sealed class Mqtt8Pub8SubArchitectureAcceptanceTests
         var readbackWill = await reader.ReadActiveMqttWillConfigAsync(slaveId: 1);
         Assert.NotNull(readbackWill);
         Assert.Equal("plant/status/lwt", readbackWill!.Topic);
+    }
+
+    [Fact]
+    public async Task FaultInjection_WorstCasePayloadExceeds512Bytes_RejectedWithErrTooLong()
+    {
+        // Arrange: Simulator và Writer
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("COM1");
+        var writer = new RuleTableWriter(client);
+
+        // Tạo 1 khối Pub có Worst-case vượt quá 512 bytes (45 placeholders {val} * 12 chars = 540 chars)
+        var oversizedTemplate = "{\"vals\":[" + string.Join(",", System.Linq.Enumerable.Repeat("{val}", 45)) + "]}";
+        var pubConfigs = new List<MqttTelemetryConfigDto>
+        {
+            new()
+            {
+                Topic = "plant/test/oversized",
+                PublishMode = "Event",
+                IntervalMs = 1000,
+                PayloadMode = "Custom",
+                CustomTemplate = oversizedTemplate
+            }
+        };
+
+        var brokerConfig = new MqttBrokerConfigDto
+        {
+            Enabled = true,
+            Host = "10.0.0.1",
+            Port = 1883
+        };
+
+        // Act: Gửi cấu hình vi phạm xuống MCU
+        var deployResult = await writer.DeployRulesAsync(
+            slaveId: 1,
+            rules: new List<RuleRecordDto>(),
+            timers: null,
+            counters: null,
+            mqttConfigs: pubConfigs,
+            brokerConfig: brokerConfig,
+            mqttSubConfigs: null,
+            modbusMasterConfigs: null,
+            modbusMasterWriteConfigs: null,
+            directWriteConfigs: null,
+            modbusPortConfigs: null,
+            slaveMapConfigs: null,
+            tagDataTypes: new byte[128],
+            dtuConfig: null,
+            mqttWillConfig: null,
+            tlsCertificates: null,
+            cancellationToken: default);
+
+        // Assert: Bị từ chối tại MCU với mã lỗi ERR_TOO_LONG (4)
+        Assert.False(deployResult.IsSuccess);
+        Assert.Equal((SPLC_ErrorCode)0x0004, deployResult.ErrorCode); // ERR_TOO_LONG
     }
 }

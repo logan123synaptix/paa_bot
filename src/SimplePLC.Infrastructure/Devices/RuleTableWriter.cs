@@ -590,6 +590,52 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
+        // 4.5.1 Nạp & xác thực toàn cục cấu hình MQTT IIoT qua Magic 0xA5A5 tại 0x2DE0 (SPLC-SPEC-MQTT-001..004 v2.16.1)
+        bool hasMqttDeployment = (isMqttPubSupported && mqttConfigs != null) ||
+                                 (isMqttSubSupported && mqttSubConfigs != null) ||
+                                 brokerConfig != null ||
+                                 (effectiveWill != null && effectiveWill.Enabled);
+
+        if (hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported))
+        {
+            progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{ModbusRegisterMap.MqttGlobalCommitCmdAddress:X04}...");
+            await _client.WriteSingleRegisterAsync(
+                slaveId,
+                ModbusRegisterMap.MqttGlobalCommitCmdAddress,
+                ModbusRegisterMap.MqttGlobalCommitMagic,
+                cancellationToken).ConfigureAwait(false);
+
+            var commitStatusRegs = await _client.ReadHoldingRegistersAsync(
+                slaveId,
+                ModbusRegisterMap.MqttGlobalCommitStatusAddress,
+                2,
+                cancellationToken).ConfigureAwait(false);
+
+            ushort commitStatus = commitStatusRegs[0];
+            ushort commitErrorCode = commitStatusRegs[1];
+
+            if (commitStatus == 3 || commitErrorCode != 0) // 3 = ERROR
+            {
+                string errMsg = commitErrorCode switch
+                {
+                    4 => "MQTT Template worst-case payload exceeds 512 bytes limit (ERR_TOO_LONG).",
+                    2 => "MQTT Sub configuration has non-zero reserved registers (ERR_INVALID_CONFIG).",
+                    1 => "MQTT Global Commit magic rejected or invalid command.",
+                    _ => $"MQTT Global Commit failed with error code 0x{commitErrorCode:X04}."
+                };
+
+                progressLogger?.Invoke($"[MQTT COMMIT ERROR] {errMsg}");
+                return new RuleDeployResult(
+                    false,
+                    (ushort)SPLC_CommandStatus.ERROR,
+                    (SPLC_ErrorCode)commitErrorCode,
+                    0,
+                    $"MQTT Global Commit failed: {errMsg}");
+            }
+
+            progressLogger?.Invoke($"[MQTT COMMIT OK] Global MQTT configuration committed successfully (Status={commitStatus}).");
+        }
+
         // 4.6 Nạp cấu hình DTU Gateway (0x1600 - 0x16BF) nếu có (SPLC-SPEC-DTU-001)
         if (dtuConfig != null && dtuConfig.Enabled)
         {

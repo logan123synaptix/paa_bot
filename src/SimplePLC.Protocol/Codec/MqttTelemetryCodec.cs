@@ -7,14 +7,14 @@ namespace SimplePLC.Protocol.Codec;
 
 /// <summary>
 /// Codec đóng gói và giải mã các khối MQTT Telemetry Publish theo đặc tả SPLC-SPEC-MQTT-001.
-/// Mỗi khối chiếm đúng 96 thanh ghi (192 bytes):
+/// Mỗi khối chiếm đúng 288 thanh ghi (576 bytes):
 /// - 32 thanh ghi đầu: Header, cờ điều khiển, chu kỳ, ngưỡng biến thiên, mảng Tag IDs và Topic string.
-/// - 64 thanh ghi sau: Bộ đệm Custom Template (128 bytes ASCII).
+/// - 256 thanh ghi sau: Bộ đệm Custom Template (512 bytes ASCII).
 /// </summary>
 public static class MqttTelemetryCodec
 {
     /// <summary>
-    /// Mã hóa một MqttTelemetryConfigDto thành 96 thanh ghi Modbus vào Span đích.
+    /// Mã hóa một MqttTelemetryConfigDto thành 288 thanh ghi Modbus vào Span đích.
     /// </summary>
     public static void EncodeBlock(MqttTelemetryConfigDto config, Span<ushort> destination)
     {
@@ -96,15 +96,15 @@ public static class MqttTelemetryCodec
         // Offset +16..+31: TOPIC_STRING (32 bytes ASCII = 16 thanh ghi)
         EncodePackedAscii(config.Topic, destination.Slice(16, 16), ModbusRegisterMap.MqttTopicMaxChars);
 
-        // Offset +32..+95: CUSTOM_TEMPLATE (128 bytes ASCII = 64 thanh ghi)
+        // Offset +32..+287: CUSTOM_TEMPLATE (512 bytes ASCII = 256 thanh ghi)
         if (payloadMode == 2 && !string.IsNullOrEmpty(config.CustomTemplate))
         {
-            EncodePackedAscii(config.CustomTemplate, destination.Slice(32, 64), ModbusRegisterMap.MqttTemplateMaxChars);
+            EncodePackedAscii(config.CustomTemplate, destination.Slice(32, ModbusRegisterMap.MqttTemplateRegisters), ModbusRegisterMap.MqttTemplateMaxChars);
         }
     }
 
     /// <summary>
-    /// Giải mã 96 thanh ghi Modbus thành MqttTelemetryConfigDto.
+    /// Giải mã 288 thanh ghi Modbus thành MqttTelemetryConfigDto.
     /// </summary>
     public static MqttTelemetryConfigDto DecodeBlock(ReadOnlySpan<ushort> source)
     {
@@ -151,7 +151,7 @@ public static class MqttTelemetryCodec
         }
 
         string topic = DecodePackedAscii(source.Slice(16, 16));
-        string customTemplate = payloadModeVal == 2 ? DecodePackedAscii(source.Slice(32, 64)) : string.Empty;
+        string customTemplate = payloadModeVal == 2 ? DecodePackedAscii(source.Slice(32, ModbusRegisterMap.MqttTemplateRegisters)) : string.Empty;
 
         return new MqttTelemetryConfigDto
         {

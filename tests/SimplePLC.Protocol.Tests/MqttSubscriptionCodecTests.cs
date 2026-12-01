@@ -112,4 +112,44 @@ public class MqttSubscriptionCodecTests
         var decoded = MqttSubscriptionCodec.DecodeBlock(buffer);
         Assert.Equal(MqttFailSafeAction.ResetToZero, decoded.FailSafeAction);
     }
+
+    [Fact]
+    public void Encode_Decode_24CharsJsonKey_Roundtrip_PreservesFullKey_AndPadsReservedWithZeros()
+    {
+        const string longKey = "values.long_metric_name"; // 23 chars <= 24 chars max
+        var config = new MqttSubscriptionConfigDto
+        {
+            Topic = "test/sub_long_key",
+            Pins = new List<MqttPinBindingDto>
+            {
+                new()
+                {
+                    Id = "pin0",
+                    JsonPath = longKey,
+                    DataType = MqttDataType.Float,
+                    TargetTagIndex = 1
+                }
+            }
+        };
+
+        var buffer = new ushort[ModbusRegisterMap.MqttSubscribeRegistersPerBlock];
+        MqttSubscriptionCodec.EncodeBlock(config, buffer);
+
+        // Verify offset +1 is 0
+        Assert.Equal(0, buffer[1]);
+        // Verify offset +5..+7 are 0
+        Assert.Equal(0, buffer[5]);
+        Assert.Equal(0, buffer[6]);
+        Assert.Equal(0, buffer[7]);
+
+        // Verify reserved padding registers (88..127) are strictly 0
+        for (int i = 88; i < 128; i++)
+        {
+            Assert.Equal(0, buffer[i]);
+        }
+
+        var decoded = MqttSubscriptionCodec.DecodeBlock(buffer);
+        Assert.Single(decoded.Pins);
+        Assert.Equal(longKey, decoded.Pins[0].JsonPath);
+    }
 }

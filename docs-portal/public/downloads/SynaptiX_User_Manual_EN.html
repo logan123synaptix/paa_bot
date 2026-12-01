@@ -2745,9 +2745,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.12.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.13.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.12.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.13.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2777,10 +2777,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.12.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.13.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.12.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.13.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -11216,7 +11216,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <ul>
 <li><strong>Hardware Checksum Verification (<code>0x0F43..0x0F46</code>):</strong> Prior to staging, Studio reads the CRC-16 checksums of the certificates currently stored in the MCU's flash memory.</li>
 <li><strong>Deploy Speed Optimization:</strong> If all required certificates on the device match the local project files with 100% integrity, Studio skips chunk transmission entirely. This preserves flash write endurance and ensures routine logic deploys remain blazing fast (&lt;100ms).</li>
-<li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x0F00</code>), validates chunk ACKs (<code>0x0F40</code>), and executes an atomic commit (<code>0x0F42 = 0xA5A5</code>).</li>
+<li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x2D80</code>), validates chunk ACKs (<code>0x2DC0</code>), and executes an atomic commit (<code>0x2DC2 = 0xA5A5</code>).</li>
 </ul>
 <h3 class="subsection-title">Part 2: Wi-Fi Provisioning &amp; Live Scanner (<code>Ctrl+Shift+W</code>)</h3>
 <p>For wireless-capable SynaptiX controllers and DTU gateways, press <code>Ctrl+Shift+W</code> (or select <strong>Device -&gt; Wi-Fi Network Configuration...</strong>) to configure 2.4 GHz IEEE 802.11b/g/n <strong>Station (<code>STA</code>)</strong> networking and monitor live RF link quality.</p>
