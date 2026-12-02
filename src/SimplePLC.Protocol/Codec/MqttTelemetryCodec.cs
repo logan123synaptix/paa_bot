@@ -93,13 +93,19 @@ public static class MqttTelemetryCodec
         // Offset +15: RESERVED_HEADER (Luôn ghi 0x0000 theo SPLC-SPEC-IEC-002)
         destination[15] = 0x0000;
 
-        // Offset +16..+31: TOPIC_STRING (32 bytes ASCII = 16 thanh ghi)
-        EncodePackedAscii(config.Topic, destination.Slice(16, 16), ModbusRegisterMap.MqttTopicMaxChars);
+        // Offset +16..+47: TOPIC_STRING (64 bytes ASCII = 32 thanh ghi)
+        EncodePackedAscii(
+            config.Topic,
+            destination.Slice(ModbusRegisterMap.MqttPubTopicOffsetRegisters, ModbusRegisterMap.MqttPubTopicRegisters),
+            ModbusRegisterMap.MqttPubTopicMaxChars);
 
-        // Offset +32..+287: CUSTOM_TEMPLATE (512 bytes ASCII = 256 thanh ghi)
+        // Offset +48..+303: CUSTOM_TEMPLATE (512 bytes ASCII = 256 thanh ghi)
         if (payloadMode == 2 && !string.IsNullOrEmpty(config.CustomTemplate))
         {
-            EncodePackedAscii(config.CustomTemplate, destination.Slice(32, ModbusRegisterMap.MqttTemplateRegisters), ModbusRegisterMap.MqttTemplateMaxChars);
+            EncodePackedAscii(
+                config.CustomTemplate,
+                destination.Slice(ModbusRegisterMap.MqttHeaderRegisters, ModbusRegisterMap.MqttTemplateRegisters),
+                ModbusRegisterMap.MqttTemplateMaxChars);
         }
     }
 
@@ -150,8 +156,10 @@ public static class MqttTelemetryCodec
             }
         }
 
-        string topic = DecodePackedAscii(source.Slice(16, 16));
-        string customTemplate = payloadModeVal == 2 ? DecodePackedAscii(source.Slice(32, ModbusRegisterMap.MqttTemplateRegisters)) : string.Empty;
+        string topic = DecodePackedAscii(source.Slice(ModbusRegisterMap.MqttPubTopicOffsetRegisters, ModbusRegisterMap.MqttPubTopicRegisters));
+        string customTemplate = payloadModeVal == 2
+            ? DecodePackedAscii(source.Slice(ModbusRegisterMap.MqttHeaderRegisters, ModbusRegisterMap.MqttTemplateRegisters))
+            : string.Empty;
 
         return new MqttTelemetryConfigDto
         {

@@ -148,7 +148,7 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
     {
         get
         {
-            MqttTopicValidator.Validate(Topic, out string err);
+            MqttTopicValidator.ValidateSubscribe(Topic, out string err);
             return err;
         }
     }
@@ -434,7 +434,12 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
         Pins = Pins.Select(p => p.ToDto()).ToList()
     };
 
-    public void LoadFromDto(MqttSubscriptionConfigDto dto)
+    /// <summary>
+    /// Nạp cấu hình khối MQTT Subscribe từ DTO đọc trên thiết bị và ánh xạ TargetTag từ TagCatalog nếu có.
+    /// </summary>
+    /// <param name="dto">DTO cấu hình MQTT Subscribe.</param>
+    /// <param name="tagCatalog">Danh mục Tag để ánh xạ TargetTag (tùy chọn).</param>
+    public void LoadFromDto(MqttSubscriptionConfigDto dto, TagCatalogViewModel? tagCatalog = null)
     {
         Topic = dto.Topic;
         Qos = dto.Qos;
@@ -448,7 +453,7 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
         foreach (var pinDto in dto.Pins)
         {
             var pinVm = new MqttPinBindingViewModel();
-            pinVm.LoadFromDto(pinDto);
+            pinVm.LoadFromDto(pinDto, tagCatalog);
             Pins.Add(pinVm);
         }
     }

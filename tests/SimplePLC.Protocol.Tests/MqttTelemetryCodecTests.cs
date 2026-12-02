@@ -190,4 +190,57 @@ public class MqttTelemetryCodecTests
         Assert.Equal(12, decoded.Fields[2].TagIndex);
         Assert.Equal(13, decoded.Fields[3].TagIndex);
     }
+
+    [Fact]
+    public void Encode_Decode_ThingsBoard57CharTopic_PreservesFullTopicAndMatchesGoldenVector()
+    {
+        const string topic57 = "v1/devices/afa081db-946c-461e-a535-161fd8e5550c/telemetry";
+        Assert.Equal(57, topic57.Length);
+
+        var config = new MqttTelemetryConfigDto
+        {
+            Topic = topic57,
+            PayloadMode = "Custom",
+            CustomTemplate = "{\"v\":{val}}"
+        };
+
+        Span<ushort> buffer = stackalloc ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        MqttTelemetryCodec.EncodeBlock(config, buffer);
+
+        // Golden vector: +16='v1'(0x7631), +17='/d'(0x2F64), +18='ev'(0x6576), +44='y\0'(0x7900), +45..+47=0x0000
+        Assert.Equal(0x7631, buffer[16]);
+        Assert.Equal(0x2F64, buffer[17]);
+        Assert.Equal(0x6576, buffer[18]);
+        Assert.Equal(0x7900, buffer[44]);
+        Assert.Equal(0x0000, buffer[45]);
+        Assert.Equal(0x0000, buffer[46]);
+        Assert.Equal(0x0000, buffer[47]);
+
+        var decoded = MqttTelemetryCodec.DecodeBlock(buffer);
+        Assert.Equal(topic57, decoded.Topic);
+        Assert.Equal("{\"v\":{val}}", decoded.CustomTemplate);
+    }
+
+    [Fact]
+    public void Encode_Decode_Boundary64CharTopicAnd512CharTemplate_DoesNotOverlap()
+    {
+        string topic64 = new string('t', 63) + "Z";
+        string template512 = new string('A', 511) + "W";
+        Assert.Equal(64, topic64.Length);
+        Assert.Equal(512, template512.Length);
+
+        var config = new MqttTelemetryConfigDto
+        {
+            Topic = topic64,
+            PayloadMode = "Custom",
+            CustomTemplate = template512
+        };
+
+        Span<ushort> buffer = stackalloc ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        MqttTelemetryCodec.EncodeBlock(config, buffer);
+
+        var decoded = MqttTelemetryCodec.DecodeBlock(buffer);
+        Assert.Equal(topic64, decoded.Topic);
+        Assert.Equal(template512, decoded.CustomTemplate);
+    }
 }

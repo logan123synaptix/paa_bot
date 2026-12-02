@@ -1778,4 +1778,51 @@ public sealed class DtuGatewayStudioViewModelTests
         // Assert
         Assert.Equal("offline", vm.MqttWillPayload);
     }
+
+    [Fact]
+    public void ReloadFromMetadata_WhenDtuDisabledAndPort0RoleIsSlave_SetsSerialModeToModbusSlave()
+    {
+        // Arrange
+        var metadata = new ProjectMetadata
+        {
+            DtuConfig = new DtuConfigModel { Enabled = false },
+            ModbusPorts = new List<ModbusPortConfigModel>
+            {
+                new() { PortIndex = 0, Enabled = true, Role = "Slave", BaudRate = 9600, SlaveId = 5 }
+            }
+        };
+        var vm = new DtuGatewayStudioViewModel(metadata);
+
+        // Act
+        vm.ReloadFromMetadata();
+
+        // Assert
+        Assert.Equal("ModbusSlave", vm.SerialMode);
+
+        // Now change Role to Master and reload
+        metadata.ModbusPorts[0].Role = "Master";
+        vm.ReloadFromMetadata();
+        Assert.Equal("ModbusMaster", vm.SerialMode);
+    }
+
+    [Fact]
+    public void ReloadFromMetadata_WhenDtuEnabledAndPort0RoleIsSlave_PreservesDtuSerialMode()
+    {
+        // Arrange
+        var metadata = new ProjectMetadata
+        {
+            DtuConfig = new DtuConfigModel { Enabled = true, SerialMode = "ModbusRtuOverMqtt" },
+            ModbusPorts = new List<ModbusPortConfigModel>
+            {
+                new() { PortIndex = 0, Enabled = true, Role = "Slave", BaudRate = 9600, SlaveId = 5 }
+            }
+        };
+        var vm = new DtuGatewayStudioViewModel(metadata);
+
+        // Act
+        vm.ReloadFromMetadata();
+
+        // Assert: DTU enabled takes precedence over ModbusPorts[0].Role
+        Assert.Equal("ModbusRtuOverMqtt", vm.SerialMode);
+    }
 }

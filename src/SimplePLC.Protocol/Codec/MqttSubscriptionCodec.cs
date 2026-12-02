@@ -69,7 +69,7 @@ public static class MqttSubscriptionCodec
         destination[7] = 0;
 
         // Offset +8..+23: TOPIC (32 bytes ASCII = 16 thanh ghi)
-        EncodePackedAscii(config.Topic, destination.Slice(8, 16), ModbusRegisterMap.MqttTopicMaxChars);
+        EncodePackedAscii(config.Topic, destination.Slice(8, 16), ModbusRegisterMap.MqttSubTopicMaxChars);
 
         // Offset +24..+87: 4 PIN BINDINGS (mỗi pin 16 thanh ghi = 32 bytes)
         for (int i = 0; i < ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock; i++)

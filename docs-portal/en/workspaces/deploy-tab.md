@@ -182,8 +182,8 @@ SynaptiX IDE tracks a **Semantic Program Hash** computed strictly over compiled 
 
 1. Connect to the field SynaptiX Edge Controller via USB CDC or Modbus TCP (`F4`).
 2. Press `F6` (**Upload from Device**). If the currently open `.synx` project has unsaved edits, confirm whether to save first before overwriting the workspace.
-3. SynaptiX IDE reads back all active ECA rules, stateful Function Block instances, RS-485 port parameters, MQTT configurations, and tag types, then automatically reconstructs both the tabular [Rule Table](/workspaces/rule-table-tab) (`Ctrl+4`) and clean visual networks on the [Logic Graph Canvas](/workspaces/logic-graph-tab) (`Ctrl+2`).
-4. Press `Ctrl+S` immediately to save a dated `.synx` backup copy of the field configuration.
+3. SynaptiX IDE reads back all active ECA rules, stateful Function Block instances (`TON`, `TOF`, `TP`, `CYCLE` Timers and `CTU`/`CTD` Counters), RS-485 port parameters & `Master`/`Slave` roles, MQTT Broker/Pub/Sub configurations (preserving configured Broker Host parameters even when service is disabled), and the **Tag DataType Registry** (`0x0080..0x00BF` for `INT32` / `FLOAT32`), then automatically reconstructs both the tabular [Rule Table](/workspaces/rule-table-tab) (`Ctrl+4`) and visual networks on the [Logic Graph Canvas](/workspaces/logic-graph-tab) (`Ctrl+2`).
+4. Press `Ctrl+S` immediately to save a dated `.synx` backup copy of the field configuration (all `MQTT_PUB` / `MQTT_SUB` pin `TargetTagName` & `TargetTagIndex` bindings are persisted for cross-device portability).
 
 ### Procedure 3.3: Exporting & Importing `.bin` Images for Batch Factory Provisioning
 

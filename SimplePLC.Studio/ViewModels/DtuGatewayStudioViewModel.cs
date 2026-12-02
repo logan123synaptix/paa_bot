@@ -1654,6 +1654,12 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
             RetryCount = p0.RetryCount > 0 ? p0.RetryCount : (ushort)1;
             InterFrameDelayMs = p0.InterFrameDelayMs > 0 ? p0.InterFrameDelayMs : (ushort)20;
             SlaveId = p0.SlaveId;
+            if (!dtu.Enabled)
+            {
+                SerialMode = string.Equals(p0.Role, "Slave", StringComparison.OrdinalIgnoreCase)
+                    ? "ModbusSlave"
+                    : "ModbusMaster";
+            }
         }
 
         // MQTT from metadata

@@ -63,6 +63,7 @@
         <DataTemplate x:Key="ConnectionTemplate" DataType="{x:Type vm:ConnectionViewModel}">
             <Grid Background="Transparent" 
                   Cursor="Hand"
+                  Visibility="{Binding IsVisibleOnCanvas, Converter={StaticResource BoolToVis}}"
                   PreviewMouseDown="Connection_PreviewMouseDown"
                   ContextMenu="{StaticResource ConnectionContextMenu}">
                 <!-- Vùng bắt dính chuột vô hình dày 12px (Transparent) giúp người dùng click chọn dây cực kỳ dễ dàng -->
@@ -912,6 +913,39 @@
                             </StackPanel>
                         </Expander>
 
+                        <!-- ANNOTATION / COMMENT -->
+                        <Expander Style="{StaticResource ToolboxExpanderStyle}" IsExpanded="True">
+                            <Expander.Header>
+                                <DockPanel LastChildFill="True">
+                                    <Path Style="{StaticResource IecToolboxExpanderIconStyle}" Data="{StaticResource IconIecComment}" />
+                                    <TextBlock Text="{Binding [ToolboxAnnotationCategory], Source={x:Static services:LocalizationService.Instance}}"
+                                               FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Expander.Header>
+                            <StackPanel Margin="0,2,0,0">
+                                <Border Tag="Comment" Style="{StaticResource ToolboxCardStyle}"
+                                        PreviewMouseMove="ToolboxItem_MouseMove"
+                                        ToolTip="{Binding [ToolboxCommentDesc], Source={x:Static services:LocalizationService.Instance}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="3" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="{DynamicResource WarningBrush}" CornerRadius="1,0,0,1" />
+                                        <StackPanel Grid.Column="1" Margin="8,5,8,5">
+                                            <DockPanel LastChildFill="True">
+                                                <Path Style="{StaticResource IecToolboxCardIconStyle}" Data="{StaticResource IconIecComment}" Stroke="{DynamicResource WarningBrush}" DockPanel.Dock="Left" />
+                                                <TextBlock Text="{Binding [ToolboxCommentTitle], Source={x:Static services:LocalizationService.Instance}}"
+                                                           FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding [ToolboxCommentDesc], Source={x:Static services:LocalizationService.Instance}}"
+                                                       FontSize="10" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="16,1.5,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Expander>
+
 
                     </StackPanel>
                 </ScrollViewer>
@@ -930,13 +964,147 @@
               SnapsToDevicePixels="True" UseLayoutRounding="True"
               TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" MinHeight="150" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition x:Name="SimDrawerRow" Height="0" MinHeight="0" MaxHeight="600" />
             </Grid.RowDefinitions>
 
-            <!-- ROW 0: NODIFY CANVAS (UNOBSTRUCTED FULL WORKSPACE) -->
-            <Grid Grid.Row="0">
+            <!-- ROW 0: MULTI-FLOW TABS BAR -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource BgPanelBrush}"
+                    BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="8,4,8,0">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right"
+                            Command="{Binding AddFlowCommand}"
+                            ToolTip="{Binding [FlowAddTooltip], Source={x:Static services:LocalizationService.Instance}}"
+                            Content="+"
+                            Width="24" Height="24"
+                            Margin="6,0,0,4"
+                            Padding="0"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource BgSubtleBrush}"
+                            Foreground="{DynamicResource TextPrimaryBrush}"
+                            BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                            BorderThickness="1"
+                            Cursor="Hand"
+                            VerticalAlignment="Center" />
+
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Flows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:FlowTabViewModel}">
+                                    <Border Margin="0,0,4,0"
+                                            Padding="10,5,8,6"
+                                            CornerRadius="4,4,0,0"
+                                            BorderThickness="1,1,1,0"
+                                            Cursor="Hand">
+                                        <Border.InputBindings>
+                                            <MouseBinding MouseAction="LeftClick"
+                                                          Command="{Binding DataContext.SwitchFlowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          CommandParameter="{Binding}" />
+                                            <MouseBinding MouseAction="LeftDoubleClick"
+                                                          Command="{Binding BeginEditNameCommand}" />
+                                        </Border.InputBindings>
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource BgSubtleBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderSubtleBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource BgAppBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEditingName}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <TextBox Text="{Binding DraftName, UpdateSourceTrigger=PropertyChanged}"
+                                                     FontSize="11.5"
+                                                     FontWeight="SemiBold"
+                                                     MinWidth="80"
+                                                     Padding="3,0"
+                                                     Background="{DynamicResource BgPanelBrush}"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                                     BorderBrush="{DynamicResource PrimaryBrush}"
+                                                     BorderThickness="1"
+                                                     Visibility="{Binding IsEditingName, Converter={StaticResource BoolToVis}}"
+                                                     controls:InlineEditBehavior.CommitCommand="{Binding CommitEditNameCommand}"
+                                                     controls:InlineEditBehavior.CancelCommand="{Binding CancelEditNameCommand}" />
+
+                                            <Border Background="{DynamicResource BgPanelBrush}"
+                                                    BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="5,0"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding NodeCount}"
+                                                           FontFamily="Consolas"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                            </Border>
+
+                                            <Button Command="{Binding DataContext.DeleteFlowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="{Binding [FlowDeleteTooltip], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Content="×"
+                                                    Width="16" Height="16"
+                                                    Margin="5,0,0,0"
+                                                    Padding="0"
+                                                    FontSize="12"
+                                                    Background="Transparent"
+                                                    Foreground="{DynamicResource TextMutedBrush}"
+                                                    BorderThickness="0"
+                                                    Cursor="Hand"
+                                                    VerticalAlignment="Center">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- ROW 1: NODIFY CANVAS (UNOBSTRUCTED FULL WORKSPACE) -->
+            <Grid Grid.Row="1">
                 <Border Visibility="{Binding HasNodes, Converter={StaticResource EmptyToVis}}"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
@@ -964,7 +1132,8 @@
                                      Drop="NodifyEditor_Drop"
                                      DragOver="NodifyEditor_DragOver"
                                      DragEnter="NodifyEditor_DragEnter"
-                                     PreviewMouseDown="NodifyEditor_PreviewMouseDown">
+                                     PreviewMouseDown="NodifyEditor_PreviewMouseDown"
+                                     PreviewMouseWheel="NodifyEditor_PreviewMouseWheel">
                     <nodify:NodifyEditor.Style>
                         <Style TargetType="{x:Type nodify:NodifyEditor}">
                             <Setter Property="Background" Value="{StaticResource EngineeringGridBrush}" />
@@ -979,70 +1148,89 @@
                         <Style TargetType="{x:Type nodify:ItemContainer}">
                             <Setter Property="Location" Value="{Binding Location, Mode=TwoWay}" />
                             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                            <Setter Property="Panel.ZIndex" Value="{Binding CanvasZIndex}" />
+                            <Setter Property="Visibility" Value="{Binding IsVisibleOnCanvas, Converter={StaticResource BoolToVis}}" />
+                            <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                             <Setter Property="ContextMenu">
                                 <Setter.Value>
-                                    <ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
                                         <MenuItem Header="{Binding [MenuCut], Source={x:Static services:LocalizationService.Instance}}" 
-                                                  Command="{Binding DataContext.CutCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  Command="{Binding CutCommand}"
                                                   InputGestureText="Ctrl+X" />
                                         <MenuItem Header="{Binding [MenuCopy], Source={x:Static services:LocalizationService.Instance}}" 
-                                                  Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  Command="{Binding CopyCommand}"
                                                   InputGestureText="Ctrl+C" />
                                         <MenuItem Header="{Binding [MenuPaste], Source={x:Static services:LocalizationService.Instance}}" 
-                                                  Command="{Binding DataContext.PasteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  Command="{Binding PasteCommand}"
                                                   InputGestureText="Ctrl+V" />
                                         <MenuItem Header="{Binding [MenuDuplicate], Source={x:Static services:LocalizationService.Instance}}" 
-                                                  Command="{Binding DataContext.DuplicateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  Command="{Binding DuplicateCommand}"
                                                   InputGestureText="Ctrl+D" />
                                         <Separator />
                                         <MenuItem Header="{Binding [MenuDeleteSelected], Source={x:Static services:LocalizationService.Instance}}" 
-                                                  Command="{Binding DataContext.DeleteSelectedNodeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  Command="{Binding DeleteSelectedNodeCommand}"
                                                   InputGestureText="Del" />
+                                        <Separator />
+                                        <MenuItem Header="{Binding [MenuGroupSelected], Source={x:Static services:LocalizationService.Instance}}"
+                                                  Command="{Binding GroupSelectedNodesCommand}"
+                                                  InputGestureText="C / Ctrl+G" />
+                                        <MenuItem Header="{Binding [MenuUngroupSelected], Source={x:Static services:LocalizationService.Instance}}"
+                                                  Command="{Binding UngroupSelectedNodesCommand}" />
+                                        <MenuItem Header="{Binding [MenuMoveToFlow], Source={x:Static services:LocalizationService.Instance}}"
+                                                  ItemsSource="{Binding Flows}">
+                                            <MenuItem.ItemContainerStyle>
+                                                <Style TargetType="MenuItem">
+                                                    <Setter Property="Header" Value="{Binding Name}" />
+                                                    <Setter Property="Command" Value="{Binding PlacementTarget.Tag.MoveSelectedToFlowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                    <Setter Property="CommandParameter" Value="{Binding}" />
+                                                </Style>
+                                            </MenuItem.ItemContainerStyle>
+                                        </MenuItem>
                                         <Separator />
                                         <MenuItem Header="{Binding [MenuLayoutAndAlign], Source={x:Static services:LocalizationService.Instance}}">
                                             <MenuItem Header="{Binding [MenuAlignTop], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.AlignTopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding AlignTopCommand}"
                                                       InputGestureText="Alt+Up"
                                                       Icon="⤒" />
                                             <MenuItem Header="{Binding [MenuAlignMiddle], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.AlignMiddleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding AlignMiddleCommand}"
                                                       InputGestureText="Alt+M"
                                                       Icon="╌" />
                                             <MenuItem Header="{Binding [MenuAlignBottom], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.AlignBottomCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding AlignBottomCommand}"
                                                       InputGestureText="Alt+Down"
                                                       Icon="⤓" />
                                             <Separator />
                                             <MenuItem Header="{Binding [MenuAlignLeft], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.AlignLeftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding AlignLeftCommand}"
                                                       InputGestureText="Alt+Left"
                                                       Icon="⇤" />
                                             <MenuItem Header="{Binding [MenuAlignCenter], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.AlignCenterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding AlignCenterCommand}"
                                                       InputGestureText="Alt+C"
                                                       Icon="┆" />
                                             <MenuItem Header="{Binding [MenuAlignRight], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.AlignRightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding AlignRightCommand}"
                                                       InputGestureText="Alt+Right"
                                                       Icon="⇥" />
                                             <Separator />
                                             <MenuItem Header="{Binding [MenuDistributeHorizontal], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.DistributeNodesHorizontallyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding DistributeNodesHorizontallyCommand}"
                                                       InputGestureText="Alt+Shift+H"
                                                       Icon="⫸" />
                                             <MenuItem Header="{Binding [MenuDistributeVertical], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.DistributeNodesVerticallyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding DistributeNodesVerticallyCommand}"
                                                       InputGestureText="Alt+Shift+V"
                                                       Icon="⫶" />
                                             <Separator />
                                             <MenuItem Header="{Binding [MenuSnapToGrid], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.SnapAllNodesToGridCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding SnapAllNodesToGridCommand}"
                                                       InputGestureText="Alt+G"
                                                       Icon="⌗" />
                                             <MenuItem Header="{Binding [MenuToggleGrid], Source={x:Static services:LocalizationService.Instance}}" 
-                                                      Command="{Binding DataContext.ToggleGridCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      Command="{Binding ToggleGridCommand}"
                                                       IsCheckable="True"
-                                                      IsChecked="{Binding DataContext.IsGridVisible, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                      IsChecked="{Binding IsGridVisible}"
                                                       Icon="▦" />
                                         </MenuItem>
                                     </ContextMenu>
@@ -1054,6 +1242,9 @@
                     </nodify:NodifyEditor.ItemContainerStyle>
                     <nodify:NodifyEditor.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Header="{Binding [MenuAddComment], Source={x:Static services:LocalizationService.Instance}}"
+                                      Command="{Binding AddCommentNodeCommand}" />
+                            <Separator />
                             <MenuItem Header="{Binding [ToolUndo], Source={x:Static services:LocalizationService.Instance}}" 
                                       Command="{Binding UndoCommand}"
                                       InputGestureText="Ctrl+Z" />

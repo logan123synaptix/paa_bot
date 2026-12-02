@@ -336,18 +336,36 @@ public sealed class RuleCompiler : IRuleCompiler
         {
             var tNode = timerNodes[t];
             var tData = tNode.TimerData ?? new TimerNodeData();
-            int timingExpIndex = (tData.Type == TimerMacroType.Ton) ? 0 : 1;
+            string timingPhaseToken = tData.Type switch
+            {
+                TimerMacroType.Ton => "_TON_ON",
+                TimerMacroType.Tof => "_TOF_OFF",
+                TimerMacroType.Tp => "_TP_EXPIRE",
+                TimerMacroType.Cycle => "_CYCLE_ON_EXPIRE",
+                _ => "_TON_ON"
+            };
 
             int ruleIdx = -1;
+            int bestExpIndex = int.MinValue;
             for (int r = 0; r < sortedCandidates.Count; r++)
             {
                 var cand = sortedCandidates[r];
                 if (cand.Origin != null &&
                     cand.Origin.SourceNodeId == tNode.Id &&
-                    cand.Origin.ExpansionIndex == timingExpIndex)
+                    cand.RuleName.Contains(timingPhaseToken, StringComparison.Ordinal))
                 {
-                    ruleIdx = r;
-                    break;
+                    // Với TP/TOF/CYCLE fan-out, rule chính của primaryQTag có ExpansionIndex cao nhất trong pha
+                    // (với TON thì lấy rule đầu tiên có ExpansionIndex == 0)
+                    if (tData.Type == TimerMacroType.Ton)
+                    {
+                        ruleIdx = r;
+                        break;
+                    }
+                    if (cand.Origin.ExpansionIndex >= bestExpIndex)
+                    {
+                        bestExpIndex = cand.Origin.ExpansionIndex;
+                        ruleIdx = r;
+                    }
                 }
             }
 

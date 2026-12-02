@@ -161,10 +161,20 @@ Từ phiên bản v2.15.11, Logic Graph Canvas hỗ trợ cơ chế **Phân nhá
 | Căn Đỉnh / Giữa ngang / Đáy | `Alt+Up` / `Alt+M` / `Alt+Down` | Căn thẳng tọa độ dọc `Y` của từ 2 khối trở lên theo mép trên, trục tâm ngang hoặc mép dưới. |
 | Phân bố Đều Ngang / Dọc | `Alt+Shift+H` / `Alt+Shift+V` | Chia đều khoảng cách theo phương ngang hoặc phương dọc cho từ 3 khối được chọn trở lên. |
 | Bắt điểm Lưới / Bật tắt Lưới | `Alt+G` | Bật/tắt lưới kỹ thuật `20 px` (bước nhảy `20 px` khi bật lưới; đặt tự do `1 px` khi ẩn lưới) và kéo toàn bộ khối về đúng giao điểm lưới. |
-| Hoàn tác / Làm lại (Undo / Redo) | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) | Quay lui hoặc tiến tới qua lịch sử thao tác đặt khối, xóa khối, nối dây và dịch chuyển tọa độ. |
-| Cắt / Sao chép / Dán / Nhân bản | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+D` | Nhân bản nhanh cụm nhánh mạch cùng toàn bộ dây nối nội bộ với độ lệch tọa độ trực quan. |
-| Chọn Tất cả / Xóa Phần tử | `Ctrl+A` / `Del` | Chọn toàn bộ khối trên bản vẽ hoặc xóa sạch các khối đang chọn cùng dây nối liên đới. |
+| Hoàn tác / Làm lại (Undo / Redo) | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) | Quay lui hoặc tiến tới qua lịch sử thao tác đặt khối, xóa khối, nối dây, nhóm Group, Flow và dịch chuyển tọa độ. |
+| Cắt / Sao chép / Dán / Nhân bản | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+D` | Nhân bản nhanh cụm nhánh mạch (gồm cả khối Comment) cùng toàn bộ dây nối nội bộ với độ lệch tọa độ trực quan. |
+| Gom Nhóm Khối (Group Frame) | `Ctrl+G` (hoặc `C` khi đang chọn khối) | Bọc các khối đang chọn trên Flow Tab hiện tại thành một **Group Frame** có thể thu gọn/giãn biên và sửa tiêu đề tại chỗ. |
+| Chọn Tất cả / Xóa Phần tử | `Ctrl+A` / `Del` | Chọn toàn bộ khối trên bản vẽ hoặc xóa khối đang chọn (xóa Group Frame vẫn giữ nguyên toàn bộ các khối thành viên bên trong). |
 | Biên dịch / Lưu & Biên dịch | `F7` / `Ctrl+S` | Hạ cấp sơ đồ trực quan thành tập luật ECA tất định (`0..99`), kiểm tra hợp lệ tĩnh và cập nhật [Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab). |
+
+### 2.5. Tổ Chức Bản Vẽ Quy Mô Lớn: Multi-Flow Tabs, Group Thu Gọn & Ghi Chú Comment
+
+Để giúp các dây chuyền công nghiệp lớn luôn mạch lạc và tự tài liệu hóa mà **không tiêu tốn bất kỳ byte bộ nhớ vi điều khiển nào (0 byte MCU overhead)**, SynaptiX IDE cung cấp 4 công cụ tổ chức bản vẽ thuần Studio:
+
+- **Nhiều Tab Luồng Logic (`Multi-Flow Tabs`):** Tách logic nhà máy thành các trang riêng (như `Main Flow`, `Khóa Liên Động`, `IIoT Telemetry`). Khi chuyển tab chỉ lọc phần hiển thị trên Canvas; khi nhấn `F7`, toàn bộ các Flow đều được biên dịch hợp nhất thành một chương trình duy nhất.
+- **Khung Gom Nhóm Thu Gọn (`Collapsible Group Frames — Ctrl+G / C`):** Bọc cụm mạch liên quan vào khung nhóm có tiêu đề. Kéo khung sẽ dịch chuyển cả cụm khối thành viên; kéo giãn 4 cạnh/góc không làm xê dịch vị trí khối con; nhấn `−` / `+` để thu gọn khung xuống còn thanh tiêu đề.
+- **Thẻ Ghi Chú (`Sticky Comment Notes`):** Đặt ghi chú kỹ thuật tự do trên bản vẽ (nhấp đúp để sửa tại chỗ, `Ctrl+Enter` để lưu, `Esc` để hủy). Cả Comment và Group đều được `RuleCompiler` bỏ qua hoàn toàn.
+- **Tiêu Đề Network Tùy Chỉnh (`Custom Network Titles`):** Nhấp đúp vào huy hiệu số thứ tự `#1`, `#2` ở đầu nhánh mạch để đặt tên mô tả trực tiếp (ví dụ: `#1 · An toàn Cửa`).
 
 ---
 

@@ -164,6 +164,19 @@ public partial class LogicEditorView : UserControl
                         vm.SaveAndCompile();
                         e.Handled = true;
                         return;
+                    case Key.G:
+                        vm.GroupSelectedNodes();
+                        e.Handled = true;
+                        return;
+                }
+            }
+            else if (mods == ModifierKeys.None && e.Key == Key.C)
+            {
+                if (vm.SelectedNodes.Count > 0 || vm.Nodes.Any(n => n.IsSelected))
+                {
+                    vm.GroupSelectedNodes();
+                    e.Handled = true;
+                    return;
                 }
             }
             else if (mods == (ModifierKeys.Control | ModifierKeys.Shift))
@@ -541,8 +554,53 @@ public partial class LogicEditorView : UserControl
         }
     }
 
+    private void NodifyEditor_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
+            return;
+
+        if (sender is not Nodify.NodifyEditor editor)
+            return;
+
+        double oldZoom = editor.ViewportZoom > 0.05 ? editor.ViewportZoom : 1.0;
+        double factor = e.Delta > 0 ? 1.12 : (1.0 / 1.12);
+        double newZoom = Math.Clamp(oldZoom * factor, 0.2, 2.5);
+
+        if (Math.Abs(newZoom - oldZoom) > 0.0001)
+        {
+            // Giữ điểm dưới con trỏ chuột cố định khi thu phóng (zoom-to-cursor)
+            var mouseInViewport = e.GetPosition(editor);
+            var canvasPoint = new Point(
+                editor.ViewportLocation.X + (mouseInViewport.X / oldZoom),
+                editor.ViewportLocation.Y + (mouseInViewport.Y / oldZoom));
+
+            editor.ViewportZoom = newZoom;
+            editor.ViewportLocation = new Point(
+                canvasPoint.X - (mouseInViewport.X / newZoom),
+                canvasPoint.Y - (mouseInViewport.Y / newZoom));
+        }
+
+        e.Handled = true;
+    }
+
     private void ItemContainer_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        // Cho phép click/gõ trực tiếp vào TextBox hoặc Button bên trong Node (Comment, Group Collapse/Title)
+        if (e.OriginalSource is DependencyObject orig)
+        {
+            for (var cur = orig; cur != null; cur = System.Windows.Media.VisualTreeHelper.GetParent(cur))
+            {
+                if (cur is TextBoxBase || cur is System.Windows.Controls.Primitives.ButtonBase || cur is System.Windows.Controls.Primitives.Thumb)
+                {
+                    return;
+                }
+                if (cur is Nodify.ItemContainer)
+                {
+                    break;
+                }
+            }
+        }
+
         if (sender is FrameworkElement fe && fe.DataContext is GraphNodeViewModel node && DataContext is LogicEditorViewModel vm)
         {
             _mouseDownPos = e.GetPosition(this);
@@ -597,6 +655,18 @@ public partial class LogicEditorView : UserControl
                 else if (node is MathNodeViewModel mathNode)
                 {
                     vm.OpenMathConfigCommand.Execute(mathNode);
+                }
+                else if (node is CommentNodeViewModel commentNode)
+                {
+                    commentNode.BeginEdit();
+                    e.Handled = true;
+                    return;
+                }
+                else if (node is GroupNodeViewModel groupNode)
+                {
+                    groupNode.BeginEditTitle();
+                    e.Handled = true;
+                    return;
                 }
 
                 fe.Focus();

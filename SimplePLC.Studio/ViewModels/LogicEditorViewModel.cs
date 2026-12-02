@@ -1249,6 +1249,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             _stateStore.SnapshotUpdated += _snapshotUpdatedHandler;
         }
 
+        EnsureDefaultFlow();
+
         Connections.CollectionChanged += (s, e) =>
         {
             if (e.NewItems != null)
@@ -1542,6 +1544,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             _snapshotUpdatedHandler = null;
         }
         SimplePLC.Studio.Services.LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        foreach (var node in Nodes)
+        {
+            if (node is GroupNodeViewModel group)
+            {
+                UnhookGroupNode(group);
+            }
+            node.PropertyChanged -= OnNodeSelectionPropertyChanged;
+        }
         _compileDebounceCts?.Cancel();
         _compileDebounceCts?.Dispose();
         _compileDebounceCts = null;
@@ -3180,6 +3190,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             "HTTP_CLIENT" or "HttpClient" or "HTTP" or "Http" or "REST" or "Webhook" => new HttpClientNodeViewModel(),
             "TCP_CLIENT" or "TcpClient" or "TCP" or "Tcp" or "TcpSocket" => new TcpClientNodeViewModel(),
             "Math" or "MATH" or "MathOp" or "ALU" => new MathNodeViewModel(tag),
+            "Comment" or "StickyNote" or "Note" => new CommentNodeViewModel(),
             _ => null
         };
     }
@@ -3191,9 +3202,15 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             RecordSnapshot("Add Node");
             newNode.Location = position;
+            newNode.FlowId = ActiveFlowId;
 
             Nodes.Add(newNode);
             SelectExclusive(newNode);
+            if (newNode is CommentNodeViewModel comment)
+            {
+                comment.BeginEdit();
+            }
+            RefreshCanvasVisibility();
         }
     }
 
@@ -3288,22 +3305,67 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         return new CounterNodeViewModel(mode, inTag: tag, cvTag: cvTag, qTag: null);
     }
 
+    private List<GraphNodeViewModel> FilterTopLevelAlignmentTargets(IEnumerable<GraphNodeViewModel> candidates)
+    {
+        var visible = candidates.Where(n => n.IsVisibleOnCanvas && !n.IsGhost).ToList();
+        var selectedGroupIds = visible
+            .OfType<GroupNodeViewModel>()
+            .Select(g => g.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (selectedGroupIds.Count == 0)
+            return visible;
+
+        // Bỏ chọn các khối thành viên nằm trong Group đang được căn lề để Group kéo cả cụm đi theo đồng bộ
+        foreach (var member in visible)
+        {
+            if (member is not GroupNodeViewModel
+                && !string.IsNullOrEmpty(member.GroupId)
+                && selectedGroupIds.Contains(member.GroupId))
+            {
+                member.IsSelected = false;
+            }
+        }
+
+        return visible
+            .Where(n => n is GroupNodeViewModel
+                        || string.IsNullOrEmpty(n.GroupId)
+                        || !selectedGroupIds.Contains(n.GroupId))
+            .ToList();
+    }
+
     private List<GraphNodeViewModel>? GetAlignmentTargetNodes(out GraphNodeViewModel? connectedNeighbor)
     {
         connectedNeighbor = null;
-        var targetNodes = SelectedNodes.Count > 1 
-            ? SelectedNodes.ToList() 
+        var rawSelected = SelectedNodes.Count > 1
+            ? SelectedNodes.ToList()
             : (Nodes.Count(n => n.IsSelected) > 1 ? Nodes.Where(n => n.IsSelected).ToList() : null);
+
+        var targetNodes = rawSelected != null ? FilterTopLevelAlignmentTargets(rawSelected) : null;
 
         if (targetNodes == null || targetNodes.Count < 2)
         {
-            if (SelectedNode != null)
+            // Nếu đang chọn duy nhất 1 Group Frame: căn lề các khối thành viên BÊN TRONG Group đó
+            if (SelectedNode is GroupNodeViewModel singleGroup)
+            {
+                var groupMembers = Nodes
+                    .Where(n => n is not GroupNodeViewModel
+                                && n.IsVisibleOnCanvas
+                                && string.Equals(n.GroupId, singleGroup.Id, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (groupMembers.Count >= 2)
+                {
+                    return groupMembers;
+                }
+            }
+
+            if (SelectedNode != null && SelectedNode is not GroupNodeViewModel)
             {
                 var connected = Connections
                     .Where(c => c.Source.Node == SelectedNode || c.Target.Node == SelectedNode)
                     .Select(c => c.Source.Node == SelectedNode ? c.Target.Node : c.Source.Node)
                     .OfType<GraphNodeViewModel>()
-                    .FirstOrDefault();
+                    .FirstOrDefault(n => n.IsVisibleOnCanvas);
 
                 if (connected != null)
                 {
@@ -3312,9 +3374,10 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 }
             }
 
-            if (Nodes.Count > 1)
+            var visibleTopLevel = FilterTopLevelAlignmentTargets(Nodes);
+            if (visibleTopLevel.Count > 1)
             {
-                return Nodes.ToList();
+                return visibleTopLevel;
             }
 
             return null;
@@ -3563,14 +3626,31 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public void DistributeNodesHorizontally()
     {
         RecordSnapshot("Distribute Horizontal");
-        var targetNodes = SelectedNodes.Count > 1 
-            ? SelectedNodes.OrderBy(n => n.Location.X).ToList() 
-            : (Nodes.Count(n => n.IsSelected) > 1 
-                ? Nodes.Where(n => n.IsSelected).OrderBy(n => n.Location.X).ToList() 
-                : null);
+        var rawH = SelectedNodes.Count > 1
+            ? SelectedNodes.ToList()
+            : (Nodes.Count(n => n.IsSelected) > 1 ? Nodes.Where(n => n.IsSelected).ToList() : null);
+        var targetNodes = rawH != null
+            ? FilterTopLevelAlignmentTargets(rawH).OrderBy(n => n.Location.X).ToList()
+            : null;
 
         if (targetNodes == null || targetNodes.Count < 3)
         {
+            // Nếu đang chọn duy nhất 1 Group Frame: phân bố đều các khối thành viên bên trong Group đó
+            if (SelectedNode is GroupNodeViewModel singleGroupH)
+            {
+                var groupMembers = Nodes
+                    .Where(n => n is not GroupNodeViewModel
+                                && n.IsVisibleOnCanvas
+                                && string.Equals(n.GroupId, singleGroupH.Id, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(n => n.Location.X)
+                    .ToList();
+                if (groupMembers.Count >= 3)
+                {
+                    targetNodes = groupMembers;
+                    goto ApplyDistributeH;
+                }
+            }
+
             // Trường hợp 1: Nếu chỉ chọn 1 khối ở giữa hai khối kết nối
             if (SelectedNode != null)
             {
@@ -3602,6 +3682,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
         }
 
+        ApplyDistributeH:
         double minX = targetNodes[0].Location.X;
         double maxX = targetNodes[^1].Location.X;
         double step = (maxX - minX) / (targetNodes.Count - 1);
@@ -3621,14 +3702,30 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public void DistributeNodesVertically()
     {
         RecordSnapshot("Distribute Vertical");
-        var targetNodes = SelectedNodes.Count > 1 
-            ? SelectedNodes.OrderBy(n => n.Location.Y).ToList() 
-            : (Nodes.Count(n => n.IsSelected) > 1 
-                ? Nodes.Where(n => n.IsSelected).OrderBy(n => n.Location.Y).ToList() 
-                : null);
+        var rawV = SelectedNodes.Count > 1
+            ? SelectedNodes.ToList()
+            : (Nodes.Count(n => n.IsSelected) > 1 ? Nodes.Where(n => n.IsSelected).ToList() : null);
+        var targetNodes = rawV != null
+            ? FilterTopLevelAlignmentTargets(rawV).OrderBy(n => n.Location.Y).ToList()
+            : null;
 
         if (targetNodes == null || targetNodes.Count < 3)
         {
+            if (SelectedNode is GroupNodeViewModel singleGroupV)
+            {
+                var groupMembers = Nodes
+                    .Where(n => n is not GroupNodeViewModel
+                                && n.IsVisibleOnCanvas
+                                && string.Equals(n.GroupId, singleGroupV.Id, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(n => n.Location.Y)
+                    .ToList();
+                if (groupMembers.Count >= 3)
+                {
+                    targetNodes = groupMembers;
+                    goto ApplyDistributeV;
+                }
+            }
+
             if (SelectedNode != null)
             {
                 var connectedNeighbors = Connections
@@ -3658,6 +3755,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
         }
 
+        ApplyDistributeV:
         double minY = targetNodes[0].Location.Y;
         double maxY = targetNodes[^1].Location.Y;
         double step = (maxY - minY) / (targetNodes.Count - 1);
@@ -3810,6 +3908,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             {
                 foreach (var node in nodesToDelete)
                 {
+                    if (node is GroupNodeViewModel deletedGroup)
+                    {
+                        foreach (var member in Nodes.Where(m => string.Equals(m.GroupId, deletedGroup.Id, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            member.GroupId = null;
+                        }
+                        UnhookGroupNode(deletedGroup);
+                    }
                     node.PropertyChanged -= OnNodeSelectionPropertyChanged;
                     node.IsSelected = false;
                     SelectedNodes.Remove(node);
@@ -3824,6 +3930,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
         }
 
+        RefreshCanvasVisibility();
         CompileAndSaveRules(true);
         OnPropertyChanged(nameof(HasSelection));
     }
@@ -3856,6 +3963,10 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             foreach (var node in Nodes)
             {
+                if (node is GroupNodeViewModel group)
+                {
+                    UnhookGroupNode(group);
+                }
                 node.PropertyChanged -= OnNodeSelectionPropertyChanged;
                 node.IsSelected = false;
             }
@@ -3871,6 +3982,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
 
         CompileAndSaveRules(true);
+        RefreshCanvasVisibility();
         OnPropertyChanged(nameof(HasSelection));
     }
 
@@ -3881,8 +3993,20 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             Id = node.Id,
             LocationX = node.Location.X,
             LocationY = node.Location.Y,
-            CustomLabel = node.CustomLabel
+            CustomLabel = node.CustomLabel,
+            FlowId = string.IsNullOrWhiteSpace(node.FlowId) ? "flow_main" : node.FlowId,
+            GroupId = node.GroupId,
+            NetworkTitle = string.IsNullOrWhiteSpace(node.NetworkTitle) ? null : node.NetworkTitle
         };
+
+        if (node is CommentNodeViewModel comment)
+        {
+            pNode.Type = "Comment";
+            pNode.CommentText = comment.CommentText;
+            pNode.Width = comment.Width;
+            pNode.Height = comment.Height;
+            return pNode;
+        }
 
         if (node is InputNodeViewModel inp)
         {
@@ -3995,6 +4119,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 Label = p.Label,
                 JsonPath = p.JsonPath,
                 DataType = p.DataType.ToString(),
+                TargetTagName = p.TargetTag?.Name ?? string.Empty,
                 TargetTagIndex = p.TargetTagIndex,
                 MinValue = p.MinValue,
                 MaxValue = p.MaxValue,
@@ -4234,9 +4359,18 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                  string.Equals(type, "MQTT_PUB", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(type, "MqttPub", StringComparison.OrdinalIgnoreCase))
         {
-            var dataTag = !string.IsNullOrWhiteSpace(pNode.TagName)
-                ? TagCatalog.AllTags.FirstOrDefault(t => string.Equals(t.Name, pNode.TagName, StringComparison.OrdinalIgnoreCase))
-                : TagCatalog.AllTags.FirstOrDefault(t => t.Kind == TagKind.AnalogInput || t.Kind == TagKind.DiscreteInput);
+            bool hasMultiFields = pNode.MqttFields != null && pNode.MqttFields.Count > 0;
+            bool isCustomMode = string.Equals(pNode.MqttPayloadMode, "Custom", StringComparison.OrdinalIgnoreCase);
+
+            TagModel? dataTag = null;
+            if (!string.IsNullOrWhiteSpace(pNode.TagName))
+            {
+                dataTag = TagCatalog.AllTags.FirstOrDefault(t => string.Equals(t.Name, pNode.TagName, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (!hasMultiFields && !isCustomMode)
+            {
+                dataTag = TagCatalog.AllTags.FirstOrDefault(t => t.Kind == TagKind.AnalogInput || t.Kind == TagKind.DiscreteInput);
+            }
 
             var mqtt = new MqttPublishNodeViewModel(dataTag, string.IsNullOrWhiteSpace(pNode.MqttTopic) ? "synaptix/telemetry/data" : pNode.MqttTopic)
             {
@@ -4293,10 +4427,30 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 foreach (var p in pNode.MqttSubPins)
                 {
                     var dt = Enum.TryParse<MqttDataType>(p.DataType, true, out var parsedDt) ? parsedDt : MqttDataType.Int16;
+
+                    TagModel? resolvedTag = null;
+                    if (!string.IsNullOrWhiteSpace(p.TargetTagName))
+                    {
+                        resolvedTag = TagCatalog.AllTags.FirstOrDefault(t =>
+                            t.Kind != TagKind.None &&
+                            string.Equals(t.Name, p.TargetTagName, StringComparison.OrdinalIgnoreCase));
+                    }
+                    if (resolvedTag == null && p.TargetTagIndex.HasValue)
+                    {
+                        resolvedTag = TagCatalog.AllTags.FirstOrDefault(t =>
+                            t.Kind != TagKind.None &&
+                            t.Index == p.TargetTagIndex.Value);
+                    }
+
                     var binding = new MqttPinBindingViewModel(p.Label, p.JsonPath, dt, p.TargetTagIndex, p.MinValue, p.MaxValue, p.DefaultValue)
                     {
-                        Id = p.Id
+                        Id = p.Id,
+                        TargetTag = resolvedTag
                     };
+                    if (resolvedTag != null && resolvedTag.IsDataTypeEditable && dt == MqttDataType.Float)
+                    {
+                        binding.DataType = MqttDataType.Float;
+                    }
                     sub.Pins.Add(binding);
                 }
             }
@@ -4549,10 +4703,26 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             node = math;
         }
 
+        else if (string.Equals(type, "Comment", StringComparison.OrdinalIgnoreCase))
+        {
+            node = new CommentNodeViewModel
+            {
+                CommentText = pNode.CommentText ?? string.Empty,
+                Width = pNode.Width is > 80 ? pNode.Width.Value : 230,
+                Height = pNode.Height is > 40 ? pNode.Height.Value : 96
+            };
+        }
+
         if (node != null)
         {
             node.Id = pNode.Id;
             node.Location = new Point(pNode.LocationX, pNode.LocationY);
+            node.FlowId = string.IsNullOrWhiteSpace(pNode.FlowId) ? "flow_main" : pNode.FlowId;
+            node.GroupId = pNode.GroupId;
+            if (!string.IsNullOrWhiteSpace(pNode.NetworkTitle))
+            {
+                node.NetworkTitle = pNode.NetworkTitle;
+            }
             if (!string.IsNullOrEmpty(pNode.CustomLabel))
             {
                 node.CustomLabel = pNode.CustomLabel;
@@ -4565,7 +4735,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public (List<ProjectNodeData> Nodes, List<ProjectConnectionData> Connections) ExportGraphData()
     {
         var nodesData = new List<ProjectNodeData>();
-        foreach (var node in Nodes.Where(n => !n.IsGhost))
+        foreach (var node in Nodes.Where(n => !n.IsGhost && n is not GroupNodeViewModel))
         {
             nodesData.Add(ExportSingleNodeData(node));
         }
@@ -4646,6 +4816,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
         }
 
+        EnsureDefaultFlow();
+        RefreshCanvasVisibility();
         CompileAndSaveRules(true);
     }
 
@@ -5298,8 +5470,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public GraphSnapshot CaptureSnapshot(string description = "")
     {
         var (nodesData, connsData) = ExportGraphData();
+        var (flowsData, groupsData, activeFlowId) = ExportFlowsAndGroups();
         var selectedIds = SelectedNodes.Select(n => n.Id).ToList();
-        return new GraphSnapshot(nodesData, connsData, selectedIds, SelectedNode?.Id, description);
+        return new GraphSnapshot(nodesData, connsData, selectedIds, SelectedNode?.Id, description, flowsData, groupsData, activeFlowId);
     }
 
     public void PushSnapshot(GraphSnapshot snapshot)
@@ -5317,6 +5490,10 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public void RestoreSnapshot(GraphSnapshot snapshot)
     {
         LoadGraphData(snapshot.Nodes, snapshot.Connections);
+        if (snapshot.Flows != null || snapshot.Groups != null)
+        {
+            LoadFlowsAndGroups(snapshot.Flows, snapshot.Groups, snapshot.ActiveFlowId);
+        }
 
         DeselectAllNodes();
         foreach (var id in snapshot.SelectedNodeIds)
@@ -5900,9 +6077,13 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
 
         // 2. Tìm tất cả các khối đầu chuỗi (không có dây nối vào InputConnectors của nó)
+        // Bỏ qua các khối tài liệu hóa Studio (Comment, Group)
         var headNodes = Nodes.Where(n => !n.IsGhost &&
+            n is not CommentNodeViewModel &&
+            n is not GroupNodeViewModel &&
             (n.InputConnectors.Count == 0 || !Connections.Any(c => c.Target?.Node == n)))
-            .OrderBy(n => n.Location.Y)
+            .OrderBy(n => n.FlowId)
+            .ThenBy(n => n.Location.Y)
             .ThenBy(n => n.Location.X)
             .ToList();
 

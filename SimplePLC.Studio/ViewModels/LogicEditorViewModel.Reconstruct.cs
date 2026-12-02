@@ -176,7 +176,14 @@ public partial class LogicEditorViewModel
         {
             foreach (var mq in config.MqttTelemetries)
             {
-                var mqttPubNode = new MqttPublishNodeViewModel(null, mq.Topic)
+                var dataTag = mq.DataTagIndex.HasValue
+                    ? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == mq.DataTagIndex.Value)
+                    : null;
+                var triggerTag = mq.EnTagIndex.HasValue
+                    ? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == mq.EnTagIndex.Value)
+                    : null;
+
+                var mqttPubNode = new MqttPublishNodeViewModel(dataTag, mq.Topic)
                 {
                     Qos = mq.Qos,
                     PublishMode = mq.PublishMode,
@@ -185,6 +192,9 @@ public partial class LogicEditorViewModel
                     Deadband = mq.Deadband,
                     Retain = mq.Retain,
                     CustomTemplate = mq.CustomTemplate,
+                    IncludeDevice = mq.IncludeDevice,
+                    IncludeTimestamp = mq.IncludeTimestamp,
+                    TriggerTag = triggerTag,
                     Location = new Point(520, currentY)
                 };
 
@@ -217,7 +227,7 @@ public partial class LogicEditorViewModel
             foreach (var ms in config.MqttSubscriptions)
             {
                 var mqttSubNode = new MqttSubscribeNodeViewModel(ms.Topic);
-                mqttSubNode.LoadFromDto(ms);
+                mqttSubNode.LoadFromDto(ms, TagCatalog);
                 mqttSubNode.Location = new Point(80, currentY);
 
                 Nodes.Add(mqttSubNode);
@@ -243,6 +253,59 @@ public partial class LogicEditorViewModel
 
                 Nodes.Add(dwNode);
                 currentY += 260;
+            }
+        }
+
+        // 5.1. Dựng lại các khối Function Block Timer (TON, TOF, TP)
+        if (config.Timers != null && config.Timers.Count > 0)
+        {
+            foreach (var timer in config.Timers)
+            {
+                if (timer.Mode == SPLC_TimerMode.DISABLED) continue;
+
+                TagModel? inTag = null;
+                TagModel? qTag = null;
+                if (timer.RuleRef > 0 && timer.RuleRef <= ruleList.Count)
+                {
+                    var refRule = ruleList[timer.RuleRef - 1];
+                    inTag = refRule.TriggerTag;
+                    qTag = refRule.ActionTag;
+                    consumedRuleIds.Add(refRule.Id);
+                }
+
+                var timerNode = new TimerNodeViewModel(
+                    mode: timer.Mode.ToString(),
+                    inTag: inTag,
+                    qTag: qTag,
+                    presetMs: timer.PresetMs)
+                {
+                    Location = new Point(80, currentY)
+                };
+                Nodes.Add(timerNode);
+                currentY += 220;
+            }
+        }
+
+        // 5.2. Dựng lại các khối Function Block Counter (CTU, CTD, CTUD, HSC)
+        if (config.Counters != null && config.Counters.Count > 0)
+        {
+            foreach (var counter in config.Counters)
+            {
+                if (counter.Mode == SPLC_CounterMode.DISABLED) continue;
+
+                var cvTag = counter.RetainTagIndex != ModbusRegisterMap.FbCounterRetainNone
+                    ? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == counter.RetainTagIndex)
+                    : null;
+
+                var counterNode = new CounterNodeViewModel(
+                    mode: counter.Mode.ToString(),
+                    cvTag: cvTag,
+                    presetValue: counter.PresetValue)
+                {
+                    Location = new Point(80, currentY)
+                };
+                Nodes.Add(counterNode);
+                currentY += 220;
             }
         }
 

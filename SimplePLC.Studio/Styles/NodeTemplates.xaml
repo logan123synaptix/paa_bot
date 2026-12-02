@@ -11,6 +11,289 @@
     <converters:NodeLiveBadgeForegroundConverter x:Key="NodeLiveBadgeForegroundConverter" />
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
+    <Style x:Key="NodeResizeThumbStyle" TargetType="Thumb">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Cursor" Value="SizeNWSE" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="controls:ResizeThumbBehavior.EnableNodeResize" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent">
+                        <Path Data="M12,4 L4,12 M12,8 L8,12"
+                              Stroke="{DynamicResource TextMutedBrush}"
+                              StrokeThickness="1.5"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="EdgeResizeThumbStyle" TargetType="Thumb">
+        <Setter Property="controls:ResizeThumbBehavior.EnableNodeResize" Value="True" />
+        <Setter Property="Visibility" Value="Visible" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- =================== Studio Organization Templates (Comment & Group Frame) =================== -->
+    <DataTemplate DataType="{x:Type vm:CommentNodeViewModel}">
+        <Border Width="{Binding Width}"
+                MinHeight="{Binding Height}"
+                Background="{DynamicResource IndustrialSurfaceInsetBrush}"
+                BorderBrush="{DynamicResource WarningBrush}"
+                BorderThickness="1.5"
+                CornerRadius="6"
+                Padding="10,8">
+            <Border.InputBindings>
+                <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding BeginEditCommand}" />
+            </Border.InputBindings>
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                            <Setter Property="BorderThickness" Value="2" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <DockPanel Margin="0,0,0,5">
+                    <Path Width="12" Height="12" Stretch="Uniform"
+                          Fill="Transparent"
+                          Stroke="{DynamicResource WarningBrush}"
+                          StrokeThickness="1.6"
+                          Data="{StaticResource IconIecComment}"
+                          Margin="0,0,6,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource WarningBrush}"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+
+                <TextBlock Text="{Binding DisplayText}"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           LineHeight="16">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPlaceholder}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                    <Setter Property="FontStyle" Value="Italic" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <TextBox Text="{Binding DraftCommentText, UpdateSourceTrigger=PropertyChanged}"
+                         FontSize="11.5"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         Background="{DynamicResource BgPanelBrush}"
+                         BorderBrush="{DynamicResource PrimaryBrush}"
+                         BorderThickness="1"
+                         Padding="4,3"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MinHeight="48"
+                         Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
+                         controls:InlineEditBehavior.CommitCommand="{Binding CommitEditCommand}"
+                         controls:InlineEditBehavior.CancelCommand="{Binding CancelEditCommand}"
+                         controls:InlineEditBehavior.AllowMultilineEnter="True" />
+
+                <Thumb Style="{StaticResource NodeResizeThumbStyle}"
+                       Margin="0,2,-6,-4" />
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:GroupNodeViewModel}">
+        <Border Width="{Binding Width}"
+                Height="{Binding EffectiveHeight}"
+                CornerRadius="6"
+                BorderThickness="1.5"
+                Background="Transparent">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderStrongBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                            <Setter Property="BorderThickness" Value="2" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <!-- Subtle non-hit-testable tint so connection wires underneath remain 100% visible and clickable -->
+                <Border Background="{DynamicResource BgPanelBrush}"
+                        Opacity="0.22"
+                        CornerRadius="5"
+                        IsHitTestVisible="False" />
+                <DockPanel LastChildFill="True">
+                <!-- Group Frame Header Bar -->
+                <Border DockPanel.Dock="Top"
+                        Height="36"
+                        Background="{DynamicResource BgPanelBrush}"
+                        BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                        CornerRadius="5,5,0,0"
+                        Padding="8,0">
+                    <Border.InputBindings>
+                        <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding BeginEditTitleCommand}" />
+                    </Border.InputBindings>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderThickness" Value="0,0,0,1" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="CornerRadius" Value="5" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Left"
+                                Command="{Binding ToggleCollapseCommand}"
+                                Width="22" Height="22"
+                                Margin="0,0,8,0"
+                                Padding="0"
+                                Content="{Binding CollapseToggleSymbol}"
+                                FontFamily="Consolas"
+                                FontSize="13"
+                                FontWeight="Bold"
+                                Background="{DynamicResource BgSubtleBrush}"
+                                Foreground="{DynamicResource TextPrimaryBrush}"
+                                BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                                BorderThickness="1"
+                                Cursor="Hand"
+                                VerticalAlignment="Center" />
+
+                        <Button DockPanel.Dock="Right"
+                                Command="{Binding DataContext.UngroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                ToolTip="{Binding [MenuUngroupSelected], Source={x:Static services:LocalizationService.Instance}}"
+                                Width="20" Height="20"
+                                Margin="6,0,0,0"
+                                Padding="0"
+                                Content="×"
+                                FontSize="13"
+                                Background="Transparent"
+                                Foreground="{DynamicResource TextMutedBrush}"
+                                BorderThickness="0"
+                                Cursor="Hand"
+                                VerticalAlignment="Center" />
+
+                        <Border DockPanel.Dock="Right"
+                                Background="{DynamicResource BgSubtleBrush}"
+                                BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="6,2"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding MemberCountText}"
+                                       FontFamily="Consolas"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                        </Border>
+
+                        <Grid VerticalAlignment="Center">
+                            <TextBlock Text="{Binding GroupTitle}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <TextBox Text="{Binding DraftTitle, UpdateSourceTrigger=PropertyChanged}"
+                                     FontSize="12"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     Background="{DynamicResource BgPanelBrush}"
+                                     BorderBrush="{DynamicResource PrimaryBrush}"
+                                     BorderThickness="1"
+                                     Padding="4,1"
+                                     Visibility="{Binding IsEditingTitle, Converter={StaticResource BoolToVis}}"
+                                     controls:InlineEditBehavior.CommitCommand="{Binding CommitEditTitleCommand}"
+                                     controls:InlineEditBehavior.CancelCommand="{Binding CancelEditTitleCommand}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+
+                <!-- Group Body (subtle description hint when expanded) -->
+                <Border Padding="10,6" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                    <TextBlock Text="{Binding Description}"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                </Border>
+                </DockPanel>
+
+                <!-- 4-Edge & Corner Resize Grips (when expanded) -->
+                <Thumb Style="{StaticResource EdgeResizeThumbStyle}"
+                       controls:ResizeThumbBehavior.Direction="Left"
+                       Width="6" HorizontalAlignment="Left" Cursor="SizeWE" Margin="-3,6,0,6" />
+                <Thumb Style="{StaticResource EdgeResizeThumbStyle}"
+                       controls:ResizeThumbBehavior.Direction="Right"
+                       Width="6" HorizontalAlignment="Right" Cursor="SizeWE" Margin="0,6,-3,6" />
+                <Thumb Style="{StaticResource EdgeResizeThumbStyle}"
+                       controls:ResizeThumbBehavior.Direction="Top"
+                       Height="6" VerticalAlignment="Top" Cursor="SizeNS" Margin="6,-3,6,0" />
+                <Thumb Style="{StaticResource EdgeResizeThumbStyle}"
+                       controls:ResizeThumbBehavior.Direction="Bottom"
+                       Height="6" VerticalAlignment="Bottom" Cursor="SizeNS" Margin="6,0,6,-3" />
+                <Thumb Margin="0,0,2,2">
+                    <Thumb.Style>
+                        <Style TargetType="Thumb" BasedOn="{StaticResource NodeResizeThumbStyle}">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Thumb.Style>
+                </Thumb>
+            </Grid>
+        </Border>
+    </DataTemplate>
+
     <!-- =================== Industrial Block Icon Geometries (16x16 WPF Vector Path) =================== -->
     <!-- Single-color, scalable, crisp at all DPI — replaces non-rendering Unicode Emoji -->
     <!-- Input Signal: Arrow pointing right with inlet mark -->

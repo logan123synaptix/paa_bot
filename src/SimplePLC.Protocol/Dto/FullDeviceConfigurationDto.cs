@@ -22,4 +22,9 @@ public sealed class FullDeviceConfigurationDto
     public ZigbeeConfigDto? ZigbeeConfig { get; init; }
     public IReadOnlyList<ModbusPortConfigDto> ModbusPorts { get; init; } = Array.Empty<ModbusPortConfigDto>();
     public IReadOnlyList<ModbusSlaveMapEntryDto> ModbusSlaveMaps { get; init; } = Array.Empty<ModbusSlaveMapEntryDto>();
+
+    /// <summary>
+    /// Bảng kiểu dữ liệu (Int32 / Float32) của tối đa 128 runtime tags đọc từ vùng nhớ TagDataTypes (0x0080..0x00BF).
+    /// </summary>
+    public IReadOnlyList<byte> TagDataTypes { get; init; } = Array.Empty<byte>();
 }

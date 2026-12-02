@@ -1722,6 +1722,8 @@ public partial class MainViewModel : ObservableObject
             }
             CurrentProjectMetadata.LastModified = DateTime.UtcNow;
 
+            var (flows, groups, activeFlowId) = LogicEditorVM.ExportFlowsAndGroups();
+
             var project = new ProjectModel
             {
                 Metadata = CurrentProjectMetadata,
@@ -1729,6 +1731,9 @@ public partial class MainViewModel : ObservableObject
                 Nodes = nodes ?? new List<ProjectNodeData>(),
                 Connections = connections ?? new List<ProjectConnectionData>(),
                 Rules = RuleTableVM.ExportToProjectData(),
+                Flows = flows,
+                Groups = groups,
+                ActiveFlowId = activeFlowId,
                 CurrentEditingRuleId = LogicEditorVM.EditingRuleId,
                 CurrentDiagramId = LogicEditorVM.CurrentDiagramId,
                 WatchlistTagIndices = LiveWatchVM.GetWatchlistIndices()
@@ -2110,6 +2115,7 @@ public partial class MainViewModel : ObservableObject
             if (project.Nodes != null && project.Nodes.Count > 0)
             {
                 LogicEditorVM.LoadGraphData(project.Nodes, project.Connections ?? Enumerable.Empty<ProjectConnectionData>());
+                LogicEditorVM.LoadFlowsAndGroups(project.Flows, project.Groups, project.ActiveFlowId);
                 LogicEditorVM.EditingRuleId = project.CurrentEditingRuleId;
                 if (!string.IsNullOrEmpty(project.CurrentDiagramId))
                 {
@@ -2124,6 +2130,7 @@ public partial class MainViewModel : ObservableObject
             else
             {
                 LogicEditorVM.ClearCanvas();
+                LogicEditorVM.LoadFlowsAndGroups(project.Flows, project.Groups, project.ActiveFlowId);
             }
 
             LiveWatchVM.SetWatchlist(project.WatchlistTagIndices);
@@ -2138,6 +2145,7 @@ public partial class MainViewModel : ObservableObject
             RefreshRecentProjects();
             UpdateDeviceProductInfo();
             NotifyHardwareCapabilities();
+            DtuGatewayStudioVM?.ReloadFromMetadata();
 
             SelectTab(AppTabIndices.LogicGraph);
             IsProjectDirty = false;
@@ -2542,6 +2550,26 @@ public partial class MainViewModel : ObservableObject
 
             var (domainTable, fullConfig) = await AppServices.Instance.LoadFullDeviceUseCase.ExecuteAsync(product: product);
 
+            // Đồng bộ kiểu dữ liệu Tag (Int32 / Float32) từ thiết bị nếu có
+            if (fullConfig.TagDataTypes != null && fullConfig.TagDataTypes.Count > 0)
+            {
+                foreach (var tag in TagCatalogVM.AllTags)
+                {
+                    if (tag.IsDataTypeEditable && tag.Index >= 0 && tag.Index < fullConfig.TagDataTypes.Count)
+                    {
+                        byte rawType = fullConfig.TagDataTypes[tag.Index];
+                        if (rawType == (byte)TagDataType.Float32)
+                        {
+                            tag.DataType = TagDataType.Float32;
+                        }
+                        else if (rawType == (byte)TagDataType.Int32)
+                        {
+                            tag.DataType = TagDataType.Int32;
+                        }
+                    }
+                }
+            }
+
             // Đồng bộ cấu hình phần cứng và truyền thông toàn cục vào Phân hệ Thiết bị (Device Layer / ProjectMetadata)
             if (fullConfig.BrokerConfig != null)
             {
@@ -2563,6 +2591,7 @@ public partial class MainViewModel : ObservableObject
                     PortIndex = p.PortIndex,
                     PortName = string.IsNullOrWhiteSpace(p.PortName) ? $"RS-485 #{p.PortIndex + 1}" : p.PortName,
                     Enabled = p.Enabled,
+                    Role = p.Role.ToString(),
                     BaudRate = p.BaudRate > 0 ? p.BaudRate : 9600,
                     DataBits = p.DataBits > 0 ? p.DataBits : (byte)8,
                     Parity = p.Parity.ToString(),

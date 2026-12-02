@@ -67,8 +67,9 @@ Chuyển tức thì giữa 7 phân hệ kỹ thuật chính bằng hàng phím s
 | `Ctrl+C` | — | Sao chép Khối Đang Chọn | Sao chép các khối đã chọn (giữ nguyên tham số cấu hình và dây nối nội bộ giữa chúng). |
 | `Ctrl+V` | — | Dán Khối | Dán cụm khối từ bộ nhớ tạm lên bản vẽ kèm độ lệch tọa độ thông minh tránh đè khối cũ. |
 | `Ctrl+D` | — | Nhân bản Nhanh (`Duplicate`) | Nhân đôi ngay cụm khối đang chọn chỉ với một lần nhấn phím. |
-| `Ctrl+A` | — | Chọn Toàn bộ Khối | Bôi chọn tất cả khối hàm hiện có trên Sơ đồ Logic. |
-| `Delete` | — | Xóa Phần tử Đang Chọn | Xóa toàn bộ các khối hàm và/hoặc đường dây tín hiệu đang được bôi chọn. |
+| `Ctrl+G` | `C` *(khi đang chọn khối)* | Gom Nhóm Khối (`Group`) | Bọc các khối đang chọn trên Flow Tab hiện tại thành một Group Frame có thể thu gọn và kéo giãn. |
+| `Ctrl+A` | — | Chọn Toàn bộ Khối | Bôi chọn tất cả khối hàm hiện có trên Flow Tab đang mở. |
+| `Delete` | — | Xóa Phần tử Đang Chọn | Xóa các khối/dây nối đang chọn (xóa Group Frame vẫn bảo toàn các khối thành viên). |
 
 ---
 

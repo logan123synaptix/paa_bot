@@ -1277,21 +1277,21 @@ public sealed class McuReferenceSimulator
             return Task.CompletedTask;
         }
 
-        // Xử lý nạp phân đoạn chứng chỉ MQTT TLS (0x2D80..0x2DBF)
+        // Xử lý nạp phân đoạn chứng chỉ MQTT TLS (0x2E00..0x2E3F)
         if (startAddress == ModbusRegisterMap.MqttCertStagingBaseAddress)
         {
             HandleMqttCertChunkWrite(span);
             return Task.CompletedTask;
         }
 
-        // Xử lý lệnh Commit chứng chỉ MQTT TLS qua FC16 ghi 0x2DC2
+        // Xử lý lệnh Commit chứng chỉ MQTT TLS qua FC16 ghi 0x2E42
         if (startAddress == ModbusRegisterMap.MqttCertCommitAddress)
         {
             HandleMqttCertCommit(span[0]);
             return Task.CompletedTask;
         }
 
-        // Xử lý lệnh Commit toàn cục MQTT qua FC16 ghi 0x2DE0
+        // Xử lý lệnh Commit toàn cục MQTT qua FC16 ghi 0x2E60
         if (startAddress == ModbusRegisterMap.MqttGlobalCommitCmdAddress)
         {
             HandleMqttGlobalCommit(span[0]);
@@ -1728,7 +1728,7 @@ public sealed class McuReferenceSimulator
                 ushort payloadModeVal = (ushort)((control & ModbusRegisterMap.MqttControlPayloadModeMask) >> ModbusRegisterMap.MqttControlPayloadModeShift);
                 if (payloadModeVal == 2) // Custom
                 {
-                    var templateRegs = _memory.ReadRegisters((ushort)(blockAddr + 32), ModbusRegisterMap.MqttTemplateRegisters);
+                    var templateRegs = _memory.ReadRegisters((ushort)(blockAddr + ModbusRegisterMap.MqttHeaderRegisters), ModbusRegisterMap.MqttTemplateRegisters);
                     string template = MqttTelemetryCodec.DecodePackedAscii(templateRegs);
                     var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(template);
                     if (calc.IsExceeded)

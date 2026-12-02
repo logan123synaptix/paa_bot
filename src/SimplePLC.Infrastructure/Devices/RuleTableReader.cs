@@ -294,13 +294,43 @@ public sealed class RuleTableReader : IRuleTableReader
             offset += count;
         }
 
-        if ((buffer[0] & ModbusRegisterMap.MqttBrokerControlBitEnabled) == 0)
+        var config = MqttBrokerConfigCodec.Decode(buffer);
+        if ((buffer[0] & ModbusRegisterMap.MqttBrokerControlBitEnabled) == 0 && string.IsNullOrWhiteSpace(config.Host))
         {
             return null;
         }
 
-        var config = MqttBrokerConfigCodec.Decode(buffer);
         return (!string.IsNullOrWhiteSpace(config.Host)) ? config : null;
+    }
+
+    /// <summary>
+    /// Đọc bảng kiểu dữ liệu Tag (Int32 / Float32) từ phân vùng TagDataTypes (0x0080..0x00BF).
+    /// </summary>
+    /// <param name="slaveId">Địa chỉ Modbus Slave của thiết bị.</param>
+    /// <param name="cancellationToken">Token hủy bất đồng bộ.</param>
+    /// <returns>Mảng byte kiểu dữ liệu của các runtime tags, hoặc mảng rỗng nếu thiết bị không hỗ trợ phân vùng này.</returns>
+    public async Task<IReadOnlyList<byte>> ReadTagDataTypesAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            ushort totalRegs = ModbusRegisterMap.TagDataTypesLength;
+            var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.TagDataTypesBaseAddress, totalRegs);
+            var buffer = new ushort[totalRegs];
+            int offset = 0;
+            foreach (var (addr, count) in chunks)
+            {
+                var data = await _client.ReadHoldingRegistersAsync(slaveId, addr, count, cancellationToken).ConfigureAwait(false);
+                Array.Copy(data, 0, buffer, offset, count);
+                offset += count;
+            }
+
+            return RegisterCodec.DecodeTagDataTypes(buffer);
+        }
+        catch
+        {
+            // Graceful fallback if legacy firmware does not expose the 0x0080 TagDataTypes partition
+            return Array.Empty<byte>();
+        }
     }
 
     public async Task<IReadOnlyList<ModbusPortConfigDto>> ReadActiveModbusPortsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
@@ -452,6 +482,7 @@ public sealed class RuleTableReader : IRuleTableReader
         var zigbeeConfig = await ReadActiveZigbeeConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var modbusPorts = await ReadActiveModbusPortsAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var slaveMaps = await ReadActiveModbusSlaveMapConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        var tagDataTypes = await ReadTagDataTypesAsync(slaveId, cancellationToken).ConfigureAwait(false);
 
         return new FullDeviceConfigurationDto
         {
@@ -469,7 +500,8 @@ public sealed class RuleTableReader : IRuleTableReader
             WifiConfig = wifiConfig,
             ZigbeeConfig = zigbeeConfig,
             ModbusPorts = modbusPorts,
-            ModbusSlaveMaps = slaveMaps
+            ModbusSlaveMaps = slaveMaps,
+            TagDataTypes = tagDataTypes
         };
     }
 }

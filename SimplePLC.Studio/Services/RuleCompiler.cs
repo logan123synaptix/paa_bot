@@ -40,7 +40,10 @@ public sealed class RuleCompiler : IRuleCompiler
             ?? ProductDefinition.CreateRemoteIo8Di8Do4Ai();
         var graph = new LogicGraph();
 
-        var nodeList = nodes.ToList();
+        // Bỏ qua các khối tài liệu hóa Studio (Comment, Group) — 0 byte MCU overhead
+        var nodeList = nodes
+            .Where(n => n is not CommentNodeViewModel && n is not GroupNodeViewModel)
+            .ToList();
         var connectionList = connections.ToList();
         var studioDiagnostics = new List<SimplePLC.Studio.Models.Diagnostic>();
 

@@ -67,8 +67,9 @@ Switch instantaneously between the 7 primary engineering workspaces using either
 | `Ctrl+C` | — | Copy Selection | Copies selected nodes (preserving internal parameters and interconnections) to clipboard. |
 | `Ctrl+V` | — | Paste | Pastes clipboard nodes onto the canvas with automatic cascading coordinate offset. |
 | `Ctrl+D` | — | Duplicate Selection | Clones selected nodes in-place in a single keystroke. |
-| `Ctrl+A` | — | Select All Nodes | Selects every function block on the Logic Graph canvas. |
-| `Delete` | — | Delete Selected | Deletes all currently selected function blocks and/or highlighted connection wires. |
+| `Ctrl+G` | `C` *(with selection)* | Group Selected Nodes | Wraps selected nodes in the active Flow Tab into a collapsible, resizable Group Frame. |
+| `Ctrl+A` | — | Select All Nodes | Selects every function block on the active Flow Tab. |
+| `Delete` | — | Delete Selected | Deletes selected nodes/wires cleanly (deleting a Group preserves member nodes). |
 
 ---
 

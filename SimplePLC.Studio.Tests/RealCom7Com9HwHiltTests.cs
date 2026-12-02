@@ -206,6 +206,33 @@ public class RealCom7Com9HwHiltTests
     }
 
     /// <summary>
+    /// Writes an arbitrarily large register block using Modbus RTU FC16 chunking (max 123 regs/frame).
+    /// </summary>
+    private static async Task WriteChunkedAsync(ModbusRtuClient client, byte slaveId, ushort startAddress, ushort[] values)
+    {
+        foreach (var (addr, chunk) in ModbusChunkPlanner.PlanWriteChunks<ushort>(startAddress, values))
+        {
+            await client.WriteMultipleRegistersAsync(slaveId, addr, chunk);
+        }
+    }
+
+    /// <summary>
+    /// Reads an arbitrarily large register block using Modbus RTU FC03 chunking (max 125 regs/frame).
+    /// </summary>
+    private static async Task<ushort[]> ReadChunkedAsync(ModbusRtuClient client, byte slaveId, ushort startAddress, ushort totalCount)
+    {
+        var buffer = new ushort[totalCount];
+        int offset = 0;
+        foreach (var (addr, count) in ModbusChunkPlanner.PlanReadChunks(startAddress, totalCount))
+        {
+            var chunk = await client.ReadHoldingRegistersAsync(slaveId, addr, count);
+            Array.Copy(chunk, 0, buffer, offset, count);
+            offset += count;
+        }
+        return buffer;
+    }
+
+    /// <summary>
     /// Helper to write an Int32 value into MCU simulator runtime tag memory.
     /// </summary>
     private static void SetMcuTagValue(McuSerialHarness mcu, ushort tagIndex, int value)
@@ -460,9 +487,9 @@ public class RealCom7Com9HwHiltTests
             var telemetryRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
             MqttTelemetryCodec.EncodeBlock(telemetry, telemetryRegs);
 
-            await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.MqttTelemetryTableBaseAddress, telemetryRegs);
+            await WriteChunkedAsync(client, 1, ModbusRegisterMap.MqttTelemetryTableBaseAddress, telemetryRegs);
 
-            var readBack = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttTelemetryTableBaseAddress, (ushort)telemetryRegs.Length);
+            var readBack = await ReadChunkedAsync(client, 1, ModbusRegisterMap.MqttTelemetryTableBaseAddress, (ushort)telemetryRegs.Length);
             var decoded = MqttTelemetryCodec.DecodeBlock(readBack);
 
             Assert.Equal(1, decoded.Qos);
@@ -502,9 +529,9 @@ public class RealCom7Com9HwHiltTests
             var subRegs = new ushort[ModbusRegisterMap.MqttSubscribeRegistersPerBlock];
             MqttSubscriptionCodec.EncodeBlock(subscription, subRegs);
 
-            await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.MqttSubscribeTableBaseAddress, subRegs);
+            await WriteChunkedAsync(client, 1, ModbusRegisterMap.MqttSubscribeTableBaseAddress, subRegs);
 
-            var readBack = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttSubscribeTableBaseAddress, (ushort)subRegs.Length);
+            var readBack = await ReadChunkedAsync(client, 1, ModbusRegisterMap.MqttSubscribeTableBaseAddress, (ushort)subRegs.Length);
             var decoded = MqttSubscriptionCodec.DecodeBlock(readBack);
 
             Assert.Equal(1, decoded.Qos);
@@ -1523,6 +1550,161 @@ public class RealCom7Com9HwHiltTests
             await CommitRulesOverWireAsync(client, new[] { rule });
             var activeInfo = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.ActiveRuleCountAddress, 1);
             Assert.Equal(1, activeInfo[0]);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 28: Verifies Tag DataType Registry (0x0080..0x00BF) deployment and readback symmetry over COM7-COM9 wire.
+    /// </summary>
+    [Fact]
+    public async Task Section9_TagDataTypesRegistry_WhenFloat32AndInt32Deployed_ReadsBackOverWire()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        var (transport, client) = await CreateHostClientAsync();
+        try
+        {
+            var writer = new SimplePLC.Infrastructure.Devices.RuleTableWriter(client);
+            var reader = new SimplePLC.Infrastructure.Devices.RuleTableReader(client);
+
+            var tagTypes = new byte[ModbusRegisterMap.MaxRuntimeTags];
+            tagTypes[16] = (byte)TagDataType.Float32; // VREG0 -> REAL
+            tagTypes[17] = (byte)TagDataType.Int32;   // VREG1 -> INT32
+            tagTypes[42] = (byte)TagDataType.Float32;
+
+            var rules = new List<RuleRecordDto>
+            {
+                new()
+                {
+                    Enabled = true,
+                    TriggerType = SPLC_TriggerType.ON_RISE,
+                    TriggerTag = 0,
+                    ActionType = SPLC_ActionType.SET_TAG,
+                    ActionTag = 8,
+                    ActionParam = 1
+                }
+            };
+
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, rules, tagDataTypes: tagTypes);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            var readTypes = await reader.ReadTagDataTypesAsync(1);
+            Assert.Equal(ModbusRegisterMap.MaxRuntimeTags, readTypes.Count);
+            Assert.Equal((byte)TagDataType.Float32, readTypes[16]);
+            Assert.Equal((byte)TagDataType.Int32, readTypes[17]);
+            Assert.Equal((byte)TagDataType.Float32, readTypes[42]);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 29: Verifies Multi-Output TP Fan-Out with Self-Reset (DO0=1, VFLAG0=0) compiles, deploys, and executes cleanly over COM7-COM9 wire.
+    /// </summary>
+    [Fact]
+    public async Task Section9_MultiOutputTpFanOutAndSelfReset_ExecutesInSafeOrderOverWire()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        var (transport, client) = await CreateHostClientAsync();
+        try
+        {
+            var product = SimplePLC.Domain.Models.ProductDefinition.CreateRemoteIo8Di8Do4Ai(wireProfile: 2);
+            var vflag0 = product.FindTagByName("VFLAG0")!;
+            var do0 = product.FindTagByName("DO0")!;
+
+            var graph = new SimplePLC.Application.Logic.Graph.LogicGraph();
+            var inp = SimplePLC.Application.Logic.Graph.LogicNode.CreateInput("in_v", vflag0.TagIndex, "VFLAG0");
+            var trig = SimplePLC.Application.Logic.Graph.LogicNode.CreateTrigger("tr_v", SimplePLC.Domain.Enums.TriggerKind.OnRise, inputTagIndex: vflag0.TagIndex);
+            var tp = SimplePLC.Application.Logic.Graph.LogicNode.CreateTimer("tp_v", SimplePLC.Application.Logic.Graph.TimerMacroType.Tp, inTagIndex: vflag0.TagIndex, presetMs: 300, qTagIndex: do0.TagIndex, executionOrder: 0);
+            var actDo0 = SimplePLC.Application.Logic.Graph.LogicNode.CreateAction("a_do0", do0.TagIndex, SimplePLC.Domain.Enums.ActionKind.SetTag, parameter: 1, executionOrder: 1);
+            var actReset = SimplePLC.Application.Logic.Graph.LogicNode.CreateAction("a_rst", vflag0.TagIndex, SimplePLC.Domain.Enums.ActionKind.SetTag, parameter: 0, executionOrder: 2);
+
+            graph.Nodes.AddRange(new[] { inp, trig, tp, actDo0, actReset });
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge(inp.Id, trig.Id, "Out", "In"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge(trig.Id, tp.Id, "Out", "In"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge(tp.Id, actDo0.Id, "Q", "In"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge(tp.Id, actReset.Id, "Q", "In"));
+
+            var compiler = new SimplePLC.Application.Logic.Compilation.RuleCompiler();
+            var compileRes = compiler.Compile(graph, product);
+            Assert.True(compileRes.IsSuccess, string.Join("; ", compileRes.Diagnostics.Select(d => d.Message)));
+
+            var dtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            await CommitRulesOverWireAsync(client, dtos);
+
+            // Trigger VFLAG0 = 1 -> MCU starts pulse
+            SetMcuTagValue(mcu, vflag0.TagIndex, 1);
+            await Task.Delay(120);
+
+            var do0Mid = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.GetRuntimeTagAddress(do0.TagIndex), 2);
+            Assert.Equal(1, RegisterCodec.DecodeInt32(do0Mid));
+
+            // Wait past 300ms pulse expiry -> both DO0 and VFLAG0 reset to 0
+            await Task.Delay(400);
+            var do0End = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.GetRuntimeTagAddress(do0.TagIndex), 2);
+            var vflagEnd = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.GetRuntimeTagAddress(vflag0.TagIndex), 2);
+            Assert.Equal(0, RegisterCodec.DecodeInt32(do0End));
+            Assert.Equal(0, RegisterCodec.DecodeInt32(vflagEnd));
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 30: Verifies Zero-Gap MQTT Global Commit (0x2DE0 = 0xA5A5) and ActivePub/Sub count feedback (0x2DE1..0x2DE4) over COM7-COM9 wire.
+    /// </summary>
+    [Fact]
+    public async Task Section9_MqttZeroGapGlobalCommit_CommitsAndReportsActiveCountsOverWire()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        var (transport, client) = await CreateHostClientAsync();
+        try
+        {
+            // Write 1 MQTT Telemetry block at 0x2000 (288 regs chunked)
+            var pubRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+            MqttTelemetryCodec.EncodeBlock(new MqttTelemetryConfigDto
+            {
+                Topic = "plant/line1/env",
+                PublishMode = "Periodic",
+                IntervalMs = 1000,
+                PayloadMode = "JSON",
+                Fields = new List<MqttPayloadFieldDto> { new() { Key = "temp", TagIndex = 16 } }
+            }, pubRegs);
+            await WriteChunkedAsync(client, 1, ModbusRegisterMap.GetMqttBlockAddress(0), pubRegs);
+
+            // Write 1 MQTT Subscribe block at 0x2900 (128 regs chunked)
+            var subRegs = new ushort[ModbusRegisterMap.MqttSubscribeRegistersPerBlock];
+            MqttSubscriptionCodec.EncodeBlock(new MqttSubscriptionConfigDto
+            {
+                Topic = "plant/line1/cmd",
+                Qos = 1,
+                Pins = new List<MqttPinBindingDto> { new() { Id = "p1", Label = "run", JsonPath = "run", DataType = MqttDataType.Bool, TargetTagIndex = 10 } }
+            }, subRegs);
+            await WriteChunkedAsync(client, 1, ModbusRegisterMap.GetMqttSubscribeBlockAddress(0), subRegs);
+
+            // Emit Global Commit magic 0xA5A5 to 0x2DE0
+            await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+
+            // Read status block 0x2DE1..0x2DE4 (4 registers: Status, ErrorCode, ActivePubCount, ActiveSubCount)
+            var statusRegs = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 4);
+            Assert.Equal((ushort)2, statusRegs[0]); // 2 = READY / SUCCESS
+            Assert.Equal((ushort)0, statusRegs[1]); // 0 = OK
+            Assert.Equal((ushort)1, statusRegs[2]); // 1 Active Pub block
+            Assert.Equal((ushort)1, statusRegs[3]); // 1 Active Sub block
         }
         finally
         {

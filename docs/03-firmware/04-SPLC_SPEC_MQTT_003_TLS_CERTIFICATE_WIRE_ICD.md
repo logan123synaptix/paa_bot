@@ -1,4 +1,4 @@
-# SPLC-SPEC-MQTT-003: MQTT TLS/SSL Certificate Staging & Wire Contract ICD
+﻿# SPLC-SPEC-MQTT-003: MQTT TLS/SSL Certificate Staging & Wire Contract ICD
 
 **Tài liệu:** `SPLC-SPEC-MQTT-003`  
 **Phiên bản:** `1.0`  
@@ -15,7 +15,7 @@ Trong các hệ thống tự động hóa công nghiệp và kho vận hiện đ
 Do giới hạn bộ nhớ của khung truyền thông Modbus RTU, một tệp chứng chỉ PEM dung lượng 1.5 KB – 2.5 KB không thể nạp trong một khung Modbus đơn lẻ. Tiêu chuẩn **SPLC-SPEC-MQTT-003** xác lập cơ chế **Truyền tải phân mảnh theo Struct (Chunked Struct Transfer Protocol)**:
 - Chia tệp chứng chỉ thành $N$ khối nhỏ ($N \le 32$).
 - Mỗi khối được đóng gói vào một struct cố định **128 bytes = đúng 64 thanh ghi Modbus** (`SPLC_CertChunk_t`), bao gồm 8 bytes Header và tối đa 120 bytes Payload.
-- Sử dụng vùng đệm Staging chuyên dụng tại địa chỉ **`0x2D80`** kết hợp với cơ chế phản hồi xác nhận **ACK (`0x2DC0`)** và lệnh kích hoạt nguyên tử **COMMIT (`0x2DC2`)**.
+- Sử dụng vùng đệm Staging chuyên dụng tại địa chỉ **`0x2E00`** kết hợp với cơ chế phản hồi xác nhận **ACK (`0x2E40`)** và lệnh kích hoạt nguyên tử **COMMIT (`0x2E42`)**.
 
 ---
 
@@ -23,17 +23,17 @@ Do giới hạn bộ nhớ của khung truyền thông Modbus RTU, một tệp c
 
 | Địa chỉ Holding Reg | Tên Thanh Ghi | Chiều | Kiểu Dữ Liệu | Kích Thước | Chức Năng Kỹ Thuật |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `0x2D80..0x2DBF` | `CERT_STAGING_BUFFER` | W | `SPLC_CertChunk_t` | 64 regs (128 B) | Vùng đệm nhận struct khối dữ liệu chứng chỉ (FC16 Write). |
-| `0x2DC0` | `CERT_ACK_CHUNK_INDEX` | R | UINT16 | 1 reg | MCU phản hồi chỉ số `chunk_index` vừa nhận và lưu thành công. |
-| `0x2DC1` | `CERT_STATUS_ERROR` | R | UINT16 | 1 reg | Trạng thái: `0` = OK / Ready, `1` = Lỗi CRC khối, `2` = Tràn bộ nhớ, `3` = Lỗi ghi Flash. |
-| `0x2DC2` | `CERT_COMMIT_COMMAND` | W | UINT16 | 1 reg | Lệnh chốt nguyên tử: Ghi `0xA5A5` để MCU lưu vĩnh viễn vào Flash và nạp vào mbedTLS. |
-| `0x2DC3` | `CERT_ACTIVE_TYPE_MASK`| R | UINT16 | 1 reg | Cờ phản ánh: Bit 0: Root CA active, Bit 1: Client Cert active, Bit 2: Client Key active. |
-| `0x2DC4` | `CERT_CRC16_ROOT_CA` | R | UINT16 | 1 reg | Checksum CRC-16 (Modbus poly `0xA001`) của file Root CA đang lưu trong Flash MCU. |
-| `0x2DC5` | `CERT_CRC16_CLIENT_CERT` | R | UINT16 | 1 reg | Checksum CRC-16 của file Client Certificate đang lưu trong Flash MCU. |
-| `0x2DC6` | `CERT_CRC16_CLIENT_KEY` | R | UINT16 | 1 reg | Checksum CRC-16 của file Client Private Key đang lưu trong Flash MCU. |
+| `0x2E00..0x2E3F` | `CERT_STAGING_BUFFER` | W | `SPLC_CertChunk_t` | 64 regs (128 B) | Vùng đệm nhận struct khối dữ liệu chứng chỉ (FC16 Write). |
+| `0x2E40` | `CERT_ACK_CHUNK_INDEX` | R | UINT16 | 1 reg | MCU phản hồi chỉ số `chunk_index` vừa nhận và lưu thành công. |
+| `0x2E41` | `CERT_STATUS_ERROR` | R | UINT16 | 1 reg | Trạng thái: `0` = OK / Ready, `1` = Lỗi CRC khối, `2` = Tràn bộ nhớ, `3` = Lỗi ghi Flash. |
+| `0x2E42` | `CERT_COMMIT_COMMAND` | W | UINT16 | 1 reg | Lệnh chốt nguyên tử: Ghi `0xA5A5` để MCU lưu vĩnh viễn vào Flash và nạp vào mbedTLS. |
+| `0x2E43` | `CERT_ACTIVE_TYPE_MASK`| R | UINT16 | 1 reg | Cờ phản ánh: Bit 0: Root CA active, Bit 1: Client Cert active, Bit 2: Client Key active. |
+| `0x2E44` | `CERT_CRC16_ROOT_CA` | R | UINT16 | 1 reg | Checksum CRC-16 (Modbus poly `0xA001`) của file Root CA đang lưu trong Flash MCU. |
+| `0x2E45` | `CERT_CRC16_CLIENT_CERT` | R | UINT16 | 1 reg | Checksum CRC-16 của file Client Certificate đang lưu trong Flash MCU. |
+| `0x2E46` | `CERT_CRC16_CLIENT_KEY` | R | UINT16 | 1 reg | Checksum CRC-16 của file Client Private Key đang lưu trong Flash MCU. |
 
-### 2.1. Cờ Điều Khiển Bảo Mật Tại BROKER_CONTROL (`0x2D00`)
-Cấu hình kích hoạt TLS/mTLS được điều khiển trực tiếp qua các bitmask tại thanh ghi điều khiển Broker `0x2D00`:
+### 2.1. Cờ Điều Khiển Bảo Mật Tại BROKER_CONTROL (`0x2D80`)
+Cấu hình kích hoạt TLS/mTLS được điều khiển trực tiếp qua các bitmask tại thanh ghi điều khiển Broker `0x2D80`:
 * **Bit 1 (`0x0002`): `MqttBrokerControlBitUseTls`** — Bật kết nối bảo mật TLS/SSL (cổng mặc định 8883).
 * **Bit 5 (`0x0020`): `MqttBrokerControlBitUseMtls`** — Bật chế độ xác thực hai chiều Mutual TLS (mTLS). MCU bắt buộc nạp cả Client Certificate và Client Key vào mbedTLS/WolfSSL context khi bắt tay.
 * **Bit 6 (`0x0040`): `MqttBrokerControlBitIgnoreHostname`** — Cho phép bỏ qua kiểm tra khớp tên miền Subject Alternative Name (SAN) / Common Name (CN), hỗ trợ kết nối qua địa chỉ IP nội bộ trong nhà máy.
@@ -47,7 +47,7 @@ Cấu hình kích hoạt TLS/mTLS được điều khiển trực tiếp qua cá
 #pragma pack(push, 1)
 
 typedef struct SPLC_PACKED {
-    /* --- HEADER: 8 Bytes = 4 Thanh Ghi Modbus (0x2D80..0x2D83) --- */
+    /* --- HEADER: 8 Bytes = 4 Thanh Ghi Modbus (0x2E00..0x2D83) --- */
     uint8_t  cert_type;        /* 0x01: Root CA, 0x02: Client Cert, 0x03: Client Key */
     uint8_t  chunk_index;      /* Chỉ số khối: 0, 1, 2, ... (total_chunks - 1) */
     uint8_t  total_chunks;     /* Tổng số khối cần nạp (1 <= N <= 32) */
@@ -55,7 +55,7 @@ typedef struct SPLC_PACKED {
     uint16_t total_cert_size;  /* Tổng kích thước toàn bộ tệp Certificate (bytes) */
     uint16_t chunk_crc16;      /* Checksum CRC-16 (Modbus polynomial 0xA001) của payload khối */
 
-    /* --- PAYLOAD: 120 Bytes = 60 Thanh Ghi Modbus (0x2D84..0x2DBF) --- */
+    /* --- PAYLOAD: 120 Bytes = 60 Thanh Ghi Modbus (0x2D84..0x2E3F) --- */
     uint8_t  payload[120];     /* Dữ liệu byte chuỗi ASCII PEM hoặc nhị phân DER */
 } SPLC_CertChunk_t;
 
@@ -75,7 +75,7 @@ Host (Studio Deploy Pipeline)                                      MCU Gateway
      ├─────────────────────────────────────────────────────────────────>│
      │<─────────────────────────────────────────────────────────────────┤ (Có cờ 0x0080: MQTT_TLS_CERT)
      │                                                                  │
-     │ 2. Đọc ActiveMask & Checksum (FC03 Read 4 regs 0x2DC3..0x2DC6)   │
+     │ 2. Đọc ActiveMask & Checksum (FC03 Read 4 regs 0x2E43..0x2E46)   │
      ├─────────────────────────────────────────────────────────────────>│
      │<─────────────────────────────────────────────────────────────────┤ Trả về ActiveMask, CrcRootCa,
      │                                                                  │ CrcClientCert, CrcClientKey
@@ -87,25 +87,25 @@ Host (Studio Deploy Pipeline)                                      MCU Gateway
      │   * Nếu thiếu ActiveMask HOẶC CRC-16 bị lệch (chứng chỉ mới):    │
      │     ==> TIẾN HÀNH TRUYỀN PHÂN ĐOẠN CHO TỆP BỊ LỆCH:              │
      │                                                                  │
-     │ 3. Gửi Chunk 0: FC16 Write 64 regs vào 0x2D80                   │
+     │ 3. Gửi Chunk 0: FC16 Write 64 regs vào 0x2E00                   │
      ├─────────────────────────────────────────────────────────────────>│
      │                                                                  │ Kiểm tra chunk_crc16 (poly 0xA001)
      │                                                                  │ Ghi nối tiếp vào RAM/Flash buffer
-     │                                                                  │ Set CERT_ACK = 0 (0x2DC0), Error = 0
-     │ 4. Đọc CERT_ACK (0x2DC0) & Error (0x2DC1)                        │
+     │                                                                  │ Set CERT_ACK = 0 (0x2E40), Error = 0
+     │ 4. Đọc CERT_ACK (0x2E40) & Error (0x2E41)                        │
      ├─────────────────────────────────────────────────────────────────>│
      │<─────────────────────────────────────────────────────────────────┤ ACK = 0, Error = 0 (OK)
      │                                                                  │
      │ ... Lặp lại các Chunk 1 .. (N - 1) ...                           │
      │                                                                  │
-     │ 5. Ghi COMMIT_COMMAND: FC16 Write 0xA5A5 vào 0x2DC2              │
+     │ 5. Ghi COMMIT_COMMAND: FC16 Write 0xA5A5 vào 0x2E42              │
      ├─────────────────────────────────────────────────────────────────>│
      │                                                                  │ Đối soát toàn vẹn total_cert_size
-     │                                                                  │ Tính CRC-16 toàn tệp -> 0x2DC4..0x2DC6
+     │                                                                  │ Tính CRC-16 toàn tệp -> 0x2E44..0x2E46
      │                                                                  │ Chốt lưu Flash vĩnh viễn
      │                                                                  │ Nạp vào context mbedTLS/WolfSSL
-     │                                                                  │ Cập nhật CERT_ACTIVE_MASK (0x2DC3)
-     │ 6. Đọc xác nhận hoàn tất (FC03 Read 0x2DC3..0x2DC6)              │
+     │                                                                  │ Cập nhật CERT_ACTIVE_MASK (0x2E43)
+     │ 6. Đọc xác nhận hoàn tất (FC03 Read 0x2E43..0x2E46)              │
      ├─────────────────────────────────────────────────────────────────>│
      │<─────────────────────────────────────────────────────────────────┤ Mask đã bật bit, CRC cập nhật!
      │                                                                  │

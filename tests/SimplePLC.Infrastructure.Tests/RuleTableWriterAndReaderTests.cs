@@ -1,5 +1,7 @@
+using SimplePLC.Application.Abstractions;
 using SimplePLC.Infrastructure.Devices;
 using SimplePLC.Infrastructure.Transport;
+using SimplePLC.Protocol.Codec;
 using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Dto;
 using SimplePLC.Protocol.Enums;
@@ -7,6 +9,9 @@ using Xunit;
 
 namespace SimplePLC.Infrastructure.Tests;
 
+/// <summary>
+/// Bộ kiểm thử đơn vị cho cặp ghi/đọc cấu hình RuleTableWriter và RuleTableReader.
+/// </summary>
 public class RuleTableWriterAndReaderTests
 {
     private static RuleRecordDto CreateTestRule(int index)
@@ -195,5 +200,101 @@ public class RuleTableWriterAndReaderTests
             Assert.Equal(1, counterRegs[1]); // CTU
             Assert.Equal((i + 1) * 10, (counterRegs[2] << 16) | counterRegs[3]);
         }
+    }
+
+    [Fact]
+    public async Task ReadTagDataTypesAsync_WithConfiguredTypes_ReadsAndDecodesAll128Tags()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("COM1");
+
+        var writer = new RuleTableWriter(client);
+        var reader = new RuleTableReader(client);
+
+        var tagTypes = new byte[ModbusRegisterMap.MaxRuntimeTags];
+        tagTypes[8] = 3;  // Float32
+        tagTypes[42] = 3; // Float32 (VREG0)
+        tagTypes[43] = 2; // Int32 (VREG1)
+
+        var rules = new List<RuleRecordDto> { CreateTestRule(0) };
+        var deployRes = await ((IRuleTableWriter)writer).DeployRulesAsync(1, rules, tagDataTypes: tagTypes);
+        Assert.True(deployRes.IsSuccess);
+
+        // Act
+        var decodedTypes = await reader.ReadTagDataTypesAsync(1);
+        var fullConfig = await reader.ReadFullDeviceConfigurationAsync(1);
+
+        // Assert
+        Assert.Equal(ModbusRegisterMap.MaxRuntimeTags, decodedTypes.Count);
+        Assert.Equal((byte)3, decodedTypes[8]);
+        Assert.Equal((byte)3, decodedTypes[42]);
+        Assert.Equal((byte)2, decodedTypes[43]);
+
+        Assert.Equal(ModbusRegisterMap.MaxRuntimeTags, fullConfig.TagDataTypes.Count);
+        Assert.Equal((byte)3, fullConfig.TagDataTypes[42]);
+    }
+
+    [Fact]
+    public async Task ReadTagDataTypesAsync_WhenReadThrowsException_ReturnsEmptyArrayGracefully()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("COM1");
+        // Inject fault specifically on 0x0080 TagDataTypes partition (simulating legacy firmware)
+        client.Simulator.Control.Faults.TimeoutOnAddress = ModbusRegisterMap.TagDataTypesBaseAddress;
+
+        var reader = new RuleTableReader(client);
+
+        // Act
+        var decodedTypes = await reader.ReadTagDataTypesAsync(1);
+
+        // Assert: Must fall back gracefully to empty array instead of throwing
+        Assert.Empty(decodedTypes);
+    }
+
+    [Fact]
+    public async Task ReadActiveMqttBrokerConfigAsync_WhenDisabledWithHost_PreservesHostAndDisabledState()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("COM1");
+
+        // 1. Write disabled broker config WITH non-empty host
+        var regs = new ushort[ModbusRegisterMap.MqttBrokerConfigRegisters];
+        MqttBrokerConfigCodec.Encode(new MqttBrokerConfigDto
+        {
+            Enabled = false,
+            Host = "mqtt.internal.factory",
+            Port = 8883,
+            UseTls = true,
+            ClientId = "EDGE_09"
+        }, regs);
+        foreach (var chunk in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.MqttBrokerConfigBaseAddress, regs))
+        {
+            await client.WriteMultipleRegistersAsync(1, chunk.Address, chunk.Chunk);
+        }
+
+        var reader = new RuleTableReader(client);
+
+        // Act 1
+        var configWithHost = await reader.ReadActiveMqttBrokerConfigAsync(1);
+
+        // Assert 1: Host preserved even when disabled
+        Assert.NotNull(configWithHost);
+        Assert.False(configWithHost!.Enabled);
+        Assert.Equal("mqtt.internal.factory", configWithHost.Host);
+        Assert.Equal(8883, configWithHost.Port);
+        Assert.True(configWithHost.UseTls);
+
+        // 2. Write disabled broker config WITH empty host
+        Array.Clear(regs);
+        foreach (var chunk in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.MqttBrokerConfigBaseAddress, regs))
+        {
+            await client.WriteMultipleRegistersAsync(1, chunk.Address, chunk.Chunk);
+        }
+
+        // Act 2
+        var configEmpty = await reader.ReadActiveMqttBrokerConfigAsync(1);
+
+        // Assert 2: Empty host + disabled -> null
+        Assert.Null(configEmpty);
     }
 }

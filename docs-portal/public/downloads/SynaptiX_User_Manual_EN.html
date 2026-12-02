@@ -2745,9 +2745,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.13.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.15.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.13.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.15.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2777,10 +2777,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.13.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.15.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.13.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.15.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -3738,17 +3738,22 @@ In two's complement integer hardware, every bit weight represents an exact power
 <tr>
 <td style="text-align:left">Undo / Redo</td>
 <td style="text-align:left"><code>Ctrl+Z</code> / <code>Ctrl+Y</code> (<code>Ctrl+Shift+Z</code>)</td>
-<td style="text-align:left">Traverses the deterministic graph command history across node placements, deletions, wire edits, and moves.</td>
+<td style="text-align:left">Traverses the deterministic graph command history across node placements, deletions, wire edits, groups, flows, and moves.</td>
 </tr>
 <tr>
 <td style="text-align:left">Cut / Copy / Paste / Duplicate</td>
 <td style="text-align:left"><code>Ctrl+X</code> / <code>Ctrl+C</code> / <code>Ctrl+V</code> / <code>Ctrl+D</code></td>
-<td style="text-align:left">Clones selected sub-networks with preserved internal wiring and offset coordinates.</td>
+<td style="text-align:left">Clones selected sub-networks (including Comments) with preserved internal wiring and offset coordinates.</td>
+</tr>
+<tr>
+<td style="text-align:left">Group Selected / Ungroup</td>
+<td style="text-align:left"><code>Ctrl+G</code> (or <code>C</code> with selection)</td>
+<td style="text-align:left">Wraps selected nodes on the active Flow Tab into a collapsible, resizable <strong>Group Frame</strong> and opens inline title editing.</td>
 </tr>
 <tr>
 <td style="text-align:left">Select All / Delete Selection</td>
 <td style="text-align:left"><code>Ctrl+A</code> / <code>Del</code></td>
-<td style="text-align:left">Selects every node on the active sheet or cleanly removes selected nodes and their incident wires.</td>
+<td style="text-align:left">Selects every node on the active sheet or cleanly removes selected nodes (removing a Group preserves its member nodes).</td>
 </tr>
 <tr>
 <td style="text-align:left">Compile / Save &amp; Compile</td>
@@ -3757,6 +3762,14 @@ In two's complement integer hardware, every bit weight represents an exact power
 </tr>
 </tbody>
 </table>
+<h4>2.5. Organizing Large Schematics: Multi-Flow Tabs, Collapsible Groups &amp; Comments</h4>
+<p>To keep complex industrial plants clean and self-documenting without consuming a single byte of microcontroller rule memory (<strong>0 byte MCU overhead</strong>), SynaptiX IDE provides four Studio-only schematic organization primitives:</p>
+<ul>
+<li><strong>Multi-Flow Tabs (<code>Flows</code>):</strong> Split large plant logic into logical sheets (such as <code>Main Flow</code>, <code>Safety Interlocks</code>, <code>IIoT Telemetry</code>). Switching tabs filters canvas visibility while <code>F7</code> compiles all flows together into one unified, deterministic firmware rule table.</li>
+<li><strong>Collapsible Group Frames (<code>Ctrl+G</code> / <code>C</code>):</strong> Enclose related networks inside a labeled Group Frame. Dragging the frame moves its member nodes together; resizing from any edge or corner adjusts bounds without shifting members; toggling collapse (<code>−</code> / <code>+</code>) hides internal complexity down to a compact header bar.</li>
+<li><strong>Sticky Comment Notes (<code>Comment</code>):</strong> Place free-form, resizable engineering notes directly beside circuits (double-click to edit inline, <code>Ctrl+Enter</code> to commit, <code>Esc</code> to cancel). Comments and Groups are completely ignored by <code>RuleCompiler</code>.</li>
+<li><strong>Custom Network Titles:</strong> Double-click any network head badge (<code>#1</code>, <code>#2</code>) to attach a meaningful circuit title (e.g., <code>#1 · Door Safety</code>) directly alongside the sequential network number.</li>
+</ul>
 <h3 class="subsection-title">3. Step-by-Step Operational Procedures</h3>
 <h4>Procedure 3.1: Authoring a Guarded Threshold Control Network</h4>
 <ol>
@@ -4652,8 +4665,8 @@ In two's complement integer hardware, every bit weight represents an exact power
 <ol>
 <li>Connect to the field SynaptiX Edge Controller via USB CDC or Modbus TCP (<code>F4</code>).</li>
 <li>Press <code>F6</code> (<strong>Upload from Device</strong>). If the currently open <code>.synx</code> project has unsaved edits, confirm whether to save first before overwriting the workspace.</li>
-<li>SynaptiX IDE reads back all active ECA rules, stateful Function Block instances, RS-485 port parameters, MQTT configurations, and tag types, then automatically reconstructs both the tabular <a href="/workspaces/rule-table-tab">Rule Table</a> (<code>Ctrl+4</code>) and clean visual networks on the <a href="/workspaces/logic-graph-tab">Logic Graph Canvas</a> (<code>Ctrl+2</code>).</li>
-<li>Press <code>Ctrl+S</code> immediately to save a dated <code>.synx</code> backup copy of the field configuration.</li>
+<li>SynaptiX IDE reads back all active ECA rules, stateful Function Block instances (<code>TON</code>, <code>TOF</code>, <code>TP</code>, <code>CYCLE</code> Timers and <code>CTU</code>/<code>CTD</code> Counters), RS-485 port parameters &amp; <code>Master</code>/<code>Slave</code> roles, MQTT Broker/Pub/Sub configurations (preserving configured Broker Host parameters even when service is disabled), and the <strong>Tag DataType Registry</strong> (<code>0x0080..0x00BF</code> for <code>INT32</code> / <code>FLOAT32</code>), then automatically reconstructs both the tabular <a href="/workspaces/rule-table-tab">Rule Table</a> (<code>Ctrl+4</code>) and visual networks on the <a href="/workspaces/logic-graph-tab">Logic Graph Canvas</a> (<code>Ctrl+2</code>).</li>
+<li>Press <code>Ctrl+S</code> immediately to save a dated <code>.synx</code> backup copy of the field configuration (all <code>MQTT_PUB</code> / <code>MQTT_SUB</code> pin <code>TargetTagName</code> &amp; <code>TargetTagIndex</code> bindings are persisted for cross-device portability).</li>
 </ol>
 <h4>Procedure 3.3: Exporting &amp; Importing <code>.bin</code> Images for Batch Factory Provisioning</h4>
 <ol>
@@ -10979,7 +10992,8 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
     <section class="section-container" id="sec-6-6">
       <h2 class="section-title"><span class="sec-num">6.6</span> MQTT TLS X.509 Certificate Provisioning & Wi-Fi</h2>
       <div class="section-body">
-        <p>SynaptiX network-enabled edge controllers, gateways, and DTU units share a centralized device-level IP connectivity configuration. Rather than duplicating broker credentials or Wi-Fi keys across individual function blocks, you configure your cloud broker profile once in the <strong>MQTT Broker &amp; TLS Security Dialog (<code>Ctrl+Shift+M</code>)</strong> and provision wireless station connectivity in the <strong>Wi-Fi Provisioning &amp; Live Scanner Dialog (<code>Ctrl+Shift+W</code>)</strong>.</p>
+        <p>﻿# MQTT TLS Security &amp; Wi-Fi Provisioning</p>
+<p>SynaptiX network-enabled edge controllers, gateways, and DTU units share a centralized device-level IP connectivity configuration. Rather than duplicating broker credentials or Wi-Fi keys across individual function blocks, you configure your cloud broker profile once in the <strong>MQTT Broker &amp; TLS Security Dialog (<code>Ctrl+Shift+M</code>)</strong> and provision wireless station connectivity in the <strong>Wi-Fi Provisioning &amp; Live Scanner Dialog (<code>Ctrl+Shift+W</code>)</strong>.</p>
 <h3 class="subsection-title">Part 1: MQTT Broker &amp; TLS Security Dialog (<code>Ctrl+Shift+M</code>)</h3>
 <p>Press <code>Ctrl+Shift+M</code> (or navigate to <strong>Device -&gt; MQTT Broker Configuration...</strong>) to configure the global MQTT client session shared by all <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a> and <a href="/blocks/mqtt-sub"><code>MQTT_SUB</code></a> blocks in your project, as well as the MQTT uplink channel in <a href="/tools/dtu-gateway-studio">DTU Gateway Studio</a>.</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_mqtt_broker.png" alt="SynaptiX MQTT Broker &amp; X.509 mTLS Configuration Dialog" /></p>
@@ -11216,7 +11230,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <ul>
 <li><strong>Hardware Checksum Verification (<code>0x0F43..0x0F46</code>):</strong> Prior to staging, Studio reads the CRC-16 checksums of the certificates currently stored in the MCU's flash memory.</li>
 <li><strong>Deploy Speed Optimization:</strong> If all required certificates on the device match the local project files with 100% integrity, Studio skips chunk transmission entirely. This preserves flash write endurance and ensures routine logic deploys remain blazing fast (&lt;100ms).</li>
-<li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x2D80</code>), validates chunk ACKs (<code>0x2DC0</code>), and executes an atomic commit (<code>0x2DC2 = 0xA5A5</code>).</li>
+<li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x2E00</code>), validates chunk ACKs (<code>0x2E40</code>), and executes an atomic commit (<code>0x2E42 = 0xA5A5</code>).</li>
 </ul>
 <h3 class="subsection-title">Part 2: Wi-Fi Provisioning &amp; Live Scanner (<code>Ctrl+Shift+W</code>)</h3>
 <p>For wireless-capable SynaptiX controllers and DTU gateways, press <code>Ctrl+Shift+W</code> (or select <strong>Device -&gt; Wi-Fi Network Configuration...</strong>) to configure 2.4 GHz IEEE 802.11b/g/n <strong>Station (<code>STA</code>)</strong> networking and monitor live RF link quality.</p>
@@ -12810,16 +12824,22 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left">Clones selected nodes in-place in a single keystroke.</td>
 </tr>
 <tr>
+<td style="text-align:left"><code>Ctrl+G</code></td>
+<td style="text-align:left"><code>C</code> <em>(with selection)</em></td>
+<td style="text-align:left">Group Selected Nodes</td>
+<td style="text-align:left">Wraps selected nodes in the active Flow Tab into a collapsible, resizable Group Frame.</td>
+</tr>
+<tr>
 <td style="text-align:left"><code>Ctrl+A</code></td>
 <td style="text-align:left">—</td>
 <td style="text-align:left">Select All Nodes</td>
-<td style="text-align:left">Selects every function block on the Logic Graph canvas.</td>
+<td style="text-align:left">Selects every function block on the active Flow Tab.</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>Delete</code></td>
 <td style="text-align:left">—</td>
 <td style="text-align:left">Delete Selected</td>
-<td style="text-align:left">Deletes all currently selected function blocks and/or highlighted connection wires.</td>
+<td style="text-align:left">Deletes selected nodes/wires cleanly (deleting a Group preserves member nodes).</td>
 </tr>
 </tbody>
 </table>

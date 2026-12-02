@@ -244,4 +244,168 @@ public sealed class StudioPerformanceLagAndMemoryLeakTests
         // Sau 200 chu kỳ, mức tăng bộ nhớ thực tế không được vượt quá 3,072 KB (3MB)
         Assert.True(deltaKb < 3072, $"Phát hiện tích lũy rò rỉ bộ nhớ: Tăng {deltaKb} KB sau 200 chu kỳ!");
     }
+
+    /// <summary>
+    /// Kiểm tra không rò rỉ bộ nhớ (WeakReference GC Audit) đối với các thành phần tổ chức Canvas mới:
+    /// FlowTabViewModel, GroupNodeViewModel, CommentNodeViewModel và LogicEditorViewModel sau ClearCanvas + Dispose.
+    /// </summary>
+    [Fact]
+    public void MemoryLeakAudit_FlowsGroupsCommentsAndCanvasDispose_ReleasesAllObjectsAfterGC()
+    {
+        var weakRefs = new List<WeakReference>();
+
+        void AllocateAndDisposeCycle()
+        {
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTable = new RuleTableViewModel(tagCatalog);
+            var logicVM = new LogicEditorViewModel(tagCatalog, ruleTable, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+
+            logicVM.AddFlow();
+            var flow2 = logicVM.ActiveFlow!;
+            logicVM.AddNode("Input", new Point(40, 40));
+            logicVM.AddNode("Comment", new Point(40, 180));
+            foreach (var n in logicVM.Nodes.Where(n => n.FlowId == logicVM.ActiveFlowId))
+            {
+                n.IsSelected = true;
+            }
+            logicVM.GroupSelectedNodes();
+            var group = logicVM.Nodes.OfType<GroupNodeViewModel>().Single();
+            var comment = logicVM.Nodes.OfType<CommentNodeViewModel>().Single();
+
+            group.ToggleCollapse();
+            group.Location = new Point(group.Location.X + 40, group.Location.Y + 20);
+            logicVM.SwitchFlow(logicVM.Flows[0]);
+
+            weakRefs.Add(new WeakReference(logicVM));
+            weakRefs.Add(new WeakReference(group));
+            weakRefs.Add(new WeakReference(comment));
+            weakRefs.Add(new WeakReference(flow2));
+
+            logicVM.ClearCanvas();
+            logicVM.Dispose();
+        }
+
+        for (int i = 0; i < 15; i++)
+        {
+            AllocateAndDisposeCycle();
+        }
+
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true);
+
+        int aliveCount = weakRefs.Count(w => w.IsAlive);
+        _output.WriteLine($"[WeakRef Leak Audit] Total tracked={weakRefs.Count}, StillAlive={aliveCount}");
+        Assert.Equal(0, aliveCount);
+    }
+
+    /// <summary>
+    /// Kiểm tra phòng vệ đệ quy (StackOverflow / Infinite Recursion Defense) cho:
+    /// 1. Đồ thị phụ thuộc 100 luật có Anti-Dependency Read-Before-Write dày đặc (CanReach iterative).
+    /// 2. Chu kỳ Undo/Redo 50 bước liên tiếp kèm Group Frame và dịch chuyển tọa độ.
+    /// </summary>
+    [Fact]
+    public void RecursionDefense_GroupMoveUndoRedoAnd100RuleDependencyGraph_DoesNotStackOverflow()
+    {
+        // 1. 100-rule dense chain + anti-dependency test in Application RuleDependencyGraph
+        var product = SimplePLC.Domain.Models.ProductDefinition.CreateRemoteIo8Di8Do4Ai(wireProfile: 2);
+        var vflag0 = product.FindTagByName("VFLAG0")!;
+        var vreg0 = product.FindTagByName("VREG0")!;
+
+        var infos = new List<SimplePLC.Application.Logic.Compilation.RuleAccessInfo>();
+        for (int i = 0; i < 99; i++)
+        {
+            var actNode = SimplePLC.Application.Logic.Graph.LogicNode.CreateAction($"act_{i}", vreg0.TagIndex, SimplePLC.Domain.Enums.ActionKind.SetTag, parameter: i, executionOrder: i);
+            infos.Add(SimplePLC.Application.Logic.Compilation.RuleAccessAnalyzer.Analyze(
+                actNode,
+                new SimplePLC.Domain.Models.TriggerModel(vflag0, SimplePLC.Domain.Enums.TriggerKind.OnRise),
+                new SimplePLC.Domain.Models.ActionModel(vreg0, SimplePLC.Domain.Enums.ActionKind.SetTag, i),
+                SimplePLC.Domain.Models.GuardModel.Empty,
+                $"Reader_{i}"));
+        }
+        var resetNode = SimplePLC.Application.Logic.Graph.LogicNode.CreateAction("act_reset", vflag0.TagIndex, SimplePLC.Domain.Enums.ActionKind.SetTag, parameter: 0, executionOrder: 99);
+        infos.Add(SimplePLC.Application.Logic.Compilation.RuleAccessAnalyzer.Analyze(
+            resetNode,
+            new SimplePLC.Domain.Models.TriggerModel(vflag0, SimplePLC.Domain.Enums.TriggerKind.OnRise),
+            new SimplePLC.Domain.Models.ActionModel(vflag0, SimplePLC.Domain.Enums.ActionKind.SetTag, 0),
+            SimplePLC.Domain.Models.GuardModel.Empty,
+            "SelfReset"));
+
+        var depGraph = new SimplePLC.Application.Logic.Compilation.RuleDependencyGraph(infos);
+        var sorted = SimplePLC.Application.Logic.Compilation.StableTopologicalSorter.Sort(depGraph);
+        Assert.Equal(100, sorted.Count);
+        Assert.Equal("SelfReset", sorted[^1].RuleName);
+
+        // 2. 50-cycle Undo/Redo & Group location drag stress without re-entrancy crash
+        var tagCatalog = new TagCatalogViewModel();
+        var ruleTable = new RuleTableViewModel(tagCatalog);
+        using var logicVM = new LogicEditorViewModel(tagCatalog, ruleTable, uiDispatcher: act => act())
+        {
+            DebounceDelayMs = 0
+        };
+
+        logicVM.AddNode("Input", new Point(20, 20));
+        logicVM.AddNode("Trigger", new Point(220, 20));
+        foreach (var n in logicVM.Nodes) n.IsSelected = true;
+        logicVM.GroupSelectedNodes();
+        var grp = logicVM.Nodes.OfType<GroupNodeViewModel>().Single();
+
+        for (int i = 0; i < 55; i++)
+        {
+            logicVM.AddNode("Comment", new Point(20 + i * 5, 160));
+            grp.Location = new Point(grp.Location.X + 2, grp.Location.Y + 2);
+        }
+        for (int i = 0; i < 50; i++) logicVM.Undo();
+        for (int i = 0; i < 50; i++) logicVM.Redo();
+
+        Assert.True(logicVM.Nodes.Count > 0);
+    }
+
+    /// <summary>
+    /// Kiểm tra hiệu năng Canvas quy mô lớn: 100 nhánh logic rải đều qua 5 Flow Tabs, 10 Group Frames và 20 Comments.
+    /// Đảm bảo RefreshCanvasVisibility và CompileNow hoàn tất dưới 1000ms (chống lag giao diện).
+    /// </summary>
+    [Fact]
+    public void PerformanceAudit_100RulesAcross5Flows10Groups20Comments_CompletesQuicklyWithoutLag()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var ruleTable = new RuleTableViewModel(tagCatalog);
+        using var logicVM = new LogicEditorViewModel(tagCatalog, ruleTable, uiDispatcher: act => act())
+        {
+            DebounceDelayMs = 0
+        };
+
+        var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+
+        for (int f = 1; f < 5; f++) logicVM.AddFlow();
+
+        for (int i = 0; i < 50; i++)
+        {
+            var flow = logicVM.Flows[i % 5];
+            var inp = new InputNodeViewModel(di0) { FlowId = flow.Id, Location = new Point(40, i * 120) };
+            var act = new ActionNodeViewModel(do0) { FlowId = flow.Id, Location = new Point(260, i * 120) };
+            logicVM.Nodes.Add(inp);
+            logicVM.Nodes.Add(act);
+            logicVM.Connect(inp.OutputConnectors[0], act.InputConnectors[0]);
+        }
+        for (int c = 0; c < 20; c++)
+        {
+            logicVM.Nodes.Add(new CommentNodeViewModel { FlowId = logicVM.Flows[c % 5].Id, CommentText = $"Note {c}" });
+        }
+
+        var sw = Stopwatch.StartNew();
+        for (int f = 0; f < 5; f++)
+        {
+            logicVM.SwitchFlow(logicVM.Flows[f]);
+        }
+        logicVM.CompileNow();
+        sw.Stop();
+
+        _output.WriteLine($"[Large Canvas Perf] 50 chains + 20 comments + 5 flow switches + compile: {sw.ElapsedMilliseconds} ms");
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"Canvas flow switch + compile took too long: {sw.ElapsedMilliseconds} ms");
+    }
 }

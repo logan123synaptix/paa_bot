@@ -310,25 +310,25 @@ public class DeployRulesUseCaseTests
         // Assert
         Assert.True(result.IsSuccess, $"Deploy failed: {result.ErrorCode} - {result.ErrorMessage}");
 
-        // Verify all 8 Pub blocks logged with addresses 0x2000 .. 0x27E0
+        // Verify all 8 Pub blocks logged with addresses 0x2000 .. 0x2850
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedPubAddr = (ushort)(0x2000 + i * 288);
-            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 288 registers to 0x{expectedPubAddr:X04} (Block {i})..."));
+            ushort expectedPubAddr = (ushort)(0x2000 + i * 304);
+            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 304 registers to 0x{expectedPubAddr:X04} (Block {i})..."));
         }
 
-        // Verify all 8 Sub blocks logged with addresses 0x2900 .. 0x2C80
+        // Verify all 8 Sub blocks logged with addresses 0x2980 .. 0x2D00
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedSubAddr = (ushort)(0x2900 + i * 128);
+            ushort expectedSubAddr = (ushort)(0x2980 + i * 128);
             Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 128 registers to 0x{expectedSubAddr:X04} (Block {i})..."));
         }
 
         // Verify physical registers in Simulator memory for block 7 of both Pub and Sub
-        var pub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x27E0, 1);
+        var pub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x2850, 1);
         Assert.True((pub7Control[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0);
 
-        var sub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x2C80, 1);
+        var sub7Control = await fakeClient.ReadHoldingRegistersAsync(1, 0x2D00, 1);
         Assert.True((sub7Control[0] & ModbusRegisterMap.MqttSubControlBitEnabled) != 0);
     }
 }

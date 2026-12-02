@@ -211,19 +211,21 @@ public static class ModbusRegisterMap
     public const ushort FbCounterRetainNone = 0xFFFF;
 
     // ==========================================
-    // 2.2 PHÂN VÙNG MQTT TELEMETRY V2.1 (0x2000 - 0x28FF)
-    // SPLC-SPEC-MQTT-001: 8 Blocks x 288 Registers = 2304 Registers (4608 Bytes)
+    // 2.2 PHÂN VÙNG MQTT TELEMETRY V2.2 (0x2000 - 0x297F)
+    // SPLC-SPEC-MQTT-001: 8 Blocks x 304 Registers = 2432 Registers (4864 Bytes)
     // ==========================================
     public const ushort MqttTelemetryTableBaseAddress = 0x2000;
-    public const int MqttRegistersPerBlock = 288;
-    public const int MqttBytesPerBlock = 576;
+    public const int MqttRegistersPerBlock = 304;
+    public const int MqttBytesPerBlock = 608;
     public const int MqttMaxBlocks = 8;
-    public const int MqttHeaderRegisters = 32;
+    public const int MqttHeaderRegisters = 48;
+    public const int MqttPubTopicOffsetRegisters = 16;
+    public const int MqttPubTopicRegisters = 32;
+    public const int MqttPubTopicMaxChars = 64;
     public const int MqttTemplateRegisters = 256;
-    public const int MqttTopicMaxChars = 32;
     public const int MqttTemplateMaxChars = 512;
     public const int MqttMaxTagsPerBlock = 8;
-    public const ushort MqttTableTotalLength = MqttMaxBlocks * MqttRegistersPerBlock; // 2304 registers
+    public const ushort MqttTableTotalLength = MqttMaxBlocks * MqttRegistersPerBlock; // 2432 registers
 
     // Bitmasks cho CONTROL_FLAGS của MQTT Block (Offset +0)
     public const ushort MqttControlBitEnabled = 0x0001;        // Bit 0: Enable
@@ -236,14 +238,15 @@ public static class ModbusRegisterMap
     public const ushort MqttControlPayloadModeShift = 6;
 
     // ==========================================
-    // 2.3 PHÂN VÙNG MQTT SUBSCRIBE INBOUND (0x2900 - 0x2CFF)
+    // 2.3 PHÂN VÙNG MQTT SUBSCRIBE INBOUND (0x2980 - 0x2D7F)
     // SPLC-SPEC-MQTT-002: 8 Blocks x 128 Registers = 1024 Registers (2048 Bytes)
     // ==========================================
-    public const ushort MqttSubscribeTableBaseAddress = 0x2900;
+    public const ushort MqttSubscribeTableBaseAddress = 0x2980;
     public const int MqttSubscribeRegistersPerBlock = 128;
     public const int MqttSubscribeBytesPerBlock = 256;
     public const int MqttSubscribeMaxBlocks = 8;
     public const int MqttSubscribeMaxPinsPerBlock = 4;
+    public const int MqttSubTopicMaxChars = 32;
     public const int MqttSubscribeJsonKeyMaxChars = 24;
     public const int MqttSubscribeMaxInboundPayloadBytes = 480;
     public const ushort MqttSubscribeTableTotalLength = MqttSubscribeMaxBlocks * MqttSubscribeRegistersPerBlock; // 1024 registers
@@ -266,10 +269,10 @@ public static class ModbusRegisterMap
     public const ushort MqttSubControlFailSafeShift = 5;
 
     // ==========================================
-    // 2.4 PHÂN VÙNG MQTT BROKER CONFIGURATION (0x2D00 - 0x2D5F)
+    // 2.4 PHÂN VÙNG MQTT BROKER CONFIGURATION (0x2D80 - 0x2DDF)
     // SPLC-SPEC-MQTT-001: 96 Registers = 192 Bytes
     // ==========================================
-    public const ushort MqttBrokerConfigBaseAddress = 0x2D00;
+    public const ushort MqttBrokerConfigBaseAddress = 0x2D80;
     public const int MqttBrokerConfigRegisters = 96;
     public const int MqttBrokerConfigBytes = 192;
     public const int MqttBrokerHostMaxChars = 64;
@@ -286,45 +289,45 @@ public static class ModbusRegisterMap
     public const ushort MqttBrokerControlBitAllowSelfSigned = 0x0080;  // Bit 7: Allow Self-Signed Certificates
 
     // ==========================================
-    // 2.5 PHÂN VÙNG MQTT TLS CERTIFICATE STAGING (0x2D80 - 0x2DC6)
+    // 2.5 PHÂN VÙNG MQTT TLS CERTIFICATE STAGING (0x2E00 - 0x2E46)
     // SPLC-SPEC-MQTT-003: 64 Registers = 128 Bytes per Chunk Struct
     // ==========================================
-    public const ushort MqttCertStagingBaseAddress = 0x2D80;
+    public const ushort MqttCertStagingBaseAddress = 0x2E00;
     public const int MqttCertChunkRegisters = 64;
     public const int MqttCertChunkBytes = 128;
     public const int MqttCertPayloadMaxBytes = 120;
-    public const ushort MqttCertAckAddress = 0x2DC0;
-    public const ushort MqttCertStatusAddress = 0x2DC1;
-    public const ushort MqttCertCommitAddress = 0x2DC2;
-    public const ushort MqttCertActiveTypeMaskAddress = 0x2DC3;
+    public const ushort MqttCertAckAddress = 0x2E40;
+    public const ushort MqttCertStatusAddress = 0x2E41;
+    public const ushort MqttCertCommitAddress = 0x2E42;
+    public const ushort MqttCertActiveTypeMaskAddress = 0x2E43;
 
     /// <summary>
-    /// Thanh ghi phản hồi mã kiểm tra CRC-16 Modbus (đa thức 0xA001) của chứng chỉ Root CA đang lưu trong Flash MCU (0x2DC4, 1 register, RO).
+    /// Thanh ghi phản hồi mã kiểm tra CRC-16 Modbus (đa thức 0xA001) của chứng chỉ Root CA đang lưu trong Flash MCU (0x2E44, 1 register, RO).
     /// </summary>
-    public const ushort MqttCertCrcRootCaAddress = 0x2DC4;
+    public const ushort MqttCertCrcRootCaAddress = 0x2E44;
 
     /// <summary>
-    /// Thanh ghi phản hồi mã kiểm tra CRC-16 Modbus (đa thức 0xA001) của chứng chỉ Client Certificate đang lưu trong Flash MCU (0x2DC5, 1 register, RO).
+    /// Thanh ghi phản hồi mã kiểm tra CRC-16 Modbus (đa thức 0xA001) của chứng chỉ Client Certificate đang lưu trong Flash MCU (0x2E45, 1 register, RO).
     /// </summary>
-    public const ushort MqttCertCrcClientCertAddress = 0x2DC5;
+    public const ushort MqttCertCrcClientCertAddress = 0x2E45;
 
     /// <summary>
-    /// Thanh ghi phản hồi mã kiểm tra CRC-16 Modbus (đa thức 0xA001) của khóa bí mật Client Private Key đang lưu trong Flash MCU (0x2DC6, 1 register, RO).
+    /// Thanh ghi phản hồi mã kiểm tra CRC-16 Modbus (đa thức 0xA001) của khóa bí mật Client Private Key đang lưu trong Flash MCU (0x2E46, 1 register, RO).
     /// </summary>
-    public const ushort MqttCertCrcClientKeyAddress = 0x2DC6;
+    public const ushort MqttCertCrcClientKeyAddress = 0x2E46;
 
     // ==========================================
-    // 2.5.1 PHÂN VÙNG MQTT GLOBAL COMMIT & STATUS (0x2DE0 - 0x2DE5)
+    // 2.5.1 PHÂN VÙNG MQTT GLOBAL COMMIT & STATUS (0x2E60 - 0x2E65)
     // SPLC-SPEC-MQTT-001: 6 Registers
     // ==========================================
-    public const ushort MqttGlobalCommitBaseAddress = 0x2DE0;
+    public const ushort MqttGlobalCommitBaseAddress = 0x2E60;
     public const int MqttGlobalCommitRegisters = 6;
-    public const ushort MqttGlobalCommitCmdAddress = 0x2DE0;
-    public const ushort MqttGlobalCommitStatusAddress = 0x2DE1;
-    public const ushort MqttGlobalCommitErrorCodeAddress = 0x2DE2;
-    public const ushort MqttGlobalCommitActivePubCountAddress = 0x2DE3;
-    public const ushort MqttGlobalCommitActiveSubCountAddress = 0x2DE4;
-    public const ushort MqttGlobalCommitReservedAddress = 0x2DE5;
+    public const ushort MqttGlobalCommitCmdAddress = 0x2E60;
+    public const ushort MqttGlobalCommitStatusAddress = 0x2E61;
+    public const ushort MqttGlobalCommitErrorCodeAddress = 0x2E62;
+    public const ushort MqttGlobalCommitActivePubCountAddress = 0x2E63;
+    public const ushort MqttGlobalCommitActiveSubCountAddress = 0x2E64;
+    public const ushort MqttGlobalCommitReservedAddress = 0x2E65;
     public const ushort MqttGlobalCommitMagic = 0xA5A5;
 
     public const ushort MqttCertCommitMagic = 0xA5A5;
@@ -492,10 +495,10 @@ public static class ModbusRegisterMap
     // 3. PHÂN VÙNG RULE TRANSFER & COMMIT (0x9000 - 0xA001)
     // ==========================================
         // ==========================================
-    // 2.12 PHÂN VÙNG MQTT LAST WILL & TESTAMENT (LWT) (0x2D60 - 0x2D7F)
+    // 2.12 PHÂN VÙNG MQTT LAST WILL & TESTAMENT (LWT) (0x2DE0 - 0x2DFF)
     // SPLC-SPEC-MQTT-004: 32 Registers = 64 Bytes
     // ==========================================
-    public const ushort MqttWillConfigBaseAddress = 0x2D60;
+    public const ushort MqttWillConfigBaseAddress = 0x2DE0;
     public const int MqttWillConfigRegisters = 32;
     public const int MqttWillConfigBytes = 64;
     public const ushort MqttWillControlBitEnabled = 0x0001;
@@ -642,7 +645,7 @@ public static class ModbusRegisterMap
 
     /// <summary>
     /// Tính địa chỉ bắt đầu của MQTT Telemetry block thứ blockIndex (0..7) trong bảng MqttTelemetryTable.
-    /// Ví dụ: index 0 -> 0x2000; index 1 -> 0x2120.
+    /// Ví dụ: index 0 -> 0x2000; index 1 -> 0x2130.
     /// </summary>
     public static ushort GetMqttBlockAddress(int blockIndex)
     {

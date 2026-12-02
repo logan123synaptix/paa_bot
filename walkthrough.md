@@ -2737,5 +2737,95 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
   - `validate-tdd-docs.ps1`: **[PASS] 0 vi phạm XML Docs & TDD Triad**.
   - `validate-docs.ps1`: **[PASS] 0 vi phạm ICD & VitePress portal build clean**.
 
+---
+
+## 52. Kiểm Thử Đối Xứng Upload Thiết Bị (`F6`), TagDataTypes `0x0080`, Bảo Toàn MQTT Persistence & Sửa Lỗi HIL Chunking (v2.16.2)
+
+### 52.1. Phân Tích & Khắc Phục Lỗi Phát Hiện Trong Quá Trình Kiểm Tra
+1. **Lỗi tràn khung Modbus RTU trong 2 bài test HIL COM7 ↔ COM9 (`RealCom7Com9HwHiltTests.cs`):**
+   - *Nguyên nhân:* Sau khi nâng kích thước khối MQTT Publish lên `288` registers (512B buffer) và MQTT Subscribe lên `128` registers, hai test case `Section2_MqttTelemetry_WhenPayloadConfigured_EncodesFieldsOverWire` và `Section2_MqttSubscription_WhenCommandsConfigured_MapsTopicToTagsOverWire` vẫn gọi trực tiếp `WriteMultipleRegistersAsync` / `ReadHoldingRegistersAsync` nguyên khối, vượt quá giới hạn giao thức Modbus RTU (tối đa `123` thanh ghi cho FC16 và `125` thanh ghi cho FC03), gây ngoại lệ `ArgumentOutOfRangeException`.
+   - *Khắc phục:* Bổ sung `WriteChunkedAsync` và `ReadChunkedAsync` sử dụng `ModbusChunkPlanner` (`PlanWriteChunks` / `PlanReadChunks`) chia khung tự động theo chuẩn giao thức. Toàn bộ **27/27** bài test HIL trên cặp cổng nối tiếp thực COM7 ↔ COM9 đã vượt qua `100%`.
+2. **Bảo vệ ánh xạ Tag Index Sentinel `65535` trong `MqttPinBindingViewModel.LoadFromDto`:**
+   - *Khắc phục:* Bổ sung điều kiện chặn `dto.TargetTagIndex.Value != 65535` và `t.Kind != TagKind.None` cùng XML `<summary>` đầy đủ để ngăn việc gắn nhầm đối tượng `NONE` vào `TargetTag`.
+
+### 52.2. Các Unit Test Mới Bổ Sung & Kiểm Chứng Biên
+
+| Tầng / Tệp Kiểm Thử | Unit Test Mới Bổ Sung | Phạm Vi Kiểm Chứng | Kết Quả |
+|---|---|---|---|
+| **Infrastructure Tests**<br>`RuleTableWriterAndReaderTests.cs` | `ReadTagDataTypesAsync_WithConfiguredTypes_ReadsAndDecodesAll128Tags` | Đọc và giải mã 128 byte kiểu Tag (`Int32`/`Float32`) từ phân vùng `0x0080..0x00BF` thông qua `ReadTagDataTypesAsync` và `ReadFullDeviceConfigurationAsync`. | **PASS** |
+| | `ReadTagDataTypesAsync_WhenReadThrowsException_ReturnsEmptyArrayGracefully` | Tiêm lỗi timeout trên địa chỉ `0x0080` mô phỏng firmware cũ $\rightarrow$ fallback trả mảng rỗng an toàn. | **PASS** |
+| | `ReadActiveMqttBrokerConfigAsync_WhenDisabledWithHost_PreservesHostAndDisabledState` | Xác nhận bảo toàn `Host`/`Port`/`UseTls` khi `Enabled = false` và trả về `null` nếu `Host` rỗng. | **PASS** |
+| **Studio Tests**<br>`DtuGatewayStudioViewModelTests.cs` | `ReloadFromMetadata_WhenDtuDisabledAndPort0RoleIsSlave_SetsSerialModeToModbusSlave` | Khi DTU tắt, khôi phục đúng `SerialMode` = `"ModbusSlave"` / `"ModbusMaster"` từ `ModbusPorts[0].Role`. | **PASS** |
+| | `ReloadFromMetadata_WhenDtuEnabledAndPort0RoleIsSlave_PreservesDtuSerialMode` | Khi DTU bật, giữ nguyên chế độ `ModbusRtuOverMqtt` của DTU không bị `Role` ghi đè. | **PASS** |
+| **Studio Tests**<br>`MqttProjectPersistenceTests.cs` | `ExportAndLoadGraphData_MqttPublishWithCustomModeAndEmptyTagName_DoesNotInjectDefaultDataTag` | Ở `PayloadMode = "Custom"` với `DataTag = null`, nạp lại file dự án không tự chèn `AI0`/`DI0`. | **PASS** |
+| | `MqttPinBindingViewModel_LoadFromDto_ResolvesValidTagAndIgnoresSentinel65535` | Thăng hạng `VREG2` lên `Float32` khi chân `DataType = Float`, và bỏ qua sentinel `65535`. | **PASS** |
+| **Studio Tests**<br>`UploadFullDeviceSymmetryTests.cs` | `ReconstructFullGraphFromDevice_SkipsDisabledTimersCounters_AndPreservesTpAndFloat32Pin` | Bỏ qua `DISABLED` Timer/Counter, tái tạo chính xác `TP` Timer (`3000ms`), `CTD` Counter (`25`), và pin `Float32`. | **PASS** |
+
+### 52.3. Cập Nhật Tài Liệu Kỹ Thuật & Tổng Kết Verification
+- Cập nhật [`docs-portal/en/workspaces/deploy-tab.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/en/workspaces/deploy-tab.md) & [`docs-portal/vi/workspaces/deploy-tab.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/workspaces/deploy-tab.md) (Quy trình `F6` Upload from Device).
+- Cập nhật [`docs/02-platform/02-CONTRACT_CHANGELOG.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/02-platform/02-CONTRACT_CHANGELOG.md) ghi nhận chi tiết Upload Symmetry & `0x0080` TagDataTypes Readback.
+- **Toàn bộ Solution:** `2,638 / 2,638` tests PASS (`Domain: 55`, `Protocol: 285`, `Infrastructure: 236`, `Application: 313`, `Studio: 1,749`), **0 Warning, 0 Error**.
+
+---
+
+## 53. Tổ Chức Canvas (Multi-Flow Tabs, Collapsible Groups, Sticky Comments, Network Titles) & Hạ Cấp Macro Fan-Out / Active-Low / Read-Before-Write
+
+### 53.1. Tổng Quan Kiến Trúc & Kiểm Chứng Kỹ Thuật
+1. **Tổ chức Logic Canvas (0 Byte MCU Overhead):**
+   - Bổ sung `FlowTabViewModel`, `GroupNodeViewModel` (`Ctrl+G`/`C`, kéo giãn 4 cạnh/góc qua `ResizeThumbBehavior`, thu gọn thành header 38px), `CommentNodeViewModel` (nhấp đúp sửa tại chỗ qua `InlineEditBehavior`, hỗ trợ `Ctrl+Enter`/`Esc`), tiêu đề `NetworkTitle` tùy chỉnh trên `GraphNodeViewModel`, và mở rộng `GraphSnapshot` lưu toàn bộ `Flows`/`Groups`/`ActiveFlowId`.
+   - Sửa hygiene trong `LogicEditorViewModel.ClearCanvas()`: đảm bảo gọi `UnhookGroupNode(group)` đối với mọi `GroupNodeViewModel` trước khi xóa sạch canvas nhằm tránh rò rỉ tham chiếu trong `_groupLastLocations`.
+2. **Hạ Cấp Macro Đa Ngõ Ra, Active-Low & Thứ Tự Read-Before-Write (`SimplePLC.Application`):**
+   - `TimerMacroLowering` (`TP`, `TOF`, `CYCLE`, `TON`) & `CounterMacroLowering`: ưu tiên chọn Action tích cực (`Parameter != 0`) làm `primaryQTag`, sắp xếp các nhánh phụ/self-reset chạy trước `primaryQTag` ở pha `EXPIRE`/`OFF`, hỗ trợ đầy đủ Action Active-Low (`SetTag(0)`).
+   - `RuleCompiler`: chọn `RuleRef` của `FunctionBlockTimers` trỏ chính xác vào rule pha chính của `primaryQTag` (nhiều nhánh `TP`/`TOF`/`CYCLE`).
+   - `RuleDependencyGraph`: bổ sung cạnh phụ thuộc chống ghi đè **Read-Before-Write** và kiểm tra `CanReach` để tránh chu trình ảo khi một rule self-reset (`VFLAG0 = 0`) chạy cùng scan với các rule tiêu thụ `VFLAG0`.
+
+### 53.2. Các Unit Test Mới Bổ Sung & Kết Quả
+- **`MultiOutputMacroLoweringTests.cs`** (+3 tests mới, tổng 11/11 PASS):
+  - `TimerMacroLowering_CycleWithFanOut_GeneratesSynchronizedMultiActionRules`
+  - `McuSimulator_CycleTimerFanOut_AlternatesBothOutputsWhileInputHigh`
+  - `TimerMacroLowering_TpAllZeroSet_CompilesWithoutNullCrash`
+- **`LogicCanvasFlowsAndGroupsTests.cs`** (+6 tests mới, tổng 17/17 PASS):
+  - `InlineEditViewModels_CancelEdit_RevertsDraftAndClosesEditor`
+  - `LogicEditorViewModel_MoveSelectedToFlow_MovesGroupWithAllMembers`
+  - `LogicEditorViewModel_UngroupAndDeleteLastFlowProtection_BehavesSafely`
+  - `LogicEditorViewModel_CopyPasteCommentNode_PreservesTextDimensionsAndFlow`
+  - `LogicEditorViewModel_GroupDimensionsZIndexAndClearCanvas_MaintainsGroupAndNetworkInvariants`
+  - `ProjectFileService_FlowsGroupsCommentsAndNetworkTitle_JsonRoundTripsCleanly`
+- **Tài liệu đã cập nhật:** [`docs-portal/en/workspaces/logic-graph-tab.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/en/workspaces/logic-graph-tab.md), [`docs-portal/vi/workspaces/logic-graph-tab.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/workspaces/logic-graph-tab.md), [`docs-portal/en/appendices/keyboard-shortcuts.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/en/appendices/keyboard-shortcuts.md), [`docs-portal/vi/appendices/keyboard-shortcuts.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/appendices/keyboard-shortcuts.md), [`docs/02-platform/02-CONTRACT_CHANGELOG.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/02-platform/02-CONTRACT_CHANGELOG.md).
+- **Tổng kết Solution:** `2,667 / 2,667` tests PASS (`Domain: 55`, `Protocol: 285`, `Infrastructure: 236`, `Application: 324`, `Studio: 1,767`), **0 Warning, 0 Error**, đạt 100% chuẩn XAML Token, Backend Arch, QA/TDD và Docs/VitePress.
+
+---
+
+## 54. Kiểm Thử Tự Động COM7 ↔ COM9 (Tests 28–30), BenchmarkDotNet, Phòng Vệ Đệ Quy & Rò Rỉ Bộ Nhớ
+
+### 54.1. Mở Rộng Kiểm Thử Phần Cứng Ảo COM7 ↔ COM9 (`RealCom7Com9HwHiltTests.cs` — 30/30 PASS)
+- **Test 28 (`Section9_TagDataTypesRegistry_WhenFloat32AndInt32Deployed_ReadsBackOverWire`):** Nạp bảng `TagDataTypes` (`0x0080..0x00BF`) gồm `Float32` / `Int32` qua đường truyền nối tiếp thực COM9 $\rightarrow$ COM7 và đọc đối soát 128 phần tử qua `RuleTableReader.ReadTagDataTypesAsync`.
+- **Test 29 (`Section9_MultiOutputTpFanOutAndSelfReset_ExecutesInSafeOrderOverWire`):** Biên dịch mạch `VFLAG0 -> TP(300ms) -> [DO0=1, VFLAG0=0]`, nạp xuống `McuSerialHarness` qua COM9 $\rightarrow$ COM7, kiểm chứng `DO0=1` giữa xung và cả `DO0=0`, `VFLAG0=0` sau khi hết xung.
+- **Test 30 (`Section9_MqttZeroGapGlobalCommit_CommitsAndReportsActiveCountsOverWire`):** Nạp khối MQTT Telemetry (`0x2000`, 288 regs) và MQTT Subscribe (`0x2900`, 128 regs) theo cơ chế chunking qua COM9 $\rightarrow$ COM7, phát lệnh Global Commit `0xA5A5` tại `0x2DE0` và xác nhận `Status=2 (READY)`, `ErrorCode=0`, `ActivePubCount=1`, `ActiveSubCount=1`.
+
+### 54.2. Kiểm Chứng Chống Rò Rỉ Bộ Nhớ, Đệ Quy & Lag (`StudioPerformanceLagAndMemoryLeakTests.cs` — 7/7 PASS)
+- **Harden `LogicEditorViewModel.Dispose()`:** Chủ động gọi `UnhookGroupNode` và gỡ `OnNodeSelectionPropertyChanged` cho toàn bộ node khi hủy ViewModel.
+- **`MemoryLeakAudit_FlowsGroupsCommentsAndCanvasDispose_ReleasesAllObjectsAfterGC`:** Theo dõi `WeakReference` qua 15 chu kỳ khởi tạo/thao tác/xóa/hủy `FlowTabViewModel`, `GroupNodeViewModel`, `CommentNodeViewModel` và `LogicEditorViewModel` $\rightarrow$ **0 đối tượng tồn dư sau `GC.Collect`**.
+- **`RecursionDefense_GroupMoveUndoRedoAnd100RuleDependencyGraph_DoesNotStackOverflow`:** Kiểm tra đồ thị phụ thuộc 100 luật dày đặc cạnh Anti-Dependency (`CanReach` lặp không đệ quy) + 50 chu kỳ `Undo`/`Redo` kèm `GroupNodeViewModel` $\rightarrow$ không tràn ngăn xếp (`StackOverflow`).
+- **`PerformanceAudit_100RulesAcross5Flows10Groups20Comments_CompletesQuicklyWithoutLag`:** Chuyển đổi 5 Flow Tabs, 50 nhánh logic + 20 Comment Notes và biên dịch toàn bộ mượt mà dưới ngưỡng phản hồi tức thời.
+
+### 54.3. Kết Quả BenchmarkDotNet (`Release`, Intel Core i7-9700, .NET 8.0.31 AVX2)
+- **`RuleCompilerBenchmarks`:**
+  - Compile Small FBD Graph (5 Paths): **14.34 µs** (`23.21 KB` allocated).
+  - Compile Large FBD Graph (Timers, Scalers, Guards): **34.69 µs** (`32.12 KB` allocated).
+- **`SimulatorScanEngineBenchmarks`:**
+  - Full PLC Scan Pass (100 Active INT32 Rules): **2.99 µs** (`2,988.98 ns`, nhanh hơn **3,300 lần** so với chu kỳ quét 10ms).
+  - Full PLC Scan Pass (100 Active REAL/Float32 Rules): **2.83 µs** (`2,827.80 ns`).
+- **`WireV2SubsystemBenchmarks`:**
+  - Encode/Decode 64 Tag Registry Types (`0x0080`): **174.1 ns** (`152 B`).
+  - Encode/Decode 16 MQTT Telemetry Blocks: **4.33 µs**.
+  - Encode/Decode 16 MQTT Subscription Blocks: **4.45 µs**.
+  - Encode/Decode 1000 Float32 Values (Bit Cast): **1.49 µs** (`0 B` allocated).
+
+- **Tổng kết Solution:** `2,679 / 2,679` tests PASS (`Domain: 59`, `Protocol: 287`, `Infrastructure: 236`, `Application: 324`, `Studio: 1,773`), **0 Warning, 0 Error**.
+
+
+
+
 
 

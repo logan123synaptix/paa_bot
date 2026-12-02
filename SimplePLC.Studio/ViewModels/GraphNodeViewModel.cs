@@ -51,10 +51,78 @@ public abstract partial class GraphNodeViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNetworkNumber))]
     [NotifyPropertyChangedFor(nameof(NetworkBadgeText))]
+    [NotifyPropertyChangedFor(nameof(NetworkHeaderDisplay))]
     private int _networkNumber;
 
     public bool HasNetworkNumber => NetworkNumber > 0;
     public string NetworkBadgeText => $"#{NetworkNumber}";
+
+    [ObservableProperty]
+    private string _flowId = "flow_main";
+
+    [ObservableProperty]
+    private string? _groupId;
+
+    /// <summary>
+    /// Thứ tự lớp hiển thị (Z-Index) trên Canvas (Group = -1, Node = 0, Comment = 1).
+    /// </summary>
+    public virtual int CanvasZIndex => 0;
+
+    [ObservableProperty]
+    private bool _isVisibleOnCanvas = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNetworkTitle))]
+    [NotifyPropertyChangedFor(nameof(NetworkHeaderDisplay))]
+    private string _networkTitle = string.Empty;
+
+    [ObservableProperty]
+    private bool _isEditingNetworkTitle;
+
+    [ObservableProperty]
+    private string _draftNetworkTitle = string.Empty;
+
+    /// <summary>
+    /// Cho biết khối đầu chuỗi này đã được đặt tên Network tùy chỉnh hay chưa.
+    /// </summary>
+    public bool HasNetworkTitle => !string.IsNullOrWhiteSpace(NetworkTitle);
+
+    /// <summary>
+    /// Chuỗi hiển thị tiêu đề Network (kết hợp số thứ tự và tên tùy chỉnh nếu có).
+    /// </summary>
+    public string NetworkHeaderDisplay => HasNetworkTitle
+        ? $"#{NetworkNumber} · {NetworkTitle}"
+        : $"#{NetworkNumber}";
+
+    /// <summary>
+    /// Bắt đầu chế độ sửa nhanh tiêu đề Network (Drafting State).
+    /// </summary>
+    [RelayCommand]
+    public void BeginEditNetworkTitle()
+    {
+        DraftNetworkTitle = NetworkTitle;
+        IsEditingNetworkTitle = true;
+    }
+
+    /// <summary>
+    /// Xác nhận lưu tiêu đề Network đã nhập (Committed State).
+    /// </summary>
+    [RelayCommand]
+    public void CommitNetworkTitle()
+    {
+        NetworkTitle = (DraftNetworkTitle ?? string.Empty).Trim();
+        IsEditingNetworkTitle = false;
+    }
+
+    /// <summary>
+    /// Hủy chỉnh sửa tiêu đề Network và khôi phục giá trị cũ.
+    /// </summary>
+    [RelayCommand]
+    public void CancelNetworkTitle()
+    {
+        DraftNetworkTitle = NetworkTitle;
+        IsEditingNetworkTitle = false;
+    }
 
     [ObservableProperty]
     private bool _hasError;

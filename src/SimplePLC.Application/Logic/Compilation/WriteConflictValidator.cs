@@ -58,24 +58,24 @@ public static class WriteConflictValidator
                     string macroType = macroTypes.FirstOrDefault() ?? "TIMER";
 
                     // Thẩm định tính toàn vẹn chặt chẽ của Controlled Multi-Writer Group:
-                    // 1. Nhóm Timer Macro (ghi vào ngõ ra Q: 2 quy tắc SetTag với tham số != 0 (bật) và 0 (tắt))
+                    // 1. Nhóm Timer Macro (ghi vào ngõ ra Q: 2 quy tắc SetTag ngược pha != 0 và == 0, hỗ trợ cả active-high và active-low)
                     bool isWellFormedTimerPair =
                         (macroType is "TON" or "TOF" or "TP" or "TIMER") &&
                         writers.Count == 2 &&
                         writers.All(w => w.Action.Type == ActionKind.SetTag) &&
-                        writers.Any(w => w.Origin?.ExpansionIndex != null && (w.Origin.ExpansionIndex % 2 == 0) && w.Action.Parameter != 0) &&
-                        writers.Any(w => w.Origin?.ExpansionIndex != null && (w.Origin.ExpansionIndex % 2 == 1) && w.Action.Parameter == 0);
+                        writers.Any(w => w.Action.Parameter != 0) &&
+                        writers.Any(w => w.Action.Parameter == 0);
 
                     if (isWellFormedTimerPair)
                     {
                         continue;
                     }
 
-                    // 1b. Nhom Cycle Timer Macro (CYCLE): gom cac quy tac SetTag (1 va 0) lap tuan hoan va ngat an toan
+                    // 1b. Nhom Cycle Timer Macro (CYCLE): gom cac quy tac SetTag (!= 0 va == 0) lap tuan hoan va ngat an toan
                     bool isWellFormedCycleTimer =
                         (macroType is "CYCLE" or "REPEAT_CYCLE") &&
                         writers.All(w => w.Action.Type == ActionKind.SetTag) &&
-                        writers.Any(w => w.Action.Parameter == 1) &&
+                        writers.Any(w => w.Action.Parameter != 0) &&
                         writers.Any(w => w.Action.Parameter == 0);
 
                     if (isWellFormedCycleTimer)
@@ -85,7 +85,7 @@ public static class WriteConflictValidator
 
                     // 2. Nhóm Counter Macro (CTU, CTD):
                     //    - Trên thanh ghi CV: 1 quy tắc IncrementCounter + 1 quy tắc SetTag (Reset)
-                    //    - Trên ngõ ra Q: 2 quy tắc SetTag (Trip=1, Clear=0)
+                    //    - Trên ngõ ra Q: 2 quy tắc SetTag (Trip != 0, Clear == 0 hoặc ngược lại cho active-low)
                     bool isCounterMacro = macroType is "CTU" or "CTD" or "COUNTER";
                     if (isCounterMacro)
                     {
@@ -97,7 +97,7 @@ public static class WriteConflictValidator
                         bool isWellFormedCounterQ =
                             writers.Count == 2 &&
                             writers.All(w => w.Action.Type == ActionKind.SetTag) &&
-                            writers.Any(w => w.Action.Parameter == 1) &&
+                            writers.Any(w => w.Action.Parameter != 0) &&
                             writers.Any(w => w.Action.Parameter == 0);
 
                         if (isWellFormedCounterCv || isWellFormedCounterQ)

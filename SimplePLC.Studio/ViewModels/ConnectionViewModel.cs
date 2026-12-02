@@ -21,6 +21,9 @@ public partial class ConnectionViewModel : ObservableObject
     private bool _isGhost;
 
     [ObservableProperty]
+    private bool _isVisibleOnCanvas = true;
+
+    [ObservableProperty]
     private DiffState _diffStatus = DiffState.None;
 
     public ConnectionViewModel(ConnectorViewModel source, ConnectorViewModel target)

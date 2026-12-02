@@ -1,4 +1,4 @@
-# Tài Liệu Kiến Trúc Kỹ Thuật Toàn Diện SimplePLC (Contract Platform V2.0)
+﻿# Tài Liệu Kiến Trúc Kỹ Thuật Toàn Diện SimplePLC (Contract Platform V2.0)
 
 > **Trạng thái**:
 > - **Kiến trúc phần mềm (Software Architecture)**: Hoàn thiện & Khóa thiết kế (Production Frozen Candidate - Platform V2.0)
@@ -108,12 +108,12 @@ sequenceDiagram
 | **`0x0B40..0x0B7F`** | 64 | **Dedicated FB Counters** | RW | 8 Dedicated Counters (CTU, CTD, CTUD) chuyên dụng (mỗi Counter 8 registers = 16 bytes). |
 | **`0x0C00..0x0FFF`** | 1024 | **Reserved Motion / PID** | - | Phân vùng dự phòng cho các khối điều khiển chuyển động, PID, Cam profiles trong tương lai. |
 | **`0x1000..0x10FF`** | 256 | **Modbus Master (MB_READ)**| RW | 4 kênh Modbus RTU Master thu thập dữ liệu cảm biến ngoại vi RS-485 (SPLC-SPEC-MBM-001, mỗi kênh 64 registers = 128 bytes). |
-| **`0x2000..0x28FF`** | 2304 | **MQTT Telemetry Blocks** | RW | 8 khối xuất bản dữ liệu viễn trắc MQTT IIoT (SPLC-SPEC-MQTT-001, mỗi khối 288 registers = 576 bytes; Header 32 regs + Mẫu chuỗi 256 regs = 512 bytes). |
-| **`0x2900..0x2CFF`** | 1024 | **MQTT Subscribe Blocks** | RW | 8 khối nhận lệnh điều khiển Inbound MQTT SUB (SPLC-SPEC-MQTT-002, mỗi khối 128 registers = 256 bytes; buffer nhận MCU 480 B, 4 Pins x JSON Key 32 ký tự). |
-| **`0x2D00..0x2D5F`** | 96 | **MQTT Broker Config** | RW | Cấu hình máy chủ MQTT Broker TCP/TLS cấp hệ thống và 12 registers phản hồi trạng thái Live. |
-| **`0x2D60..0x2D7F`** | 32 | **MQTT Last Will (LWT)** | RW | Cấu hình thông điệp di chúc Last Will & Testament khi mất kết nối Broker. |
-| **`0x2D80..0x2DC6`** | 71 | **MQTT TLS Certificate** | RW | Vùng đệm nạp phân đoạn chứng chỉ bảo mật TLS X.509 Root CA/Client và thanh ghi CRC-16 (SPLC-SPEC-MQTT-003, TLS Commit tại `0x2DC2`). |
-| **`0x2DE0..0x2DE5`** | 6 | **MQTT Global Commit & Status** | RW | Lệnh Magic Commit `0xA5A5` (`0x2DE0`), kiểm tra Worst-case payload $\le 512$ B, trạng thái Status (`0x2DE1`) và mã lỗi (`0x2DE2`). |
+| **`0x2000..0x297F`** | 2432 | **MQTT Telemetry Blocks** | RW | 8 khối xuất bản dữ liệu viễn trắc MQTT IIoT (SPLC-SPEC-MQTT-001, mỗi khối 288 registers = 608 bytes; Header 32 regs + Mẫu chuỗi 256 regs = 512 bytes). |
+| **`0x2980..0x2D7F`** | 1024 | **MQTT Subscribe Blocks** | RW | 8 khối nhận lệnh điều khiển Inbound MQTT SUB (SPLC-SPEC-MQTT-002, mỗi khối 128 registers = 256 bytes; buffer nhận MCU 480 B, 4 Pins x JSON Key 32 ký tự). |
+| **`0x2D80..0x2DDF`** | 96 | **MQTT Broker Config** | RW | Cấu hình máy chủ MQTT Broker TCP/TLS cấp hệ thống và 12 registers phản hồi trạng thái Live. |
+| **`0x2DE0..0x2DFF`** | 32 | **MQTT Last Will (LWT)** | RW | Cấu hình thông điệp di chúc Last Will & Testament khi mất kết nối Broker. |
+| **`0x2E00..0x2E46`** | 71 | **MQTT TLS Certificate** | RW | Vùng đệm nạp phân đoạn chứng chỉ bảo mật TLS X.509 Root CA/Client và thanh ghi CRC-16 (SPLC-SPEC-MQTT-003, TLS Commit tại `0x2E42`). |
+| **`0x2E60..0x2E65`** | 6 | **MQTT Global Commit & Status** | RW | Lệnh Magic Commit `0xA5A5` (`0x2E60`), kiểm tra Worst-case payload $\le 512$ B, trạng thái Status (`0x2E61`) và mã lỗi (`0x2E62`). |
 | **`0x9000..0x9005`** | 6 | **Staging Control & Info** | RW | Quản lý nạp quy tắc: Status (`0=IDLE, 1=READY, 2=COMMITTING, 3=ERROR`), Error Code, Rule Count, Expected CRC-16, Active CRC & Count. |
 | **`0x9010..0x964F`** | 1600 | **Staging Buffer** | RW | Vùng nhớ đệm tạm tiếp nhận dữ liệu nạp trước khi ghi vào Flash. |
 | **`0xA000`** | 1 | **Commit Command** | WO | Ghi Magic Number `0xA5A5` để MCU tiến hành Atomic Commit sang Active & Flash. |

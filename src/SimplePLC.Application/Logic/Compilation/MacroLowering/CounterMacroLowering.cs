@@ -189,9 +189,9 @@ public static class CounterMacroLowering
             for (int actIdx = 0; actIdx < downstreamActions.Count; actIdx++)
             {
                 var (actionNode, actionData, qTag) = downstreamActions[actIdx];
-                int actionParamVal = actionData.Parameter != 0 ? actionData.Parameter : 1;
-                var actTrip = new ActionModel(qTag, actionData.Type, actionParamVal);
-                var actClear = new ActionModel(qTag, ActionKind.SetTag, 0);
+                bool isZeroSet = actionData.Type == ActionKind.SetTag && actionData.Parameter == 0;
+                var actTrip = new ActionModel(qTag, actionData.Type, actionData.Parameter);
+                var actClear = new ActionModel(qTag, ActionKind.SetTag, isZeroSet ? 1 : 0);
 
                 string actionSuffix = downstreamActions.Count > 1 ? $"_{qTag.Name}" : "";
                 string displayLabel = downstreamActions.Count > 1 ? $"{counterNode.Label ?? macroType} -> {qTag.Name}" : counterNode.Label ?? macroType;

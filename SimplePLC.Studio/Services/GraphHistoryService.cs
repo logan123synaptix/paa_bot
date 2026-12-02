@@ -5,17 +5,29 @@ using SimplePLC.Studio.Models;
 
 namespace SimplePLC.Studio.Services;
 
+/// <summary>
+/// Bản chụp trạng thái đồ thị Logic Canvas (bao gồm Nodes, Connections, Flows và Groups) phục vụ Undo/Redo.
+/// </summary>
 public record GraphSnapshot(
     List<ProjectNodeData> Nodes,
     List<ProjectConnectionData> Connections,
     List<string> SelectedNodeIds,
     string? ActiveNodeId,
-    string Description = "");
+    string Description = "",
+    List<ProjectFlowData>? Flows = null,
+    List<ProjectGroupData>? Groups = null,
+    string? ActiveFlowId = null);
 
+/// <summary>
+/// Dữ liệu clipboard nội bộ khi Copy/Cut/Paste các khối trên Logic Canvas.
+/// </summary>
 public record GraphClipboardData(
     List<ProjectNodeData> Nodes,
     List<ProjectConnectionData> Connections);
 
+/// <summary>
+/// Dịch vụ quản lý ngăn xếp lịch sử Undo/Redo cho Logic Canvas.
+/// </summary>
 public class GraphHistoryService
 {
     private const int MaxHistoryCount = 50;

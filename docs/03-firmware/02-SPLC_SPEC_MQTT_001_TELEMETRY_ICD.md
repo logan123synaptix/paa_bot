@@ -1,4 +1,4 @@
-# TÀI LIỆU ĐẶC TẢ GIAO DIỆN TRUYỀN THÔNG (ICD)
+﻿# TÀI LIỆU ĐẶC TẢ GIAO DIỆN TRUYỀN THÔNG (ICD)
 ## PHÂN HỆ MQTT IIOT GATEWAY & TELEMETRY CHO FIRMWARE MCU
 **Mã tài liệu:** `SPLC-SPEC-MQTT-001`  
 **Phiên bản:** `2.0.0`  
@@ -12,39 +12,39 @@
 
 Tài liệu này đặc tả giao diện nạp cấu hình nhị phân qua giao thức **Modbus RTU (RS-485 / USB CDC)** giữa phần mềm kỹ thuật **SynaptiX IDE (SimplePLC Studio)** và vi điều khiển mục tiêu (**MCU STM32 / ESP32 / Industrial Gateway**).
 
-Phân hệ MQTT IIoT chia làm các tầng cấu hình liền mạch Zero-Gap (`0x2000..0x2DE5`):
-1. **Tầng Xuất Bản Dữ Liệu (Telemetry Blocks - `0x2000..0x28FF`)**: Định nghĩa tối đa 8 khối xuất bản độc lập (mỗi khối 288 regs = 576 bytes: Header 32 regs + Payload Template 256 regs = 512 bytes chuỗi mẫu).
-2. **Tầng Nhận Lệnh Điều Khiển (Inbound Subscribe - `0x2900..0x2CFF`)**: 8 khối nhận lệnh (mỗi khối 128 regs, buffer nhận tối đa 480 B).
-3. **Tầng Máy Chủ Kết Nối (System Broker Endpoint - `0x2D00..0x2D5F`)**: Thiết lập Host, Port, TLS, Client ID, Username, Password, Keep-Alive dùng chung (96 regs).
-4. **Tầng Thông Điệp Di Chúc (Last Will & Testament - `0x2D60..0x2D7F`)**: 32 regs.
-5. **Tầng Chứng Chỉ TLS Staging & Control (`0x2D80..0x2DC6`)**: Staging buffer 64 regs, Commit TLS tại `0x2DC2`.
-6. **Tầng Chốt Toàn Cục (Global Commit & Status - `0x2DE0..0x2DE5`)**: Chốt Magic `0xA5A5` tại `0x2DE0`, thẩm định độ dài xấu nhất $\le 512$ B.
+Phân hệ MQTT IIoT chia làm các tầng cấu hình liền mạch Zero-Gap (`0x2000..0x2E65`):
+1. **Tầng Xuất Bản Dữ Liệu (Telemetry Blocks - `0x2000..0x297F`)**: Định nghĩa tối đa 8 khối xuất bản độc lập (mỗi khối 304 regs = 608 bytes: Header 32 regs + Payload Template 256 regs = 512 bytes chuỗi mẫu).
+2. **Tầng Nhận Lệnh Điều Khiển (Inbound Subscribe - `0x2980..0x2D7F`)**: 8 khối nhận lệnh (mỗi khối 128 regs, buffer nhận tối đa 480 B).
+3. **Tầng Máy Chủ Kết Nối (System Broker Endpoint - `0x2D80..0x2DDF`)**: Thiết lập Host, Port, TLS, Client ID, Username, Password, Keep-Alive dùng chung (96 regs).
+4. **Tầng Thông Điệp Di Chúc (Last Will & Testament - `0x2DE0..0x2DFF`)**: 32 regs.
+5. **Tầng Chứng Chỉ TLS Staging & Control (`0x2E00..0x2E46`)**: Staging buffer 64 regs, Commit TLS tại `0x2E42`.
+6. **Tầng Chốt Toàn Cục (Global Commit & Status - `0x2E60..0x2E65`)**: Chốt Magic `0xA5A5` tại `0x2E60`, thẩm định độ dài xấu nhất $\le 512$ B.
 
 ```
    ┌─────────────────────────────────────────────────────────────────┐
    │                    SynaptiX IDE / Studio                        │
-   │  - Menu Thiết bị: Cấu hình Broker (0x2D00), LWT (0x2D60)        │
-   │  - Logic Editor: Khối MQTT Publish Node (0x2000..0x28FF)        │
-   │  - Logic Editor: Khối MQTT Subscribe Node (0x2900..0x2CFF)      │
-   │  - Global Commit: Chốt cấu hình toàn cục (0x2DE0)               │
+   │  - Menu Thiết bị: Cấu hình Broker (0x2D80), LWT (0x2DE0)        │
+   │  - Logic Editor: Khối MQTT Publish Node (0x2000..0x297F)        │
+   │  - Logic Editor: Khối MQTT Subscribe Node (0x2980..0x2D7F)      │
+   │  - Global Commit: Chốt cấu hình toàn cục (0x2E60)               │
    └──────────────────────────────┬──────────────────────────────────┘
                                   │ Modbus RTU FC16 Chunks
                                   ▼
    ┌─────────────────────────────────────────────────────────────────┐
    │                  MCU STM32 / ESP32 Firmware                     │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x2000: 8x Telemetry Blocks (2304 regs / 4608 bytes)      │  │
+   │  │ 0x2000: 8x Telemetry Blocks (2432 regs / 4864 bytes)      │  │
    │  │ (Topic, COV, Bound Tags, 512B JSON Template = 256 regs)   │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x2900: 8x Subscribe Blocks (1024 regs / 2048 bytes)      │  │
+   │  │ 0x2980: 8x Subscribe Blocks (1024 regs / 2048 bytes)      │  │
    │  │ (Header 32 regs, 4 Pins x 24 regs, Max Inbound 480 B)     │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x2D00: System Broker Config (96 regs / 192 bytes)        │  │
-   │  │ 0x2D60: Last Will & Testament LWT (32 regs / 64 bytes)    │  │
-   │  │ 0x2D80: TLS Staging & Control (71 regs, Commit 0x2DC2)    │  │
-   │  │ 0x2DE0: Global Commit & Status (6 regs, Magic 0xA5A5)     │  │
+   │  │ 0x2D80: System Broker Config (96 regs / 192 bytes)        │  │
+   │  │ 0x2DE0: Last Will & Testament LWT (32 regs / 64 bytes)    │  │
+   │  │ 0x2E00: TLS Staging & Control (71 regs, Commit 0x2E42)    │  │
+   │  │ 0x2E60: Global Commit & Status (6 regs, Magic 0xA5A5)     │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │  ┌───────────────────────────┬───────────────────────────────┐  │
    │  │ Modbus Slave Engine       │ MQTT Client Task (FreeRTOS)   │  │
@@ -59,34 +59,34 @@ Phân hệ MQTT IIoT chia làm các tầng cấu hình liền mạch Zero-Gap (`
 
 ## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS
 
-### 2.1. Phân vùng Cấu hình MQTT Broker (`0x2D00..0x2D5F`)
-- **Địa chỉ cơ sở:** `0x2D00` (Holding Register)
+### 2.1. Phân vùng Cấu hình MQTT Broker (`0x2D80..0x2DDF`)
+- **Địa chỉ cơ sở:** `0x2D80` (Holding Register)
 - **Độ dài:** 96 Registers = 192 Bytes
 - **Cơ chế ghi:** Modbus FC16 (Write Multiple Registers)
 - **Cơ chế đọc:** Modbus FC03 (Read Holding Registers)
 
 | Địa chỉ Offset | Tên trường | Kiểu dữ liệu | Mô tả chi tiết |
 | :--- | :--- | :--- | :--- |
-| `+0` (`0x2D00`) | `BROKER_CONTROL` | `uint16` | Bit 0: Enable (1=Bật, 0=Tắt)<br>Bit 1: TLS/SSL (0=Plain 1883, 1=TLS 8883)<br>Bit 2: Clean Session (1=True, 0=False)<br>Bit 3..4: Protocol Version (0=v3.1.1, 1=v5.0) |
-| `+1` (`0x2D01`) | `BROKER_PORT` | `uint16` | Cổng kết nối TCP (1883 hoặc 8883) |
-| `+2` (`0x2D02`) | `KEEPALIVE_SEC` | `uint16` | Chu kỳ PINGREQ gửi tới Broker (mặc định 60s) |
-| `+3` (`0x2D03`) | `RESERVED_0` | `uint16` | Dự phòng (Giá trị 0x0000) |
-| `+4..+35` (`0x2D04`) | `BROKER_HOST` | `char[64]` | Địa chỉ máy chủ Broker (IP hoặc FQDN domain), Big-Endian ASCII, đệm 0 |
-| `+36..+51` (`0x2D24`) | `CLIENT_ID` | `char[32]` | Client Identifier gửi trong gói MQTT CONNECT |
-| `+52..+67` (`0x2D34`) | `USERNAME` | `char[32]` | Tên đăng nhập xác thực Broker |
-| `+68..+83` (`0x2D44`) | `PASSWORD` | `char[32]` | Mật khẩu xác thực Broker |
-| `+84..+95` (`0x2D54`) | `BROKER_STATUS` | `12 regs` | Vùng MCU phản hồi trạng thái Live (Read-Only):<br>+84: Status Flags (Bit 0: Connected, Bit 1: TLS, Bit 2: AuthOK)<br>+85: Latency ms (Ping RTT)<br>+86..87: Tx Msg Count (uint32)<br>+88..89: Tx Byte Count (uint32)<br>+90: Last Error Code (0=OK, 1=DNS, 2=Reset, 3=AuthFail) |
+| `+0` (`0x2D80`) | `BROKER_CONTROL` | `uint16` | Bit 0: Enable (1=Bật, 0=Tắt)<br>Bit 1: TLS/SSL (0=Plain 1883, 1=TLS 8883)<br>Bit 2: Clean Session (1=True, 0=False)<br>Bit 3..4: Protocol Version (0=v3.1.1, 1=v5.0) |
+| `+1` (`0x2D81`) | `BROKER_PORT` | `uint16` | Cổng kết nối TCP (1883 hoặc 8883) |
+| `+2` (`0x2D82`) | `KEEPALIVE_SEC` | `uint16` | Chu kỳ PINGREQ gửi tới Broker (mặc định 60s) |
+| `+3` (`0x2D83`) | `RESERVED_0` | `uint16` | Dự phòng (Giá trị 0x0000) |
+| `+4..+35` (`0x2D84`) | `BROKER_HOST` | `char[64]` | Địa chỉ máy chủ Broker (IP hoặc FQDN domain), Big-Endian ASCII, đệm 0 |
+| `+36..+51` (`0x2DA4`) | `CLIENT_ID` | `char[32]` | Client Identifier gửi trong gói MQTT CONNECT |
+| `+52..+67` (`0x2DB4`) | `USERNAME` | `char[32]` | Tên đăng nhập xác thực Broker |
+| `+68..+83` (`0x2DC4`) | `PASSWORD` | `char[32]` | Mật khẩu xác thực Broker |
+| `+84..+95` (`0x2DD4`) | `BROKER_STATUS` | `12 regs` | Vùng MCU phản hồi trạng thái Live (Read-Only):<br>+84: Status Flags (Bit 0: Connected, Bit 1: TLS, Bit 2: AuthOK)<br>+85: Latency ms (Ping RTT)<br>+86..87: Tx Msg Count (uint32)<br>+88..89: Tx Byte Count (uint32)<br>+90: Last Error Code (0=OK, 1=DNS, 2=Reset, 3=AuthFail) |
 
 ---
 
-### 2.2. Phân vùng Các Khối Xuất Bản Telemetry (`0x2000..0x28FF`)
+### 2.2. Phân vùng Các Khối Xuất Bản Telemetry (`0x2000..0x297F`)
 - **Địa chỉ cơ sở:** `0x2000`
 - **Số lượng khối tối đa:** 8 khối (`Block 0 .. Block 7`)
-- **Dung lượng mỗi khối:** 288 Registers = 576 Bytes
-- **Địa chỉ Block:** $\text{Address} = 0\text{x}2000 + (\text{BlockIndex} \times 288)$
+- **Dung lượng mỗi khối:** 304 Registers = 608 Bytes
+- **Địa chỉ Block:** $\text{Address} = 0\text{x}2000 + (\text{BlockIndex} \times 304)$
 
-#### Cấu trúc mỗi Khối (288 Registers = 576 Bytes) - Khớp 100% `splc_mqtt_wire.h`:
-1. **Phần Đầu Khối (Header & Điều khiển - 32 Registers = 64 Bytes):**
+#### Cấu trúc mỗi Khối (304 Registers = 608 Bytes) - Khớp 100% `splc_mqtt_wire.h`:
+1. **Phần Đầu Khối (Header & Điều khiển - 48 Registers = 96 Bytes):**
    - `Offset +0` (`uint16`): `CONTROL_FLAGS`:
      - `Bit 0`: Enable (`0`=Tắt, `1`=Bật)
      - `Bit 1..2`: Publish Mode (`0`: Event / On-Change, `1`: COV, `2`: Periodic)
@@ -99,17 +99,17 @@ Phân hệ MQTT IIoT chia làm các tầng cấu hình liền mạch Zero-Gap (`
    - `Offset +6` (`uint16`): `TAG_COUNT`: Số lượng Tag liên kết (1..8)
    - `Offset +7..14` (`8x uint16`): `BOUND_TAGS[8]`: Danh sách 8 TagIndex (`0xFFFF` nếu không dùng)
    - `Offset +15` (`uint16`): `RESERVED_HEADER`: Vùng dự phòng (luôn ghi `0x0000` theo `SPLC-SPEC-IEC-002`).
-   - `Offset +16..31` (`16x uint16` = `char[32]`): `TOPIC`: Chuỗi topic MQTT (Packed ASCII 2 ký tự/thanh ghi Big-Endian)
+   - `Offset +16..47` (`32x uint16` = `char[64]`): `TOPIC`: Chuỗi topic MQTT PUB (Packed ASCII 2 ký tự/thanh ghi Big-Endian, tối đa 64 ký tự)
 2. **Phần Bản Mẫu JSON (Payload Template - 256 Registers = 512 Bytes):**
-   - `Offset +32..287` (`256x uint16` = `char[512]`): `PAYLOAD_TEMPLATE`: Chuỗi JSON mẫu ASCII đệm `0x00`. Tối đa 512 bytes chuỗi mẫu có placeholder.
+   - `Offset +48..303` (`256x uint16` = `char[512]`): `PAYLOAD_TEMPLATE`: Chuỗi JSON mẫu ASCII đệm `0x00`. Tối đa 512 bytes chuỗi mẫu có placeholder.
 
-### 2.3. Phân vùng Chốt Toàn Cục MQTT Global Commit (`0x2DE0..0x2DE5`)
-- `0x2DE0` (`uint16`): `COMMIT_CMD` (Ghi `0xA5A5` để chốt cấu hình Broker, Will, 8 Pub, 8 Sub)
-- `0x2DE1` (`uint16`): `COMMIT_STATUS` (0=IDLE, 1=COMMITTING, 2=SUCCESS, 3=ERROR)
-- `0x2DE2` (`uint16`): `ERROR_CODE` (0=NONE, 1=ERR_TOPIC_EMPTY, 2=ERR_BROKER_INVALID, 3=ERR_JSON_SYNTAX, 4=ERR_TOO_LONG)
-- `0x2DE3` (`uint16`): `ACTIVE_PUB_COUNT`
-- `0x2DE4` (`uint16`): `ACTIVE_SUB_COUNT`
-- `0x2DE5` (`uint16`): `RESERVED`
+### 2.3. Phân vùng Chốt Toàn Cục MQTT Global Commit (`0x2E60..0x2E65`)
+- `0x2E60` (`uint16`): `COMMIT_CMD` (Ghi `0xA5A5` để chốt cấu hình Broker, Will, 8 Pub, 8 Sub)
+- `0x2E61` (`uint16`): `COMMIT_STATUS` (0=IDLE, 1=COMMITTING, 2=SUCCESS, 3=ERROR)
+- `0x2E62` (`uint16`): `ERROR_CODE` (0=NONE, 1=ERR_TOPIC_EMPTY, 2=ERR_BROKER_INVALID, 3=ERR_JSON_SYNTAX, 4=ERR_TOO_LONG)
+- `0x2E63` (`uint16`): `ACTIVE_PUB_COUNT`
+- `0x2E64` (`uint16`): `ACTIVE_SUB_COUNT`
+- `0x2E65` (`uint16`): `RESERVED`
 
 ---
 
@@ -136,17 +136,17 @@ Khi một sự kiện kích hoạt (Event / COV / Periodic):
    - `{vals}` $\rightarrow$ Mảng JSON các giá trị `[val1, val2, ...]`.
    - `{tag1}`..`{tag8}` / `{tag}` $\rightarrow$ Tên định danh tag fallback.
    - `{ts}` $\rightarrow$ Unix Timestamp từ bộ đếm thời gian thực RTC nội bộ.
-   - `{device}` $\rightarrow$ Chuỗi `CLIENT_ID` đã cấu hình tại `0x2D24`.
+   - `{device}` $\rightarrow$ Chuỗi `CLIENT_ID` đã cấu hình tại `0x2DA4`.
 
 ### 3.3. Thuật Toán Thẩm Định Độ Dài Xấu Nhất (Worst-Case Length Calculation)
-Khi người dùng soạn thảo trên IDE và khi MCU nhận lệnh commit tại `0x2DE0`:
+Khi người dùng soạn thảo trên IDE và khi MCU nhận lệnh commit tại `0x2E60`:
 - Quy tắc tính độ dài xấu nhất của payload sau khi thế giá trị:
   - Mỗi placeholder số (`{val}`, `{valK}`, `{valK:N}`, `{vals}`): tính tối đa **12 ký tự**.
   - Mỗi placeholder tag index (`{tag}`, `{tagK}`): tính tối đa **5 ký tự** (0..65535).
   - `{ts}`: tính tối đa **10 ký tự**.
   - `{device}`: tính tối đa **32 ký tự**.
   - Ký tự thông thường: tính 1 ký tự.
-- **Ràng buộc:** Nếu $\text{WorstCaseLength} > 512$ bytes, MCU từ chối commit và phản hồi `ERROR_CODE = 4` (`ERR_TOO_LONG`) tại `0x2DE2`. IDE phải hiển thị bộ đếm độ dài trực tiếp và cảnh báo người dùng.
+- **Ràng buộc:** Nếu $\text{WorstCaseLength} > 512$ bytes, MCU từ chối commit và phản hồi `ERROR_CODE = 4` (`ERR_TOO_LONG`) tại `0x2E62`. IDE phải hiển thị bộ đếm độ dài trực tiếp và cảnh báo người dùng.
 
 ---
 
@@ -161,12 +161,12 @@ Ví dụ tích hợp trong Modbus Server callback của MCU STM32:
 #include "simpleplc_protocol_v2_0.h"
 
 static SPLC_MqttBrokerConfig_t g_mqtt_broker_cfg;
-static SPLC_MqttTelemetryBlock_t g_mqtt_telemetry_blocks[SPLC_MQTT_MAX_TELEMETRY_BLOCKS]; // 8 blocks x 288 regs
+static SPLC_MqttTelemetryBlock_t g_mqtt_telemetry_blocks[SPLC_MQTT_MAX_TELEMETRY_BLOCKS]; // 8 blocks x 304 regs
 
 /* Callback xử lý ghi Modbus FC16 */
 int splc_modbus_handle_fc16(uint16_t start_addr, uint16_t reg_count, const uint16_t *data)
 {
-    /* 1. Xử lý phân vùng Telemetry Blocks (0x2000..0x28FF) */
+    /* 1. Xử lý phân vùng Telemetry Blocks (0x2000..0x297F) */
     if (start_addr >= SPLC_ADDR_MQTT_TELEMETRY &&
         start_addr < SPLC_ADDR_MQTT_TELEMETRY + (SPLC_MQTT_MAX_TELEMETRY_BLOCKS * SPLC_MQTT_REGS_PER_BLOCK))
     {
@@ -176,7 +176,7 @@ int splc_modbus_handle_fc16(uint16_t start_addr, uint16_t reg_count, const uint1
         return 0; /* SUCCESS */
     }
 
-    /* 2. Xử lý phân vùng Broker Config (0x2D00..0x2D5F) */
+    /* 2. Xử lý phân vùng Broker Config (0x2D80..0x2DDF) */
     if (start_addr >= SPLC_ADDR_MQTT_BROKER && 
         start_addr < SPLC_ADDR_MQTT_BROKER + SPLC_MQTT_BROKER_CONFIG_REGS)
     {
@@ -187,7 +187,7 @@ int splc_modbus_handle_fc16(uint16_t start_addr, uint16_t reg_count, const uint1
         return 0; /* SUCCESS */
     }
 
-    /* 3. Xử lý Global Commit (0x2DE0) */
+    /* 3. Xử lý Global Commit (0x2E60) */
     if (start_addr == SPLC_ADDR_MQTT_COMMIT && reg_count >= 1)
     {
         if (data[0] == SPLC_COMMIT_MAGIC) /* 0xA5A5 */

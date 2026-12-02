@@ -239,6 +239,17 @@ public partial class MqttPinBindingViewModel : ObservableObject
     {
         var currentTags = AvailableTags.ToList();
 
+        if (_targetTag == null && _initialTargetTagIndex.HasValue)
+        {
+            var matched = currentTags.FirstOrDefault(t =>
+                t.Kind != SimplePLC.Domain.Enums.TagKind.None &&
+                t.Index == _initialTargetTagIndex.Value);
+            if (matched != null)
+            {
+                TargetTag = matched;
+            }
+        }
+
         bool match = _tagOptions.Count == currentTags.Count;
         if (match)
         {
@@ -443,6 +454,11 @@ public partial class MqttPinBindingViewModel : ObservableObject
         DefaultValue = DefaultValue
     };
 
+    /// <summary>
+    /// Nạp cấu hình chân Subscribe từ DTO thiết bị và ánh xạ Tag đích từ TagCatalog (nếu có).
+    /// </summary>
+    /// <param name="dto">DTO cấu hình chân MQTT Subscribe.</param>
+    /// <param name="tagCatalog">Danh mục Tag để ánh xạ Tag đích theo Index (tùy chọn).</param>
     public void LoadFromDto(MqttPinBindingDto dto, TagCatalogViewModel? tagCatalog = null)
     {
         Id = dto.Id;
@@ -453,9 +469,11 @@ public partial class MqttPinBindingViewModel : ObservableObject
         MaxValue = dto.MaxValue;
         DefaultValue = dto.DefaultValue;
         _initialTargetTagIndex = dto.TargetTagIndex;
-        if (tagCatalog != null && dto.TargetTagIndex.HasValue)
+        if (tagCatalog != null && dto.TargetTagIndex.HasValue && dto.TargetTagIndex.Value != 65535)
         {
-            TargetTag = tagCatalog.AllTags.FirstOrDefault(t => t.Index == dto.TargetTagIndex.Value);
+            TargetTag = tagCatalog.AllTags.FirstOrDefault(t =>
+                t.Kind != SimplePLC.Domain.Enums.TagKind.None &&
+                t.Index == dto.TargetTagIndex.Value);
         }
     }
 }

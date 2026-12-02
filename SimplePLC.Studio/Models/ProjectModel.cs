@@ -448,6 +448,37 @@ public class ProjectNodeData
     public string MathTypeMode { get; set; } = "Auto";
     public List<MathPinProjectData> MathPins { get; set; } = new();
 
+    // Studio canvas organization metadata (0 byte MCU overhead)
+    /// <summary>
+    /// Định danh Flow Tab chứa khối này trên giao diện Studio (mặc định "flow_main").
+    /// </summary>
+    public string? FlowId { get; set; }
+
+    /// <summary>
+    /// Định danh Group Frame bao bọc khối này (nếu có).
+    /// </summary>
+    public string? GroupId { get; set; }
+
+    /// <summary>
+    /// Tiêu đề Network tùy chỉnh gắn trên khối đầu chuỗi (nếu có).
+    /// </summary>
+    public string? NetworkTitle { get; set; }
+
+    /// <summary>
+    /// Nội dung ghi chú cho khối Comment / Sticky Note.
+    /// </summary>
+    public string? CommentText { get; set; }
+
+    /// <summary>
+    /// Chiều rộng tùy chỉnh (phục vụ khối Comment hoặc Group).
+    /// </summary>
+    public double? Width { get; set; }
+
+    /// <summary>
+    /// Chiều cao tùy chỉnh (phục vụ khối Comment hoặc Group).
+    /// </summary>
+    public double? Height { get; set; }
+
     /// <summary>
     /// Thực hiện Deep Clone toàn bộ thuộc tính cấu hình và danh sách sub-pin của khối.
     /// Phục vụ cơ chế Copy/Paste và Duplicate không làm mất mát dữ liệu hoặc đột biến khối gốc.
@@ -463,6 +494,12 @@ public class ProjectNodeData
             LocationY = this.LocationY,
             CustomLabel = this.CustomLabel,
             StableOrder = this.StableOrder,
+            FlowId = this.FlowId,
+            GroupId = this.GroupId,
+            NetworkTitle = this.NetworkTitle,
+            CommentText = this.CommentText,
+            Width = this.Width,
+            Height = this.Height,
 
             // Input node properties
             TagName = this.TagName,
@@ -771,6 +808,98 @@ public class ProjectRuleData
 }
 
 /// <summary>
+/// Đại diện cho một tab Flow độc lập trên Logic Canvas (chỉ phục vụ tổ chức giao diện Studio).
+/// </summary>
+public class ProjectFlowData
+{
+    /// <summary>
+    /// Định danh duy nhất của Flow Tab.
+    /// </summary>
+    public string Id { get; set; } = "flow_main";
+
+    /// <summary>
+    /// Tên hiển thị của Flow Tab.
+    /// </summary>
+    public string Name { get; set; } = "Main Flow";
+
+    /// <summary>
+    /// Thứ tự hiển thị từ trái sang phải.
+    /// </summary>
+    public int Order { get; set; }
+
+    /// <summary>
+    /// Tọa độ X của khung nhìn khi rời khỏi tab này.
+    /// </summary>
+    public double ViewportX { get; set; }
+
+    /// <summary>
+    /// Tọa độ Y của khung nhìn khi rời khỏi tab này.
+    /// </summary>
+    public double ViewportY { get; set; }
+
+    /// <summary>
+    /// Mức thu phóng (Zoom) riêng của tab này.
+    /// </summary>
+    public double Zoom { get; set; } = 1.0;
+}
+
+/// <summary>
+/// Đại diện cho một khung gom nhóm (Group Frame) có khả năng thu gọn trên Logic Canvas.
+/// </summary>
+public class ProjectGroupData
+{
+    /// <summary>
+    /// Định danh duy nhất của Group Frame.
+    /// </summary>
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+
+    /// <summary>
+    /// Định danh Flow Tab chứa Group Frame này.
+    /// </summary>
+    public string FlowId { get; set; } = "flow_main";
+
+    /// <summary>
+    /// Tiêu đề của Group Frame.
+    /// </summary>
+    public string Title { get; set; } = "New Group";
+
+    /// <summary>
+    /// Mô tả / ghi chú ngắn hiển thị dưới tiêu đề hoặc khi thu gọn.
+    /// </summary>
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Tọa độ X góc trên bên trái của khung.
+    /// </summary>
+    public double LocationX { get; set; }
+
+    /// <summary>
+    /// Tọa độ Y góc trên bên trái của khung.
+    /// </summary>
+    public double LocationY { get; set; }
+
+    /// <summary>
+    /// Chiều rộng của khung khi mở rộng.
+    /// </summary>
+    public double Width { get; set; } = 420;
+
+    /// <summary>
+    /// Chiều cao của khung khi mở rộng.
+    /// </summary>
+    public double Height { get; set; } = 220;
+
+    /// <summary>
+    /// Trạng thái đang thu gọn của Group Frame.
+    /// </summary>
+    public bool IsCollapsed { get; set; }
+
+    /// <summary>
+    /// Khóa tài nguyên màu nhấn (DynamicResource) theo chuẩn ISA-101.
+    /// </summary>
+    public string AccentKey { get; set; } = "PrimaryBrush";
+}
+
+/// <summary>
 /// Mô hình gốc lưu trữ toàn bộ dữ liệu của một dự án SynaptiX (.splc).
 /// </summary>
 public class ProjectModel
@@ -780,6 +909,22 @@ public class ProjectModel
     public List<ProjectNodeData> Nodes { get; set; } = new();
     public List<ProjectConnectionData> Connections { get; set; } = new();
     public List<ProjectRuleData> Rules { get; set; } = new();
+
+    /// <summary>
+    /// Danh sách các Flow Tab tổ chức sơ đồ Logic trong Studio.
+    /// </summary>
+    public List<ProjectFlowData> Flows { get; set; } = new();
+
+    /// <summary>
+    /// Danh sách các Group Frame gom nhóm khối trên sơ đồ Logic.
+    /// </summary>
+    public List<ProjectGroupData> Groups { get; set; } = new();
+
+    /// <summary>
+    /// Định danh Flow Tab đang được mở khi lưu dự án.
+    /// </summary>
+    public string? ActiveFlowId { get; set; }
+
     public string? CurrentEditingRuleId { get; set; }
     public string? CurrentDiagramId { get; set; }
     public List<int> WatchlistTagIndices { get; set; } = new();

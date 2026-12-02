@@ -182,8 +182,8 @@ SynaptiX IDE tính toán **Mã băm Ngữ nghĩa** thuần túy dựa trên tậ
 
 1. Kết nối máy tính kỹ thuật với SynaptiX Edge Controller qua cổng USB CDC hoặc mạng Modbus TCP (`F4`).
 2. Nhấn phím `F6` (**Upload from Device**). Nếu dự án `.synx` đang mở có thay đổi chưa lưu, IDE sẽ hiển thị hộp thoại hỏi xác nhận lưu trước khi ghi đè không gian làm việc.
-3. SynaptiX IDE tải ngược toàn bộ luật ECA, khối chức năng, thông số cổng RS-485, cấu hình MQTT và kiểu dữ liệu biến, sau đó tự động dựng lại đầy đủ cả [Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab) (`Ctrl+4`) lẫn sơ đồ khối trực quan trên [Sơ đồ Logic — Logic Graph](/vi/workspaces/logic-graph-tab) (`Ctrl+2`).
-4. Nhấn ngay `Ctrl+S` để lưu trữ bản sao lưu dự phòng `.synx` kèm ngày giờ bảo trì.
+3. SynaptiX IDE tải ngược toàn bộ luật ECA, các khối chức năng có trạng thái (`TON`, `TOF`, `TP`, `CYCLE` Timer và `CTU`/`CTD` Counter), thông số & vai trò `Master`/`Slave` cổng RS-485, cấu hình MQTT Broker/Pub/Sub (bảo toàn thông tin máy chủ Host ngay cả khi dịch vụ đang tắt) và **Bảng kiểu dữ liệu Tag** (`0x0080..0x00BF` cho `INT32` / `FLOAT32`), sau đó tự động dựng lại đầy đủ cả [Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab) (`Ctrl+4`) lẫn sơ đồ khối trực quan trên [Sơ đồ Logic — Logic Graph](/vi/workspaces/logic-graph-tab) (`Ctrl+2`).
+4. Nhấn ngay `Ctrl+S` để lưu trữ bản sao lưu dự phòng `.synx` kèm ngày giờ bảo trì (mọi liên kết `TargetTagName` và `TargetTagIndex` của các chân `MQTT_PUB` / `MQTT_SUB` đều được bảo toàn đồng bộ đa thiết bị).
 
 ### Quy trình 3.3: Đóng gói & Nạp Tệp Ảnh Nhị phân (`.bin`) Sản xuất Hàng loạt
 

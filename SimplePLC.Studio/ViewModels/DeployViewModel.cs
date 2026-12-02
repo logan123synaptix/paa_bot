@@ -875,6 +875,43 @@ public partial class DeployViewModel : ObservableObject
                 return;
             }
 
+            // Kiểm tra độ dài Topic của các khối MQTT PUB (tối đa 64) và SUB (tối đa 32) trước khi nạp
+            if (mqttConfigs != null)
+            {
+                foreach (var pub in mqttConfigs)
+                {
+                    if (!SimplePLC.Domain.Validation.MqttTopicValidator.Validate(pub.Topic, out string topicErr))
+                    {
+                        Steps[0].Status = StepStatus.Failed;
+                        DeployState = DeployState.Failed;
+                        PreflightSummary = $"[MQTT PUB] {topicErr}";
+                        StatusMessage = PreflightSummary;
+                        AppendLog($"[SAFETY ABORT] {PreflightSummary}");
+                        IsDeploying = false;
+                        UpdatePreflightSummary();
+                        return;
+                    }
+                }
+            }
+
+            if (mqttSubConfigs != null)
+            {
+                foreach (var sub in mqttSubConfigs)
+                {
+                    if (!SimplePLC.Domain.Validation.MqttTopicValidator.ValidateSubscribe(sub.Topic, out string topicErr))
+                    {
+                        Steps[0].Status = StepStatus.Failed;
+                        DeployState = DeployState.Failed;
+                        PreflightSummary = $"[MQTT SUB] {topicErr}";
+                        StatusMessage = PreflightSummary;
+                        AppendLog($"[SAFETY ABORT] {PreflightSummary}");
+                        IsDeploying = false;
+                        UpdatePreflightSummary();
+                        return;
+                    }
+                }
+            }
+
             // Kiểm tra an toàn độc quyền ghi Tag (Exclusive Ingestion Ownership) trước khi tiến hành nạp
             var (isOwnershipValid, ownershipError) = ValidateIngestionOwnership(modbusMasterConfigs, mqttSubConfigs);
             if (!isOwnershipValid)

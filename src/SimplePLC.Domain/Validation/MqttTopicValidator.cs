@@ -11,13 +11,29 @@ namespace SimplePLC.Domain.Validation;
 /// </summary>
 public static class MqttTopicValidator
 {
-    public const int MaxTopicLength = 64;
+    /// <summary>
+    /// Độ dài tối đa của Topic cho khối MQTT Publish (64 ký tự = 32 thanh ghi Modbus).
+    /// </summary>
+    public const int MaxPubTopicLength = 64;
+
+    /// <summary>
+    /// Độ dài tối đa của Topic cho khối MQTT Subscribe (32 ký tự = 16 thanh ghi Modbus).
+    /// </summary>
+    public const int MaxSubTopicLength = 32;
+
+    /// <summary>
+    /// Độ dài tối đa mặc định của Topic Publish (giữ tương thích ngược).
+    /// </summary>
+    public const int MaxTopicLength = MaxPubTopicLength;
 
     /// <summary>
     /// Tự động làm sạch chuỗi Topic: xóa khoảng trắng thừa, xóa gạch chéo dư ở đầu/cuối,
     /// chuyển tiếng Việt có dấu thành không dấu, thay khoảng trắng giữa các từ thành gạch dưới '_'.
     /// </summary>
-    public static string Sanitize(string? rawTopic)
+    /// <param name="rawTopic">Chuỗi topic thô người dùng nhập.</param>
+    /// <param name="maxLength">Giới hạn độ dài tối đa sau khi làm sạch (mặc định 64 cho PUB, 32 cho SUB).</param>
+    /// <returns>Chuỗi topic đã được làm sạch và cắt đúng giới hạn.</returns>
+    public static string Sanitize(string? rawTopic, int maxLength = MaxPubTopicLength)
     {
         if (string.IsNullOrWhiteSpace(rawTopic))
         {
@@ -61,18 +77,33 @@ public static class MqttTopicValidator
         string result = sb.ToString();
 
         // Cắt bớt nếu vượt quá độ dài tối đa
-        if (result.Length > MaxTopicLength)
+        if (maxLength > 0 && result.Length > maxLength)
         {
-            result = result.Substring(0, MaxTopicLength).TrimEnd('/');
+            result = result.Substring(0, maxLength).TrimEnd('/');
         }
 
         return result;
     }
 
     /// <summary>
-    /// Kiểm tra tính hợp lệ của Topic theo chuẩn Publish của MQTT.
+    /// Kiểm tra tính hợp lệ của Topic theo chuẩn Publish của MQTT (tối đa 64 ký tự, cấm wildcard).
     /// </summary>
-    public static bool Validate(string? topic, out string errorMessage)
+    /// <param name="topic">Chuỗi topic cần kiểm tra.</param>
+    /// <param name="errorMessage">Thông báo lỗi chi tiết nếu không hợp lệ.</param>
+    /// <returns><c>true</c> nếu hợp lệ; ngược lại <c>false</c>.</returns>
+    public static bool Validate(string? topic, out string errorMessage) =>
+        ValidateCore(topic, MaxPubTopicLength, allowWildcards: false, out errorMessage);
+
+    /// <summary>
+    /// Kiểm tra tính hợp lệ của Topic theo chuẩn Subscribe của MQTT (tối đa 32 ký tự, cho phép wildcard '+' và '#').
+    /// </summary>
+    /// <param name="topic">Chuỗi topic cần kiểm tra.</param>
+    /// <param name="errorMessage">Thông báo lỗi chi tiết nếu không hợp lệ.</param>
+    /// <returns><c>true</c> nếu hợp lệ; ngược lại <c>false</c>.</returns>
+    public static bool ValidateSubscribe(string? topic, out string errorMessage) =>
+        ValidateCore(topic, MaxSubTopicLength, allowWildcards: true, out errorMessage);
+
+    private static bool ValidateCore(string? topic, int maxLength, bool allowWildcards, out string errorMessage)
     {
         if (string.IsNullOrWhiteSpace(topic))
         {
@@ -82,14 +113,14 @@ public static class MqttTopicValidator
 
         string trimmed = topic.Trim();
 
-        if (trimmed.Length > MaxTopicLength)
+        if (trimmed.Length > maxLength)
         {
-            errorMessage = $"Độ dài Chủ đề MQTT ({trimmed.Length}) vượt quá giới hạn tối đa cho phép của MCU ({MaxTopicLength} ký tự).";
+            errorMessage = $"Độ dài Chủ đề MQTT ({trimmed.Length}) vượt quá giới hạn tối đa cho phép của MCU ({maxLength} ký tự).";
             return false;
         }
 
         // Ký tự Wildcard '+' và '#' bị cấm tuyệt đối khi Publish
-        if (trimmed.Contains('+') || trimmed.Contains('#'))
+        if (!allowWildcards && (trimmed.Contains('+') || trimmed.Contains('#')))
         {
             errorMessage = "Ký tự wildcard '+' và '#' chỉ dùng khi nhận tin (Subscribe), cấm dùng khi phát tin (Publish).";
             return false;

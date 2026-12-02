@@ -161,10 +161,20 @@ To keep multi-branch industrial control sheets readable during plant audits, Syn
 | Align Top / Middle / Bottom | `Alt+Up` / `Alt+M` / `Alt+Down` | Aligns the vertical `Y` coordinates of 2 or more selected blocks to their top edge, vertical midpoint, or bottom edge. |
 | Distribute Horizontally / Vertically | `Alt+Shift+H` / `Alt+Shift+V` | Spaces 3 or more selected blocks evenly along the horizontal or vertical axis. |
 | Snap to Grid / Toggle Grid | `Alt+G` | Toggles the `20 px` engineering grid (`20 px` snap stride when visible; `1 px` fine placement when hidden) and snaps selected nodes to clean grid intersections. |
-| Undo / Redo | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) | Traverses the deterministic graph command history across node placements, deletions, wire edits, and moves. |
-| Cut / Copy / Paste / Duplicate | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+D` | Clones selected sub-networks with preserved internal wiring and offset coordinates. |
-| Select All / Delete Selection | `Ctrl+A` / `Del` | Selects every node on the active sheet or cleanly removes selected nodes and their incident wires. |
+| Undo / Redo | `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) | Traverses the deterministic graph command history across node placements, deletions, wire edits, groups, flows, and moves. |
+| Cut / Copy / Paste / Duplicate | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+D` | Clones selected sub-networks (including Comments) with preserved internal wiring and offset coordinates. |
+| Group Selected / Ungroup | `Ctrl+G` (or `C` with selection) | Wraps selected nodes on the active Flow Tab into a collapsible, resizable **Group Frame** and opens inline title editing. |
+| Select All / Delete Selection | `Ctrl+A` / `Del` | Selects every node on the active sheet or cleanly removes selected nodes (removing a Group preserves its member nodes). |
 | Compile / Save & Compile | `F7` / `Ctrl+S` | Lowers the visual graph into deterministic ECA rules (`0..99`), runs static validation, and updates the [Rule Table](/workspaces/rule-table-tab). |
+
+### 2.5. Organizing Large Schematics: Multi-Flow Tabs, Collapsible Groups & Comments
+
+To keep complex industrial plants clean and self-documenting without consuming a single byte of microcontroller rule memory (**0 byte MCU overhead**), SynaptiX IDE provides four Studio-only schematic organization primitives:
+
+- **Multi-Flow Tabs (`Flows`):** Split large plant logic into logical sheets (such as `Main Flow`, `Safety Interlocks`, `IIoT Telemetry`). Switching tabs filters canvas visibility while `F7` compiles all flows together into one unified, deterministic firmware rule table.
+- **Collapsible Group Frames (`Ctrl+G` / `C`):** Enclose related networks inside a labeled Group Frame. Dragging the frame moves its member nodes together; resizing from any edge or corner adjusts bounds without shifting members; toggling collapse (`−` / `+`) hides internal complexity down to a compact header bar.
+- **Sticky Comment Notes (`Comment`):** Place free-form, resizable engineering notes directly beside circuits (double-click to edit inline, `Ctrl+Enter` to commit, `Esc` to cancel). Comments and Groups are completely ignored by `RuleCompiler`.
+- **Custom Network Titles:** Double-click any network head badge (`#1`, `#2`) to attach a meaningful circuit title (e.g., `#1 · Door Safety`) directly alongside the sequential network number.
 
 ---
 
