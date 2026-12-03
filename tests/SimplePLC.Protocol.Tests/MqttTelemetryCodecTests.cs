@@ -180,15 +180,41 @@ public class MqttTelemetryCodecTests
         Span<ushort> buffer = stackalloc ushort[ModbusRegisterMap.MqttRegistersPerBlock];
         MqttTelemetryCodec.EncodeBlock(config, buffer);
 
-        // Expected header at +15: Always 0x0000 (Reserved) per SPLC-SPEC-IEC-002
-        Assert.Equal(0x0000, buffer[15]);
+        // Expected header at +15/+16: 0xFFFF when DoneTagIndex/ErrTagIndex are null
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, buffer[15]);
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, buffer[16]);
 
         var decoded = MqttTelemetryCodec.DecodeBlock(buffer);
+        Assert.Null(decoded.DoneTagIndex);
+        Assert.Null(decoded.ErrTagIndex);
         Assert.Equal(4, decoded.Fields.Count);
         Assert.Equal(10, decoded.Fields[0].TagIndex);
         Assert.Equal(11, decoded.Fields[1].TagIndex);
         Assert.Equal(12, decoded.Fields[2].TagIndex);
         Assert.Equal(13, decoded.Fields[3].TagIndex);
+    }
+
+    [Fact]
+    public void Encode_Decode_DoneAndErrTagIndices_RoundTripCorrectly()
+    {
+        var config = new MqttTelemetryConfigDto
+        {
+            Topic = "synaptix/test/status",
+            EnTagIndex = 24,
+            DoneTagIndex = 25,
+            ErrTagIndex = 26
+        };
+
+        Span<ushort> buffer = stackalloc ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        MqttTelemetryCodec.EncodeBlock(config, buffer);
+
+        Assert.Equal((ushort)25, buffer[ModbusRegisterMap.MqttPubDoneTagOffset]);
+        Assert.Equal((ushort)26, buffer[ModbusRegisterMap.MqttPubErrTagOffset]);
+
+        var decoded = MqttTelemetryCodec.DecodeBlock(buffer);
+        Assert.Equal((ushort)24, decoded.EnTagIndex);
+        Assert.Equal((ushort)25, decoded.DoneTagIndex);
+        Assert.Equal((ushort)26, decoded.ErrTagIndex);
     }
 
     [Fact]
@@ -207,14 +233,14 @@ public class MqttTelemetryCodecTests
         Span<ushort> buffer = stackalloc ushort[ModbusRegisterMap.MqttRegistersPerBlock];
         MqttTelemetryCodec.EncodeBlock(config, buffer);
 
-        // Golden vector: +16='v1'(0x7631), +17='/d'(0x2F64), +18='ev'(0x6576), +44='y\0'(0x7900), +45..+47=0x0000
-        Assert.Equal(0x7631, buffer[16]);
-        Assert.Equal(0x2F64, buffer[17]);
-        Assert.Equal(0x6576, buffer[18]);
-        Assert.Equal(0x7900, buffer[44]);
-        Assert.Equal(0x0000, buffer[45]);
-        Assert.Equal(0x0000, buffer[46]);
-        Assert.Equal(0x0000, buffer[47]);
+        // Golden vector: +32='v1'(0x7631), +33='/d'(0x2F64), +34='ev'(0x6576), +60='y\0'(0x7900), +61..+63=0x0000
+        Assert.Equal(0x7631, buffer[32]);
+        Assert.Equal(0x2F64, buffer[33]);
+        Assert.Equal(0x6576, buffer[34]);
+        Assert.Equal(0x7900, buffer[60]);
+        Assert.Equal(0x0000, buffer[61]);
+        Assert.Equal(0x0000, buffer[62]);
+        Assert.Equal(0x0000, buffer[63]);
 
         var decoded = MqttTelemetryCodec.DecodeBlock(buffer);
         Assert.Equal(topic57, decoded.Topic);

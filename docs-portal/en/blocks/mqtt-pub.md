@@ -15,7 +15,7 @@ The `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) function block packages live 
 
 `MQTT_PUB` supports both **single-wire scalar streaming** and **multi-tag JSON batching** without writing a single line of C or script code:
 - **3 Trigger Strategies (`PublishMode`):** Rising-edge event (`Event`), Change-of-Value with hysteresis (`COV` `Deadband`), or periodic timer (`Cyclic` `IntervalMs`).
-- **3 Payload Engines (`PayloadMode`):** Zero-code **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), **Raw** scalar string, or **Custom Template** (`<= 128 chars`) with deterministic firmware macro expansion.
+- **3 Payload Engines (`PayloadMode`):** Zero-code **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), **Raw** scalar string, or **Custom Template** (`<= 512 bytes` worst-case expanded length) with deterministic firmware macro expansion across up to **8 `MQTT_PUB` blocks** per project.
 
 ---
 
@@ -54,9 +54,9 @@ The `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) function block packages live 
 | :--- | :--- | :--- |
 | 1. `JSON` *(Visual Field Builder)* | `Fields` collection (`Key`, `Tag`, `Unit`), `WrapValues` (`true`), `IncludeDevice` (`true`), `IncludeTimestamp` (`true`) | Generates valid JSON automatically. When `WrapValues = true`, fields nest inside `"values": { ... }`; when `false`, keys flatten at root alongside `"device"` and `"ts"`. |
 | 2. `Raw` | Single `Val` wire or `DataTag` | Publishes compact plain-text scalar value (e.g., `45.2` or `1`) for lightweight SCADA topics. |
-| 3. `Custom` *(Template)* | `CustomTemplate` (strictly `<= 128 chars`) | Free-form JSON/CSV/line-protocol template expanded on the MCU. Validated in real time (`0 / 128` character counter + token whitelist). |
+| 3. `Custom` *(Template)* | `CustomTemplate` (`<= 512 bytes` worst-case expanded) | Free-form JSON/CSV/line-protocol template expanded on the MCU (`256` registers = `512` ASCII bytes). Validated in real time via `MqttPayloadLengthCalculator` (`X chars (Max: Y/512 B)` + token whitelist). |
 
-### Supported Firmware Macro Tokens (`Custom` Mode — Max `128` Characters)
+### Supported Firmware Macro Tokens (`Custom` Mode — Max `512` Bytes Worst-Case)
 
 | Token Syntax | Expanded Runtime Output | Example Result |
 | :--- | :--- | :--- |
@@ -77,7 +77,7 @@ The `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) function block packages live 
 
 The `MQTT_PUB` block transforms industrial tags into cloud messages across 3 flexible mechanisms:
 - **Publish Trigger Modes (`PublishMode`):** Dispatches on rising edges of pin `Trig`, periodically via `IntervalMs`, or on change of value (`Δ ≥ Deadband`).
-- **Flexible Serialization:** Supports structured JSON (`Visual Field Builder`), raw single-value streams (`Raw`), or custom MES/ERP templates (`Custom <= 128 characters`).
+- **Flexible Serialization:** Supports structured JSON (`Visual Field Builder`), raw single-value streams (`Raw`), or custom MES/ERP templates (`Custom <= 512 bytes` worst-case expanded).
 - **Non-Blocking In-Process Queue:** Outbound frames enter an asynchronous task queue, ensuring broker network handshakes never stall local deterministic logic.
 
 ---
@@ -85,7 +85,7 @@ The `MQTT_PUB` block transforms industrial tags into cloud messages across 3 fle
 ## 5. Validation, Error Handling & Live Diagnostics
 
 - **Real-Time Topic Validator & Sanitizer:** If `Topic` is empty, contains spaces, or includes subscriber wildcards (`+` or `#`), `HasTopicError` highlights the input immediately. Clicking **Sanitize** (`SanitizeTopicCommand`) strips illegal characters automatically.
-- **`128`-Character & Unsupported Token Guard:** In `Custom` mode, exceeding `128` characters or typing an unknown placeholder (such as `` `{foo}` `` when not mapped) triggers `CustomTemplateValidationError` prior to compilation so malformed templates never reach MCU flash.
+- **`512`-Byte Worst-Case & Unsupported Token Guard:** In `Custom` mode, `MqttPayloadLengthCalculator` computes worst-case expanded length ($L_{\text{worst}} = L_{\text{static}} + \sum(\text{MaxExpanded} - \text{PlaceholderLen}) \le 512\text{ bytes}$, reserving `12` chars for `{val}`, `5` for `{tag}`, `10` for `{ts}`, and `32` for `{device}`). Exceeding `512` bytes or typing an unknown placeholder triggers `CustomTemplateValidationError` prior to compilation (`ERR_TOO_LONG` guard).
 - **Live Payload Preview (`PreviewPayloadText`):** Renders the exact expanded JSON payload in real time inside the Inspector, and tracks `PublishCount`, `LastPublishedTime`, and `LastPublishedPayload` during [Online Live Debug](/tools/simulator-and-live-debug) (`F8`).
 
 ---

@@ -175,14 +175,14 @@ SynaptiX IDE tính toán **Mã băm Ngữ nghĩa** thuần túy dựa trên tậ
 2. Nhấn `F7` để đảm bảo huy hiệu biên dịch trên [Sơ đồ Logic](/vi/workspaces/logic-graph-tab) đạt trạng thái xanh lá (`Valid`), sau đó nhấn `Ctrl+6` mở **Atomic Deploy Workspace**.
 3. Rà soát **Thẻ Kê khai Triển khai (Deployment Manifest)** ở cột trái nhằm xác nhận đúng số lượng luật ECA đang bật, số bộ Timer/Counter, kênh đọc RS-485 và chủ đề MQTT.
 4. Nhấn nút **Atomic Deploy** (hoặc bấm tổ hợp phím `Ctrl+F5` từ bất kỳ tab nào).
-5. Quan sát Thanh Tiến trình Nguyên tử 5 Bước lần lượt hoàn tất qua các chặng: Tiền kiểm tra, Truyền Vùng đệm Pha 1, Đối chiếu Checksum, Chuyển mạch Flash Pha 2 và Bắt tay Phiên bản.
+5. Quan sát Thanh Tiến trình Nguyên tử 5 Bước lần lượt hoàn tất qua các chặng: Tiền kiểm tra (bao gồm thẩm định hợp đồng dây truyền `DtuEndpointValidator` cho `[DTU HTTP]` và `[DTU TCP]`), Truyền Vùng đệm Pha 1, Đối chiếu Checksum, Chuyển mạch Flash Pha 2 và Bắt tay Phiên bản.
 6. Kiểm tra dòng xác nhận `[SUCCESS]` cuối cùng trong **Nhật ký Console**, ghi nhận mã phiên bản cấu hình mới và tổng thời gian thực thi tính bằng mili-giây.
 
 ### Quy trình 3.2: Đọc Ngược & Khôi phục Dự án từ Thiết bị Hiện trường (`F6`)
 
 1. Kết nối máy tính kỹ thuật với SynaptiX Edge Controller qua cổng USB CDC hoặc mạng Modbus TCP (`F4`).
 2. Nhấn phím `F6` (**Upload from Device**). Nếu dự án `.synx` đang mở có thay đổi chưa lưu, IDE sẽ hiển thị hộp thoại hỏi xác nhận lưu trước khi ghi đè không gian làm việc.
-3. SynaptiX IDE tải ngược toàn bộ luật ECA, các khối chức năng có trạng thái (`TON`, `TOF`, `TP`, `CYCLE` Timer và `CTU`/`CTD` Counter), thông số & vai trò `Master`/`Slave` cổng RS-485, cấu hình MQTT Broker/Pub/Sub (bảo toàn thông tin máy chủ Host ngay cả khi dịch vụ đang tắt) và **Bảng kiểu dữ liệu Tag** (`0x0080..0x00BF` cho `INT32` / `FLOAT32`), sau đó tự động dựng lại đầy đủ cả [Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab) (`Ctrl+4`) lẫn sơ đồ khối trực quan trên [Sơ đồ Logic — Logic Graph](/vi/workspaces/logic-graph-tab) (`Ctrl+2`).
+3. SynaptiX IDE tải ngược toàn bộ luật ECA, các khối chức năng có trạng thái (`TON`, `TOF`, `TP`, `CYCLE` Timer và `CTU`/`CTD` Counter), thông số & vai trò `Master`/`Slave` cổng RS-485, cấu hình MQTT Broker/Pub/Sub (bảo toàn thông tin máy chủ Host ngay cả khi dịch vụ đang tắt), các khối truyền tin DTU `HTTP_CLIENT` / `TCP_CLIENT` (từ `DtuConfig`), và **Bảng kiểu dữ liệu Tag** (`0x0080..0x00BF` cho `INT32` / `FLOAT32`), sau đó tự động dựng lại đầy đủ cả [Bảng Luật — Rule Table](/vi/workspaces/rule-table-tab) (`Ctrl+4`) lẫn sơ đồ khối trực quan trên [Sơ đồ Logic — Logic Graph](/vi/workspaces/logic-graph-tab) (`Ctrl+2`).
 4. Nhấn ngay `Ctrl+S` để lưu trữ bản sao lưu dự phòng `.synx` kèm ngày giờ bảo trì (mọi liên kết `TargetTagName` và `TargetTagIndex` của các chân `MQTT_PUB` / `MQTT_SUB` đều được bảo toàn đồng bộ đa thiết bị).
 
 ### Quy trình 3.3: Đóng gói & Nạp Tệp Ảnh Nhị phân (`.bin`) Sản xuất Hàng loạt

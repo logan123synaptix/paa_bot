@@ -432,6 +432,7 @@ public class ProjectNodeData
     public ushort HttpIntervalSec { get; set; } = 5;
     public string HttpPayloadMode { get; set; } = "Custom";
     public string HttpCustomTemplate { get; set; } = string.Empty;
+    public List<MqttPayloadFieldData> HttpFields { get; set; } = new();
 
     // TCP Client node properties
     public string TcpRemoteHost { get; set; } = string.Empty;
@@ -442,6 +443,9 @@ public class ProjectNodeData
     public string TcpRegistrationType { get; set; } = "None";
     public string TcpRegistrationPayload { get; set; } = string.Empty;
     public string TcpPayloadMode { get; set; } = "Raw";
+    public string TcpCustomTemplate { get; set; } = "{val}";
+    public string TcpFramingDelimiter { get; set; } = "CRLF";
+    public string TcpCustomDelimiterText { get; set; } = ";";
 
     // Math node properties
     public string MathOperator { get; set; } = "Add";
@@ -627,6 +631,7 @@ public class ProjectNodeData
             HttpIntervalSec = this.HttpIntervalSec,
             HttpPayloadMode = this.HttpPayloadMode,
             HttpCustomTemplate = this.HttpCustomTemplate,
+            HttpFields = this.HttpFields.Select(f => f.Clone()).ToList(),
 
             // TCP Client node properties
             TcpRemoteHost = this.TcpRemoteHost,
@@ -637,6 +642,9 @@ public class ProjectNodeData
             TcpRegistrationType = this.TcpRegistrationType,
             TcpRegistrationPayload = this.TcpRegistrationPayload,
             TcpPayloadMode = this.TcpPayloadMode,
+            TcpCustomTemplate = this.TcpCustomTemplate,
+            TcpFramingDelimiter = this.TcpFramingDelimiter,
+            TcpCustomDelimiterText = this.TcpCustomDelimiterText,
 
             // Math node properties
             MathOperator = this.MathOperator,

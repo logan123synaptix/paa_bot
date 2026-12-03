@@ -16,6 +16,9 @@ namespace SimplePLC.Studio.Tests;
 
 
 
+/// <summary>
+/// Kiểm thử tích hợp cho các mẫu Blueprint MQTT Publish và MQTT Subscribe.
+/// </summary>
 public class MqttBlueprintTests
 
 {
@@ -96,13 +99,13 @@ public class MqttBlueprintTests
 
 
 
-        // 4. Biên dịch thành công 0 lỗi và sinh 1 rule PLC
+        // 4. Biên dịch thành công 0 lỗi và sinh 3 rules PLC (1 rule Action DO0 + 2 rules lowering VFLAG cho PUB.Trig)
 
         logicEditor.CompileNow();
 
         Assert.DoesNotContain(logicEditor.Diagnostics, d => d.Severity == Models.DiagnosticSeverity.Error);
 
-        Assert.Single(ruleTable.Rules);
+        Assert.Equal(3, ruleTable.Rules.Count);
 
     }
 
@@ -174,13 +177,13 @@ public class MqttBlueprintTests
 
 
 
-        // 4. Biên dịch thành công 0 lỗi, pure IIoT dispatcher không sinh rule đồng bộ 10ms
+        // 4. Biên dịch thành công 0 lỗi, chân Valid của MQTT Sub sinh 1 rule bật DO7
 
         logicEditor.CompileNow();
 
         Assert.DoesNotContain(logicEditor.Diagnostics, d => d.Severity == Models.DiagnosticSeverity.Error);
 
-        Assert.Empty(ruleTable.Rules);
+        Assert.Single(ruleTable.Rules);
 
     }
 

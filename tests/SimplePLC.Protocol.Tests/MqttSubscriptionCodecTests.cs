@@ -137,9 +137,9 @@ public class MqttSubscriptionCodecTests
 
         // Verify offset +1 is 0
         Assert.Equal(0, buffer[1]);
-        // Verify offset +5..+7 are 0
-        Assert.Equal(0, buffer[5]);
-        Assert.Equal(0, buffer[6]);
+        // Verify offset +5..+6 are 0xFFFF (unused ValidTagIndex/ErrorTagIndex) and +7 is 0
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, buffer[5]);
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, buffer[6]);
         Assert.Equal(0, buffer[7]);
 
         // Verify reserved padding registers (88..127) are strictly 0
@@ -149,7 +149,30 @@ public class MqttSubscriptionCodecTests
         }
 
         var decoded = MqttSubscriptionCodec.DecodeBlock(buffer);
+        Assert.Null(decoded.ValidTagIndex);
+        Assert.Null(decoded.ErrorTagIndex);
         Assert.Single(decoded.Pins);
         Assert.Equal(longKey, decoded.Pins[0].JsonPath);
+    }
+
+    [Fact]
+    public void Encode_Decode_ValidAndErrorTagIndices_RoundTripCorrectly()
+    {
+        var config = new MqttSubscriptionConfigDto
+        {
+            Topic = "synaptix/sub/cmd",
+            ValidTagIndex = 27,
+            ErrorTagIndex = 28
+        };
+
+        var buffer = new ushort[ModbusRegisterMap.MqttSubscribeRegistersPerBlock];
+        MqttSubscriptionCodec.EncodeBlock(config, buffer);
+
+        Assert.Equal((ushort)27, buffer[ModbusRegisterMap.MqttSubValidTagOffset]);
+        Assert.Equal((ushort)28, buffer[ModbusRegisterMap.MqttSubErrorTagOffset]);
+
+        var decoded = MqttSubscriptionCodec.DecodeBlock(buffer);
+        Assert.Equal((ushort)27, decoded.ValidTagIndex);
+        Assert.Equal((ushort)28, decoded.ErrorTagIndex);
     }
 }

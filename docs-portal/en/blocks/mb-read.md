@@ -55,7 +55,7 @@ Click `[ Configure Modbus Read... ]` in the Inspector (or double-click the node)
 | Register Count | `RegCount` | `UINT16` (`1..125`) | `2` | Number of consecutive 16-bit registers (or coils) fetched in a single telegram. Must span `RegOffset + WordWidth` of all dynamic pins. |
 | Read Mode | `ReadMode` | `Cyclic` \| `OnTriggerRisingEdge` | `Cyclic` | `Cyclic` polls automatically every `PollIntervalMs` (0 input pins); `OnTriggerRisingEdge` exposes the `Trig` input pin. |
 | Poll Interval | `PollIntervalMs` | `UINT32` (`50..60000 ms`) | `500` | Periodic polling interval in milliseconds (active only when `ReadMode = Cyclic`). |
-| Response Timeout | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` | Maximum wait window for a complete slave reply before raising `Error = 1` (`ErrCode = 1`). |
+| Response Timeout | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` *(or Port default)* | Maximum wait window for a complete slave reply before raising `Error = 1` (`ErrCode = 1`). New nodes inherit the RS-485 port's `ResponseTimeoutMs` from the System Tab; explicit edits (`IsTimeoutCustomized`) are persisted per-node in `.synx` and preserved across port switches or system syncs. |
 
 ### 3.2. Dynamic Output Pin Decoding Contract (`ModbusPinBindingViewModel`)
 

@@ -110,10 +110,10 @@ public sealed class SimulatorRegisterMemoryPartitionTests : IDisposable
 
     [Theory]
     [InlineData(0x1FFF, 1)]        // Ngay trước vùng 0x2000
-    [InlineData(0x2000, 2433)]     // Vượt quá độ dài vùng Telemetry (2432)
-    [InlineData(0x2980, 1025)]     // Vượt quá độ dài vùng Subscribe (1024)
-    [InlineData(0x2E47, 1)]        // Vùng Reserved Gap (0x2E47..0x2E5F)
-    [InlineData(0x2E66, 1)]        // Ngay sau vùng Global Commit
+    [InlineData(0x2000, 2561)]     // Vượt quá độ dài vùng Telemetry (2560)
+    [InlineData(0x2A00, 1025)]     // Vượt quá độ dài vùng Subscribe (1024)
+    [InlineData(0x2EC7, 1)]        // Vùng Reserved Gap (0x2EC7..0x2EDF)
+    [InlineData(0x2EE6, 1)]        // Ngay sau vùng Global Commit
     [InlineData(0x3000, 10)]       // Vùng nhớ không định nghĩa
     public void FaultInjection_UnmappedOrOverflowAddress_IsRejected(ushort address, ushort count)
     {
@@ -130,7 +130,7 @@ public sealed class SimulatorRegisterMemoryPartitionTests : IDisposable
         var pubData = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
         pubData[0] = 0x0001; // Enabled
         pubData[1] = 50;     // En tag
-        pubData[303] = 0xBEEF;
+        pubData[319] = 0xBEEF;
         _memory.WriteRegisters(block7PubAddr, pubData);
 
         var pubReadBack = _memory.ReadRegisters(block7PubAddr, ModbusRegisterMap.MqttRegistersPerBlock);

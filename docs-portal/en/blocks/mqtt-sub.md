@@ -51,7 +51,7 @@ Safety-critical industrial design guarantees:
 
 | Field | Property Key | Supported Options | Description |
 | :--- | :--- | :--- | :--- |
-| Field / JSON Path | `FieldName` / `JsonPath` | e.g., `grid`, `setpoint_temp`, `values.speed` | Key name or dot-path extracted from inbound JSON; automatically synchronizes the canvas pin `Label`. |
+| Field / JSON Path | `FieldName` / `JsonPath` | `<= 24 chars` ASCII (e.g., `grid`, `setpoint_temp`, `values.speed`) | Key name or dot-path extracted from inbound JSON (`12` registers); automatically synchronizes the canvas pin `Label`. |
 | Data Type | `DataType` | `Int16`, `Int32`, `Float`, `Bool`, `String` | Target type contract (`Bool` accepts `true`/`false`, `1`/`0`, `"TRUE"`/`"FALSE"`). |
 | Min / Max Bounds | `MinValue`, `MaxValue` | `Double?` (optional) | Rejects the entire packet (`OutOfRange`) if the parsed number violates `[MinValue .. MaxValue]`. |
 | Default Value | `DefaultValue` | `Double` (`0.0`) | Safe fallback value loaded when `FailSafeAction = ResetToDefault`. |
@@ -65,6 +65,7 @@ To protect industrial machinery from malformed or partial cloud commands, `MQTT_
 - **Atomic All-or-Nothing:** All configured `JsonPath` keys within an incoming packet must parse successfully (syntax valid, required fields present, matching data types, and within `[MinValue .. MaxValue]` limits).
 - **100% Valid:** All output pins and bound tags commit simultaneously within the same scan cycle, asserting a single-scan `Valid = 1` pulse.
 - **Any Field Fails:** The entire packet is rejected atomically, asserting `Err = 1` and preserving prior memory states intact. Incomplete or half-mutated data is never committed.
+- **Capacity Contract:** Supports up to **8 `MQTT_SUB` blocks** per project (`0x2900..0x2CFF`), each parsing inbound JSON payloads up to **480 bytes** across up to `4` dynamic pins (`24`-character ASCII JSON keys).
 
 ---
 

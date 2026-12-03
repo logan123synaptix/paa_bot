@@ -309,6 +309,48 @@ public partial class LogicEditorViewModel
             }
         }
 
+        // 5.3. Dựng lại khối DTU HTTP Client & TCP Client từ DtuConfig nếu thiết bị đang bật DTU
+        if (config.DtuConfig != null && config.DtuConfig.Enabled)
+        {
+            var dtu = config.DtuConfig;
+            if (dtu.HttpConfig != null && (dtu.UplinkMode == DtuUplinkMode.Http || dtu.HttpConfig.Enabled))
+            {
+                var h = dtu.HttpConfig;
+                var httpNode = new HttpClientNodeViewModel(
+                    string.IsNullOrWhiteSpace(h.Url) ? "http://api.myserver.com/telemetry" : h.Url,
+                    h.Method == DtuHttpMethod.Put ? "PUT" : "POST")
+                {
+                    CustomHeaders = h.CustomHeaders ?? string.Empty,
+                    TimeoutSec = h.TimeoutSec > 0 ? h.TimeoutSec : (ushort)10,
+                    PeriodicIntervalSec = h.PeriodicIntervalSec > 0 ? h.PeriodicIntervalSec : (ushort)5,
+                    TriggerMode = h.TriggerMode == DtuHttpTriggerMode.Periodic ? "Periodic" : "OnDataReceived",
+                    PayloadMode = dtu.PayloadMode == DtuPayloadMode.Raw ? "Raw" : "Custom",
+                    Location = new Point(560, currentY)
+                };
+                Nodes.Add(httpNode);
+                currentY += 220;
+            }
+
+            if (dtu.TcpConfig != null && (dtu.UplinkMode == DtuUplinkMode.TcpClient || dtu.UplinkMode == DtuUplinkMode.TcpServer || dtu.TcpConfig.Enabled))
+            {
+                var t = dtu.TcpConfig;
+                var tcpNode = new TcpClientNodeViewModel(
+                    string.IsNullOrWhiteSpace(t.RemoteHost) ? "192.168.1.100" : t.RemoteHost,
+                    t.RemotePort > 0 ? t.RemotePort : (ushort)8888)
+                {
+                    ReconnectDelaySec = t.ReconnectDelaySec > 0 ? t.ReconnectDelaySec : (ushort)5,
+                    HeartbeatIntervalSec = t.HeartbeatIntervalSec > 0 ? t.HeartbeatIntervalSec : (ushort)30,
+                    HeartbeatPayload = t.HeartbeatPayload ?? string.Empty,
+                    RegistrationType = t.RegistrationType.ToString(),
+                    RegistrationPayload = t.RegistrationPayload ?? string.Empty,
+                    PayloadMode = dtu.PayloadMode == DtuPayloadMode.Raw ? "Raw" : "Custom",
+                    Location = new Point(560, currentY)
+                };
+                Nodes.Add(tcpNode);
+                currentY += 220;
+            }
+        }
+
         // 6. Các Rule logic chuẩn còn lại (không nằm trong macro của Modbus hay Subsystems)
         var remainingRules = ruleList.Where(r => !consumedRuleIds.Contains(r.Id)).ToList();
         if (remainingRules.Count > 0)

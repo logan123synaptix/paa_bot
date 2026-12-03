@@ -2829,3 +2829,28 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 
 
 
+
+---
+
+## 55. Cập Nhật Toàn Diện Tài Liệu Wiki Song Ngữ (EN/VI) & Sổ Tay PDF Lên Chuẩn v2.15.15
+
+### 55.1. Các Nội Dung Đã Đồng Bộ Hóa Trên `docs-portal/` (EN & VI)
+1. **Kiến trúc MQTT 8-Pub / 8-Sub & Bộ đệm 512 Bytes (`mqtt-pub.md`, `mqtt-sub.md`, `macro-tokens-and-limits.md`):**
+   - Nâng định mức từ `4 Pub / 2 Sub` lên **`8 MQTT_PUB` (`0x2000..0x28FF`)** và **`8 MQTT_SUB` (`0x2900..0x2CFF`)**.
+   - Cập nhật giới hạn `CustomTemplate` của `MQTT_PUB` lên **`512 bytes`** theo công thức bung xấu nhất (`MqttPayloadLengthCalculator`: $L_{\text{worst}} = L_{\text{static}} + \sum(\text{MaxExpanded} - \text{PlaceholderLen}) \le 512\text{ B}$), bộ đếm `X ký tự (Tối đa: Y/512 B)`.
+   - Cập nhật `MQTT_SUB`: bộ đệm payload đến **`480 bytes`**, khóa `Pin.JsonKey` tối đa **`24 ký tự` ASCII** (`12` thanh ghi).
+2. **Kiểm Định Điểm Cuối DTU HTTP & TCP (`DtuEndpointValidator`) & Upload `F6` (`http-client.md`, `tcp-client.md`, `deploy-tab.md`):**
+   - Cập nhật giới hạn `DtuEndpointValidator`: `HTTP Url` (`<= 64` ASCII), `HTTP CustomHeaders` (`<= 56` ASCII), `TCP RemoteHost` (nâng từ `48` lên `64` ASCII), `TCP HeartbeatPayload` (`<= 16` ASCII), `TCP RegistrationPayload` (`<= 32` ASCII), áp dụng đồng bộ trên UI và bước Tiền Kiểm Tra Nạp (`[DTU HTTP]` / `[DTU TCP]`).
+   - Bổ sung cơ chế đọc ngược & dựng lại khối `HTTP_CLIENT` / `TCP_CLIENT` từ `DtuConfig` khi thực hiện `F6` Upload from Device.
+3. **Tùy Biến Timeout Theo Node Modbus & Đối Xứng `TagDataTypes` (`mb-read.md`, `mb-write.md`, `tag-catalog-tab.md`):**
+   - Ghi rõ quy tắc sở hữu `IsTimeoutCustomized` cho từng khối `MB_READ` / `MB_WRITE` (kế thừa từ cổng RS-485 tại System Tab khi mới tạo, nhưng bảo toàn giá trị tùy chỉnh riêng trong `.synx` khi đổi cổng hoặc đồng bộ lại).
+   - Bổ sung cơ chế đọc ngược `TagDataTypes` (`0x0080..0x00BF`) khi `F6` Upload để khôi phục chính xác `INT32` vs `REAL/Float32`.
+4. **Hạ Cấp Fan-Out, Active-Low & Read-Before-Write (`logic-graph-tab.md`):**
+   - Bổ sung chi tiết hỗ trợ nhánh Active-Low (`SetTag(0)`), ưu tiên `primaryQTag` tích cực và thứ tự phụ thuộc chống ghi đè Read-Before-Write (`RuleDependencyGraph`).
+
+### 55.2. Tái Tạo Sổ Tay PDF & Kết Quả Kiểm Định
+- Cập nhật [`build_user_manual_print.py`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/build_user_manual_print.py) và [`manual_builder/front_matter.py`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/manual_builder/front_matter.py) lên **`v2.15.15 LTS` (`02/12/2026`)**.
+- Biên dịch lại hoàn chỉnh:
+  - `SynaptiX_User_Manual_VI.pdf`: **132 trang | 7.76 MB**.
+  - `SynaptiX_User_Manual_EN.pdf`: **128 trang | 7.61 MB**.
+- `powershell -ExecutionPolicy Bypass -File .agents/skills/synaptix-docs-techwriter/scripts/validate-docs.ps1`: **[PASS] All documentation, ICD specifications, and web wiki portal checks passed with 0 violations.**

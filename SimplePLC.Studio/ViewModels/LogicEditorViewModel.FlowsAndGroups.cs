@@ -51,6 +51,17 @@ public partial class LogicEditorViewModel
         }
     }
 
+    /// <summary>
+    /// Đặt lại danh sách Flow Tab về một tab mặc định duy nhất ("flow_main") khi tạo hoặc đóng dự án.
+    /// </summary>
+    public void ResetFlowsToDefault()
+    {
+        Flows.Clear();
+        ActiveFlow = null;
+        EnsureDefaultFlow();
+        RefreshCanvasVisibility();
+    }
+
     partial void OnActiveFlowChanged(FlowTabViewModel? value)
     {
         foreach (var flow in Flows)

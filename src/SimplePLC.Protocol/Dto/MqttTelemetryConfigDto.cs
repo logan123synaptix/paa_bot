@@ -28,6 +28,16 @@ public sealed class MqttTelemetryConfigDto
     public string PayloadMode { get; set; } = "JSON"; // "JSON", "Raw", "Custom"
     public ushort? EnTagIndex { get; set; }
     public ushort? DataTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo hoàn tất publish thành công (Offset +15, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? DoneTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo lỗi publish (Offset +16, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? ErrTagIndex { get; set; }
     public List<MqttPayloadFieldDto> Fields { get; set; } = new();
     public string CustomTemplate { get; set; } = string.Empty;
     public bool IncludeDevice { get; set; } = true;

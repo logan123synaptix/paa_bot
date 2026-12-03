@@ -1507,13 +1507,14 @@ MASTER_CSS = """
     }
 
     .synx-rs485-resistor {
-      margin-top: 1.5mm;
+      margin-top: 1mm;
+      margin-bottom: 1.5mm;
       text-align: center;
     }
 
     .synx-resistor-badge {
       display: inline-block;
-      padding: 0.3mm 1.5mm;
+      padding: 0.4mm 1.8mm;
       border-radius: 2px;
       font-size: 6.5pt;
       font-weight: 600;
@@ -1890,8 +1891,8 @@ def generate_doc_control_html(lang: str) -> str:
         
         info_rows = [
             ("Mã tài liệu / Số hiệu", "<strong>DOC-SPX-UM-001</strong> (Official Industrial User Manual)"),
-            ("Phiên bản phần mềm áp dụng", "SynaptiX IDE &amp; Runtime Engine v2.15.0 LTS (.NET 8 64-bit)"),
-            ("Ngày phát hành", "Tháng 11 Năm 2026 (Xuất bản chính thức toàn cầu)"),
+            ("Phiên bản phần mềm áp dụng", "SynaptiX IDE &amp; Runtime Engine v2.15.16 LTS (.NET 8 64-bit)"),
+            ("Ngày phát hành", "Tháng 12 Năm 2026 (Xuất bản chính thức toàn cầu)"),
             ("Đơn vị sở hữu & Phát hành", "<strong>CÔNG TY CỔ PHẦN CÔNG NGHỆ SYNAPTIX</strong> (SYNAPTIX TECHNOLOGY JSC)"),
             ("Mã số thuế / Đăng ký KD", "0111000485 &bull; Sở Kế hoạch &amp; Đầu tư TP. Hà Nội cấp"),
             ("Địa chỉ trụ sở chính", "P109, Tầng 2, Tòa PZ4, Lô đất F4-CCTP1, KĐT Vinhomes Smart City, Nam Từ Liêm, Hà Nội"),
@@ -1903,7 +1904,8 @@ def generate_doc_control_html(lang: str) -> str:
         rev_rows = [
             ("v1.0.0", "15/03/2025", "Phát hành bản đầu tiên: Lập trình FBD cơ bản, kết nối cáp USB CDC, nạp cấu hình.", "Hết hiệu lực"),
             ("v2.0.0", "20/08/2025", "Bổ sung Modbus RTU/TCP Master/Slave, phân hệ Live Watch đồ thị 20 FPS, bộ mô phỏng F5.", "Lưu trữ"),
-            ("v2.15.0", "15/11/2026", "Bổ sung cụm khối MATH (ALU), bộ cài đặt Inno Setup, bảo mật MQTT TLS X.509, tối ưu nạp an toàn.", "<strong>Hiện hành (LTS)</strong>"),
+            ("v2.15.0", "15/11/2026", "Bổ sung cụm khối MATH (ALU), bộ cài đặt Inno Setup, bảo mật MQTT TLS X.509, tối ưu nạp an toàn.", "Đã thay thế"),
+            ("v2.15.16", "03/12/2026", "Chuẩn hóa System Tab, MQTT 8-Pub/8-Sub (512B), Multi-Flow Tabs, Collapsible Groups, Sticky Comments, Upload Symmetry &amp; DtuEndpointValidator.", "<strong>Hiện hành (LTS)</strong>"),
         ]
 
         std_headers = ["Bộ Tiêu chuẩn", "Tên Tiêu chuẩn & Phạm vi Áp dụng", "Cấp độ Tuân thủ"]
@@ -1926,8 +1928,8 @@ def generate_doc_control_html(lang: str) -> str:
         
         info_rows = [
             ("Document ID / Number", "<strong>DOC-SPX-UM-001</strong> (Official Industrial User Manual)"),
-            ("Software Target Release", "SynaptiX IDE &amp; Runtime Engine v2.15.0 LTS (.NET 8 64-bit)"),
-            ("Publication Date", "November 2026 (Official Global Release)"),
+            ("Software Target Release", "SynaptiX IDE &amp; Runtime Engine v2.15.16 LTS (.NET 8 64-bit)"),
+            ("Publication Date", "December 2026 (Official Global Release)"),
             ("Legal Entity &amp; Publisher", "<strong>SYNAPTIX TECHNOLOGY JOINT STOCK COMPANY</strong> (SYNAPTIX TECHNOLOGY JSC)"),
             ("Enterprise Tax Code", "0111000485 &bull; Licensed by Hanoi Department of Planning &amp; Investment"),
             ("Headquarters Address", "P109, 2nd Fl, PZ4 Building, Vinhomes Smart City, Nam Tu Liem, Hanoi, Vietnam"),
@@ -1939,7 +1941,8 @@ def generate_doc_control_html(lang: str) -> str:
         rev_rows = [
             ("v1.0.0", "Mar 15, 2025", "Initial system release: Core FBD logic, USB CDC serial communication, baseline deploy.", "Superseded"),
             ("v2.0.0", "Aug 20, 2025", "Added Modbus RTU/TCP Master/Slave, 20 FPS Live Watch trend charts, F5 simulator.", "Archived"),
-            ("v2.15.0", "Nov 15, 2026", "Added MATH ALU block suite, Inno Setup engine, MQTT TLS X.509, atomic deploy hardening.", "<strong>Active LTS</strong>"),
+            ("v2.15.0", "Nov 15, 2026", "Added MATH ALU block suite, Inno Setup engine, MQTT TLS X.509, atomic deploy hardening.", "Superseded"),
+            ("v2.15.16", "Dec 03, 2026", "Standardized System Tab, MQTT 8-Pub/8-Sub (512B), Multi-Flow Tabs, Collapsible Groups, Sticky Comments, Upload Symmetry &amp; DtuEndpointValidator.", "<strong>Active LTS</strong>"),
         ]
 
         std_headers = ["Standard Code", "Title & International Regulatory Scope", "Compliance Level"]
@@ -2213,7 +2216,7 @@ def build_html(lang: str, page_map: dict = None) -> str:
         ch_html.append('</div>')
         chapters_html.append("\n".join(ch_html))
         
-    doc_title = "SynaptiX IDE V2.15.0 - Hướng dẫn Sử dụng Hệ thống" if lang == "vi" else "SynaptiX IDE V2.15.0 - System User Manual"
+    doc_title = "SynaptiX IDE V2.15.16 - Hướng dẫn Sử dụng Hệ thống" if lang == "vi" else "SynaptiX IDE V2.15.16 - System User Manual"
     
     return f"""<!DOCTYPE html>
 <html lang="{lang}">

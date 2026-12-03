@@ -115,14 +115,14 @@ public class AppUpdateServiceTests
     {
         var loc = LocalizationService.Instance;
         loc.CurrentLanguage = "vi";
-        string viMsg = string.Format(loc["UpdateMessage"], "2.15.15");
-        Assert.Contains("v2.15.15", viMsg);
+        string viMsg = string.Format(loc["UpdateMessage"], "2.15.16");
+        Assert.Contains("v2.15.16", viMsg);
         Assert.DoesNotContain("SPLC-AF-003", viMsg);
 
         // Switch to English and test
         loc.CurrentLanguage = "en";
-        string enMsg = string.Format(loc["UpdateMessage"], "2.15.15");
-        Assert.Contains("v2.15.15", enMsg);
+        string enMsg = string.Format(loc["UpdateMessage"], "2.15.16");
+        Assert.Contains("v2.15.16", enMsg);
         Assert.Contains("up to date", enMsg);
         Assert.DoesNotContain("SPLC-AF-003", enMsg);
 

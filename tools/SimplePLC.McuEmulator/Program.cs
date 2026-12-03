@@ -84,7 +84,8 @@ internal class Program
         }
 
         bool isWifi = capsProfile == "wifi" || capsProfile == "wf" || capsProfile == "rio-wf" || capsProfile == "rio-440-wf";
-        bool isGateway = capsProfile == "gateway" || capsProfile == "iot-gateway" || (capsProfile != "remote-io" && capsProfile != "remoteio" && capsProfile != "no-mqtt" && !isWifi);
+        bool isDtu = capsProfile == "dtu" || capsProfile == "dtu-gateway";
+        bool isGateway = capsProfile == "gateway" || capsProfile == "iot-gateway" || (capsProfile != "remote-io" && capsProfile != "remoteio" && capsProfile != "no-mqtt" && !isWifi && !isDtu);
 
         if (isWifi && !hasCustomProfile)
         {
@@ -140,6 +141,22 @@ internal class Program
                            SPLC_HardwareCapabilities.MQTT_PUB |
                            SPLC_HardwareCapabilities.MQTT_SUB;
             simulator.SetHardwareCapabilities(wifiCaps);
+        }
+        else if (isDtu)
+        {
+            simulator.SetDeviceIdentity(SPLC_DeviceClass.DTU, 1);
+            var dtuCaps = SPLC_HardwareCapabilities.BASE_LOGIC |
+                          SPLC_HardwareCapabilities.RETENTIVE |
+                          SPLC_HardwareCapabilities.RTC |
+                          SPLC_HardwareCapabilities.ETHERNET |
+                          SPLC_HardwareCapabilities.WIFI |
+                          SPLC_HardwareCapabilities.MQTT_PUB |
+                          SPLC_HardwareCapabilities.MQTT_SUB |
+                          SPLC_HardwareCapabilities.HTTP_CLIENT |
+                          SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+                          SPLC_HardwareCapabilities.MODBUS_MASTER |
+                          SPLC_HardwareCapabilities.MODBUS_SLAVE;
+            simulator.SetHardwareCapabilities(dtuCaps);
         }
         else if (isGateway)
         {

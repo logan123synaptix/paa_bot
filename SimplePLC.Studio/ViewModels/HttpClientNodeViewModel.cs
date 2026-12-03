@@ -20,27 +20,20 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(HasUrlError))]
     private string _url = "http://api.myserver.com/telemetry";
 
-    partial void OnUrlChanged(string value)
-    {
-        if (value != null && value.Length > 64)
-        {
-            Url = value[..64];
-        }
-    }
-
+    /// <summary>
+    /// Cho biết URL hiện tại có lỗi hợp lệ hay không.
+    /// </summary>
     public bool HasUrlError => !string.IsNullOrEmpty(UrlValidationError);
 
+    /// <summary>
+    /// Thông báo lỗi kiểm định URL theo giới hạn 64 ký tự của firmware MCU.
+    /// </summary>
     public string UrlValidationError
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(Url))
-                return LocalizationService.Instance.IsVietnamese ? "URL không được để trống." : "URL cannot be empty.";
-            if (Url.Length > 64)
-                return LocalizationService.Instance.IsVietnamese ? "URL không được vượt quá 64 ký tự (giới hạn firmware MCU)." : "URL exceeds 64 characters (firmware limit).";
-            if (!Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                return LocalizationService.Instance.IsVietnamese ? "URL phải bắt đầu bằng http:// hoặc https://" : "URL must start with http:// or https://";
-            return string.Empty;
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(Url, out string err);
+            return err;
         }
     }
 
@@ -53,13 +46,24 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
     public string MethodBadge => Method?.ToUpperInvariant() ?? "POST";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeadersValidationError))]
+    [NotifyPropertyChangedFor(nameof(HasHeadersError))]
     private string _customHeaders = "Content-Type: application/json";
 
-    partial void OnCustomHeadersChanged(string value)
+    /// <summary>
+    /// Cho biết Custom Headers hiện tại có vượt quá giới hạn 56 ký tự hay không.
+    /// </summary>
+    public bool HasHeadersError => !string.IsNullOrEmpty(HeadersValidationError);
+
+    /// <summary>
+    /// Thông báo lỗi kiểm định Custom Headers theo giới hạn 56 ký tự của firmware MCU.
+    /// </summary>
+    public string HeadersValidationError
     {
-        if (value != null && value.Length > 56)
+        get
         {
-            CustomHeaders = value[..56];
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(CustomHeaders, out string err);
+            return err;
         }
     }
 

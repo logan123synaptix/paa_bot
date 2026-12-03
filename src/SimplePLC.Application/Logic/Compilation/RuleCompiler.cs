@@ -106,9 +106,17 @@ public sealed class RuleCompiler : IRuleCompiler
             return CompileResult.Success(emptyProgram, diagnostics);
         }
 
-        // Kiểm tra đồ thị chỉ thuần cấu hình telemetry (không có Action/Timer/Counter/Scale/Math hay Modbus Status rules)
+        // Kiểm tra đồ thị chỉ thuần cấu hình telemetry (không có Action/Timer/Counter/Scale/Math hay Modbus Status / MQTT PUB Trig lowering rules)
         bool hasModbusStatusRules = modbusReadNodes.Any(m => m.ModbusReadData?.ValidTagIndex != null || m.ModbusReadData?.ErrorTagIndex != null);
-        if (actionNodes.Count == 0 && timerNodes.Count == 0 && counterNodes.Count == 0 && scaleNodes.Count == 0 && mathNodes.Count == 0 && !hasModbusStatusRules)
+        bool hasMqttEventTriggerLowering = mqttNodes.Any(m =>
+            string.Equals(m.MqttPublishData?.PublishMode, "Event", StringComparison.OrdinalIgnoreCase) &&
+            m.MqttPublishData?.EnTagIndex == null &&
+            graph.GetIncomingEdges(m.Id).Any(e =>
+                (string.Equals(e.TargetPort, "Trig", StringComparison.OrdinalIgnoreCase) || string.Equals(e.TargetPort, "EN", StringComparison.OrdinalIgnoreCase)) &&
+                nodeMap.TryGetValue(e.SourceNodeId, out var src) &&
+                src.Kind is LogicNodeKind.Trigger or LogicNodeKind.Guard or LogicNodeKind.Comparator));
+
+        if (actionNodes.Count == 0 && timerNodes.Count == 0 && counterNodes.Count == 0 && scaleNodes.Count == 0 && mathNodes.Count == 0 && !hasModbusStatusRules && !hasMqttEventTriggerLowering)
         {
             var telemetryOnlyProgram = new CompiledProgram(
                 programId ?? Guid.NewGuid().ToString("N"),
@@ -237,6 +245,9 @@ public sealed class RuleCompiler : IRuleCompiler
 
         // 5e. Modbus Master Status Indicators (Valid / Error)
         ModbusStatusMacroLowering.Lower(graph, product, modbusReadNodes, candidateRules);
+
+        // 5f. Communication Blocks (MQTT Publish PUB.Trig & Done/Err, MQTT Subscribe Valid/Err, HTTP/TCP Status)
+        CommunicationMacroLowering.Lower(graph, product, nodeMap, mqttNodes, mqttSubNodes, httpNodes, tcpNodes, peripheralResult, candidateRules, diagnostics);
 
         if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
         {

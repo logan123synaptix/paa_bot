@@ -912,6 +912,40 @@ public partial class DeployViewModel : ObservableObject
                 }
             }
 
+            // Kiểm tra giới hạn Wire Contract cho HTTP & TCP trên Canvas / Metadata trước khi nạp
+            if (fbdHttpNode != null)
+            {
+                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(fbdHttpNode.Url, out string httpErr) ||
+                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(fbdHttpNode.CustomHeaders, out httpErr))
+                {
+                    Steps[0].Status = StepStatus.Failed;
+                    DeployState = DeployState.Failed;
+                    PreflightSummary = $"[DTU HTTP] {httpErr}";
+                    StatusMessage = PreflightSummary;
+                    AppendLog($"[SAFETY ABORT] {PreflightSummary}");
+                    IsDeploying = false;
+                    UpdatePreflightSummary();
+                    return;
+                }
+            }
+
+            if (fbdTcpNode != null)
+            {
+                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(fbdTcpNode.RemoteHost, out string tcpErr) ||
+                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(fbdTcpNode.HeartbeatPayload, out tcpErr) ||
+                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(fbdTcpNode.RegistrationPayload, out tcpErr))
+                {
+                    Steps[0].Status = StepStatus.Failed;
+                    DeployState = DeployState.Failed;
+                    PreflightSummary = $"[DTU TCP] {tcpErr}";
+                    StatusMessage = PreflightSummary;
+                    AppendLog($"[SAFETY ABORT] {PreflightSummary}");
+                    IsDeploying = false;
+                    UpdatePreflightSummary();
+                    return;
+                }
+            }
+
             // Kiểm tra an toàn độc quyền ghi Tag (Exclusive Ingestion Ownership) trước khi tiến hành nạp
             var (isOwnershipValid, ownershipError) = ValidateIngestionOwnership(modbusMasterConfigs, mqttSubConfigs);
             if (!isOwnershipValid)

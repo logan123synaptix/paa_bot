@@ -574,8 +574,10 @@ public class MqttPublishNodeTests
         Assert.Single(result.Program.MqttTelemetryConfigs);
 
         var mqttConfig = result.Program.MqttTelemetryConfigs[0];
-        // EnTagIndex PHẢI là DI1 (Index 1), KHÔNG ĐƯỢC bằng 0 (DI0)
-        Assert.Equal((ushort)1, mqttConfig.EnTagIndex);
+        // Chuỗi có Trigger nên được lower sang VFLAG trung gian kèm cặp rule Reset + Set
+        Assert.NotNull(mqttConfig.EnTagIndex);
+        Assert.Equal(2, result.Program.Rules.Count);
+        Assert.Contains(result.Program.Rules, r => r.Trigger.Tag.TagIndex == di1Tag.Index && r.Action.TargetTag.TagIndex == mqttConfig.EnTagIndex);
     }
 
     [Fact]
@@ -642,7 +644,7 @@ public class MqttPublishNodeTests
     }
 
     [Fact]
-    public void RuleCompiler_MqttPublish_WithIntervalTrigger_EmitsWarningDiagnostic()
+    public void RuleCompiler_MqttPublish_WithIntervalTrigger_LowersToVflagRulesCleanly()
     {
         var catalog = new TagCatalogViewModel();
         var compiler = new RuleCompiler();
@@ -665,7 +667,10 @@ public class MqttPublishNodeTests
 
         var result = compiler.Compile(nodes, connections, catalog);
 
-        // Compiler phải cảnh báo người dùng khối Trigger kiểu chu kỳ không mang Tag vật lý
-        Assert.Contains(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && (d.Message.Contains("Interval", StringComparison.OrdinalIgnoreCase) || d.Message.Contains("chu kỳ", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.NotNull(result.Program);
+        var mqttConfig = Assert.Single(result.Program!.MqttTelemetryConfigs);
+        Assert.NotNull(mqttConfig.EnTagIndex);
+        Assert.Equal(2, result.Program.Rules.Count);
     }
 }

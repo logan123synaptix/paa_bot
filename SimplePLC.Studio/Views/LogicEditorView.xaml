@@ -1467,14 +1467,14 @@
 
             </Grid>
 
-            <!-- ROW 1: GRID SPLITTER FOR RESIZING SIMULATION DRAWER -->
-            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+            <!-- ROW 2: GRID SPLITTER FOR RESIZING SIMULATION DRAWER -->
+            <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                           ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
                           Background="{DynamicResource IndustrialBorderDefaultBrush}" ShowsPreview="False" Cursor="SizeNS"
                           Visibility="{Binding IsSimulationMode, Converter={StaticResource BoolToVis}}" />
 
-            <!-- ROW 2: INDUSTRIAL SIMULATION TEST BENCH & DIAGNOSTICS DRAWER (LIGHT SLATE THEME) -->
-            <Border Grid.Row="2" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="0,1,0,0"
+            <!-- ROW 3: INDUSTRIAL SIMULATION TEST BENCH & DIAGNOSTICS DRAWER (LIGHT SLATE THEME) -->
+            <Border Grid.Row="3" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="0,1,0,0"
                     SnapsToDevicePixels="True" UseLayoutRounding="True"
                     VerticalAlignment="Stretch"
                     Visibility="{Binding IsSimulationMode, Converter={StaticResource BoolToVis}}">
@@ -2016,75 +2016,62 @@
             </Border>
         </Grid>
 
-        <!-- 3. RIGHT INSPECTOR / PROPERTIES -->
+        <!-- 3. RIGHT INSPECTOR / SIMULATION WATCH & FORCE -->
         <Border Grid.Column="2" Background="{DynamicResource BgPanelBrush}" 
                 BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1,0,0,0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
-                <StackPanel>
-                    <!-- Header -->
-                    <TextBlock Text="{Binding [InspectorTitle], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Text="{Binding [InspectorSubtitle], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,14" />
+            <Grid>
+                <!-- SIMULATION MODE (WHEN NO NODE SELECTED): I/O WATCH & FORCE TABLE -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSimulationMode}" Value="True" />
+                                        <Condition Binding="{Binding SelectedNode}" Value="{x:Null}" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <!-- Seamless Header matching NODE PROPERTIES -->
+                        <DockPanel LastChildFill="True">
+                            <TextBlock Text="{Binding [SimWatchTitle], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding [SimWatchBadge], Source={x:Static services:LocalizationService.Instance}}" FontSize="10" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Right" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding [SimWatchHint], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,14" TextWrapping="Wrap" />
 
-                    <!-- 1. SIMULATION MODE: LIVE I/O WATCH & FORCE TABLE (SHOWN WHEN NO NODE SELECTED) -->
-                    <StackPanel Margin="0,0,0,14">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding SelectedNode}" Value="{x:Null}" />
-                                            <Condition Binding="{Binding IsSimulationMode}" Value="True" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-
-                        <!-- Panel Header Card -->
-                        <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="2" Padding="10,8" Margin="0,0,0,10">
+                        <!-- Group 1: Circuit Inputs & Guards -->
+                        <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,12">
                             <StackPanel>
-                                <DockPanel LastChildFill="True">
-                                    <TextBlock Text="{Binding [SimWatchTitle], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" DockPanel.Dock="Left" />
-                                    <TextBlock Text="{Binding [SimWatchBadge], Source={x:Static services:LocalizationService.Instance}}" FontSize="9.5" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" DockPanel.Dock="Right" />
-                                </DockPanel>
-                                <TextBlock Text="{Binding [SimWatchHint], Source={x:Static services:LocalizationService.Instance}}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Group 1: Discrete & Analog Inputs -->
-                        <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="2" Padding="8" Margin="0,0,0,10">
-                            <StackPanel>
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="{Binding [SimWatchInputs], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" />
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
-                                        <TextBlock Text="{Binding CanvasInputNodes.Count}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text=" " FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text="{Binding [SimWatchInputs], Source={x:Static services:LocalizationService.Instance}}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
-                                    </StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding [SimWatchInputs], Source={x:Static services:LocalizationService.Instance}}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" />
+                                    <TextBlock Text="{Binding SimWatchInputs.Count}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" DockPanel.Dock="Right" HorizontalAlignment="Right" />
                                 </DockPanel>
 
-                                <ItemsControl ItemsSource="{Binding CanvasInputNodes}">
+                                <ItemsControl ItemsSource="{Binding SimWatchInputs}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="2" Padding="6,4" Margin="0,0,0,4">
+                                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,6">
                                                 <DockPanel LastChildFill="True">
-                                                    <!-- Left: Tag Name & Alias -->
                                                     <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <TextBlock Text="{Binding TagCode}" FontWeight="Bold" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                            <TextBlock Text="{Binding TagKindText, StringFormat=' ({0})'}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding TagCode}" FontWeight="Bold" FontFamily="Consolas" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                                            <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding RoleBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                            </Border>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding TagDescriptionText}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="105" />
+                                                        <TextBlock Text="{Binding TagSubtitle}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="135" Margin="0,2,0,0" />
                                                     </StackPanel>
 
-                                                    <!-- Right: Interactive Control -->
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                        <!-- Digital Input Button -->
-                                                        <Button Command="{Binding DataContext.ToggleSimInputNodeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        <!-- Digital Toggle -->
+                                                        <Button Command="{Binding DataContext.ToggleSimWatchTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                 CommandParameter="{Binding}"
-                                                                Padding="8,3" FontSize="10" FontWeight="Bold" FontFamily="Consolas" Cursor="Hand">
+                                                                Padding="10,4" FontSize="11.5" FontWeight="Bold" FontFamily="Consolas" Cursor="Hand">
                                                             <Button.Style>
                                                                 <Style TargetType="Button" BasedOn="{StaticResource TactileToolbarBtnStyle}">
                                                                     <Setter Property="Background" Value="{DynamicResource BgSubtleBrush}" />
@@ -2092,11 +2079,10 @@
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
                                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Tag.IsDigital}" Value="True">
+                                                                        <DataTrigger Binding="{Binding IsDigital}" Value="True">
                                                                             <Setter Property="Visibility" Value="Visible" />
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding Tag.Value}" Value="1">
-                                                                            <Setter Property="Background" Value="{DynamicResource BgSubtleBrush}" />
                                                                             <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                                                             <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
                                                                         </DataTrigger>
@@ -2106,25 +2092,25 @@
                                                             <TextBlock Text="{Binding SimButtonContent}" />
                                                         </Button>
 
-                                                        <!-- Analog Stepper -->
+                                                        <!-- Analog / Register Stepper -->
                                                         <StackPanel Orientation="Horizontal">
                                                             <StackPanel.Style>
                                                                 <Style TargetType="StackPanel">
                                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Tag.IsDigital}" Value="False">
+                                                                        <DataTrigger Binding="{Binding IsDigital}" Value="False">
                                                                             <Setter Property="Visibility" Value="Visible" />
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </StackPanel.Style>
-                                                            <Button Content="-" Command="{Binding DataContext.DecrementSimAnalogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            <Button Content="-" Command="{Binding DataContext.DecrementSimWatchTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                     CommandParameter="{Binding}"
-                                                                    Padding="6,2" FontSize="11" FontWeight="Bold" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" Cursor="Hand" />
-                                                                    <TextBlock Text="{Binding Tag.Value}" FontWeight="Bold" FontFamily="Consolas" FontSize="11" VerticalAlignment="Center" Margin="4,0" Width="36" TextAlignment="Center" />
-                                                            <Button Content="+" Command="{Binding DataContext.IncrementSimAnalogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    Padding="8,3" FontSize="12" FontWeight="Bold" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" Cursor="Hand" />
+                                                            <TextBlock Text="{Binding Tag.Value}" FontWeight="Bold" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" Margin="5,0" Width="40" TextAlignment="Center" />
+                                                            <Button Content="+" Command="{Binding DataContext.IncrementSimWatchTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                     CommandParameter="{Binding}"
-                                                                    Padding="6,2" FontSize="11" FontWeight="Bold" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" Cursor="Hand" />
+                                                                    Padding="8,3" FontSize="12" FontWeight="Bold" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" Cursor="Hand" />
                                                         </StackPanel>
                                                     </StackPanel>
                                                 </DockPanel>
@@ -2135,28 +2121,24 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Group 2: Outputs (DO) Monitor -->
-                        <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="2" Padding="8" Margin="0,0,0,10">
+                        <!-- Group 2: Outputs Monitor -->
+                        <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="{Binding [SimWatchOutputs], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" />
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
-                                        <TextBlock Text="{Binding CanvasActionNodes.Count}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text=" " FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text="{Binding [SimWatchOutputs], Source={x:Static services:LocalizationService.Instance}}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
-                                    </StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding [SimWatchOutputs], Source={x:Static services:LocalizationService.Instance}}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" DockPanel.Dock="Left" />
+                                    <TextBlock Text="{Binding CanvasActionNodes.Count}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" DockPanel.Dock="Right" HorizontalAlignment="Right" />
                                 </DockPanel>
 
                                 <ItemsControl ItemsSource="{Binding CanvasActionNodes}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="2" Padding="6,4" Margin="0,0,0,4">
+                                            <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,6">
                                                 <DockPanel LastChildFill="True">
                                                     <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding ActionExpression}" FontWeight="Bold" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                        <TextBlock Text="{Binding TargetTagShortText}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="110" />
+                                                        <TextBlock Text="{Binding ActionExpression}" FontWeight="Bold" FontFamily="Consolas" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        <TextBlock Text="{Binding TargetTagShortText}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="135" Margin="0,2,0,0" />
                                                     </StackPanel>
-                                                    <Border DockPanel.Dock="Right" CornerRadius="2" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <Border DockPanel.Dock="Right" CornerRadius="4" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                         <Border.Style>
                                                             <Style TargetType="Border">
                                                                 <Setter Property="Background" Value="{DynamicResource BgSubtleBrush}" />
@@ -2164,13 +2146,12 @@
                                                                 <Setter Property="BorderThickness" Value="1" />
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding IsSimFired}" Value="True">
-                                                                        <Setter Property="Background" Value="{DynamicResource BgSubtleBrush}" />
                                                                         <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </Border.Style>
-                                                        <TextBlock Text="{Binding SimLedStatusText}" FontSize="10" FontWeight="Bold" FontFamily="Consolas">
+                                                        <TextBlock Text="{Binding SimLedStatusText}" FontSize="11" FontWeight="Bold" FontFamily="Consolas">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
@@ -2191,21 +2172,39 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                </ScrollViewer>
 
-                    <!-- 2. DESIGN MODE PLACEHOLDER (SHOWN ONLY WHEN NO NODE SELECTED AND NOT IN SIMULATION) -->
+                <!-- EDIT MODE (ALWAYS) OR SIMULATION MODE (WHEN NODE SELECTED): NODE PROPERTIES -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSimulationMode}" Value="True" />
+                                        <Condition Binding="{Binding SelectedNode}" Value="{x:Null}" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                <StackPanel>
+                    <!-- Header -->
+                    <TextBlock Text="{Binding [InspectorTitle], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Text="{Binding [InspectorSubtitle], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,14" />
+
+                    <!-- 1. PLACEHOLDER WHEN NO NODE SELECTED (DESIGN & SIMULATION MODE) -->
                     <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
                             CornerRadius="6" Padding="20,24" Margin="0,0,0,14">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding SelectedNode}" Value="{x:Null}" />
-                                            <Condition Binding="{Binding IsSimulationMode}" Value="False" />
-                                        </MultiDataTrigger.Conditions>
+                                    <DataTrigger Binding="{Binding SelectedNode}" Value="{x:Null}">
                                         <Setter Property="Visibility" Value="Visible" />
-                                    </MultiDataTrigger>
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
@@ -3864,26 +3863,7 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+            </Grid>
         </Border>
-
-        <!-- Virtual Device I/O Simulation Board (Top-level Floating HUD on Canvas & Workspace, ZIndex 9999) -->
-        <views:VirtualIoBoardView Grid.Column="1"
-                                  HorizontalAlignment="Right" VerticalAlignment="Top"
-                                  Margin="0,16,20,0" Panel.ZIndex="9999">
-            <views:VirtualIoBoardView.Style>
-                <Style TargetType="views:VirtualIoBoardView">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding IsSimulationMode}" Value="True" />
-                                <Condition Binding="{Binding IsVirtualIoBoardOpen}" Value="True" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </views:VirtualIoBoardView.Style>
-        </views:VirtualIoBoardView>
     </Grid>
 </UserControl>

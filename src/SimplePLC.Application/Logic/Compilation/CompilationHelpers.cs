@@ -111,7 +111,8 @@ public static class CompilationHelpers
         LogicGraph graph,
         IReadOnlyDictionary<string, LogicNode> nodeMap,
         string targetNodeId,
-        string? targetPortName = null)
+        string? targetPortName = null,
+        bool allowLogicPassThrough = true)
     {
         const int MaxHopCount = 16;
         var visitedNodes = new HashSet<string>(StringComparer.Ordinal);
@@ -161,7 +162,7 @@ public static class CompilationHelpers
             }
 
             // 2. Nếu là Node chuyển tiếp trung gian (Pass-through Adapter) -> Bước tiếp sang node phía trước
-            if (srcNode.Kind == LogicNodeKind.Trigger)
+            if (allowLogicPassThrough && srcNode.Kind == LogicNodeKind.Trigger)
             {
                 if (srcNode.TriggerData?.InputTagIndex.HasValue == true)
                 {
@@ -172,7 +173,7 @@ public static class CompilationHelpers
                 continue;
             }
 
-            if (srcNode.Kind == LogicNodeKind.Comparator)
+            if (allowLogicPassThrough && srcNode.Kind == LogicNodeKind.Comparator)
             {
                 if (srcNode.ComparatorData != null && srcNode.ComparatorData.InTagIndex != 0)
                 {
@@ -190,7 +191,7 @@ public static class CompilationHelpers
                 continue;
             }
 
-            if (srcNode.Kind == LogicNodeKind.Guard)
+            if (allowLogicPassThrough && srcNode.Kind == LogicNodeKind.Guard)
             {
                 if (srcNode.GuardData != null)
                 {
@@ -205,5 +206,18 @@ public static class CompilationHelpers
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Cấp phát một Virtual Flag (VFLAG) chưa bị chiếm dụng trong danh sách tag đang dùng.
+    /// </summary>
+    public static TagDefinition? AllocateScratchVflag(ProductDefinition product, HashSet<ushort> usedTags)
+    {
+        var tag = product.Tags.FirstOrDefault(t => t.Kind == TagKind.VirtualFlag && !usedTags.Contains(t.TagIndex));
+        if (tag != null)
+        {
+            usedTags.Add(tag.TagIndex);
+        }
+        return tag;
     }
 }

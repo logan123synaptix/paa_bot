@@ -47,6 +47,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     private bool _isGridVisible = true;
 
     private bool _isSyncingSelection;
+    private bool _isInSelectedNodesCollectionChanged;
 
     /// <summary>
     /// Kích thước ô lưới căn chỉnh FBD Logic Editor (Phương án 1: 20px siêu mảnh khi bật, 1px vô hình khi tắt).
@@ -553,7 +554,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 }
             }
 
-            if (!_isSyncingSelection)
+            if (!_isSyncingSelection && !_isInSelectedNodesCollectionChanged)
             {
                 _isSyncingSelection = true;
                 try
@@ -1077,10 +1078,35 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isVirtualIoBoardOpen = true;
 
+    /// <summary>
+    /// Tab đang chọn trong bảng Simulation bên cột trái (0 = Watch &amp; Force, 1 = Hardware I/O).
+    /// </summary>
+    [ObservableProperty]
+    private int _simLeftTabIndex;
+
     [RelayCommand]
     public void ToggleVirtualIoBoard()
     {
-        IsVirtualIoBoardOpen = !IsVirtualIoBoardOpen;
+        SimLeftTabIndex = SimLeftTabIndex == 0 ? 1 : 0;
+        IsVirtualIoBoardOpen = SimLeftTabIndex == 1;
+    }
+
+    [RelayCommand]
+    public void SelectSimWatchTab()
+    {
+        SimLeftTabIndex = 0;
+    }
+
+    [RelayCommand]
+    public void SelectSimHardwareTab()
+    {
+        SimLeftTabIndex = 1;
+    }
+
+    [RelayCommand]
+    public void SelectSimNodeTab()
+    {
+        SimLeftTabIndex = 2;
     }
 
     public IEnumerable<TagModel> VirtualDiTags => TagCatalog.AllTags.Where(t => t.Kind == TagKind.DiscreteInput);
@@ -1149,6 +1175,77 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
     public IEnumerable<InputNodeViewModel> CanvasInputNodes => Nodes.OfType<InputNodeViewModel>();
     public IEnumerable<ActionNodeViewModel> CanvasActionNodes => Nodes.OfType<ActionNodeViewModel>();
+
+    private List<SimWatchTagItem> _simWatchInputs = new();
+
+    /// <summary>
+    /// Danh sách tổng hợp tất cả Tag đầu vào / Guard / Trigger / Comparator đang có trên sơ đồ (đã khử trùng lặp).
+    /// </summary>
+    public IReadOnlyList<SimWatchTagItem> SimWatchInputs => _simWatchInputs;
+
+    private void RebuildSimWatchInputs()
+    {
+        foreach (var old in _simWatchInputs)
+        {
+            old.Dispose();
+        }
+
+        var items = new List<SimWatchTagItem>();
+        var seenTags = new HashSet<TagModel>();
+
+        void TryAdd(TagModel? tag, string role)
+        {
+            if (tag == null || tag.Kind == TagKind.None || !seenTags.Add(tag))
+            {
+                return;
+            }
+            items.Add(new SimWatchTagItem(tag, role));
+        }
+
+        foreach (var inp in Nodes.OfType<InputNodeViewModel>())
+        {
+            TryAdd(inp.Tag, "Input");
+        }
+
+        foreach (var grd in Nodes.OfType<GuardNodeViewModel>())
+        {
+            TryAdd(grd.GuardTag, "Guard");
+        }
+
+        foreach (var trg in Nodes.OfType<TriggerNodeViewModel>())
+        {
+            TryAdd(trg.InputTag, "Trigger");
+        }
+
+        foreach (var cmp in Nodes.OfType<ComparatorNodeViewModel>())
+        {
+            TryAdd(cmp.InputTag, "Comparator");
+        }
+
+        _simWatchInputs = items;
+        OnPropertyChanged(nameof(SimWatchInputs));
+    }
+
+    [RelayCommand]
+    public void ToggleSimWatchTag(SimWatchTagItem? item)
+    {
+        if (item?.Tag == null) return;
+        ToggleSimTag(item.Tag);
+    }
+
+    [RelayCommand]
+    public void DecrementSimWatchTag(SimWatchTagItem? item)
+    {
+        if (item?.Tag == null) return;
+        item.Tag.Value = Math.Max(0, item.Tag.Value - 10);
+    }
+
+    [RelayCommand]
+    public void IncrementSimWatchTag(SimWatchTagItem? item)
+    {
+        if (item?.Tag == null) return;
+        item.Tag.Value = Math.Min(65535, item.Tag.Value + 10);
+    }
 
     [RelayCommand]
     public void ToggleSimInputNode(InputNodeViewModel? node)
@@ -1326,6 +1423,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 }
             }
             RebuildTagToNodesIndex();
+            RebuildSimWatchInputs();
             NotifyGraphModified();
             OnPropertyChanged(nameof(CanvasInputNodes));
             OnPropertyChanged(nameof(CanvasActionNodes));
@@ -1340,6 +1438,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             if (_isSyncingSelection) return;
 
             _isSyncingSelection = true;
+            _isInSelectedNodesCollectionChanged = true;
             try
             {
                 if (e.NewItems != null)
@@ -1372,6 +1471,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
             finally
             {
+                _isInSelectedNodesCollectionChanged = false;
                 _isSyncingSelection = false;
             }
         };
@@ -1552,6 +1652,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
             node.PropertyChanged -= OnNodeSelectionPropertyChanged;
         }
+        foreach (var item in _simWatchInputs)
+        {
+            item.Dispose();
+        }
+        _simWatchInputs = new();
         _compileDebounceCts?.Cancel();
         _compileDebounceCts?.Dispose();
         _compileDebounceCts = null;
@@ -2389,7 +2494,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         if (sender is GraphNodeViewModel node && e.PropertyName == nameof(GraphNodeViewModel.IsSelected))
         {
-            if (_isSyncingSelection) return;
+            if (_isSyncingSelection || _isInSelectedNodesCollectionChanged) return;
 
             _isSyncingSelection = true;
             try
@@ -4205,6 +4310,12 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             pNode.HttpIntervalSec = http.PeriodicIntervalSec;
             pNode.HttpPayloadMode = http.PayloadMode;
             pNode.HttpCustomTemplate = http.CustomTemplate;
+            pNode.HttpFields = http.Fields.Select(f => new MqttPayloadFieldData
+            {
+                Key = f.Key,
+                TagName = f.Tag?.Name ?? string.Empty,
+                Unit = f.Unit
+            }).ToList();
             pNode.TagName = http.DataTag?.Name ?? string.Empty;
         }
         else if (node is TcpClientNodeViewModel tcp)
@@ -4218,6 +4329,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             pNode.TcpRegistrationType = tcp.RegistrationType;
             pNode.TcpRegistrationPayload = tcp.RegistrationPayload;
             pNode.TcpPayloadMode = tcp.PayloadMode;
+            pNode.TcpCustomTemplate = tcp.CustomTemplate;
+            pNode.TcpFramingDelimiter = tcp.FramingDelimiter;
+            pNode.TcpCustomDelimiterText = tcp.CustomDelimiterText;
             pNode.TagName = tcp.DataTag?.Name ?? string.Empty;
         }
         else if (node is MathNodeViewModel math)
@@ -4626,6 +4740,21 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 PayloadMode = string.IsNullOrWhiteSpace(pNode.HttpPayloadMode) ? "Custom" : pNode.HttpPayloadMode,
                 CustomTemplate = string.IsNullOrWhiteSpace(pNode.HttpCustomTemplate) ? "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val\": {val}\n}" : pNode.HttpCustomTemplate
             };
+            if (pNode.HttpFields != null && pNode.HttpFields.Count > 0)
+            {
+                foreach (var fieldData in pNode.HttpFields)
+                {
+                    var fTag = !string.IsNullOrWhiteSpace(fieldData.TagName)
+                        ? TagCatalog.AllTags.FirstOrDefault(t => string.Equals(t.Name, fieldData.TagName, StringComparison.OrdinalIgnoreCase))
+                        : null;
+                    http.Fields.Add(new HttpPayloadFieldViewModel
+                    {
+                        Key = fieldData.Key,
+                        Tag = fTag,
+                        Unit = fieldData.Unit
+                    });
+                }
+            }
             if (!string.IsNullOrEmpty(pNode.TagName))
             {
                 http.DataTag = TagCatalog.AllTags.FirstOrDefault(t => string.Equals(t.Name, pNode.TagName, StringComparison.OrdinalIgnoreCase));
@@ -4645,7 +4774,10 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 HeartbeatPayload = pNode.TcpHeartbeatPayload ?? string.Empty,
                 RegistrationType = string.IsNullOrWhiteSpace(pNode.TcpRegistrationType) ? "None" : pNode.TcpRegistrationType,
                 RegistrationPayload = pNode.TcpRegistrationPayload ?? string.Empty,
-                PayloadMode = string.IsNullOrWhiteSpace(pNode.TcpPayloadMode) ? "Raw" : pNode.TcpPayloadMode
+                PayloadMode = string.IsNullOrWhiteSpace(pNode.TcpPayloadMode) ? "Raw" : pNode.TcpPayloadMode,
+                CustomTemplate = string.IsNullOrWhiteSpace(pNode.TcpCustomTemplate) ? "{val}" : pNode.TcpCustomTemplate,
+                FramingDelimiter = string.IsNullOrWhiteSpace(pNode.TcpFramingDelimiter) ? "CRLF" : pNode.TcpFramingDelimiter,
+                CustomDelimiterText = string.IsNullOrEmpty(pNode.TcpCustomDelimiterText) ? ";" : pNode.TcpCustomDelimiterText
             };
             if (!string.IsNullOrEmpty(pNode.TagName))
             {
@@ -5641,15 +5773,18 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             string newId = Guid.NewGuid().ToString("N")[..8];
             idMap[pNode.Id] = newId;
 
-            // Deep clone để bảo toàn 100% dữ liệu của mọi loại khối
+            // Deep clone để bảo toàn 100% dữ liệu của mọi loại khối và gắn vào Flow Tab hiện hành
             var copyPNode = pNode.Clone();
             copyPNode.Id = newId;
+            copyPNode.FlowId = ActiveFlowId;
+            copyPNode.GroupId = null;
             copyPNode.LocationX = pNode.LocationX + offset;
             copyPNode.LocationY = pNode.LocationY + offset;
 
             var node = CreateNodeFromData(copyPNode);
             if (node != null)
             {
+                node.FlowId = ActiveFlowId;
                 Nodes.Add(node);
                 node.IsSelected = true;
                 newNodes.Add(node);
@@ -5682,6 +5817,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
 
         SelectedNode = newNodes.LastOrDefault();
+        RefreshCanvasVisibility();
         NotifyGraphModified();
         OnPropertyChanged(nameof(HasSelection));
     }
@@ -5697,11 +5833,12 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public void SelectAll()
     {
         DeselectAllNodes();
-        foreach (var node in Nodes)
+        var visibleNodes = Nodes.Where(n => n.IsVisibleOnCanvas).ToList();
+        foreach (var node in visibleNodes)
         {
             node.IsSelected = true;
         }
-        SelectedNode = Nodes.LastOrDefault();
+        SelectedNode = visibleNodes.LastOrDefault();
         OnPropertyChanged(nameof(HasSelection));
     }
 
@@ -5709,6 +5846,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     public void NewRuleCanvas()
     {
         ClearCanvas();
+        ResetFlowsToDefault();
         CurrentDiagramId = Guid.NewGuid().ToString("N");
         EditingRuleId = null;
     }
@@ -6169,6 +6307,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
 
         SimGateWarning = string.Empty;
+        RebuildSimWatchInputs();
         IsSimulationMode = true;
         IsSimRunning = false; // MANUAL-FIRST: Mặc định ở trạng thái Chờ / Pause
         _simEngine = new RuntimeEngine(TagCatalog.AllTags.ToList());

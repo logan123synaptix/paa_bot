@@ -8,7 +8,7 @@
 
 #define MyAppName "SynaptiX IDE"
 #ifndef MyAppVersion
-#define MyAppVersion "2.15.15"
+#define MyAppVersion "2.15.16"
 #endif
 #define MyAppPublisher "SynaptiX Corporation"
 #define MyAppURL "https://SynaptiXCompany.github.io/SynaptiX-IDE-Releases/"

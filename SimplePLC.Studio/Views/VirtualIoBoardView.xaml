@@ -49,8 +49,21 @@
     <UserControl.RenderTransform>
         <TranslateTransform x:Name="DragTransform" />
     </UserControl.RenderTransform>
-    <Border x:Name="RootBorder" Background="{DynamicResource BgWindowBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1.5" CornerRadius="4"
-            MaxWidth="360" SnapsToDevicePixels="True">
+    <Border x:Name="RootBorder" Background="{DynamicResource BgWindowBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" CornerRadius="4"
+            SnapsToDevicePixels="True">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="BorderThickness" Value="1.5" />
+                <Setter Property="MaxWidth" Value="360" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsEmbedded, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="MaxWidth" Value="10000" />
+                        <Setter Property="Background" Value="Transparent" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" /> <!-- Header -->
@@ -65,6 +78,16 @@
                     MouseMove="Header_MouseMove"
                     MouseLeftButtonUp="Header_MouseLeftButtonUp"
                     ToolTip="Kéo để di chuyển vị trí">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEmbedded, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <DockPanel LastChildFill="True">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                         <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysSliders}" Stroke="{DynamicResource BgPanelBrush}" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center" />
@@ -86,7 +109,17 @@
             </Border>
 
             <!-- 2. SCROLLABLE CONTENT BODY -->
-            <ScrollViewer x:Name="ContentScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="450" Padding="8,6">
+            <ScrollViewer x:Name="ContentScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,6">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Setter Property="MaxHeight" Value="450" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEmbedded, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                <Setter Property="MaxHeight" Value="10000" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
                 <StackPanel>
                     <!-- SECTION 1: DIGITAL INPUTS (DI0..DI7) -->
                     <Border Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderSubtleBrush}" BorderThickness="1" CornerRadius="3" Padding="8,6" Margin="0,0,0,8">

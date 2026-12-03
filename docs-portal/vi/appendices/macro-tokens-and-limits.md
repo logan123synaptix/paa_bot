@@ -30,12 +30,12 @@ Khi đặt chế độ `PayloadMode` sang `Custom` bên trong khối [`MQTT_PUB`
 | `{device}` | `MQTT_PUB`, `HTTP_CLIENT`, `TCP_CLIENT` | Mã định danh trạm / Client ID duy nhất của thiết bị biên. | Trạm `SYNX-GW-01` | `SYNX-GW-01` |
 | `{unit}` | `MQTT_PUB`, `HTTP_CLIENT` | Chuỗi đơn vị kỹ thuật khai báo trên biến hoặc khối (`bar`, `°C`, `kW`, `%`). | `Unit = "bar"` | `bar` |
 
-::: tip Mẹo Viết Mẫu JSON Tùy biến Gọn nhẹ (`<= 128 ký tự`)
-Khi thiết kế bản tin cho AWS IoT Core hoặc ThingsBoard nằm gọn trong giới hạn bộ đệm `128` ký tự của vi điều khiển, hãy kết hợp `{vals}` hoặc định dạng làm tròn `{val1:2}` để tối ưu từng byte băng thông:
+::: tip Mẹo Viết Mẫu JSON Tùy biến (`<= 512 bytes` Worst-Case cho `MQTT_PUB`)
+Khi thiết kế bản tin cho AWS IoT Core hoặc ThingsBoard, khối `MQTT_PUB` cung cấp bộ đệm **`512` bytes** (`256` thanh ghi) được thẩm định qua `MqttPayloadLengthCalculator` (chiều dài bung xấu nhất $L_{\text{worst}} \le 512\text{ B}$), trong khi `HTTP_CLIENT` / `TCP_CLIENT` hỗ trợ tối đa `128` ký tự:
 ```json
 {"id":"{device}","t":{ts},"d":{"p_bar":{val1:2},"q_lpm":{val2:1},"ok":{val3:0}}}
 ```
-Bộ đếm ký tự trực tiếp (`Độ dài / 128`) và trình kiểm tra cú pháp trên hộp thoại sẽ cảnh báo tức thì nếu bạn gõ sai tên macro hoặc vượt quá chiều dài cho phép!
+Bộ đếm động (`X ký tự (Tối đa: Y/512 B)`) và trình kiểm tra cú pháp trên hộp thoại sẽ cảnh báo tức thì nếu bạn gõ sai tên macro hoặc vượt quá chiều dài cho phép!
 :::
 
 ### 1.1 Hệ thống Macro Chuyển tiếp Nối tiếp trong DTU Gateway Studio
@@ -58,23 +58,24 @@ Mọi thông số trần dưới đây được đồng bộ chặt chẽ giữa
 | Khối Quét Đọc Modbus (`MB_READ`) | `4` khối / dự án | Tối đa `4` chân ngõ ra ánh xạ biến trên mỗi khối `MB_READ` (nhãn chân `<= 12 ký tự`). |
 | Khối Ghi Chấp hành Modbus (`MB_WRITE`) | `4` khối / dự án | Hỗ trợ chế độ `Channel-Indexed` (độc quyền kênh) hoặc `Direct Registers` (`FC05, FC06, FC15, FC16`). |
 | Khối Xuất Phần cứng Trực tiếp (`DIRECT_WRITE`) | `8` khối (`DO0 .. DO7`) | Mỗi cọc ngõ ra vật lý quản lý bởi tối đa `1` khối chuyên trách (`DO`, `PWM`, `PTO`, hoặc `AddressableBus`). |
-| Khối Xuất bản MQTT (`MQTT_PUB`) | `4` khối / dự án | Gom nhóm tối đa `8` trường đo lường (`{val1}..{val8}`) trong một khối `MQTT_PUB`. |
-| Khối Đăng ký Nhận lệnh (`MQTT_SUB`) | `2` khối / dự án | Tối đa `4` chân bóc tách khóa JSON nguyên tử / khối; Hàng đợi đệm `FIFO <= 16` bản tin. |
+| Khối Xuất bản MQTT (`MQTT_PUB`) | `8` khối / dự án | Gom nhóm tối đa `8` trường đo lường (`{val1}..{val8}`) trong một khối `MQTT_PUB` (`0x2000..0x28FF`). |
+| Khối Đăng ký Nhận lệnh (`MQTT_SUB`) | `8` khối / dự án | Tối đa `4` chân bóc tách khóa JSON nguyên tử / khối (gói tin đến `<= 480 bytes`, `0x2900..0x2CFF`); Hàng đợi đệm `FIFO <= 16` bản tin. |
 | Số Cổng Vật lý RS-485 | Tối đa `4` cổng (`#1 .. #4`) | Cấu hình độc lập từng cổng làm `Modbus RTU Master`, `Modbus RTU Slave`, hoặc `DTU Transference`. |
 
 ### 2.2 Giới hạn Chiều dài Chuỗi Ký tự & Bộ đệm Giao thức
 
 | Tham số Chuỗi / Bộ đệm | Giới hạn Ký tự / Byte Chính xác | Quy tắc Kiểm tra Hợp lệ |
 | :--- | :--- | :--- |
-| `Custom JSON Template` (`MQTT_PUB` / `HTTP`) | `<= 128 ký tự` | Kiểm tra trực tiếp khi gõ (`CustomTemplateLength <= 128`). |
+| `Custom JSON Template` (`MQTT_PUB`) | `<= 512 bytes` (bung xấu nhất) | Kiểm tra trực tiếp qua `MqttPayloadLengthCalculator` (`256` regs = `512` byte ASCII). |
+| `Custom JSON Template` (`HTTP` / `TCP`) | `<= 128 ký tự` | Kiểm tra trực tiếp khi gõ (`CustomTemplateLength <= 128`). |
 | `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 32 ký tự` | Đường dẫn Topic UTF-8; ký tự đại diện `+`/`#` chỉ hợp lệ ở `MQTT_SUB`, bị cấm ở `MQTT_PUB`. |
-| Khóa JSON Nhận lệnh (`MQTT_SUB Pin.JsonKey`) | `<= 12 ký tự` | Tên thuộc tính JSON phân biệt chữ hoa/thường trên từng chân ra. |
+| Khóa JSON Nhận lệnh (`MQTT_SUB Pin.JsonKey`) | `<= 24 ký tự` | Tên thuộc tính JSON ASCII phân biệt chữ hoa/thường (`12` thanh ghi) trên từng chân ra. |
 | Địa chỉ `MQTT Broker Host` | `<= 64 ký tự` | Tên miền FQDN hoặc địa chỉ IPv4 trong hộp thoại `Ctrl+Shift+M`. |
 | `MQTT Client ID / Username / Password` | `<= 32 ký tự` / trường | Chuỗi định danh và mật khẩu xác thực ASCII trong `Ctrl+Shift+M`. |
-| Địa chỉ `Url` của `HTTP_CLIENT` | `<= 64 ký tự` | Bắt buộc bắt đầu bằng `http://` hoặc `https://`; tự động giới hạn ở `64` ký tự. |
-| Tiêu đề `CustomHeaders` của `HTTP_CLIENT` | `<= 56 ký tự` | Chuỗi Header rút gọn, ví dụ `Authorization: Bearer <token>`. |
-| Máy chủ `RemoteHost` của `TCP_CLIENT` | `<= 48 ký tự` | Địa chỉ IPv4 hoặc tên máy chủ Socket từ xa (giới hạn khối `TCP_CLIENT <= 48 ký tự`). |
-| Chuỗi Heartbeat / Báo danh `TCP` | `<= 16 ký tự` (Ping) / `<= 32 ký tự` (Reg) | Chuỗi giữ kết nối (VD: `PING`) và mã trạm báo danh chuẩn IEC 62443. |
+| Địa chỉ `Url` của `HTTP_CLIENT` | `<= 64 ký tự` | Ký tự ASCII chuẩn không khoảng trắng; bắt buộc bắt đầu bằng `http://` hoặc `https://` (`DtuEndpointValidator`). |
+| Tiêu đề `CustomHeaders` của `HTTP_CLIENT` | `<= 56 ký tự` | Chuỗi Header ASCII chuẩn, ví dụ `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
+| Máy chủ `RemoteHost` của `TCP_CLIENT` | `<= 64 ký tự` | Địa chỉ IPv4 hoặc tên máy chủ Socket ASCII không khoảng trắng (`DtuEndpointValidator`). |
+| Chuỗi Heartbeat / Báo danh `TCP` | `<= 16 ký tự` (Ping) / `<= 32 ký tự` (Reg) | Chuỗi ASCII giữ kết nối (VD: `PING`) và mã trạm báo danh chuẩn IEC 62443 (`DtuEndpointValidator`). |
 | `Wi-Fi SSID` / `Mật khẩu Wi-Fi` | `<= 32 ký tự` (SSID) / `<= 64 ký tự` (Pass) | Thông tin trạm thu Wi-Fi trong `Ctrl+Shift+W`; quét tối đa `8` trạm AP mạnh nhất quanh tủ. |
 
 ---

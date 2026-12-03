@@ -408,4 +408,92 @@ public sealed class StudioPerformanceLagAndMemoryLeakTests
         _output.WriteLine($"[Large Canvas Perf] 50 chains + 20 comments + 5 flow switches + compile: {sw.ElapsedMilliseconds} ms");
         Assert.True(sw.ElapsedMilliseconds < 2000, $"Canvas flow switch + compile took too long: {sw.ElapsedMilliseconds} ms");
     }
+
+    /// <summary>
+    /// Kiểm tra không rò rỉ bộ nhớ (WeakReference GC Audit) đối với <see cref="SimWatchTagItem"/>:
+    /// Khi <see cref="LogicEditorViewModel.CompileNow"/> được gọi lặp lại nhiều lần trên cùng một
+    /// <see cref="TagCatalogViewModel"/> còn sống, mọi instance <see cref="SimWatchTagItem"/> cũ phải được
+    /// Dispose() và hủy đăng ký sự kiện Tag.PropertyChanged để GC thu hồi 100%.
+    /// </summary>
+    [Fact]
+    public void MemoryLeakAudit_SimWatchInputsRebuildAndDispose_ReleasesOldItemsAfterGC()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var ruleTable = new RuleTableViewModel(tagCatalog);
+        var weakRefs = new List<WeakReference>();
+
+        static void ExerciseSimWatchRebuild(TagCatalogViewModel catalog, RuleTableViewModel rules, List<WeakReference> refs)
+        {
+            using var logicVM = new LogicEditorViewModel(catalog, rules, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            var di0 = catalog.AllTags.First(t => t.Name == "DI0");
+            var do0 = catalog.AllTags.First(t => t.Name == "DO0");
+            var inp = new InputNodeViewModel(di0) { Location = new Point(40, 40) };
+            var act = new ActionNodeViewModel(do0) { Location = new Point(260, 40) };
+            logicVM.Nodes.Add(inp);
+            logicVM.Nodes.Add(act);
+            logicVM.Connect(inp.OutputConnectors[0], act.InputConnectors[0]);
+
+            for (int i = 0; i < 20; i++)
+            {
+                var extra = new InputNodeViewModel(di0) { Location = new Point(40 + i, 80) };
+                logicVM.Nodes.Add(extra);
+                foreach (var item in logicVM.SimWatchInputs)
+                {
+                    refs.Add(new WeakReference(item));
+                }
+                logicVM.Nodes.Remove(extra);
+            }
+        }
+
+        ExerciseSimWatchRebuild(tagCatalog, ruleTable, weakRefs);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        int stillAlive = weakRefs.Count(w => w.IsAlive);
+        _output.WriteLine($"[SimWatch WeakRef Audit] Total tracked={weakRefs.Count}, StillAlive={stillAlive}");
+        Assert.True(weakRefs.Count >= 20, "Expected SimWatchTagItem instances to be tracked.");
+        Assert.Equal(0, stillAlive);
+    }
+
+    /// <summary>
+    /// Kiểm tra phòng vệ Crash cho các lệnh thao tác <see cref="SimWatchTagItem"/>:
+    /// Truyền null hoặc thao tác liên tục Toggle / Increment / Decrement trên Digital &amp; Analog Tag
+    /// không bao giờ ném ngoại lệ và cập nhật đúng <see cref="SimWatchTagItem.SimButtonContent"/>.
+    /// </summary>
+    [Fact]
+    public void CrashDefense_SimWatchTagCommands_HandleNullAndEdgeValuesSafely()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var ruleTable = new RuleTableViewModel(tagCatalog);
+        using var logicVM = new LogicEditorViewModel(tagCatalog, ruleTable, uiDispatcher: act => act())
+        {
+            DebounceDelayMs = 0
+        };
+
+        // Null inputs must not crash
+        logicVM.ToggleSimWatchTag(null);
+        logicVM.IncrementSimWatchTag(null);
+        logicVM.DecrementSimWatchTag(null);
+
+        var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var ai0 = tagCatalog.AllTags.First(t => t.Name == "AI0");
+        using var digItem = new SimWatchTagItem(di0, "Input");
+        using var anaItem = new SimWatchTagItem(ai0, "Input");
+
+        int prevDig = di0.Value;
+        logicVM.ToggleSimWatchTag(digItem);
+        Assert.NotEqual(prevDig, di0.Value);
+        Assert.Equal(di0.Value != 0 ? "• 1" : "○ 0", digItem.SimButtonContent);
+
+        int prevAna = ai0.Value;
+        logicVM.IncrementSimWatchTag(anaItem);
+        Assert.Equal(Math.Min(65535, prevAna + 10), ai0.Value);
+        logicVM.DecrementSimWatchTag(anaItem);
+        Assert.Equal(prevAna, ai0.Value);
+    }
 }

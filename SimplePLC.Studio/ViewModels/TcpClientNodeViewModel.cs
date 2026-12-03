@@ -20,25 +20,20 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(HasHostError))]
     private string _remoteHost = "192.168.1.100";
 
-    partial void OnRemoteHostChanged(string value)
-    {
-        if (value != null && value.Length > 48)
-        {
-            RemoteHost = value[..48];
-        }
-    }
-
+    /// <summary>
+    /// Cho biết địa chỉ máy chủ TCP hiện tại có lỗi hợp lệ hay không.
+    /// </summary>
     public bool HasHostError => !string.IsNullOrEmpty(HostValidationError);
 
+    /// <summary>
+    /// Thông báo lỗi kiểm định địa chỉ máy chủ TCP theo giới hạn 64 ký tự của firmware MCU.
+    /// </summary>
     public string HostValidationError
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(RemoteHost))
-                return LocalizationService.Instance.IsVietnamese ? "Địa chỉ máy chủ (Host) không được để trống." : "Remote host cannot be empty.";
-            if (RemoteHost.Length > 48)
-                return LocalizationService.Instance.IsVietnamese ? "Địa chỉ máy chủ không vượt quá 48 ký tự." : "Host length cannot exceed 48 characters.";
-            return string.Empty;
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(RemoteHost, out string err);
+            return err;
         }
     }
 
@@ -62,13 +57,51 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     private ushort _heartbeatIntervalSec = 30;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeartbeatValidationError))]
+    [NotifyPropertyChangedFor(nameof(HasHeartbeatError))]
     private string _heartbeatPayload = "PING";
+
+    /// <summary>
+    /// Cho biết chuỗi Heartbeat Payload có vượt quá giới hạn 16 ký tự hay không.
+    /// </summary>
+    public bool HasHeartbeatError => !string.IsNullOrEmpty(HeartbeatValidationError);
+
+    /// <summary>
+    /// Thông báo lỗi kiểm định Heartbeat Payload theo giới hạn 16 ký tự của firmware MCU.
+    /// </summary>
+    public string HeartbeatValidationError
+    {
+        get
+        {
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(HeartbeatPayload, out string err);
+            return err;
+        }
+    }
 
     [ObservableProperty]
     private string _registrationType = "None"; // "None", "OnConnect", "PrependToEveryPacket"
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RegistrationValidationError))]
+    [NotifyPropertyChangedFor(nameof(HasRegistrationError))]
     private string _registrationPayload = string.Empty;
+
+    /// <summary>
+    /// Cho biết chuỗi Registration Payload có vượt quá giới hạn 32 ký tự hay không.
+    /// </summary>
+    public bool HasRegistrationError => !string.IsNullOrEmpty(RegistrationValidationError);
+
+    /// <summary>
+    /// Thông báo lỗi kiểm định Registration Payload theo giới hạn 32 ký tự của firmware MCU.
+    /// </summary>
+    public string RegistrationValidationError
+    {
+        get
+        {
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(RegistrationPayload, out string err);
+            return err;
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRawMode))]

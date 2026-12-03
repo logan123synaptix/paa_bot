@@ -63,4 +63,29 @@ public sealed class DtuConfigDto
     /// Cấu hình phân hệ con MQTT Will (LWT).
     /// </summary>
     public MqttWillConfigDto MqttWillConfig { get; set; } = new();
+
+    /// <summary>
+    /// Chỉ số Tag trạng thái Busy của HTTP Client (DtuRouting Offset +4, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? HttpBusyTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung Done của HTTP Client (DtuRouting Offset +5, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? HttpDoneTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung Error của HTTP Client (DtuRouting Offset +6, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? HttpErrorTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung Done của TCP Client (DtuRouting Offset +7, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? TcpDoneTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung Error của TCP Client (DtuRouting Offset +8, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? TcpErrorTagIndex { get; set; }
 }

@@ -33,7 +33,7 @@ public static class GraphGrammarV1
 
         if (sourceKind == LogicNodeKind.MqttPublish)
         {
-            if (targetKind == LogicNodeKind.Action)
+            if (targetKind is LogicNodeKind.Action or LogicNodeKind.Trigger or LogicNodeKind.Guard or LogicNodeKind.Timer or LogicNodeKind.Counter or LogicNodeKind.ModbusWrite or LogicNodeKind.DirectWrite)
             {
                 errorCode = string.Empty;
                 errorReason = string.Empty;
@@ -41,13 +41,13 @@ public static class GraphGrammarV1
             }
 
             errorCode = "SPLC-GRAPH-MQTT-OUT";
-            errorReason = "MQTT Publish output connectors (Done/Err) can only connect to an Action node.";
+            errorReason = "MQTT Publish output connectors (Done/Err) can only connect to Action, Trigger, Guard, Timer, Counter, Modbus Write, or Direct Write.";
             return false;
         }
 
         if (sourceKind is LogicNodeKind.DtuGateway or LogicNodeKind.HttpClient or LogicNodeKind.TcpClient)
         {
-            if (targetKind is LogicNodeKind.Action or LogicNodeKind.Timer or LogicNodeKind.Counter or LogicNodeKind.ModbusWrite or LogicNodeKind.DirectWrite or LogicNodeKind.MqttPublish)
+            if (targetKind is LogicNodeKind.Action or LogicNodeKind.Trigger or LogicNodeKind.Guard or LogicNodeKind.Timer or LogicNodeKind.Counter or LogicNodeKind.ModbusWrite or LogicNodeKind.DirectWrite or LogicNodeKind.MqttPublish)
             {
                 errorCode = string.Empty;
                 errorReason = string.Empty;
@@ -55,7 +55,7 @@ public static class GraphGrammarV1
             }
 
             errorCode = "SPLC-GRAPH-DTU-OUT";
-            errorReason = "DTU Gateway output connectors (Done/Busy/Err) can only connect to Action, Timer, Counter, Modbus Write, Direct Write, or MQTT Publish.";
+            errorReason = "DTU Gateway output connectors (Done/Busy/Err) can only connect to Action, Trigger, Guard, Timer, Counter, Modbus Write, Direct Write, or MQTT Publish.";
             return false;
         }
 

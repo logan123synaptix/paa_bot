@@ -1002,12 +1002,13 @@ MASTER_PRINT_CSS = """
 
     .synx-rs485-resistor {
       margin-top: 1.5mm;
+      margin-bottom: 1mm;
       text-align: center;
     }
 
     .synx-resistor-badge {
       display: inline-block;
-      padding: 0.3mm 1.5mm;
+      padding: 0.4mm 1.8mm;
       border-radius: 2px;
       font-size: 6.5pt;
       font-weight: 600;

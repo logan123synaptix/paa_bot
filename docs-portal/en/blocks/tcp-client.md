@@ -37,13 +37,13 @@ Click `[ Configure TCP Client... ]` (or double-click the node) to open the **TCP
 
 | Parameter | Property Key | Type & Domain | Default | Firmware Limit & Operational Meaning |
 | :--- | :--- | :--- | :---: | :--- |
-| Remote Host | `RemoteHost` | `String` (`<= 48 chars`) | `"192.168.1.100"` | Target server IPv4 address or hostname (`<= 48` characters; non-empty validation enforced via `HostValidationError`). |
+| Remote Host | `RemoteHost` | `String` (`<= 64 chars` ASCII) | `"192.168.1.100"` | Target server IPv4 address or hostname (`<= 64` ASCII printable characters, no spaces; validated via `DtuEndpointValidator`). |
 | Remote Port | `RemotePort` | `UINT16` (`1..65535`) | `8888` | Target TCP listening port (`0` is automatically clamped to `1`). |
 | Reconnect Delay | `ReconnectDelaySec` | `UINT16` (`s`) | `5` s | Wait interval in seconds before attempting a fresh TCP handshake after socket loss. |
 | Heartbeat Interval | `HeartbeatIntervalSec` | `UINT16` (`s`, `0` = Off) | `30` s | Idle keep-alive period in seconds. Set to `0` to disable periodic heartbeat packets. |
-| Heartbeat Payload | `HeartbeatPayload` | `String` | `"PING"` | ASCII keep-alive token transmitted every `HeartbeatIntervalSec` when `HeartbeatIntervalSec > 0`. |
+| Heartbeat Payload | `HeartbeatPayload` | `String` (`<= 16 chars` ASCII) | `"PING"` | ASCII keep-alive token (`<= 16` chars) transmitted every `HeartbeatIntervalSec` when `HeartbeatIntervalSec > 0`. |
 | Registration Mode | `RegistrationType` | `"None"` \| `"OnConnect"` \| `"PrependToEveryPacket"` | `"None"` | `None`: disabled · `OnConnect`: sends `RegistrationPayload` once after TCP connect · `PrependToEveryPacket`: prefixes `RegistrationPayload` ahead of every `Send` packet. |
-| Registration Packet | `RegistrationPayload` | `String` | `""` | Gateway ID / token string used when `RegistrationType ≠ None` (e.g., `"ID:SYNX-NODE-01;"`). |
+| Registration Packet | `RegistrationPayload` | `String` (`<= 32 chars` ASCII) | `""` | Gateway ID / token string (`<= 32` chars) used when `RegistrationType ≠ None` (e.g., `"ID:SYNX-NODE-01;"`). |
 | Payload Mode | `PayloadMode` | `"Raw"` \| `"Custom"` | `"Raw"` | `Raw` sends direct tag/pin data; `Custom` formats an ASCII/JSON string via `CustomTemplate`. |
 | Custom Template | `CustomTemplate` | `String` (`<= 128 chars`) | `"{val}"` | Active when `PayloadMode = Custom` (`<= 128 chars`). Supports `` `{val}` ``, `` `{tag}` ``, `` `{device}` ``, and `` `{ts}` ``. |
 | Framing Delimiter | `FramingDelimiter` | `"CRLF"` \| `"LF"` \| `"None"` \| `"Custom"` | `"CRLF"` | Line termination appended to outgoing packets: `CRLF` (`\r\n`), `LF` (`\n`), `None` (raw binary), or `Custom`. |
@@ -63,7 +63,7 @@ The `TCP_CLIENT` block maintains an active bidirectional socket stream to remote
 
 ## 5. Validation, Error Handling & Live Diagnostics
 
-- **Host & Port Safety Guards:** `RemoteHost` rejects blank strings and automatically truncates paste inputs beyond **`48` characters** (`HostValidationError`), while `RemotePort` prevents invalid port `0` bindings.
+- **Host, Heartbeat & Registration Safety Guards (`DtuEndpointValidator`):** `RemoteHost` (`<= 64` ASCII chars, no spaces), `HeartbeatPayload` (`<= 16` ASCII chars), and `RegistrationPayload` (`<= 32` ASCII chars) are validated live in the UI (`HasHostError`, `HasHeartbeatError`, `HasRegistrationError`) and enforced during **Deploy Preflight (`[DTU TCP]`)**, while `RemotePort` prevents invalid port `0` bindings.
 - **Gating Sends with `Conn`:** In high-integrity designs, wire `Conn` into a [`GUARD`](/blocks/guard) gate upstream of `Send` (or monitor `Err`) if you want upstream sequencing to pause until the remote socket collector is confirmed online.
 - **Interactive Wire Stream Preview (`PreviewStreamText`):** Displays the exact chronological byte stream (`[CONNECT]`, `[TX AUTH]`, `[TX PING]`, `[TX DATA]`) live inside the dialog as you toggle registration and framing options.
 - **Live Canvas Status Pill (`F8`):** Shows `DISCONNECTED`, `CONNECTED`, `CONN (TX:N)`, or `ERR: <SocketFault>`.

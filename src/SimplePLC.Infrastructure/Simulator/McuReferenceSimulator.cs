@@ -1750,10 +1750,8 @@ public sealed class McuReferenceSimulator
             if ((control & ModbusRegisterMap.MqttSubControlBitEnabled) != 0)
             {
                 activeSubCount++;
-                // Kiểm tra các offset dự trữ: +1, +5..+7, +88..+127 phải bằng 0x0000
+                // Kiểm tra các offset dự trữ: +1, +7, +88..+127 phải bằng 0x0000 (+5=ValidTagIndex, +6=ErrorTagIndex)
                 if (_memory.InternalRead((ushort)(blockAddr + 1)) != 0 ||
-                    _memory.InternalRead((ushort)(blockAddr + 5)) != 0 ||
-                    _memory.InternalRead((ushort)(blockAddr + 6)) != 0 ||
                     _memory.InternalRead((ushort)(blockAddr + 7)) != 0)
                 {
                     _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR

@@ -153,4 +153,64 @@ public sealed class DtuConfigCodecTests
         Assert.Equal(original.PayloadMode, decoded.PayloadMode);
         Assert.Equal(original.PayloadFlags, decoded.PayloadFlags);
     }
+
+    [Fact]
+    public void EncodeHttp_DecodeHttp_Boundary64UrlAnd56Headers_DoesNotOverlap()
+    {
+        string url64 = "https://api.factory-cloud.io/v2/telemetry/stations/00123456789ab";
+        string headers56 = "Authorization: Bearer 1234567890abcdef1234567890abcdef12";
+        Assert.Equal(64, url64.Length);
+        Assert.Equal(56, headers56.Length);
+
+        var original = new DtuHttpConfigDto
+        {
+            Enabled = true,
+            Method = DtuHttpMethod.Put,
+            TimeoutSec = 15,
+            PeriodicIntervalSec = 30,
+            TriggerMode = DtuHttpTriggerMode.Periodic,
+            Url = url64,
+            CustomHeaders = headers56
+        };
+
+        var registers = new ushort[ModbusRegisterMap.DtuHttpConfigRegisters];
+        DtuConfigCodec.EncodeHttp(original, registers);
+        var decoded = DtuConfigCodec.DecodeHttp(registers);
+
+        Assert.Equal(url64, decoded.Url);
+        Assert.Equal(headers56, decoded.CustomHeaders);
+    }
+
+    [Fact]
+    public void EncodeTcp_DecodeTcp_Boundary64Host16Heartbeat32Reg_DoesNotOverlap()
+    {
+        string host64 = new string('h', 63) + "Z";
+        string hb16 = new string('P', 15) + "Q";
+        string reg32 = new string('R', 31) + "S";
+        Assert.Equal(64, host64.Length);
+        Assert.Equal(16, hb16.Length);
+        Assert.Equal(32, reg32.Length);
+
+        var original = new DtuTcpConfigDto
+        {
+            Enabled = true,
+            SocketMode = DtuTcpSocketMode.Client,
+            RemoteHost = host64,
+            RemotePort = 9000,
+            LocalPort = 5000,
+            ReconnectDelaySec = 10,
+            HeartbeatIntervalSec = 60,
+            HeartbeatPayload = hb16,
+            RegistrationType = DtuTcpRegistrationType.PrependToEveryPacket,
+            RegistrationPayload = reg32
+        };
+
+        var registers = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
+        DtuConfigCodec.EncodeTcp(original, registers);
+        var decoded = DtuConfigCodec.DecodeTcp(registers);
+
+        Assert.Equal(host64, decoded.RemoteHost);
+        Assert.Equal(hb16, decoded.HeartbeatPayload);
+        Assert.Equal(reg32, decoded.RegistrationPayload);
+    }
 }

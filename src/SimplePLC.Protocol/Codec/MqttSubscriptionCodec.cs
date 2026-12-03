@@ -63,9 +63,9 @@ public static class MqttSubscriptionCodec
         ushort pinCount = (ushort)Math.Clamp(pins.Count, 0, ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock);
         destination[4] = pinCount;
 
-        // Offset +5..+7: RESERVED_PINS (phải bằng 0)
-        destination[5] = 0;
-        destination[6] = 0;
+        // Offset +5..+6: VALID_TAG_INDEX & ERROR_TAG_INDEX (0xFFFF = không dùng), +7: RESERVED (0)
+        destination[ModbusRegisterMap.MqttSubValidTagOffset] = config.ValidTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.MqttSubErrorTagOffset] = config.ErrorTagIndex ?? ModbusRegisterMap.TagIndexNone;
         destination[7] = 0;
 
         // Offset +8..+23: TOPIC (32 bytes ASCII = 16 thanh ghi)
@@ -188,6 +188,9 @@ public static class MqttSubscriptionCodec
             });
         }
 
+        ushort validTag = source[ModbusRegisterMap.MqttSubValidTagOffset];
+        ushort errorTag = source[ModbusRegisterMap.MqttSubErrorTagOffset];
+
         return new MqttSubscriptionConfigDto
         {
             Topic = topic,
@@ -196,7 +199,9 @@ public static class MqttSubscriptionCodec
             IgnoreRetainedOnBoot = ignoreRetained,
             TimeoutMs = timeoutMs,
             FailSafeAction = failSafeAction,
-            Pins = pins
+            Pins = pins,
+            ValidTagIndex = validTag != 0xFFFF ? validTag : null,
+            ErrorTagIndex = errorTag != 0xFFFF ? errorTag : null
         };
     }
 

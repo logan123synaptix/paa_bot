@@ -54,7 +54,7 @@ Khối `MB_WRITE` tự động đồng bộ hệ thống chân cắm ngõ vào b
 | Chế độ Kích hoạt | `TriggerMode` | `OnTriggerRisingEdge` \| `Cyclic` \| `OnDataChange` | `OnTriggerRisingEdge` | Quy định thời điểm phát lệnh: theo sườn lên chân `Trig`, định kỳ theo chu kỳ hoặc khi dữ liệu biến thiên (COV). |
 | Chu kỳ Ghi Định kỳ | `CyclicIntervalMs` | `UINT32` (`50..60000 ms`) | `500` | Chu kỳ phát lệnh lặp lại khi `TriggerMode = Cyclic` (thường dùng nuôi Watchdog biến tần). |
 | Ngưỡng Chết COV | `Deadband` | `Float` (`≥ 0.0`) | `0.5` | Độ lệch tối thiểu (`Δ ≥ Deadband`) để phát lệnh ghi khi `TriggerMode = OnDataChange`. Ngăn nhiễu ADC làm bão hòa băng thông RS-485. |
-| Thời gian Chờ Phản hồi | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` | Thời gian chờ tối đa bản tin Echo xác nhận từ Slave trước khi bật cờ `Error = 1`. |
+| Thời gian Chờ Phản hồi | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` *(hoặc theo Cổng)* | Thời gian chờ tối đa bản tin Echo xác nhận từ Slave trước khi bật cờ `Error = 1`. Khối mới kế thừa `ResponseTimeoutMs` từ cổng RS-485 tại Tab Hệ thống; giá trị tùy chỉnh riêng (`IsTimeoutCustomized`) được lưu độc lập trong `.synx` và không bị ghi đè khi đổi cổng hay đồng bộ lại. |
 
 ### 3.2. Tham số Chế độ 1 — `ChannelIndexed`
 

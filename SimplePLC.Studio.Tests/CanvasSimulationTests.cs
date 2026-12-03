@@ -5,6 +5,9 @@ using Xunit;
 
 namespace SimplePLC.Studio.Tests;
 
+/// <summary>
+/// Unit tests kiểm thử bộ mô phỏng trực quan Canvas Simulation trên <see cref="LogicEditorViewModel"/>.
+/// </summary>
 public class CanvasSimulationTests
 {
     private LogicEditorViewModel CreateFixture()
@@ -609,5 +612,73 @@ public class CanvasSimulationTests
         // In simulation mode, ApplySnapshotDiff must NOT overwrite the simulated input state
         Assert.Equal(1, di0.Value);
         Assert.True(inNode.IsSimActive);
+    }
+
+    [Fact]
+    public void SimWatchInputs_IncludesGuardAndInputTags_DeduplicatesSharedTags()
+    {
+        var catalog = new TagCatalogViewModel();
+        var logicVM = new LogicEditorViewModel(catalog, uiDispatcher: act => act());
+
+        var vflag4 = catalog.AllTags.First(t => t.Name == "VFLAG4");
+        var vflag3 = catalog.AllTags.First(t => t.Name == "VFLAG3");
+        var ai0 = catalog.AllTags.First(t => t.Name == "AI0");
+        var do0 = catalog.AllTags.First(t => t.Name == "DO0");
+
+        var inV4 = new InputNodeViewModel(vflag4);
+        var inV4Dup = new InputNodeViewModel(vflag4);
+        var trg = new TriggerNodeViewModel { TriggerType = TriggerType.ON_RISE };
+        var grd = new GuardNodeViewModel(vflag3) { Negate = true };
+        var inAi0 = new InputNodeViewModel(ai0);
+        var act = new ActionNodeViewModel(do0) { ActionType = ActionType.SET_TAG, ActionParam = 1 };
+
+        logicVM.Nodes.Add(inV4);
+        logicVM.Nodes.Add(inV4Dup);
+        logicVM.Nodes.Add(trg);
+        logicVM.Nodes.Add(grd);
+        logicVM.Nodes.Add(inAi0);
+        logicVM.Nodes.Add(act);
+
+        var watchInputs = logicVM.SimWatchInputs;
+        Assert.Equal(3, watchInputs.Count);
+        Assert.Contains(watchInputs, x => ReferenceEquals(x.Tag, vflag4) && x.RoleBadge == "Input");
+        Assert.Contains(watchInputs, x => ReferenceEquals(x.Tag, vflag3) && x.RoleBadge == "Guard");
+        Assert.Contains(watchInputs, x => ReferenceEquals(x.Tag, ai0) && x.RoleBadge == "Input");
+    }
+
+    [Fact]
+    public void SimWatchInputs_ToggleGuardTag_UpdatesGuardValueAndSimulationState()
+    {
+        var catalog = new TagCatalogViewModel();
+        var logicVM = new LogicEditorViewModel(catalog, uiDispatcher: act => act());
+
+        var vflag3 = catalog.AllTags.First(t => t.Name == "VFLAG3");
+        var grd = new GuardNodeViewModel(vflag3) { Negate = true };
+        logicVM.Nodes.Add(grd);
+
+        logicVM.StartSimulationCommand.Execute(null);
+        var guardWatch = logicVM.SimWatchInputs.Single(x => ReferenceEquals(x.Tag, vflag3));
+        Assert.Equal(0, vflag3.Value);
+
+        logicVM.ToggleSimWatchTagCommand.Execute(guardWatch);
+        Assert.Equal(1, vflag3.Value);
+
+        logicVM.ToggleSimWatchTagCommand.Execute(guardWatch);
+        Assert.Equal(0, vflag3.Value);
+
+        logicVM.StopSimulationCommand.Execute(null);
+    }
+
+    [Fact]
+    public void ToggleVirtualIoBoardCommand_SwitchesLeftSimulationTabIndex()
+    {
+        var logicVM = CreateFixture();
+        Assert.Equal(0, logicVM.SimLeftTabIndex);
+
+        logicVM.ToggleVirtualIoBoardCommand.Execute(null);
+        Assert.Equal(1, logicVM.SimLeftTabIndex);
+
+        logicVM.ToggleVirtualIoBoardCommand.Execute(null);
+        Assert.Equal(0, logicVM.SimLeftTabIndex);
     }
 }

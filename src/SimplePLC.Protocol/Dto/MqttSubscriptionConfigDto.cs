@@ -24,4 +24,14 @@ public sealed class MqttSubscriptionConfigDto
 
     // Danh sách các chân ngõ ra động (Dynamic Output Pins)
     public List<MqttPinBindingDto> Pins { get; set; } = new();
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo nhận và giải mã bản tin hợp lệ (Offset +5, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? ValidTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo lỗi giải mã hoặc mất kết nối/FailSafe (Offset +6, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? ErrorTagIndex { get; set; }
 }

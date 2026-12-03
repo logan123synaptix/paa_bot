@@ -607,7 +607,7 @@ public partial class BlueprintsViewModel : ObservableObject
             BadgeEn = "IIoT / MQTT",
             BadgeColor = "#0284C7",
             Icon = "📡",
-            RuleCount = 1,
+            RuleCount = 3,
             TagsSummaryVi = "DI0 (Kích hoạt), AI0 (Cảm biến áp suất), DO0 (Đèn xác nhận Tx)",
             TagsSummaryEn = "DI0 (Trigger), AI0 (Pressure Sensor), DO0 (Tx Indicator)"
         });
@@ -628,7 +628,7 @@ public partial class BlueprintsViewModel : ObservableObject
             BadgeEn = "IIoT / MQTT",
             BadgeColor = "#0D9488",
             Icon = "📥",
-            RuleCount = 0,
+            RuleCount = 1,
             TagsSummaryVi = "DO1 (Bơm cấp liệu), DO7 (Đèn báo gói tin)",
             TagsSummaryEn = "DO1 (Feed Pump), DO7 (Valid Packet Indicator)"
         });

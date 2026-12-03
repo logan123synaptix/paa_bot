@@ -40,15 +40,32 @@ public class TcpClientNodeViewModelTests
     }
 
     [Fact]
-    public void RemoteHost_ExceedingLimit_AutoTruncatesTo48Chars()
+    public void RemoteHost_ExceedingLimit_PreservesInputAndReportsValidationErrorAt64Chars()
     {
         var node = new TcpClientNodeViewModel();
-        string longHost = "extremely-long-hostname-for-remote-industrial-cloud-server-exceeding-limit.company.com";
+        string host64 = new string('h', 64);
+        node.RemoteHost = host64;
+        Assert.False(node.HasHostError);
 
+        string longHost = "extremely-long-hostname-for-remote-industrial-cloud-server-exceeding-limit.company.com";
         node.RemoteHost = longHost;
 
-        Assert.True(node.RemoteHost.Length <= 48);
-        Assert.Equal(longHost[..48], node.RemoteHost);
+        Assert.Equal(longHost, node.RemoteHost);
+        Assert.True(node.HasHostError);
+        Assert.Contains("64", node.HostValidationError);
+    }
+
+    [Fact]
+    public void HeartbeatAndRegistration_ExceedingLimits_ReportValidationErrors()
+    {
+        var node = new TcpClientNodeViewModel();
+        node.HeartbeatPayload = new string('P', 17);
+        node.RegistrationPayload = new string('R', 33);
+
+        Assert.True(node.HasHeartbeatError);
+        Assert.Contains("16", node.HeartbeatValidationError);
+        Assert.True(node.HasRegistrationError);
+        Assert.Contains("32", node.RegistrationValidationError);
     }
 
     [Fact]

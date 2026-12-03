@@ -161,6 +161,11 @@ public static class DtuConfigCodec
         destination[1] = config.FrameTimeoutDelayMs;
         destination[2] = config.MaxPacketSize;
         destination[3] = (ushort)(((ushort)config.PayloadMode & 0x00FF) | ((ushort)config.PayloadFlags << 8));
+        destination[ModbusRegisterMap.DtuRoutingHttpBusyTagOffset] = config.HttpBusyTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingHttpDoneTagOffset] = config.HttpDoneTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingHttpErrorTagOffset] = config.HttpErrorTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingTcpDoneTagOffset] = config.TcpDoneTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingTcpErrorTagOffset] = config.TcpErrorTagIndex ?? ModbusRegisterMap.TagIndexNone;
     }
 
     public static void DecodeRouting(ReadOnlySpan<ushort> source, DtuConfigDto target)
@@ -186,5 +191,17 @@ public static class DtuConfigCodec
         ushort payloadModeVal = (ushort)(payloadMeta & 0x00FF);
         target.PayloadMode = Enum.IsDefined(typeof(DtuPayloadMode), payloadModeVal) ? (DtuPayloadMode)payloadModeVal : DtuPayloadMode.Standard;
         target.PayloadFlags = (byte)((payloadMeta >> 8) & 0x00FF);
+
+        ushort httpBusy = source[ModbusRegisterMap.DtuRoutingHttpBusyTagOffset];
+        ushort httpDone = source[ModbusRegisterMap.DtuRoutingHttpDoneTagOffset];
+        ushort httpErr = source[ModbusRegisterMap.DtuRoutingHttpErrorTagOffset];
+        ushort tcpDone = source[ModbusRegisterMap.DtuRoutingTcpDoneTagOffset];
+        ushort tcpErr = source[ModbusRegisterMap.DtuRoutingTcpErrorTagOffset];
+
+        target.HttpBusyTagIndex = httpBusy != 0xFFFF ? httpBusy : null;
+        target.HttpDoneTagIndex = httpDone != 0xFFFF ? httpDone : null;
+        target.HttpErrorTagIndex = httpErr != 0xFFFF ? httpErr : null;
+        target.TcpDoneTagIndex = tcpDone != 0xFFFF ? tcpDone : null;
+        target.TcpErrorTagIndex = tcpErr != 0xFFFF ? tcpErr : null;
     }
 }

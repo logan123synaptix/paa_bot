@@ -610,4 +610,97 @@ public class LogicCanvasFlowsAndGroupsTests
             if (System.IO.File.Exists(tempPath + ".bak")) System.IO.File.Delete(tempPath + ".bak");
         }
     }
+
+    [Fact]
+    public void Paste_OnSecondFlowTab_AssignsActiveFlowIdAndUpdatesNodeCounts()
+    {
+        var vm = CreateEditor();
+        vm.EnsureDefaultFlow();
+        var mainFlow = vm.Flows[0];
+
+        var di0 = vm.TagCatalog.AllTags.First(t => t.Name == "DI0");
+        var inp = new InputNodeViewModel(di0) { FlowId = mainFlow.Id, Location = new Point(100, 100) };
+        vm.Nodes.Add(inp);
+        vm.SelectExclusive(inp);
+        vm.Copy();
+
+        vm.AddFlow();
+        var secondFlow = vm.ActiveFlow!;
+        Assert.NotEqual(mainFlow.Id, secondFlow.Id);
+
+        vm.Paste();
+
+        Assert.Equal(2, vm.Nodes.Count);
+        var pasted = vm.Nodes[1];
+        Assert.Equal(secondFlow.Id, pasted.FlowId);
+        Assert.True(pasted.IsVisibleOnCanvas);
+        Assert.False(inp.IsVisibleOnCanvas);
+        Assert.Equal(1, mainFlow.NodeCount);
+        Assert.Equal(1, secondFlow.NodeCount);
+    }
+
+    [Fact]
+    public void SelectAll_OnSecondFlowTab_OnlySelectsVisibleActiveFlowNodes()
+    {
+        var vm = CreateEditor();
+        vm.EnsureDefaultFlow();
+        var di0 = vm.TagCatalog.AllTags.First(t => t.Name == "DI0");
+        var inp1 = new InputNodeViewModel(di0) { FlowId = vm.Flows[0].Id };
+        vm.Nodes.Add(inp1);
+
+        vm.AddFlow();
+        var inp2 = new InputNodeViewModel(di0) { FlowId = vm.ActiveFlowId };
+        vm.Nodes.Add(inp2);
+        vm.RefreshCanvasVisibility();
+
+        vm.SelectAll();
+
+        Assert.False(inp1.IsSelected);
+        Assert.True(inp2.IsSelected);
+        Assert.Single(vm.SelectedNodes);
+        Assert.Same(inp2, vm.SelectedNodes[0]);
+    }
+
+    [Fact]
+    public void NodesAndSelectedNodes_ReentrantSelectionModification_DoesNotThrowDuringCollectionChanged()
+    {
+        var vm = CreateEditor();
+        var di0 = vm.TagCatalog.AllTags.First(t => t.Name == "DI0");
+        var inp = new InputNodeViewModel(di0) { IsSelected = true };
+
+        // Simulate a WPF/Nodify listener that attempts to react to SelectedNodes.CollectionChanged
+        vm.SelectedNodes.CollectionChanged += (s, e) =>
+        {
+            // Must not throw InvalidOperationException: Cannot change ObservableCollection during a CollectionChanged event
+            inp.IsSelected = true;
+        };
+
+        var ex = Record.Exception(() =>
+        {
+            vm.Nodes.Add(inp);
+            vm.AddFlow();
+            vm.AddNode("Scale", new Point(100, 100));
+            vm.SwitchFlow(vm.Flows[0]);
+            vm.SwitchFlow(vm.Flows[1]);
+        });
+
+        Assert.Null(ex);
+    }
+
+    [Fact]
+    public void NewRuleCanvas_WithMultipleFlows_ResetsToSingleDefaultMainFlow()
+    {
+        var vm = CreateEditor();
+        vm.EnsureDefaultFlow();
+        vm.AddFlow();
+        vm.ActiveFlow!.Name = "hoc2";
+        Assert.Equal(2, vm.Flows.Count);
+
+        vm.NewRuleCanvas();
+
+        var onlyFlow = Assert.Single(vm.Flows);
+        Assert.Equal("flow_main", onlyFlow.Id);
+        Assert.Same(onlyFlow, vm.ActiveFlow);
+        Assert.Equal("flow_main", vm.ActiveFlowId);
+    }
 }

@@ -1,0 +1,236 @@
+{
+  "metadata": {
+    "projectName": "MQTT_PubSub_Trig_Guard_Done_Err_Verify",
+    "author": "SynaptiX Engineering",
+    "createdAt": "2026-12-02T18:14:00+07:00",
+    "lastModified": "2026-12-02T18:14:00+07:00",
+    "schemaVersion": 1,
+    "targetDevice": "SynaptiX GatewayV2 (SYNX-RIO-884)",
+    "description": "Du an mau kiem tra: (1) Chuoi VFLAG4 -> Trigger (Rising Edge) -> Guard (NOT VFLAG3) -> MQTT PUB (Trig) tu dong ha cap qua VFLAG trung gian; (2) Chan Done/Err cua MQTT PUB bat DO0/DO1; (3) Chan Valid/Err cua MQTT SUB bat DO2/DO3.",
+    "deviceClass": 1,
+    "productVariant": 1,
+    "digitalInputs": 8,
+    "digitalOutputs": 8,
+    "analogInputs": 4,
+    "virtualFlags": 32,
+    "virtualRegisters": 32,
+    "retentiveRegisters": 32,
+    "counters": 8,
+    "maxRules": 100,
+    "physicalRs485PortCount": 2,
+    "hardwareCapabilities": 65535,
+    "mqttBrokerEnabled": true,
+    "mqttBrokerHost": "broker.emqx.io",
+    "mqttBrokerPort": 1883,
+    "mqttClientId": "synaptix-verify-01",
+    "mqttCleanSession": true,
+    "mqttKeepAliveSec": 60
+  },
+  "nodes": [
+    {
+      "id": "node_in_vflag4",
+      "type": "Input",
+      "locationX": 80,
+      "locationY": 100,
+      "customLabel": "VFLAG4 (Trigger Source)",
+      "stableOrder": 0,
+      "tagName": "VFLAG4",
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_trg_vflag4",
+      "type": "Trigger",
+      "locationX": 300,
+      "locationY": 100,
+      "customLabel": "Rising VFLAG4",
+      "stableOrder": 1,
+      "triggerType": "ON_RISE",
+      "forMs": 0,
+      "compareOp": "NONE",
+      "thresholdLo": 0,
+      "thresholdHi": 0,
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_grd_not_vflag3",
+      "type": "Guard",
+      "locationX": 520,
+      "locationY": 100,
+      "customLabel": "NOT VFLAG3",
+      "stableOrder": 2,
+      "tagName": "VFLAG3",
+      "negate": true,
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_in_ai0",
+      "type": "Input",
+      "locationX": 520,
+      "locationY": 230,
+      "customLabel": "AI0 Telemetry",
+      "stableOrder": 3,
+      "tagName": "AI0",
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_mqtt_pub",
+      "type": "MqttPublish",
+      "locationX": 780,
+      "locationY": 120,
+      "customLabel": "MQTT PUB Verify",
+      "stableOrder": 4,
+      "tagName": "AI0",
+      "mqttTopic": "synaptix/test/trig_guard",
+      "mqttPayloadMode": "JSON",
+      "mqttQos": 1,
+      "mqttRetain": false,
+      "mqttPublishMode": "Event",
+      "mqttDeadband": 0.5,
+      "mqttIncludeDevice": true,
+      "mqttIncludeTimestamp": true,
+      "mqttWrapValues": true,
+      "mqttFields": [],
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_act_pub_done",
+      "type": "Action",
+      "locationX": 1080,
+      "locationY": 90,
+      "customLabel": "PUB Done -> DO0=1",
+      "stableOrder": 5,
+      "actionType": "SET_TAG",
+      "targetTagName": "DO0",
+      "actionParam": 1,
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_act_pub_err",
+      "type": "Action",
+      "locationX": 1080,
+      "locationY": 210,
+      "customLabel": "PUB Err -> DO1=1",
+      "stableOrder": 6,
+      "actionType": "SET_TAG",
+      "targetTagName": "DO1",
+      "actionParam": 1,
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_mqtt_sub",
+      "type": "MqttSubscribe",
+      "locationX": 780,
+      "locationY": 380,
+      "customLabel": "MQTT SUB Verify",
+      "stableOrder": 7,
+      "mqttSubTopic": "synaptix/test/inbound",
+      "mqttSubQos": 1,
+      "mqttSubQueueMode": "Fifo",
+      "mqttSubQueueCapacity": 16,
+      "mqttSubIgnoreRetained": true,
+      "mqttSubTimeoutMs": 0,
+      "mqttSubFailSafeAction": "KeepLastValue",
+      "mqttSubPins": [
+        {
+          "id": "pin_cmd",
+          "label": "cmd",
+          "jsonPath": "cmd",
+          "dataType": "Int32",
+          "targetTagName": "VREG0",
+          "defaultValue": 0
+        }
+      ],
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_act_sub_valid",
+      "type": "Action",
+      "locationX": 1080,
+      "locationY": 350,
+      "customLabel": "SUB Valid -> DO2=1",
+      "stableOrder": 8,
+      "actionType": "SET_TAG",
+      "targetTagName": "DO2",
+      "actionParam": 1,
+      "flowId": "flow_main"
+    },
+    {
+      "id": "node_act_sub_err",
+      "type": "Action",
+      "locationX": 1080,
+      "locationY": 470,
+      "customLabel": "SUB Err -> DO3=1",
+      "stableOrder": 9,
+      "actionType": "SET_TAG",
+      "targetTagName": "DO3",
+      "actionParam": 1,
+      "flowId": "flow_main"
+    }
+  ],
+  "connections": [
+    {
+      "sourceNodeId": "node_in_vflag4",
+      "sourceConnectorIndex": 0,
+      "sourceConnectorTitle": "Out",
+      "targetNodeId": "node_trg_vflag4",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "In"
+    },
+    {
+      "sourceNodeId": "node_trg_vflag4",
+      "sourceConnectorIndex": 0,
+      "sourceConnectorTitle": "Out",
+      "targetNodeId": "node_grd_not_vflag3",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "In"
+    },
+    {
+      "sourceNodeId": "node_grd_not_vflag3",
+      "sourceConnectorIndex": 0,
+      "sourceConnectorTitle": "Out",
+      "targetNodeId": "node_mqtt_pub",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "Trig"
+    },
+    {
+      "sourceNodeId": "node_in_ai0",
+      "sourceConnectorIndex": 0,
+      "sourceConnectorTitle": "Out",
+      "targetNodeId": "node_mqtt_pub",
+      "targetConnectorIndex": 1,
+      "targetConnectorTitle": "Val"
+    },
+    {
+      "sourceNodeId": "node_mqtt_pub",
+      "sourceConnectorIndex": 0,
+      "sourceConnectorTitle": "Done",
+      "targetNodeId": "node_act_pub_done",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "In"
+    },
+    {
+      "sourceNodeId": "node_mqtt_pub",
+      "sourceConnectorIndex": 1,
+      "sourceConnectorTitle": "Err",
+      "targetNodeId": "node_act_pub_err",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "In"
+    },
+    {
+      "sourceNodeId": "node_mqtt_sub",
+      "sourceConnectorIndex": 0,
+      "sourceConnectorTitle": "Valid",
+      "targetNodeId": "node_act_sub_valid",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "In"
+    },
+    {
+      "sourceNodeId": "node_mqtt_sub",
+      "sourceConnectorIndex": 1,
+      "sourceConnectorTitle": "Err",
+      "targetNodeId": "node_act_sub_err",
+      "targetConnectorIndex": 0,
+      "targetConnectorTitle": "In"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ Khối hàm `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) đóng gói trực ti
 
 Khối `MQTT_PUB` hỗ trợ đồng thời cả **truyền đơn biến từ dây nối** lẫn **gom nhóm đa biến vào 1 gói JSON** mà không cần viết bất kỳ dòng mã lệnh kịch bản nào:
 - **3 Cơ chế Kích hoạt (`PublishMode`):** Theo sườn xung sự kiện (`Event`), theo độ lệch biến thiên (`COV` `Deadband`) hoặc định kỳ theo thời gian (`Cyclic` `IntervalMs`).
-- **3 Chế độ Đóng gói (`PayloadMode`):** Bảng ghép trường trực quan **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), chuỗi số thô **Raw**, hoặc **Bản mẫu Tùy biến (`Custom` `<= 128 ký tự`)** với bộ giải mã biến Macro tất định ngay trên vi điều khiển.
+- **3 Chế độ Đóng gói (`PayloadMode`):** Bảng ghép trường trực quan **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), chuỗi số thô **Raw**, hoặc **Bản mẫu Tùy biến (`Custom` `<= 512 bytes` sau bung giá trị xấu nhất)** với bộ giải mã biến Macro tất định ngay trên vi điều khiển (hỗ trợ tối đa **8 khối `MQTT_PUB`** mỗi dự án).
 
 ---
 
@@ -54,9 +54,9 @@ Khối `MQTT_PUB` tự động đồng bộ các chân ngõ vào bên trái (`Sy
 | :--- | :--- | :--- |
 | 1. `JSON` *(Visual Field Builder)* | Bảng `Fields` (`Key`, `Tag`, `Unit`), các cờ `WrapValues` (`true`), `IncludeDevice` (`true`), `IncludeTimestamp` (`true`) | Sinh chuỗi JSON chuẩn xác tự động. Khi `WrapValues = true`, dữ liệu bọc gọn trong `"values": { ... }`; khi `false`, các khóa nằm phẳng ngay ở cấp gốc cùng `"device"` và `"ts"`. |
 | 2. `Raw` | Chân `Val` hoặc biến `DataTag` | Xuất chuỗi giá trị số thuần túy (ví dụ `45.2` hoặc `1`) tối ưu băng thông tối đa. |
-| 3. `Custom` *(Bản mẫu)* | `CustomTemplate` (giới hạn nghiêm ngặt `<= 128 ký tự`) | Mẫu JSON/CSV tùy biến giải mã trực tiếp trên vi điều khiển. Có bộ đếm ký tự trực tiếp (`0 / 128`) và kiểm tra danh sách token hợp lệ. |
+| 3. `Custom` *(Bản mẫu)* | `CustomTemplate` (giới hạn bung xấu nhất `<= 512 bytes`) | Mẫu JSON/CSV tùy biến giải mã trực tiếp trên vi điều khiển (`256` thanh ghi = `512` byte ASCII). Có bộ đếm động `X ký tự (Tối đa: Y/512 B)` và kiểm tra danh sách token hợp lệ. |
 
-### Bảng Biến Macro Hỗ trợ trong Chế độ `Custom` (Tối đa `128` Ký tự)
+### Bảng Biến Macro Hỗ trợ trong Chế độ `Custom` (Tối đa `512` Bytes Sau Bung)
 
 | Cú pháp Token | Giá trị Thay thế lúc Chạy thực | Ví dụ Kết quả |
 | :--- | :--- | :--- |
@@ -77,7 +77,7 @@ Khối `MQTT_PUB` tự động đồng bộ các chân ngõ vào bên trái (`Sy
 
 Khối `MQTT_PUB` chuyển dữ liệu cảm biến thành bản tin mạng theo 3 phương thức linh hoạt:
 - **Chế độ Kích hoạt (`PublishMode`):** Phát tin theo sườn lên chân `Trig`, phát định kỳ theo chu kỳ `IntervalMs`, hoặc chỉ phát khi dữ liệu biến thiên vượt ngưỡng (`Δ ≥ Deadband`).
-- **Đóng gói linh hoạt:** Hỗ trợ tạo tự động gói JSON chuẩn (`Visual Field Builder`), chuỗi số thô (`Raw`) hoặc mẫu tùy biến theo chuẩn MES/ERP (`Custom <= 128 ký tự`).
+- **Đóng gói linh hoạt:** Hỗ trợ tạo tự động gói JSON chuẩn (`Visual Field Builder`), chuỗi số thô (`Raw`) hoặc mẫu tùy biến theo chuẩn MES/ERP (`Custom <= 512 bytes` sau bung).
 - **Hàng đợi ngầm không chặn:** Gói tin được đưa vào hàng đợi mạng bất đồng bộ, hoàn toàn không làm gián đoạn chu kỳ quét điều khiển thời gian thực.
 
 ---
@@ -85,7 +85,7 @@ Khối `MQTT_PUB` chuyển dữ liệu cảm biến thành bản tin mạng theo
 ## 5. Kiểm tra Hợp lệ, Xử lý Lỗi & Chẩn đoán Trực tuyến
 
 - **Kiểm tra & Làm sạch Chủ đề Topic:** Nếu `Topic` để trống, chứa khoảng trắng hoặc lẫn ký tự đại diện đăng ký nhận (`+`, `#`), cờ `HasTopicError` lập tức báo đỏ. Nút **Sanitize** (`SanitizeTopicCommand`) giúp tự động chuẩn hóa đường dẫn hợp lệ chỉ sau 1 cú nhấp chuột.
-- **Khóa Trần `128` Ký tự & Kiểm soát Token Lạ:** Ở chế độ `Custom`, nếu mẫu vượt quá `128` ký tự hoặc chứa token không nằm trong tập hỗ trợ của firmware, `CustomTemplateValidationError` sẽ chặn cảnh báo ngay từ khâu thiết kế.
+- **Khóa Trần `512` Bytes Worst-Case & Kiểm soát Token Lạ:** Ở chế độ `Custom`, bộ tính toán `MqttPayloadLengthCalculator` thẩm định chiều dài bung giá trị xấu nhất ($L_{\text{worst}} = L_{\text{static}} + \sum(\text{MaxExpanded} - \text{PlaceholderLen}) \le 512\text{ bytes}$, dự phòng `12` ký tự cho `{val}`, `5` cho `{tag}`, `10` cho `{ts}`, `32` cho `{device}`). Nếu vượt ngưỡng `512` bytes hoặc chứa token lạ, `CustomTemplateValidationError` sẽ chặn cảnh báo ngay từ khâu thiết kế.
 - **Xem trước Payload Thời gian thực (`PreviewPayloadText`):** Hiển thị trực tiếp gói JSON hoàn chỉnh ngay trong Inspector, đồng thời cập nhật số bản tin đã phát (`PublishCount`), thời điểm phát gần nhất và nội dung gói cuối khi bật [Gỡ lỗi Trực tuyến](/vi/tools/simulator-and-live-debug) (`F8`).
 
 ---

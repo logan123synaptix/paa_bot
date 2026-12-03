@@ -175,14 +175,14 @@ SynaptiX IDE tracks a **Semantic Program Hash** computed strictly over compiled 
 2. Press `F7` to ensure the [Logic Graph Canvas](/workspaces/logic-graph-tab) compile badge is green (`Valid`), then press `Ctrl+6` to open the Atomic Deploy Workspace.
 3. Review the **Deployment Manifest Card** on the left to confirm the expected count of enabled ECA rules, timers/counters, RS-485 channels, and MQTT topics.
 4. Click Atomic Deploy (or press `Ctrl+F5` from any workspace).
-5. Observe the **5-Stage Atomic Pipeline Stepper** advance sequentially through Pre-Flight Validation, Phase 1 Staging, Checksum Verification, Phase 2 Atomic Swap, and Version Handshake.
+5. Observe the **5-Stage Atomic Pipeline Stepper** advance sequentially through Pre-Flight Validation (including `DtuEndpointValidator` wire contract checks for `[DTU HTTP]` and `[DTU TCP]` endpoints), Phase 1 Staging, Checksum Verification, Phase 2 Atomic Swap, and Version Handshake.
 6. Confirm the final `[SUCCESS]` summary line in the **Deployment Console Output Log**, recording the active configuration version and total commit time in milliseconds.
 
 ### Procedure 3.2: Uploading & Reconstructing a Project from Field Hardware (`F6`)
 
 1. Connect to the field SynaptiX Edge Controller via USB CDC or Modbus TCP (`F4`).
 2. Press `F6` (**Upload from Device**). If the currently open `.synx` project has unsaved edits, confirm whether to save first before overwriting the workspace.
-3. SynaptiX IDE reads back all active ECA rules, stateful Function Block instances (`TON`, `TOF`, `TP`, `CYCLE` Timers and `CTU`/`CTD` Counters), RS-485 port parameters & `Master`/`Slave` roles, MQTT Broker/Pub/Sub configurations (preserving configured Broker Host parameters even when service is disabled), and the **Tag DataType Registry** (`0x0080..0x00BF` for `INT32` / `FLOAT32`), then automatically reconstructs both the tabular [Rule Table](/workspaces/rule-table-tab) (`Ctrl+4`) and visual networks on the [Logic Graph Canvas](/workspaces/logic-graph-tab) (`Ctrl+2`).
+3. SynaptiX IDE reads back all active ECA rules, stateful Function Block instances (`TON`, `TOF`, `TP`, `CYCLE` Timers and `CTU`/`CTD` Counters), RS-485 port parameters & `Master`/`Slave` roles, MQTT Broker/Pub/Sub configurations (preserving configured Broker Host parameters even when service is disabled), DTU `HTTP_CLIENT` / `TCP_CLIENT` uplink nodes (from `DtuConfig`), and the **Tag DataType Registry** (`0x0080..0x00BF` for `INT32` / `FLOAT32`), then automatically reconstructs both the tabular [Rule Table](/workspaces/rule-table-tab) (`Ctrl+4`) and visual networks on the [Logic Graph Canvas](/workspaces/logic-graph-tab) (`Ctrl+2`).
 4. Press `Ctrl+S` immediately to save a dated `.synx` backup copy of the field configuration (all `MQTT_PUB` / `MQTT_SUB` pin `TargetTagName` & `TargetTagIndex` bindings are persisted for cross-device portability).
 
 ### Procedure 3.3: Exporting & Importing `.bin` Images for Batch Factory Provisioning

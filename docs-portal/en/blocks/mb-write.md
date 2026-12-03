@@ -54,7 +54,7 @@ The `MB_WRITE` (**Modbus RTU Master Write**) function block dispatches non-block
 | Trigger Mode | `TriggerMode` | `OnTriggerRisingEdge` \| `Cyclic` \| `OnDataChange` | `OnTriggerRisingEdge` | Controls when frames transmit: rising edge on `Trig`, periodic timer, or Change-of-Value (COV). |
 | Cyclic Interval | `CyclicIntervalMs` | `UINT32` (`50..60000 ms`) | `500` | Periodic write interval when `TriggerMode = Cyclic` (useful for slave watchdog keep-alive). |
 | COV Deadband | `Deadband` | `Float` (`≥ 0.0`) | `0.5` | Minimum absolute value change (`Δ ≥ Deadband`) required to trigger a write when `TriggerMode = OnDataChange`. Prevents RS-485 bus saturation from ADC jitter. |
-| Response Timeout | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` | Maximum wait time for slave write-echo confirmation before asserting `Error = 1`. |
+| Response Timeout | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` *(or Port default)* | Maximum wait time for slave write-echo confirmation before asserting `Error = 1`. New nodes inherit the RS-485 port's `ResponseTimeoutMs` from the System Tab; explicit edits (`IsTimeoutCustomized`) are persisted per-node in `.synx` and preserved across port switches or system syncs. |
 
 ### 3.2. Mode 1 Parameters — `ChannelIndexed`
 

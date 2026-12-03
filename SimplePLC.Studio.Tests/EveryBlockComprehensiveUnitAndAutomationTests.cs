@@ -532,9 +532,10 @@ public class EveryBlockComprehensiveUnitAndAutomationTests : IDisposable
         Assert.True(http.HasUrlError);
         Assert.NotEmpty(http.UrlValidationError);
 
-        // URL vượt quá giới hạn bộ đệm MCU 64 ký tự
+        // URL vượt quá giới hạn bộ đệm MCU 64 ký tự -> giữ nguyên giá trị và báo lỗi tường minh
         http.Url = "http://very-long-domain-name-that-exceeds-mcu-buffer-limit-sixty-four-bytes.com/test";
-        Assert.True(http.Url.Length <= 64);
+        Assert.True(http.HasUrlError);
+        Assert.Contains("64", http.UrlValidationError);
     }
 
     #endregion

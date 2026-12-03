@@ -170,6 +170,16 @@ public sealed class MqttPublishNodeData
 {
     public ushort? EnTagIndex { get; set; }
     public ushort? DataTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo hoàn tất publish thành công (0xFFFF = không dùng).
+    /// </summary>
+    public ushort? DoneTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo lỗi publish (0xFFFF = không dùng).
+    /// </summary>
+    public ushort? ErrTagIndex { get; set; }
     public string Topic { get; set; } = "synaptix/telemetry/data";
     public string PayloadMode { get; set; } = "JSON";
     public string PublishMode { get; set; } = "Event";
@@ -199,6 +209,16 @@ public sealed class MqttSubscribeNodeData
     public uint TimeoutMs { get; set; } = 0;
     public SimplePLC.Protocol.Enums.MqttFailSafeAction FailSafeAction { get; set; } = SimplePLC.Protocol.Enums.MqttFailSafeAction.KeepLastValue;
     public List<SimplePLC.Protocol.Dto.MqttPinBindingDto> Pins { get; set; } = new();
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo nhận và giải mã bản tin hợp lệ.
+    /// </summary>
+    public ushort? ValidTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag xuất xung báo lỗi giải mã hoặc mất kết nối/FailSafe.
+    /// </summary>
+    public ushort? ErrorTagIndex { get; set; }
 }
 
 /// <summary>

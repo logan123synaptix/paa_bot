@@ -16,6 +16,21 @@ public partial class VirtualIoBoardView : UserControl
     private Point _startTransform;
     private bool _isMinimized;
 
+    /// <summary>
+    /// Khi đặt <c>True</c>, bảng được nhúng cố định vào cột trái của LogicEditorView (ẩn thanh kéo tiêu đề và bỏ giới hạn kích thước nổi).
+    /// </summary>
+    public static readonly DependencyProperty IsEmbeddedProperty =
+        DependencyProperty.Register(nameof(IsEmbedded), typeof(bool), typeof(VirtualIoBoardView), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Cho biết VirtualIoBoardView đang hiển thị dạng nhúng cố định hay popup nổi.
+    /// </summary>
+    public bool IsEmbedded
+    {
+        get => (bool)GetValue(IsEmbeddedProperty);
+        set => SetValue(IsEmbeddedProperty, value);
+    }
+
     public VirtualIoBoardView()
     {
         InitializeComponent();

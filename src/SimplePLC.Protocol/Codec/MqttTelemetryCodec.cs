@@ -90,16 +90,17 @@ public static class MqttTelemetryCodec
             }
         }
 
-        // Offset +15: RESERVED_HEADER (Luôn ghi 0x0000 theo SPLC-SPEC-IEC-002)
-        destination[15] = 0x0000;
+        // Offset +15: DONE_TAG_INDEX & Offset +16: ERR_TAG_INDEX (0xFFFF = không dùng)
+        destination[ModbusRegisterMap.MqttPubDoneTagOffset] = config.DoneTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.MqttPubErrTagOffset] = config.ErrTagIndex ?? ModbusRegisterMap.TagIndexNone;
 
-        // Offset +16..+47: TOPIC_STRING (64 bytes ASCII = 32 thanh ghi)
+        // Offset +32..+63: TOPIC_STRING (64 bytes ASCII = 32 thanh ghi)
         EncodePackedAscii(
             config.Topic,
             destination.Slice(ModbusRegisterMap.MqttPubTopicOffsetRegisters, ModbusRegisterMap.MqttPubTopicRegisters),
             ModbusRegisterMap.MqttPubTopicMaxChars);
 
-        // Offset +48..+303: CUSTOM_TEMPLATE (512 bytes ASCII = 256 thanh ghi)
+        // Offset +64..+319: CUSTOM_TEMPLATE (512 bytes ASCII = 256 thanh ghi)
         if (payloadMode == 2 && !string.IsNullOrEmpty(config.CustomTemplate))
         {
             EncodePackedAscii(
@@ -161,6 +162,9 @@ public static class MqttTelemetryCodec
             ? DecodePackedAscii(source.Slice(ModbusRegisterMap.MqttHeaderRegisters, ModbusRegisterMap.MqttTemplateRegisters))
             : string.Empty;
 
+        ushort doneTag = source[ModbusRegisterMap.MqttPubDoneTagOffset];
+        ushort errTag = source[ModbusRegisterMap.MqttPubErrTagOffset];
+
         return new MqttTelemetryConfigDto
         {
             Topic = topic,
@@ -172,6 +176,8 @@ public static class MqttTelemetryCodec
             Deadband = deadband,
             EnTagIndex = enTag != 0xFFFF ? enTag : null,
             DataTagIndex = fields.Count > 0 ? fields[0].TagIndex : null,
+            DoneTagIndex = doneTag != 0xFFFF ? doneTag : null,
+            ErrTagIndex = errTag != 0xFFFF ? errTag : null,
             Fields = fields,
             CustomTemplate = customTemplate
         };

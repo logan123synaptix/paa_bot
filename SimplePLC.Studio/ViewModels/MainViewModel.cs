@@ -492,6 +492,7 @@ public partial class MainViewModel : ObservableObject
         CurrentProjectName = Loc.IsVietnamese ? "Dự án mới" : "Untitled";
         CurrentProjectMetadata = new ProjectMetadata();
         LogicEditorVM.ClearCanvas();
+        LogicEditorVM.ResetFlowsToDefault();
         RuleTableVM.Rules.Clear();
         RuleTableVM.ApplyFilter();
         IsProjectDirty = false;
@@ -1853,6 +1854,7 @@ public partial class MainViewModel : ObservableObject
         CurrentProjectName = Loc.IsVietnamese ? "Dự án mới" : "Untitled";
         CurrentProjectMetadata = new ProjectMetadata();
         LogicEditorVM.ClearCanvas();
+        LogicEditorVM.ResetFlowsToDefault();
         RuleTableVM.Rules.Clear();
         RuleTableVM.ApplyFilter();
         LiveWatchVM.ClearWatchlist();

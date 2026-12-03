@@ -291,6 +291,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -368,6 +372,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -419,6 +427,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -464,6 +476,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -512,6 +528,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -556,6 +576,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -598,6 +622,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -645,6 +673,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -693,6 +725,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -738,6 +774,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -791,6 +831,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -837,6 +881,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -901,6 +949,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -944,6 +996,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -987,6 +1043,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1030,6 +1090,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1083,6 +1147,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1142,6 +1210,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1190,6 +1262,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1216,6 +1292,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1247,6 +1327,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1287,6 +1371,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1336,6 +1424,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1369,6 +1461,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1399,6 +1495,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1442,6 +1542,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1534,6 +1638,10 @@ public class RealCom7Com9HwHiltTests
 
         // 3. Connect to COM wire and verify clean configuration commits successfully
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1566,6 +1674,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1615,6 +1727,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1671,6 +1787,10 @@ public class RealCom7Com9HwHiltTests
         if (!IsComPairAvailable()) return;
 
         await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
         var (transport, client) = await CreateHostClientAsync();
         try
         {
@@ -1705,6 +1825,211 @@ public class RealCom7Com9HwHiltTests
             Assert.Equal((ushort)0, statusRegs[1]); // 0 = OK
             Assert.Equal((ushort)1, statusRegs[2]); // 1 Active Pub block
             Assert.Equal((ushort)1, statusRegs[3]); // 1 Active Sub block
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 31: Verifies exact max-length DTU HTTP (64B URL, 56B Headers) and TCP (64B Host, 16B Heartbeat, 32B Registration)
+    /// deploy and readback via RuleTableWriter and RuleTableReader over COM7-COM9 serial wire.
+    /// </summary>
+    [Fact]
+    public async Task Section9_DtuHttpAndTcpBoundaryLengths_WhenDeployedOverComWire_ReadsBackExactMaxStrings()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        var (transport, client) = await CreateHostClientAsync();
+        try
+        {
+            var writer = new SimplePLC.Infrastructure.Devices.RuleTableWriter(client);
+            var reader = new SimplePLC.Infrastructure.Devices.RuleTableReader(client);
+
+            string url64 = "https://api.synaptix.io/" + new string('a', 40); // 64 chars
+            string hdr56 = "X-Token: " + new string('b', 47);                // 56 chars
+            string host64 = new string('h', 60) + ".com";                    // 64 chars
+            string hb16 = new string('P', 16);                               // 16 chars
+            string reg32 = new string('R', 32);                              // 32 chars
+
+            var dtuDto = new DtuConfigDto
+            {
+                Enabled = true,
+                PortIndex = 0,
+                SerialMode = DtuSerialMode.ModbusMaster,
+                UplinkMode = DtuUplinkMode.Http,
+                PayloadMode = DtuPayloadMode.Custom,
+                HttpConfig = new DtuHttpConfigDto
+                {
+                    Enabled = true,
+                    Method = DtuHttpMethod.Put,
+                    Url = url64,
+                    CustomHeaders = hdr56,
+                    TimeoutSec = 15,
+                    PeriodicIntervalSec = 30,
+                    TriggerMode = DtuHttpTriggerMode.Periodic
+                },
+                TcpConfig = new DtuTcpConfigDto
+                {
+                    Enabled = true,
+                    SocketMode = DtuTcpSocketMode.Client,
+                    RemoteHost = host64,
+                    RemotePort = 9876,
+                    ReconnectDelaySec = 7,
+                    HeartbeatIntervalSec = 45,
+                    HeartbeatPayload = hb16,
+                    RegistrationType = DtuTcpRegistrationType.PrependToEveryPacket,
+                    RegistrationPayload = reg32
+                }
+            };
+
+            var rules = new List<RuleRecordDto>
+            {
+                new() { Enabled = true, TriggerType = SPLC_TriggerType.ON_RISE, TriggerTag = 0, ActionType = SPLC_ActionType.SET_TAG, ActionTag = 8, ActionParam = 1 }
+            };
+
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, rules, dtuConfig: dtuDto);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            var readDtu = await reader.ReadActiveDtuConfigAsync(1);
+            Assert.NotNull(readDtu);
+            Assert.Equal(url64, readDtu!.HttpConfig!.Url);
+            Assert.Equal(hdr56, readDtu.HttpConfig.CustomHeaders);
+            Assert.Equal(DtuHttpMethod.Put, readDtu.HttpConfig.Method);
+
+            Assert.Equal(host64, readDtu.TcpConfig!.RemoteHost);
+            Assert.Equal((ushort)9876, readDtu.TcpConfig.RemotePort);
+            Assert.Equal(hb16, readDtu.TcpConfig.HeartbeatPayload);
+            Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readDtu.TcpConfig.RegistrationType);
+            Assert.Equal(reg32, readDtu.TcpConfig.RegistrationPayload);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 32: End-to-end over COM7-COM9 serial wire for Trigger -> Guard(!VFLAG3) -> PUB.Trig lowering,
+    /// PUB.Done -> DO0=1, SUB.Valid -> DO2=1, 320-register MQTT PUB readback, and DTU HTTP/TCP status tag indices.
+    /// </summary>
+    [Fact]
+    public async Task Section9_MqttPubTrigGuardLoweringAndStatusTags_CompilesDeploysAndReadsBackOverComWire()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.MQTT_SUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+
+        var (transport, client) = await CreateHostClientAsync();
+        try
+        {
+            var product = SimplePLC.Domain.Models.ProductDefinition.CreateRemoteIo8Di8Do4Ai();
+            var vflag4 = product.FindTagByName("VFLAG4")!;
+            var vflag3 = product.FindTagByName("VFLAG3")!;
+            var ai0 = product.FindTagByName("AI0")!;
+            var do0 = product.FindTagByName("DO0")!;
+            var do2 = product.FindTagByName("DO2")!;
+
+            var graph = new SimplePLC.Application.Logic.Graph.LogicGraph();
+            graph.Nodes.Add(SimplePLC.Application.Logic.Graph.LogicNode.CreateInput("IN_V4", vflag4.TagIndex));
+            graph.Nodes.Add(SimplePLC.Application.Logic.Graph.LogicNode.CreateTrigger("TRG_V4", SimplePLC.Domain.Enums.TriggerKind.OnRise));
+            graph.Nodes.Add(SimplePLC.Application.Logic.Graph.LogicNode.CreateGuard("GRD_V3", vflag3.TagIndex, negated: true));
+            string topic64 = new string('t', 63) + "Z";
+            string tmpl512 = new string('A', 511) + "W";
+            var pubNode = SimplePLC.Application.Logic.Graph.LogicNode.CreateMqttPublish("PUB1", null, ai0.TagIndex, topic64, "Event", payloadMode: "Custom", customTemplate: tmpl512);
+            graph.Nodes.Add(pubNode);
+            graph.Nodes.Add(SimplePLC.Application.Logic.Graph.LogicNode.CreateAction("ACT_DONE", do0.TagIndex, SimplePLC.Domain.Enums.ActionKind.SetTag, 1));
+            graph.Nodes.Add(new SimplePLC.Application.Logic.Graph.LogicNode
+            {
+                Id = "SUB1",
+                Kind = SimplePLC.Application.Logic.Graph.LogicNodeKind.MqttSubscribe,
+                Label = "SUB1",
+                MqttSubscribeData = new SimplePLC.Application.Logic.Graph.MqttSubscribeNodeData { Topic = "synaptix/sub/verify" }
+            });
+            graph.Nodes.Add(SimplePLC.Application.Logic.Graph.LogicNode.CreateAction("ACT_VALID", do2.TagIndex, SimplePLC.Domain.Enums.ActionKind.SetTag, 1));
+
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge("IN_V4", "TRG_V4"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge("TRG_V4", "GRD_V3"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge("GRD_V3", "PUB1", "Out", "Trig"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge("PUB1", "ACT_DONE", "Done", "In"));
+            graph.Edges.Add(new SimplePLC.Application.Logic.Graph.LogicEdge("SUB1", "ACT_VALID", "Valid", "In"));
+
+            var compiler = new SimplePLC.Application.Logic.Compilation.RuleCompiler();
+            var compileRes = compiler.Compile(graph, product);
+            Assert.True(compileRes.IsSuccess, string.Join("; ", compileRes.Diagnostics.Select(d => d.Message)));
+            Assert.NotNull(compileRes.Program);
+
+            var pubCfg = Assert.Single(compileRes.Program!.MqttTelemetryConfigs);
+            var subCfg = Assert.Single(compileRes.Program.MqttSubscriptionConfigs);
+            Assert.NotNull(pubCfg.EnTagIndex);
+            Assert.NotNull(pubCfg.DoneTagIndex);
+            Assert.NotNull(subCfg.ValidTagIndex);
+
+            var ruleDtos = compileRes.Program.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new SimplePLC.Infrastructure.Devices.RuleTableWriter(client);
+            var reader = new SimplePLC.Infrastructure.Devices.RuleTableReader(client);
+
+            var dtuWithStatus = new DtuConfigDto
+            {
+                Enabled = true,
+                UplinkMode = DtuUplinkMode.Http,
+                HttpBusyTagIndex = 25,
+                HttpDoneTagIndex = 26,
+                HttpErrorTagIndex = 27,
+                TcpDoneTagIndex = 28,
+                TcpErrorTagIndex = 29,
+                HttpConfig = new DtuHttpConfigDto { Enabled = true, Url = "https://api.synaptix.io/test" }
+            };
+
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                1,
+                ruleDtos,
+                mqttConfigs: compileRes.Program.MqttTelemetryConfigs,
+                mqttSubConfigs: compileRes.Program.MqttSubscriptionConfigs,
+                dtuConfig: dtuWithStatus);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Global MQTT commit over COM9 -> COM7
+            await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+            ushort commitStatus = (await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 1))[0];
+            Assert.Equal((ushort)2, commitStatus);
+
+            // Readback & verify 320-register MQTT PUB (64B topic + 512B template + EnTag + DoneTag)
+            var readPubs = await reader.ReadActiveMqttTelemetryConfigsAsync(1);
+            var readPub = Assert.Single(readPubs);
+            Assert.Equal(topic64, readPub.Topic);
+            Assert.Equal(tmpl512, readPub.CustomTemplate);
+            Assert.Equal(pubCfg.EnTagIndex, readPub.EnTagIndex);
+            Assert.Equal(pubCfg.DoneTagIndex, readPub.DoneTagIndex);
+            Assert.Null(readPub.ErrTagIndex);
+
+            // Readback & verify MQTT SUB ValidTagIndex
+            var readSubs = await reader.ReadActiveMqttSubscribeConfigsAsync(1);
+            var readSub = Assert.Single(readSubs);
+            Assert.Equal(subCfg.ValidTagIndex, readSub.ValidTagIndex);
+            Assert.Null(readSub.ErrorTagIndex);
+
+            // Readback & verify DTU status tags
+            var readDtu = await reader.ReadActiveDtuConfigAsync(1);
+            Assert.NotNull(readDtu);
+            Assert.Equal((ushort)25, readDtu!.HttpBusyTagIndex);
+            Assert.Equal((ushort)26, readDtu.HttpDoneTagIndex);
+            Assert.Equal((ushort)27, readDtu.HttpErrorTagIndex);
+            Assert.Equal((ushort)28, readDtu.TcpDoneTagIndex);
+            Assert.Equal((ushort)29, readDtu.TcpErrorTagIndex);
         }
         finally
         {

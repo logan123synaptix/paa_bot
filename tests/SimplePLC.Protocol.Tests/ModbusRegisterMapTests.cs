@@ -66,13 +66,13 @@ public class ModbusRegisterMapTests
 
     [Theory]
     [InlineData(0, 0x2000)]
-    [InlineData(1, 0x2130)]
-    [InlineData(2, 0x2260)]
-    [InlineData(3, 0x2390)]
-    [InlineData(4, 0x24C0)]
-    [InlineData(5, 0x25F0)]
-    [InlineData(6, 0x2720)]
-    [InlineData(7, 0x2850)]
+    [InlineData(1, 0x2140)]
+    [InlineData(2, 0x2280)]
+    [InlineData(3, 0x23C0)]
+    [InlineData(4, 0x2500)]
+    [InlineData(5, 0x2640)]
+    [InlineData(6, 0x2780)]
+    [InlineData(7, 0x28C0)]
     public void GetMqttBlockAddress_ValidIndices_ComputesCorrectBaseAddress(int blockIndex, ushort expectedAddress)
     {
         ushort actualAddress = ModbusRegisterMap.GetMqttBlockAddress(blockIndex);
@@ -80,14 +80,14 @@ public class ModbusRegisterMapTests
     }
 
     [Theory]
-    [InlineData(0, 0x2980)]
-    [InlineData(1, 0x2A00)]
-    [InlineData(2, 0x2A80)]
-    [InlineData(3, 0x2B00)]
-    [InlineData(4, 0x2B80)]
-    [InlineData(5, 0x2C00)]
-    [InlineData(6, 0x2C80)]
-    [InlineData(7, 0x2D00)]
+    [InlineData(0, 0x2A00)]
+    [InlineData(1, 0x2A80)]
+    [InlineData(2, 0x2B00)]
+    [InlineData(3, 0x2B80)]
+    [InlineData(4, 0x2C00)]
+    [InlineData(5, 0x2C80)]
+    [InlineData(6, 0x2D00)]
+    [InlineData(7, 0x2D80)]
     public void GetMqttSubscribeBlockAddress_ValidIndices_ComputesCorrectBaseAddress(int blockIndex, ushort expectedAddress)
     {
         ushort actualAddress = ModbusRegisterMap.GetMqttSubscribeBlockAddress(blockIndex);

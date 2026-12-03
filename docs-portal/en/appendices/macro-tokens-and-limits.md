@@ -30,12 +30,12 @@ When `PayloadMode` is set to `Custom` inside [`MQTT_PUB`](/blocks/mqtt-pub), [`H
 | `{device}` | `MQTT_PUB`, `HTTP_CLIENT`, `TCP_CLIENT` | Unique hardware station / client identifier configured on the device. | Station `SYNX-GW-01` | `SYNX-GW-01` |
 | `{unit}` | `MQTT_PUB`, `HTTP_CLIENT` | Engineering unit string assigned to the primary tag or block (`bar`, `°C`, `kW`, `%`). | `Unit = "bar"` | `bar` |
 
-::: tip Compact Multi-Field Custom Template Pattern (`<= 128 chars`)
-When building custom schemas for AWS IoT Core or ThingsBoard within the `128`-character firmware template buffer, use `{vals}` or `{val1:2}` to maximize payload density:
+::: tip Compact Multi-Field Custom Template Pattern (`<= 512 bytes` Worst-Case for `MQTT_PUB`)
+When building custom schemas for AWS IoT Core or ThingsBoard, `MQTT_PUB` provides a **`512`-byte** firmware template buffer (`256` registers) validated via `MqttPayloadLengthCalculator` (worst-case expanded length $L_{\text{worst}} \le 512\text{ B}$), while `HTTP_CLIENT` / `TCP_CLIENT` support up to `128` characters:
 ```json
 {"id":"{device}","t":{ts},"d":{"p_bar":{val1:2},"q_lpm":{val2:1},"ok":{val3:0}}}
 ```
-SynaptiX IDE's live character counter (`Length / 128`) and regex token validator immediately flag any unsupported macro name or buffer overflow before compilation!
+SynaptiX IDE's live worst-case counter (`X chars (Max: Y/512 B)`) and regex token validator immediately flag any unsupported macro name or buffer overflow before compilation!
 :::
 
 ### 1.1 DTU Gateway Studio Serial Passthrough Macros (Studio-Side Preview & Framing)
@@ -58,23 +58,24 @@ Every parameter below reflects the hard deterministic ceiling enforced by both S
 | Modbus RTU Master Pollers (`MB_READ`) | `4` blocks per project | Up to `4` dynamic tag-mapped output pins per `MB_READ` block (`PinLabel <= 12 chars`). |
 | Modbus RTU Master Writers (`MB_WRITE`) | `4` blocks per project | Supports `Channel-Indexed` mode or `Direct Registers` (`FC05, FC06, FC15, FC16`). |
 | Direct Hardware Actuators (`DIRECT_WRITE`) | `8` blocks (`DO0 .. DO7`) | `1` dedicated hardware block per physical digital output pin (`DO`, `PWM`, `PTO`, or `AddressableBus`). |
-| MQTT Telemetry Publishers (`MQTT_PUB`) | `4` blocks per project | Up to `8` telemetry fields (`{val1}..{val8}`) per `MQTT_PUB` block. |
-| MQTT Command Subscribers (`MQTT_SUB`) | `2` blocks per project | Up to `4` atomic JSON extraction pins per `MQTT_SUB` block; Inbound `FIFO` Queue `<= 16` messages. |
+| MQTT Telemetry Publishers (`MQTT_PUB`) | `8` blocks per project | Up to `8` telemetry fields (`{val1}..{val8}`) per `MQTT_PUB` block (`0x2000..0x28FF`). |
+| MQTT Command Subscribers (`MQTT_SUB`) | `8` blocks per project | Up to `4` atomic JSON extraction pins per `MQTT_SUB` block (`480`-byte inbound payload, `0x2900..0x2CFF`); Inbound `FIFO` Queue `<= 16` messages. |
 | Physical RS-485 Serial Ports | Up to `4` ports (`#1 .. #4`) | Independently configurable as `Modbus RTU Master`, `Modbus RTU Slave`, or `DTU Transference`. |
 
 ### 2.2 Fixed String & Protocol Buffer Ceilings
 
 | Field / Buffer Parameter | Exact Character / Byte Limit | Validation Notes |
 | :--- | :--- | :--- |
-| `Custom JSON Template` (`MQTT_PUB` / `HTTP`) | `<= 128 chars` | Validated live in dialog (`CustomTemplateLength <= 128`). |
+| `Custom JSON Template` (`MQTT_PUB`) | `<= 512 bytes` (worst-case) | Validated live via `MqttPayloadLengthCalculator` (`256` regs = `512` ASCII bytes). |
+| `Custom JSON Template` (`HTTP` / `TCP`) | `<= 128 chars` | Validated live in dialog (`CustomTemplateLength <= 128`). |
 | `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 32 chars` | UTF-8 topic path; wildcards `+`/`#` permitted only in `MQTT_SUB`, forbidden in `MQTT_PUB`. |
-| `MQTT_SUB JSON Key` (`Pin.JsonKey`) | `<= 12 chars` | Exact case-sensitive JSON property key extracted per output pin. |
+| `MQTT_SUB JSON Key` (`Pin.JsonKey`) | `<= 24 chars` | Exact case-sensitive ASCII JSON property key (`12` regs) extracted per output pin. |
 | `MQTT Broker Host` | `<= 64 chars` | Domain name or IPv4 address in `Ctrl+Shift+M`. |
 | `MQTT Client ID / Username / Password` | `<= 32 chars` each | ASCII authentication strings in `Ctrl+Shift+M`. |
-| `HTTP_CLIENT` Endpoint `Url` | `<= 64 chars` | Must begin with `http://` or `https://`; auto-clamped at `64` characters. |
-| `HTTP_CLIENT` `CustomHeaders` | `<= 56 chars` | Compact header line(s), e.g., `Authorization: Bearer <token>`. |
-| `TCP_CLIENT` `RemoteHost` | `<= 48 chars` | IPv4 address or hostname of target socket server (`TcpClientNode` limit `<= 48 chars`). |
-| `TCP` Heartbeat / Registration Strings | `<= 16 chars` (Ping) / `<= 32 chars` (Reg) | Keep-alive payload (e.g., `PING`) and IEC 62443 station login prefix. |
+| `HTTP_CLIENT` Endpoint `Url` | `<= 64 chars` | ASCII printable; must begin with `http://` or `https://` without spaces (`DtuEndpointValidator`). |
+| `HTTP_CLIENT` `CustomHeaders` | `<= 56 chars` | ASCII printable header line(s), e.g., `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
+| `TCP_CLIENT` `RemoteHost` | `<= 64 chars` | ASCII printable IPv4 address or hostname without spaces (`DtuEndpointValidator`). |
+| `TCP` Heartbeat / Registration Strings | `<= 16 chars` (Ping) / `<= 32 chars` (Reg) | ASCII printable keep-alive payload (e.g., `PING`) and IEC 62443 station login prefix (`DtuEndpointValidator`). |
 | `Wi-Fi SSID` / `Wi-Fi Password` | `<= 32 chars` (SSID) / `<= 64 chars` (Pass) | `Ctrl+Shift+W` wireless station credentials; Live Scanner returns top `8` nearby APs. |
 
 ---

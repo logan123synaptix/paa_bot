@@ -1874,7 +1874,8 @@
 }
 
 .synx-rs485-resistor {
-  margin-top: 8px;
+  margin-top: 6px;
+  margin-bottom: 6px;
   text-align: center;
 }
 

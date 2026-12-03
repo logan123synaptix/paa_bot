@@ -55,7 +55,7 @@ Nhấp nút `[ Cấu hình Modbus Read... ]` trên thanh Inspector (hoặc nhấ
 | Số lượng Thanh ghi | `RegCount` | `UINT16` (`1..125`) | `2` | Tổng số thanh ghi 16-bit (hoặc coil) liên tiếp đọc về trong 1 gói tin. Phải bao phủ đủ `RegOffset + Độ rộng từ` của mọi chân động. |
 | Chế độ Đọc | `ReadMode` | `Cyclic` \| `OnTriggerRisingEdge` | `Cyclic` | `Cyclic` tự động quét định kỳ theo `PollIntervalMs` (0 chân vào); `OnTriggerRisingEdge` hiển thị chân `Trig` để đọc theo sự kiện. |
 | Chu kỳ Quét | `PollIntervalMs` | `UINT32` (`50..60000 ms`) | `500` | Khoảng cách thời gian giữa 2 lần đọc liên tiếp tính bằng mili-giây (chỉ hiệu lực khi `ReadMode = Cyclic`). |
-| Thời gian Chờ Phản hồi | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` | Ngưỡng thời gian chờ tối đa trước khi kết luận mất phản hồi và bật `Error = 1` (`ErrCode = 1`). |
+| Thời gian Chờ Phản hồi | `TimeoutMs` | `UINT32` (`50..5000 ms`) | `300` *(hoặc theo Cổng)* | Ngưỡng thời gian chờ tối đa trước khi kết luận mất phản hồi và bật `Error = 1` (`ErrCode = 1`). Khối mới kế thừa `ResponseTimeoutMs` từ cổng RS-485 tại Tab Hệ thống; giá trị tùy chỉnh riêng (`IsTimeoutCustomized`) được lưu độc lập trong `.synx` và không bị ghi đè khi đổi cổng hay đồng bộ lại. |
 
 ### 3.2. Cấu trúc Giải mã Chân Ngõ ra Động (`ModbusPinBindingViewModel`)
 

@@ -93,8 +93,8 @@ public static class PeripheralConfigExtractor
             ushort? enTag = mData.EnTagIndex;
             if (string.Equals(mData.PublishMode, "Event", StringComparison.OrdinalIgnoreCase) && !enTag.HasValue)
             {
-                enTag = CompilationHelpers.ResolveUpstreamTagIndex(graph, nodeMap, mqttNode.Id, "Trig")
-                     ?? CompilationHelpers.ResolveUpstreamTagIndex(graph, nodeMap, mqttNode.Id, "EN");
+                enTag = CompilationHelpers.ResolveUpstreamTagIndex(graph, nodeMap, mqttNode.Id, "Trig", allowLogicPassThrough: false)
+                     ?? CompilationHelpers.ResolveUpstreamTagIndex(graph, nodeMap, mqttNode.Id, "EN", allowLogicPassThrough: false);
             }
 
             foreach (var inEdge in inEdges)
@@ -106,7 +106,7 @@ public static class PeripheralConfigExtractor
                     {
                         if (string.Equals(mData.PublishMode, "Event", StringComparison.OrdinalIgnoreCase) && !enTag.HasValue)
                         {
-                            enTag = CompilationHelpers.ResolveUpstreamTagIndex(graph, nodeMap, mqttNode.Id, inEdge.TargetPort);
+                            enTag = CompilationHelpers.ResolveUpstreamTagIndex(graph, nodeMap, mqttNode.Id, inEdge.TargetPort, allowLogicPassThrough: false);
                         }
                         continue;
                     }
@@ -245,6 +245,8 @@ public static class PeripheralConfigExtractor
                 PayloadMode = effectivePayloadMode,
                 EnTagIndex = enTag,
                 DataTagIndex = mData.DataTagIndex,
+                DoneTagIndex = mData.DoneTagIndex,
+                ErrTagIndex = mData.ErrTagIndex,
                 CustomTemplate = effectiveTemplate,
                 IncludeDevice = mData.IncludeDevice,
                 IncludeTimestamp = mData.IncludeTimestamp,
@@ -266,7 +268,9 @@ public static class PeripheralConfigExtractor
                 IgnoreRetainedOnBoot = sData.IgnoreRetained,
                 TimeoutMs = sData.TimeoutMs,
                 FailSafeAction = sData.FailSafeAction,
-                Pins = new List<MqttPinBindingDto>(sData.Pins)
+                Pins = new List<MqttPinBindingDto>(sData.Pins),
+                ValidTagIndex = sData.ValidTagIndex,
+                ErrorTagIndex = sData.ErrorTagIndex
             });
         }
 

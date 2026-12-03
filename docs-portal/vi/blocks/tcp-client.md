@@ -37,13 +37,13 @@ Nhấp nút `[ Cấu hình TCP Client... ]` (hoặc nhấp đúp vào khối) đ
 
 | Tham số | Khóa Thuộc tính | Kiểu & Miền giá trị | Mặc định | Giới hạn Firmware & Ý nghĩa Vận hành |
 | :--- | :--- | :--- | :---: | :--- |
-| Địa chỉ Máy chủ (`RemoteHost`) | `RemoteHost` | `String` (`<= 48 ký tự`) | `"192.168.1.100"` | Địa chỉ IPv4 hoặc tên miền máy chủ đích (tối đa `48` ký tự; tự động kiểm tra chống bỏ trống qua `HostValidationError`). |
+| Địa chỉ Máy chủ (`RemoteHost`) | `RemoteHost` | `String` (`<= 64 ký tự` ASCII) | `"192.168.1.100"` | Địa chỉ IPv4 hoặc tên miền máy chủ đích (`<= 64` ký tự ASCII, không khoảng trắng; kiểm tra qua `DtuEndpointValidator`). |
 | Cổng Máy chủ (`RemotePort`) | `RemotePort` | `UINT16` (`1..65535`) | `8888` | Cổng lắng nghe TCP trên máy chủ từ xa (nhập `0` sẽ tự động kẹp an toàn về `1`). |
 | Thời gian Chờ Kết nối lại | `ReconnectDelaySec` | `UINT16` (`s`) | `5` s | Khoảng nghỉ tính bằng giây trước khi thử mở lại Socket sau khi mất liên lạc. |
 | Chu kỳ Nhịp tim (`Heartbeat`) | `HeartbeatIntervalSec` | `UINT16` (`s`, `0` = Tắt) | `30` s | Chu kỳ gửi gói giữ kết nối khi đường truyền rỗi. Đặt bằng `0` nếu muốn tắt hẳn tính năng bắn nhịp tim. |
-| Nội dung Nhịp tim | `HeartbeatPayload` | `String` | `"PING"` | Chuỗi ký tự giữ kết nối phát đi định kỳ mỗi `HeartbeatIntervalSec` giây. |
+| Nội dung Nhịp tim | `HeartbeatPayload` | `String` (`<= 16 ký tự` ASCII) | `"PING"` | Chuỗi ký tự ASCII giữ kết nối (`<= 16` ký tự) phát đi định kỳ mỗi `HeartbeatIntervalSec` giây. |
 | Kiểu Báo danh Trạm | `RegistrationType` | `"None"` \| `"OnConnect"` \| `"PrependToEveryPacket"` | `"None"` | `None`: tắt · `OnConnect`: gửi `RegistrationPayload` đúng 1 lần ngay khi vừa nối TCP thành công · `PrependToEveryPacket`: ghép vào đầu mọi gói dữ liệu gửi đi. |
-| Gói tin Báo danh | `RegistrationPayload` | `String` | `""` | Chuỗi mã định danh trạm/thiết bị khi bật chế độ báo danh (ví dụ `"ID:SYNX-NODE-01;"`). |
+| Gói tin Báo danh | `RegistrationPayload` | `String` (`<= 32 ký tự` ASCII) | `""` | Chuỗi mã định danh ASCII (`<= 32` ký tự) khi bật chế độ báo danh (ví dụ `"ID:SYNX-NODE-01;"`). |
 | Chế độ Tải trọng | `PayloadMode` | `"Raw"` \| `"Custom"` | `"Raw"` | `Raw` truyền trực tiếp dữ liệu thô; `Custom` định dạng chuỗi ASCII/JSON theo mẫu `CustomTemplate`. |
 | Bản mẫu Chuỗi Tùy biến | `CustomTemplate` | `String` (`<= 128 ký tự`) | `"{val}"` | Áp dụng khi `PayloadMode = Custom` (`<= 128 ký tự`). Hỗ trợ các biến `` `{val}` ``, `` `{tag}` ``, `` `{device}` `` và `` `{ts}` ``. |
 | Ký tự Kết thúc Khung | `FramingDelimiter` | `"CRLF"` \| `"LF"` \| `"None"` \| `"Custom"` | `"CRLF"` | Hậu tố ngắt khung tự động gắn cuối bản tin: `CRLF` (`\r\n`), `LF` (`\n`), `None` (luồng nhị phân không ngắt dòng) hoặc `Custom`. |
@@ -63,7 +63,7 @@ Khối `TCP_CLIENT` duy trì luồng dữ liệu hai chiều liên tục tới m
 
 ## 5. Kiểm tra Hợp lệ, Xử lý Lỗi & Chẩn đoán Trực tuyến
 
-- **Khóa Trần Địa chỉ Máy chủ & Cổng Mạng:** Trường `RemoteHost` từ chối chuỗi rỗng và tự động cắt gọn nếu dán vượt quá **`48` ký tự** (`HostValidationError`), đồng thời `RemotePort` chặn giá trị cổng `0` không hợp lệ.
+- **Bảo vệ Địa chỉ Máy chủ, Nhịp tim & Báo danh (`DtuEndpointValidator`):** Các trường `RemoteHost` (`<= 64` ký tự ASCII, không khoảng trắng), `HeartbeatPayload` (`<= 16` ký tự ASCII) và `RegistrationPayload` (`<= 32` ký tự ASCII) được kiểm tra trực tiếp trên giao diện (`HasHostError`, `HasHeartbeatError`, `HasRegistrationError`) và chặn tại **Tiền Kiểm tra Nạp (`[DTU TCP]`)**, đồng thời `RemotePort` chặn cổng `0` không hợp lệ.
 - **Liên động Khóa Gửi qua Chân `Conn`:** Với các dây chuyền yêu cầu không mất mẫu dữ liệu khi máy chủ bảo trì, kỹ sư có thể đưa chân `Conn` vào cổng [`GUARD`](/vi/blocks/guard) đặt trước chân `Send` để tạm dừng chu trình cấp phôi khi mất kết nối máy chủ.
 - **Khung Xem trước Luồng Dữ liệu (`PreviewStreamText`):** Hiển thị trực quan toàn bộ kịch bản giao thức (`[CONNECT]`, `[TX AUTH]`, `[TX PING]`, `[TX DATA]`) ngay trong hộp thoại cấu hình theo thời gian thực.
 - **Huy hiệu Trạng thái Trực tuyến (`F8`):** Hiển thị tức thời `MẤT KẾT NỐI`, `ĐÃ KẾT NỐI`, `KẾT NỐI (TX:N)` hoặc `LỖI: <Chi tiết Socket>`.
