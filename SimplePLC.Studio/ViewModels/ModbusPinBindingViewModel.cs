@@ -40,6 +40,12 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     public Func<IEnumerable<ModbusPinBindingViewModel>>? PeerPinsProvider { get; set; }
 
     /// <summary>
+    /// True nếu chân Pin thuộc khối chỉ Đọc nguồn (MB_WRITE) — cho phép chọn trùng nhưng hiện cảnh báo [⚠ Pin] thay vì khóa cứng.
+    /// False nếu chân Pin thuộc khối Ghi vào PLC (MB_READ) — khóa cứng [⛔ Pin] chống ghi đè.
+    /// </summary>
+    public bool IsReadSourceOnly { get; set; }
+
+    /// <summary>
     /// Hàm cung cấp địa chỉ bắt đầu của khối (Wire Offset cơ sở) để đối chiếu địa chỉ chính xác.
     /// </summary>
     public Func<ushort>? BaseAddressProvider { get; set; }
@@ -119,21 +125,39 @@ public partial class ModbusPinBindingViewModel : ObservableObject
             return;
         }
 
-        // Bước 1: Kiểm tra xung đột nội bộ trong cùng Block (Intra-Block Exclusion)
-        // Nếu một Pin khác trong cùng khối đã chọn Tag này, Pin hiện tại không được phép chọn trùng
+        // Bước 1: Kiểm tra trùng Tag nội bộ trong cùng Block (Intra-Block Exclusion)
         var peerPins = PeerPinsProvider?.Invoke();
         if (peerPins != null)
         {
             var peer = peerPins.FirstOrDefault(p => !ReferenceEquals(p, this) && TagWriteOwnershipService.IsSameTag(p.TargetTag, opt.Tag));
             if (peer != null)
             {
-                opt.IsSelectable = false;
-                opt.ConflictBadge = $"[⛔ {peer.Label}]";
-                opt.ConflictTooltip = LocalizationService.Instance.IsVietnamese 
-                    ? $"Tag này đang được gán cho chân '{peer.Label}' trong cùng khối."
-                    : $"This tag is already assigned to pin '{peer.Label}' in this block.";
-                opt.LinkedBadge = string.Empty;
-                return;
+                if (IsReadSourceOnly)
+                {
+                    opt.IsSelectable = true;
+                    opt.ConflictBadge = $"[⚠ {peer.Label}]";
+                    opt.ConflictTooltip = LocalizationService.Instance.IsVietnamese
+                        ? $"Lưu ý: Tag này cũng đang được đọc ở chân '{peer.Label}' trong cùng khối."
+                        : $"Note: This tag is also read by pin '{peer.Label}' in this block.";
+                    opt.LinkedBadge = string.Empty;
+                    return;
+                }
+                else
+                {
+                    opt.IsSelectable = false;
+                    opt.ConflictBadge = $"[⛔ {peer.Label}]";
+                    opt.ConflictTooltip = LocalizationService.Instance.IsVietnamese
+                        ? $"Tag này đang được gán cho chân '{peer.Label}' trong cùng khối."
+                        : $"This tag is already assigned to pin '{peer.Label}' in this block.";
+                    opt.LinkedBadge = string.Empty;
+                    return;
+                }
+            }
+            else
+            {
+                opt.IsSelectable = true;
+                opt.ConflictBadge = string.Empty;
+                opt.ConflictTooltip = string.Empty;
             }
         }
 
@@ -193,7 +217,6 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AvailableTags))]
     [NotifyPropertyChangedFor(nameof(IsEndiannessEnabled))]
-    [NotifyPropertyChangedFor(nameof(EndiannessOptions))]
     [NotifyPropertyChangedFor(nameof(DataTypeText))]
     [NotifyPropertyChangedFor(nameof(CanToggleRegisterWidth))]
     [NotifyPropertyChangedFor(nameof(DataTypeTooltip))]
@@ -276,6 +299,28 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     /// </summary>
     public bool IsMultiplierEnabled => DataType != ModbusDataType.Bool;
 
+    private static readonly IReadOnlyList<OptionItem<ModbusEndianness>> _boolEndiannessOptions =
+        new List<OptionItem<ModbusEndianness>>
+        {
+            new(ModbusEndianness.BigEndian_ABCD, "— (N/A)")
+        };
+
+    private static readonly IReadOnlyList<OptionItem<ModbusEndianness>> _16BitEndiannessOptions =
+        new List<OptionItem<ModbusEndianness>>
+        {
+            new(ModbusEndianness.BigEndian_ABCD, "Big-Endian (AB)"),
+            new(ModbusEndianness.ByteSwap_BADC, "Byte-Swap (BA)")
+        };
+
+    private static readonly IReadOnlyList<OptionItem<ModbusEndianness>> _32BitEndiannessOptions =
+        new List<OptionItem<ModbusEndianness>>
+        {
+            new(ModbusEndianness.BigEndian_ABCD, "Big-Endian (ABCD)"),
+            new(ModbusEndianness.MidBig_CDAB, "Word-Swap (CDAB)"),
+            new(ModbusEndianness.ByteSwap_BADC, "Byte-Swap (BADC)"),
+            new(ModbusEndianness.LittleEndian_DCBA, "Little-Endian (DCBA)")
+        };
+
     /// <summary>
     /// Danh sách tùy chọn Endianness tương thích theo kích thước dữ liệu (16-bit AB/BA, 32-bit ABCD/CDAB/BADC/DCBA, BOOL N/A).
     /// </summary>
@@ -285,28 +330,15 @@ public partial class ModbusPinBindingViewModel : ObservableObject
         {
             if (DataType == ModbusDataType.Bool)
             {
-                return new List<OptionItem<ModbusEndianness>>
-                {
-                    new(ModbusEndianness.BigEndian_ABCD, "— (N/A)")
-                };
+                return _boolEndiannessOptions;
             }
 
             if (DataType is ModbusDataType.Int16 or ModbusDataType.UInt16)
             {
-                return new List<OptionItem<ModbusEndianness>>
-                {
-                    new(ModbusEndianness.BigEndian_ABCD, "Big-Endian (AB)"),
-                    new(ModbusEndianness.ByteSwap_BADC, "Byte-Swap (BA)")
-                };
+                return _16BitEndiannessOptions;
             }
 
-            return new List<OptionItem<ModbusEndianness>>
-            {
-                new(ModbusEndianness.BigEndian_ABCD, "Big-Endian (ABCD)"),
-                new(ModbusEndianness.MidBig_CDAB, "Word-Swap (CDAB)"),
-                new(ModbusEndianness.ByteSwap_BADC, "Byte-Swap (BADC)"),
-                new(ModbusEndianness.LittleEndian_DCBA, "Little-Endian (DCBA)")
-            };
+            return _32BitEndiannessOptions;
         }
     }
 
@@ -330,41 +362,8 @@ public partial class ModbusPinBindingViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEndiannessEnabled));
         OnPropertyChanged(nameof(IsMultiplierEnabled));
         OnPropertyChanged(nameof(EndiannessOptions));
+        OnPropertyChanged(nameof(Endianness));
         RefreshTagOptions();
-
-        // Đồng bộ kiểu dữ liệu cho TargetTag nếu là thanh ghi ảo cho phép đổi kiểu (VREG)
-        if (TargetTag != null && TargetTag.Kind != SimplePLC.Domain.Enums.TagKind.None)
-        {
-            if (TargetTag.IsDataTypeEditable)
-            {
-                if (value == ModbusDataType.Real && TargetTag.DataType != SimplePLC.Domain.Enums.TagDataType.Float32)
-                {
-                    TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Float32;
-                }
-                else if (value is ModbusDataType.Int16 or ModbusDataType.Int32 or ModbusDataType.UInt16 or ModbusDataType.UInt32 && TargetTag.DataType != SimplePLC.Domain.Enums.TagDataType.Int32)
-                {
-                    TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Int32;
-                }
-            }
-            else
-            {
-                bool isTagBool = TargetTag.IsDigital || TargetTag.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean;
-                bool isTagReal = TargetTag.DataType == SimplePLC.Domain.Enums.TagDataType.Float32;
-                bool isTagInt = !isTagBool && !isTagReal;
-
-                bool isCompatible = value switch
-                {
-                    ModbusDataType.Bool => isTagBool,
-                    ModbusDataType.Real => isTagReal,
-                    _ => isTagInt
-                };
-
-                if (!isCompatible)
-                {
-                    TargetTag = null;
-                }
-            }
-        }
     }
 
     [ObservableProperty]
@@ -376,6 +375,8 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(MultiplierBorderBrush))]
     private float _multiplier = 1.0f;
 
+    private TagModel? _subscribedTargetTag;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMultiplierWarning))]
     [NotifyPropertyChangedFor(nameof(MultiplierWarningText))]
@@ -385,37 +386,19 @@ public partial class ModbusPinBindingViewModel : ObservableObject
 
     partial void OnTargetTagChanged(TagModel? value)
     {
-        // Bi-directional Auto-Selection: Khi gán tag, tự động nhận diện và nhảy kiểu dữ liệu tương ứng nếu chưa khớp
+        if (_subscribedTargetTag != null)
+        {
+            _subscribedTargetTag.PropertyChanged -= OnSubscribedTargetTagPropertyChanged;
+            _subscribedTargetTag = null;
+        }
+
         if (value != null && value.Kind != SimplePLC.Domain.Enums.TagKind.None)
         {
-            // Kiểm tra xem Tag có thuộc kênh đã khai báo trên System Tab không để tự động điền (Autofill)
-            var sysChannels = SystemChannelsProvider?.Invoke();
-            var linked = sysChannels?.FirstOrDefault(c => string.Equals(c.TargetTagName, value.Name, StringComparison.OrdinalIgnoreCase));
-            if (linked != null)
-            {
-                DataType = linked.DataType;
-                Endianness = linked.Endianness;
-                Multiplier = (float)(linked.Scale == 0 ? 1.0 : linked.Scale);
-            }
-            else
-            {
-                if (value.IsDigital || value.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean)
-                {
-                    DataType = ModbusDataType.Bool;
-                }
-                else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
-                {
-                    DataType = ModbusDataType.Real;
-                }
-                else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Int32)
-                {
-                    if (DataType != ModbusDataType.Int32 && DataType != ModbusDataType.UInt16 && DataType != ModbusDataType.UInt32)
-                    {
-                        DataType = ModbusDataType.Int16;
-                    }
-                }
-            }
+            _subscribedTargetTag = value;
+            _subscribedTargetTag.PropertyChanged += OnSubscribedTargetTagPropertyChanged;
         }
+
+        SyncDataTypeFromTargetTag(value);
 
         OnPropertyChanged(nameof(DataTypeText));
         OnPropertyChanged(nameof(CanToggleRegisterWidth));
@@ -439,6 +422,49 @@ public partial class ModbusPinBindingViewModel : ObservableObject
                 {
                     peer.RefreshTagOptions();
                 }
+            }
+        }
+    }
+
+    private void OnSubscribedTargetTagPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TagModel.DataType) or nameof(TagModel.Kind))
+        {
+            SyncDataTypeFromTargetTag(TargetTag);
+        }
+    }
+
+    private void SyncDataTypeFromTargetTag(TagModel? value)
+    {
+        if (value == null || value.Kind == SimplePLC.Domain.Enums.TagKind.None)
+        {
+            return;
+        }
+
+        // Kiểm tra xem Tag có thuộc kênh đã khai báo trên System Tab không để tự động điền (Autofill)
+        var sysChannels = SystemChannelsProvider?.Invoke();
+        var linked = sysChannels?.FirstOrDefault(c => string.Equals(c.TargetTagName, value.Name, StringComparison.OrdinalIgnoreCase));
+        if (linked != null)
+        {
+            DataType = linked.DataType;
+            Endianness = linked.Endianness;
+            Multiplier = (float)(linked.Scale == 0 ? 1.0 : linked.Scale);
+            return;
+        }
+
+        if (value.IsDigital || value.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean)
+        {
+            DataType = ModbusDataType.Bool;
+        }
+        else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
+        {
+            DataType = ModbusDataType.Real;
+        }
+        else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Int32)
+        {
+            if (DataType != ModbusDataType.Int32 && DataType != ModbusDataType.UInt16 && DataType != ModbusDataType.UInt32)
+            {
+                DataType = ModbusDataType.Int16;
             }
         }
     }

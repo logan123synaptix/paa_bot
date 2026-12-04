@@ -369,7 +369,14 @@ public partial class MainViewModel : ObservableObject
             RequestSaveProject = () => SaveProject(),
             NotifyProjectMetadataChanged = () =>
             {
-                DtuGatewayStudioVM?.ReloadFromMetadata();
+                if (SelectedTabIndex == AppTabIndices.Device)
+                {
+                    DtuGatewayStudioVM?.ReloadFromMetadata();
+                }
+                else
+                {
+                    DtuGatewayStudioVM?.MarkMetadataDirty();
+                }
                 IsProjectDirty = true;
             }
         };
@@ -549,7 +556,7 @@ public partial class MainViewModel : ObservableObject
         UpdateTagPollingState();
         if (value == AppTabIndices.Device)
         {
-            DtuGatewayStudioVM?.ReloadFromMetadata();
+            DtuGatewayStudioVM?.ReloadIfDirty();
         }
         else if (_previousTabIndex == AppTabIndices.Device)
         {

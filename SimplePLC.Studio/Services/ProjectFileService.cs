@@ -37,7 +37,11 @@ public static class ProjectFileService
                 "SynaptiX",
                 "recent_projects.json");
 
-    public static void SaveProject(string filePath, ProjectModel project, bool allowEmptyOverwrite = false)
+    public static void SaveProject(
+        string filePath,
+        ProjectModel project,
+        bool allowEmptyOverwrite = false,
+        string? password = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         if (string.IsNullOrWhiteSpace(filePath))
@@ -75,7 +79,15 @@ public static class ProjectFileService
 
         string tempPath = filePath + ".tmp";
         string json = JsonSerializer.Serialize(project, JsonOptions);
-        File.WriteAllText(tempPath, json, System.Text.Encoding.UTF8);
+        if (!string.IsNullOrEmpty(password))
+        {
+            byte[] encrypted = ProjectEncryptionCodec.Encrypt(System.Text.Encoding.UTF8.GetBytes(json), password);
+            File.WriteAllBytes(tempPath, encrypted);
+        }
+        else
+        {
+            File.WriteAllText(tempPath, json, System.Text.Encoding.UTF8);
+        }
 
         File.Move(tempPath, filePath, overwrite: true);
 
@@ -127,12 +139,26 @@ public static class ProjectFileService
         AddRecentProject(filePath, project.Metadata?.ProjectName, project.Metadata?.TargetDevice);
     }
 
-    public static ProjectModel LoadProject(string filePath)
+    public static ProjectModel LoadProject(string filePath, string? password = null)
     {
         if (!File.Exists(filePath))
             throw new FileNotFoundException($"Project file not found: {filePath}", filePath);
 
-        string json = File.ReadAllText(filePath, System.Text.Encoding.UTF8);
+        byte[] rawBytes = File.ReadAllBytes(filePath);
+        string json;
+        if (ProjectEncryptionCodec.IsEncrypted(rawBytes))
+        {
+            if (string.IsNullOrEmpty(password))
+                throw new UnauthorizedAccessException("Project file is encrypted and requires a password.");
+
+            byte[] decrypted = ProjectEncryptionCodec.Decrypt(rawBytes, password);
+            json = System.Text.Encoding.UTF8.GetString(decrypted);
+        }
+        else
+        {
+            json = File.ReadAllText(filePath, System.Text.Encoding.UTF8);
+        }
+
         var project = JsonSerializer.Deserialize<ProjectModel>(json, JsonOptions);
 
         if (project == null)

@@ -4,6 +4,7 @@
              xmlns:services="clr-namespace:SimplePLC.Studio.Services"
              xmlns:controls="clr-namespace:SimplePLC.Studio.Controls"
              xmlns:vm="clr-namespace:SimplePLC.Studio.ViewModels"
+             xmlns:proto="clr-namespace:SimplePLC.Protocol.Constants;assembly=SimplePLC.Protocol"
              FontFamily="Segoe UI"
              TextOptions.TextFormattingMode="Display"
              TextOptions.TextRenderingMode="ClearType"
@@ -57,26 +58,33 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Row 0: Labels -->
-                            <DockPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                            <DockPanel Grid.Row="0" Grid.Column="0" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding RemoteHost.Length, StringFormat='{}{0}/64'}" 
+                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [TcpClientFieldHost], Source={x:Static services:LocalizationService.Instance}}" 
+                                           ToolTip="{Binding [TcpClientFieldHost], Source={x:Static services:LocalizationService.Instance}}"
+                                           TextTrimming="CharacterEllipsis"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="{Binding RemoteHost.Length, StringFormat='{}{0}/48'}" 
-                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
                             </DockPanel>
 
                             <TextBlock Grid.Row="0" Grid.Column="2" 
                                        Text="{Binding [TcpClientFieldPort], Source={x:Static services:LocalizationService.Instance}}" 
+                                       ToolTip="{Binding [TcpClientFieldPort], Source={x:Static services:LocalizationService.Instance}}"
+                                       TextTrimming="CharacterEllipsis"
                                        FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" 
                                        VerticalAlignment="Bottom" Margin="0,0,0,5" />
 
                             <TextBlock Grid.Row="0" Grid.Column="4" 
                                        Text="{Binding [TcpClientFieldReconnect], Source={x:Static services:LocalizationService.Instance}}" 
+                                       ToolTip="{Binding [TcpClientFieldReconnect], Source={x:Static services:LocalizationService.Instance}}"
+                                       TextTrimming="CharacterEllipsis"
                                        FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" 
                                        VerticalAlignment="Bottom" Margin="0,0,0,5" />
 
                             <!-- Row 1: Controls -->
                             <TextBox Grid.Row="1" Grid.Column="0" 
-                                     Text="{Binding RemoteHost, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding RemoteHost, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuTcpHostMaxChars}" 
                                      ToolTip="{Binding [TcpClientFieldHostTip], Source={x:Static services:LocalizationService.Instance}}" 
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
 
@@ -249,7 +257,8 @@
                             </ComboBox>
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding RegistrationPayload, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding RegistrationPayload, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuTcpRegistrationMaxChars}" 
                                      IsEnabled="{Binding IsRegistrationEnabled}"
                                      ToolTip="{Binding [TcpClientFieldRegPayloadTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
@@ -298,7 +307,8 @@
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding HeartbeatPayload, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding HeartbeatPayload, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuTcpHeartbeatMaxChars}" 
                                      IsEnabled="{Binding IsHeartbeatEnabled}"
                                      ToolTip="{Binding [TcpClientFieldHeartbeatPayloadTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />

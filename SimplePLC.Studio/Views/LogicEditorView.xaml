@@ -69,6 +69,7 @@
                 <!-- Vùng bắt dính chuột vô hình dày 12px (Transparent) giúp người dùng click chọn dây cực kỳ dễ dàng -->
                 <controls:IndustrialStepConnection Source="{Binding Source.Anchor}"
                                                    Target="{Binding Target.Anchor}"
+                                                   LaneOffset="{Binding LaneOffset}"
                                                    SourceOffset="0,0"
                                                    TargetOffset="0,0"
                                                    ArrowEnds="None"
@@ -77,6 +78,7 @@
                 <!-- Dây hiển thị thực tế: nét liền phẳng chuẩn công nghiệp, đường thẳng hoặc vuông góc 90 độ -->
                 <controls:IndustrialStepConnection Source="{Binding Source.Anchor}"
                                                    Target="{Binding Target.Anchor}"
+                                                   LaneOffset="{Binding LaneOffset}"
                                                    SourceOffset="0,0"
                                                    TargetOffset="0,0"
                                                    IsHitTestVisible="False">
@@ -87,6 +89,10 @@
                             <Setter Property="ArrowEnds" Value="None" />
                             <Setter Property="ArrowSize" Value="6,6" />
                             <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource PrimaryBrush}" />
+                                    <Setter Property="StrokeThickness" Value="2.5" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}" Value="True">
                                     <Setter Property="Stroke" Value="{DynamicResource TextPrimaryBrush}" />
                                     <Setter Property="StrokeThickness" Value="2.5" />
@@ -105,6 +111,11 @@
                                     <Setter Property="Stroke" Value="{DynamicResource SuccessBrush}" />
                                     <Setter Property="StrokeThickness" Value="2.5" />
                                     <Setter Property="ArrowEnds" Value="End" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasError}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+                                    <Setter Property="StrokeThickness" Value="2.5" />
+                                    <Setter Property="StrokeDashArray" Value="4 2" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -3610,10 +3621,24 @@
                         </Border>
 
                         <TextBlock Text="{Binding [InspectorInputTag], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                        <ComboBox ItemsSource="{Binding TagCatalog.AllTags}"
-                                  SelectedItem="{Binding SelectedInputNode.Tag}"
-                                  DisplayMemberPath="DisplayName"
-                                  Margin="0,0,0,10" />
+                        <ComboBox ItemsSource="{Binding SelectedInputTagOptions}"
+                                  SelectedItem="{Binding SelectedInputTagOption, Mode=TwoWay}"
+                                  Margin="0,0,0,6">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel LastChildFill="True">
+                                        <TextBlock Visibility="{Binding HasConflict, Converter={StaticResource BoolToVis}}"
+                                                   Text="{Binding ConflictBadge}" FontSize="9.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource WarningBrush}" Margin="6,0,0,0" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Visibility="{Binding HasSelectedInputWireConflict, Converter={StaticResource BoolToVis}}"
+                                   Text="{Binding SelectedInputWireConflictText}"
+                                   FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}"
+                                   TextWrapping="Wrap" Margin="0,0,0,8" />
 
                         <TextBlock Text="{Binding [InspectorTagAlias], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
                         <TextBox Text="{Binding SelectedInputNode.Tag.Alias, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,0,0,10" />

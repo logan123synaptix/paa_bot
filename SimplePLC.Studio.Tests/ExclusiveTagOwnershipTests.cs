@@ -1035,17 +1035,21 @@ public class ExclusiveTagOwnershipTests : IDisposable
         };
         pin.TargetTag = vreg0;
 
-        // Act 1: Đổi DataType của pin sang Real
+        // Act 1: Đổi DataType của pin sang Real (chỉ đổi trên pin, KHÔNG ghi đè ngược TagCatalog)
         pin.DataType = ModbusDataType.Real;
 
-        // Assert 1: TargetTag.DataType trong TagCatalog phải đồng bộ sang Float32
-        Assert.Equal(TagDataType.Float32, vreg0.DataType);
-
-        // Act 2: Đổi DataType của pin lại sang Int16
-        pin.DataType = ModbusDataType.Int16;
-
-        // Assert 2: TargetTag.DataType trong TagCatalog phải đồng bộ về Int32
+        // Assert 1: TargetTag.DataType trong TagCatalog giữ nguyên Int32 (SSOT 1 chiều)
         Assert.Equal(TagDataType.Int32, vreg0.DataType);
+
+        // Act 2: Đổi kiểu trên TagCatalog sang Float32 -> pin tự đồng bộ theo
+        vreg0.DataType = TagDataType.Float32;
+
+        // Assert 2: Pin tự đồng bộ sang Real
+        Assert.Equal(ModbusDataType.Real, pin.DataType);
+
+        // Act 3: Đổi lại TagCatalog về Int32 -> pin tự đồng bộ về Int16
+        vreg0.DataType = TagDataType.Int32;
+        Assert.Equal(ModbusDataType.Int16, pin.DataType);
     }
 
     [Fact]
@@ -1353,10 +1357,10 @@ public class ExclusiveTagOwnershipTests : IDisposable
         // Act: Đổi Function Code sang FC01 (Read Coils)
         channel.FunctionCode = 1;
 
-        // Assert: VREG0 không tương thích với thao tác Bit -> Tự động revert về NONE, DataType = Bool
+        // Assert: VREG0 không tương thích với thao tác Bit -> Tự động revert về NONE, DataType = null ("—") theo chuẩn 1 chiều
         Assert.Equal("NONE", channel.TargetTag.Name);
-        Assert.Equal(ModbusDataType.Bool, channel.DataType);
-        Assert.Equal("BOOL", channel.DataTypeText);
+        Assert.Null(channel.DataType);
+        Assert.Equal("—", channel.DataTypeText);
     }
 
     [Fact]

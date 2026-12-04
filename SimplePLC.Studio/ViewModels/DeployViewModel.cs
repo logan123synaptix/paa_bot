@@ -425,7 +425,9 @@ public partial class DeployViewModel : ObservableObject
             PreflightSummary = _logicEditorVM.CompileState switch
             {
                 CompileState.Stale => LocalizationService.Tr("DeployPreflightStale"),
-                CompileState.Invalid => LocalizationService.Tr("DeployPreflightInvalid"),
+                CompileState.Invalid => (_logicEditorVM.Diagnostics?.FirstOrDefault(d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error)?.Message is string firstErr && !string.IsNullOrEmpty(firstErr))
+                    ? $"{LocalizationService.Tr("DeployPreflightInvalid")} ({firstErr})"
+                    : LocalizationService.Tr("DeployPreflightInvalid"),
                 _ => LocalizationService.Tr("DeployPreflightNone")
             };
             StatusTitle = isVi ? "Chương Trình Logic Chưa Hợp Lệ" : "Invalid Logic Program";
@@ -1100,30 +1102,29 @@ public partial class DeployViewModel : ObservableObject
                 }
             }
 
-            // Đồng bộ kiểu REAL cho bất kỳ Tag nào được liên kết từ chân kiểu Real của MB_READ
+            // TagCatalog là Single Source of Truth cho kiểu dữ liệu thanh ghi (không ghi đè ngược từ Pin)
             if (_logicEditorVM?.Nodes != null)
             {
                 foreach (var mbReadNode in _logicEditorVM.Nodes.OfType<ModbusReadNodeViewModel>())
                 {
                     foreach (var pin in mbReadNode.Pins)
                     {
-                        if (pin.DataType == SimplePLC.Protocol.Enums.ModbusDataType.Real && pin.TargetTag != null && pin.TargetTag.Index < tagDataTypes.Length)
+                        if (pin.TargetTag != null && pin.TargetTag.Index < tagDataTypes.Length &&
+                            pin.TargetTag.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
                         {
                             tagDataTypes[pin.TargetTag.Index] = 3; // SPLC_TAG_TYPE_REAL
-                            pin.TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Float32;
                         }
                     }
                 }
 
-                // Đồng bộ kiểu REAL cho bất kỳ Tag nào được liên kết từ chân kiểu Float của MQTT_SUB
                 foreach (var mqttSubNode in _logicEditorVM.Nodes.OfType<MqttSubscribeNodeViewModel>())
                 {
                     foreach (var pin in mqttSubNode.Pins)
                     {
-                        if (pin.DataType == SimplePLC.Domain.Enums.MqttDataType.Float && pin.TargetTag != null && pin.TargetTag.Index < tagDataTypes.Length)
+                        if (pin.TargetTag != null && pin.TargetTag.Index < tagDataTypes.Length &&
+                            pin.TargetTag.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
                         {
                             tagDataTypes[pin.TargetTag.Index] = 3; // SPLC_TAG_TYPE_REAL
-                            pin.TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Float32;
                         }
                     }
                 }

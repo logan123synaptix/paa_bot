@@ -4,6 +4,7 @@
              xmlns:services="clr-namespace:SimplePLC.Studio.Services"
              xmlns:controls="clr-namespace:SimplePLC.Studio.Controls"
              xmlns:vm="clr-namespace:SimplePLC.Studio.ViewModels"
+             xmlns:proto="clr-namespace:SimplePLC.Protocol.Constants;assembly=SimplePLC.Protocol"
              FontFamily="Segoe UI"
              TextOptions.TextFormattingMode="Display"
              TextOptions.TextRenderingMode="ClearType"
@@ -76,7 +77,8 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBox Grid.Column="0" Text="{Binding Node.Topic, UpdateSourceTrigger=PropertyChanged}" 
+                                <TextBox Grid.Column="0" Text="{Binding Node.Topic, UpdateSourceTrigger=PropertyChanged}"
+                                         MaxLength="{x:Static proto:ModbusRegisterMap.MqttSubTopicMaxChars}" 
                                          ToolTip="{Binding [InspectorMqttSubTopicTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                          Padding="6,4" FontSize="11.5" Height="28" VerticalContentAlignment="Center" />
 

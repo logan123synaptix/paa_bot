@@ -419,7 +419,18 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
         }
     }
 
-    public string ConditionPassedText => IsConditionMet ? "✓ TRUE" : "FALSE";
+    /// <summary>
+    /// Chuỗi hiển thị trạng thái đạt/không đạt điều kiện so sánh (song ngữ VI/EN).
+    /// </summary>
+    public string ConditionPassedText => IsConditionMet
+        ? (LocalizationService.Instance.IsVietnamese ? "✓ ĐẠT" : "✓ TRUE")
+        : (LocalizationService.Instance.IsVietnamese ? "KHÔNG ĐẠT" : "FALSE");
+
+    protected override void OnLanguageChanged()
+    {
+        base.OnLanguageChanged();
+        OnPropertyChanged(nameof(ConditionPassedText));
+    }
 
     public override string DisplayTitle => string.IsNullOrWhiteSpace(CustomLabel)
         ? "CMP (Comparator)"

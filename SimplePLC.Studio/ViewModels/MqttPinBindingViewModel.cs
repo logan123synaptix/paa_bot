@@ -67,65 +67,12 @@ public partial class MqttPinBindingViewModel : ObservableObject
 
     partial void OnDataTypeChanged(MqttDataType oldValue, MqttDataType newValue)
     {
-        if (TargetTag != null && TargetTag.IsDataTypeEditable)
-        {
-            switch (newValue)
-            {
-                case MqttDataType.Float:
-                    TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Float32;
-                    break;
-                case MqttDataType.Int16:
-                case MqttDataType.Int32:
-                    TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Int32;
-                    break;
-                // Lưu ý: Các thanh ghi IsDataTypeEditable (VREG, AI, Holding) là thanh ghi 32-bit,
-                // không thể chuyển thành Boolean (Axiom 1: Hardware Ground Truth).
-                // Do đó không đổi TargetTag.DataType thành Boolean khi chân đổi sang Bool.
-            }
-        }
-
         OnPropertyChanged(nameof(AvailableTags));
         RefreshTagOptions();
-
-        if (TargetTag != null && TargetTag.Kind != SimplePLC.Domain.Enums.TagKind.None)
-        {
-            bool isTagBool = TargetTag.IsDigital || TargetTag.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean;
-            if (newValue == MqttDataType.Bool && !isTagBool)
-            {
-                var noneTag = AvailableTags.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.None);
-                TargetTag = noneTag;
-            }
-            else if (newValue != MqttDataType.Bool && isTagBool)
-            {
-                var noneTag = AvailableTags.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.None);
-                TargetTag = noneTag;
-            }
-        }
-
-        if ((TagListProvider != null || TagProvider != null) && TargetTag != null && TargetTag.Kind != SimplePLC.Domain.Enums.TagKind.None)
-        {
-            var available = AvailableTags;
-            if (!available.Any(t => t == TargetTag || (t.Kind == TargetTag.Kind && t.Index == TargetTag.Index)))
-            {
-                var noneTag = available.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.None);
-                if (noneTag != null)
-                {
-                    TargetTag = noneTag;
-                }
-                else
-                {
-                    _targetTag = null;
-                    OnTargetTagChanged(TargetTag, null);
-                    OnPropertyChanged(nameof(TargetTag));
-                    OnPropertyChanged(nameof(HasTargetTag));
-                    OnPropertyChanged(nameof(TargetTagIndex));
-                    OnPropertyChanged(nameof(TargetTagName));
-                }
-            }
-        }
     }
 
     private TagModel? _targetTag;
+    private TagModel? _subscribedTargetTag;
 
     /// <summary>
     /// Tag đích mà chân MQTT Subscribe này ghi đè dữ liệu vào.
@@ -159,36 +106,61 @@ public partial class MqttPinBindingViewModel : ObservableObject
     private void OnTargetTagChanged(TagModel? oldValue, TagModel? newValue)
     {
         _initialTargetTagIndex = null;
+
+        if (_subscribedTargetTag != null)
+        {
+            _subscribedTargetTag.PropertyChanged -= OnSubscribedTargetTagPropertyChanged;
+            _subscribedTargetTag = null;
+        }
+
         if (newValue != null && newValue.Kind != SimplePLC.Domain.Enums.TagKind.None)
         {
-            if (newValue.IsDigital || newValue.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean)
-            {
-                if (DataType != MqttDataType.Bool)
-                {
-                    DataType = MqttDataType.Bool;
-                }
-            }
-            else if (newValue.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
-            {
-                if (DataType != MqttDataType.Float)
-                {
-                    DataType = MqttDataType.Float;
-                }
-            }
-            else if (newValue.DataType == SimplePLC.Domain.Enums.TagDataType.Int32)
-            {
-                if (DataType == MqttDataType.Float && newValue.IsDataTypeEditable)
-                {
-                    newValue.DataType = SimplePLC.Domain.Enums.TagDataType.Float32;
-                }
-                else if (DataType != MqttDataType.Int16 && DataType != MqttDataType.Int32)
-                {
-                    DataType = MqttDataType.Int32;
-                }
-            }
+            _subscribedTargetTag = newValue;
+            _subscribedTargetTag.PropertyChanged += OnSubscribedTargetTagPropertyChanged;
         }
+
+        SyncDataTypeFromTargetTag(newValue);
         OnPropertyChanged(nameof(DataTypeText));
         TagWriteOwnershipService.Instance.NotifyOwnershipChanged();
+    }
+
+    private void OnSubscribedTargetTagPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TagModel.DataType) or nameof(TagModel.Kind))
+        {
+            SyncDataTypeFromTargetTag(_targetTag);
+            OnPropertyChanged(nameof(DataTypeText));
+        }
+    }
+
+    private void SyncDataTypeFromTargetTag(TagModel? value)
+    {
+        if (value == null || value.Kind == SimplePLC.Domain.Enums.TagKind.None)
+        {
+            return;
+        }
+
+        if (value.IsDigital || value.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean)
+        {
+            if (DataType != MqttDataType.Bool)
+            {
+                DataType = MqttDataType.Bool;
+            }
+        }
+        else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
+        {
+            if (DataType != MqttDataType.Float)
+            {
+                DataType = MqttDataType.Float;
+            }
+        }
+        else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Int32)
+        {
+            if (DataType != MqttDataType.Int16 && DataType != MqttDataType.Int32)
+            {
+                DataType = MqttDataType.Int32;
+            }
+        }
     }
 
     private Func<IEnumerable<TagModel>>? _tagListProvider;
@@ -288,6 +260,7 @@ public partial class MqttPinBindingViewModel : ObservableObject
                     _tagOptions.Add(newOpt);
                 }
             }
+            OnPropertyChanged(nameof(TargetTag));
         }
     }
 

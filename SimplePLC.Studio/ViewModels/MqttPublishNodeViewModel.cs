@@ -859,6 +859,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     [RelayCommand]
     public void AddField(TagModel? defaultTag = null)
     {
+        if (Fields.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxTagsPerBlock) return;
         string defaultKey = defaultTag != null ? defaultTag.Name.ToLowerInvariant() : $"field_{Fields.Count + 1}";
         var newField = new MqttPayloadFieldViewModel(defaultKey, defaultTag, string.Empty, () => OnPropertyChanged(nameof(PreviewPayloadText)));
         Fields.Add(newField);

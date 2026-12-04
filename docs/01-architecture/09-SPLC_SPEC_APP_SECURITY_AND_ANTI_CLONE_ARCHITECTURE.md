@@ -65,6 +65,27 @@ Tích hợp tự động vào bước `[3/5]` của `installer/build-installer.p
    - Loại trừ các thư viện bên thứ 3 (`Nodify.dll`, `CommunityToolkit.Mvvm.dll`).
 2. Ký số (Code Signing — nếu có chứng chỉ doanh nghiệp) lên `SynaptixIDE.exe` và `SimplePLC.NativeSecurity.dll` để giảm thiểu cảnh báo nhầm từ Windows Defender / Antivirus.
 
+### 2.3. Đặc Tả C-ABI & P/Invoke Boundary (`SimplePLC.NativeSecurity.dll`)
+Thư viện C++20 xuất khẩu các hàm C thuần (`__declspec(dllexport)`, calling convention `CallingConvention.Cdecl`), không ném C++ exception qua biên giới DLL và không cấp phát bộ nhớ trả về cho C# tự giải phóng:
+
+| Hàm Export (C-ABI) | Tham Số Chính | Mã Trả Về (`int32_t`) | Mô Tả |
+| :--- | :--- | :---: | :--- |
+| `splc_sec_create_session` | `out IntPtr handle, uint32_t flags` | `0 = OK`, `< 0 = Error` | Khởi tạo ngữ cảnh phiên, kiểm tra Anti-Debug (`IsDebuggerPresent`, timing). |
+| `splc_sec_build_handshake_req` | `IntPtr handle, byte* outBuf92, out int32_t written` | `0 = OK`, `-2 = Tamper` | Sinh Ephemeral ECDH P-256 + `app_salt` + `vendor_token`, ghi đúng 92 bytes `SPLC_HandshakeReq_t`. |
+| `splc_sec_verify_handshake_resp` | `IntPtr handle, byte* cert144, int32_t certLen, byte* resp148, int32_t respLen, out byte statusCode` | `0 = OK`, `-3 = BadCert`, `-4 = BadSig` | Xác minh `cert144` bằng Root CA Public Key, xác minh `mcu_challenge_sig_rs` trong `resp148`, tính `SessionKey` qua HKDF-SHA256. |
+| `splc_sec_encrypt_frame` | `IntPtr handle, byte* plain, int32_t plainLen, byte* outFrame, ref int32_t outLen` | `0 = OK`, `-5 = RekeyReq` | Đóng gói `SPLC_SecureHeader_t` (16B) + ChaCha20 Ciphertext + Poly1305 Tag (16B), tự tăng `packet_counter`. Khi trả `-5`, lớp Adapter tự động chạy lại `SubFC 0x01/0x02` (Re-key) dùng `cert144` đã cache. |
+| `splc_sec_decrypt_frame` | `IntPtr handle, byte* inFrame, int32_t inLen, byte* outPlain, ref int32_t outLen` | `0 = OK`, `-6 = AuthFail`, `-7 = Replay` | Xác thực Poly1305 Tag + kiểm tra `packet_counter` đơn điệu, giải mã về khung Modbus gốc. |
+| `splc_sec_destroy_session` | `IntPtr handle` | `0 = OK` | Ghi đè `SecureZeroMemory` lên `SessionKey`, `SharedSecret`, Ephemeral PrivKey trước khi `free()`. |
+
+> [!CAUTION]
+> **Quy tắc Anti-Debug & Zeroization:** Nếu `splc_sec_create_session` hoặc `splc_sec_build_handshake_req` phát hiện Debugger đang gắn (`IsDebuggerPresent` / `CheckRemoteDebuggerPresent`), hàm lập tức xóa trắng vùng nhớ khóa phiên, trả mã `-2 (ERR_TAMPER_DETECTED)` và từ chối sinh `vendor_token`.
+
+### 2.4. Quy Tắc Loại Trừ Obfuscation Cho WPF & CommunityToolkit.Mvvm
+Để tránh lỗi `BindingExpression path error` hoặc hỏng `XAML BAML` khi chạy `Obfuscar`, file cấu hình `obfuscar.xml` bắt buộc tuân thủ các quy tắc:
+- `<Var name="KeepPublicApi" value="true" />` cho `SimplePLC.Studio.dll` (hoặc giữ nguyên tên mọi class kế thừa `ObservableObject` / `Window` / `UserControl` và mọi property có `{Binding ...}`).
+- `<Var name="HideStrings" value="true" />` và `<Var name="RenameProperties" value="false" />` trên namespace `SimplePLC.Studio.ViewModels.*`.
+- Bật đổi tên toàn bộ (`KeepPublicApi = false`, `HidePrivateApi = true`) cho các assembly lõi: `SimplePLC.Protocol.dll`, `SimplePLC.Application.dll`, `SimplePLC.Domain.dll`.
+
 ---
 
 ## 3. Hệ Thống PKI Xuất Xưởng & Chống Clone Phần Cứng (Asymmetric Factory PKI)
@@ -105,14 +126,23 @@ flowchart LR
    - Ghi `DevicePrivateKey` + `DeviceCertificate` vào vùng Flash bảo mật (OBKeys / OTP / Protected Sector) và kích hoạt **RDP Level 2** (khóa vĩnh viễn SWD/JTAG) sau khi PASS 100% bài test FAT.
 3. **SynaptiX IDE** chỉ nhúng **Factory Root CA Public Key** (64 bytes). Kẻ tấn công có dịch ngược hoàn toàn App cũng chỉ lấy được Public Key — **không thể tự ký được Device Certificate hợp lệ cho bo mạch clone**.
 
+### 3.2. Quy Trình Quản Lý Dev CA vs Production CA
+Để kỹ sư phần mềm và firmware phát triển/kiểm thử thuận tiện mà không chạm vào khóa sản xuất:
+
+| Môi trường | Root CA Sử Dụng | RDP Level trên MCU | Nguồn Nạp Khóa |
+| :--- | :--- | :---: | :--- |
+| **Local Dev / Unit Test / `McuEmulator`** | **Dev Root CA** (Cặp khóa thử nghiệm cố định trong test) | RDP0 / RDP1 | C++ `Debug` build hoặc `TestSecureChannelProvider` |
+| **CI/CD Release (`SynaptixIDE.exe`)** | **Production Root CA Public Key** (64B) | N/A | Nạp qua GitHub Actions Secret / Header sinh lúc build Release |
+| **Mass Production Jig (Nhà máy)** | **Production Root CA Private Key** (Air-gapped) | **RDP2 (Vĩnh viễn)** | HSM / USB Token offline tại xưởng |
+
 ---
 
 ## 4. Xác Thực Hai Chiều & Khóa Bảo Vệ Dự Án (Mutual Auth & Project Encryption)
 
-### 4.1. Chống Phần Mềm Lạ Kết Nối MCU (Device Verifies App)
-- Trong gói `HandshakeReq`, App gửi kèm `app_auth_sig` (hoặc HMAC/ECDSA Proof) được tính bên trong `SimplePLC.NativeSecurity.dll`.
-- Nếu sai chữ ký/token, MCU thực hiện **Silent Drop** (im lặng hoàn toàn) và kích hoạt **Penalty Lockout** (khóa cổng 5 giây sau 3 lần thử sai trong 10 giây).
-- Ngoài ra, người dùng có thể đặt **PLC Access Password** lưu dạng hash (HKDF/PBKDF2-SHA256 + salt) trên MCU để khóa quyền đọc ngược cấu hình/rule từ PLC.
+### 4.1. Chống Phần Mềm Lạ Kết Nối MCU (Device Verifies App) & Rủi Ro Tồn Dư
+- Trong gói `HandshakeReq`, App gửi kèm `vendor_token` được tính bên trong `SimplePLC.NativeSecurity.dll`.
+- Nếu sai token, MCU thực hiện **Silent Drop** (im lặng hoàn toàn) và kích hoạt **Penalty Lockout** (khóa cổng 5 giây sau 3 lần thử sai trong 10 giây).
+- **Rủi ro tồn dư (Residual Risk):** `SYNAPTIX_VENDOR_SECRET` là khóa đối xứng nhúng trong bản phân phối trên PC. Nếu chuyên gia dịch ngược trích xuất được khóa này từ `SimplePLC.NativeSecurity.dll`, họ vẫn **không thể làm giả phần cứng** (vì bị chặn bởi Factory Root CA), nhưng có thể mở phiên với PLC thật nếu PLC chưa đặt mật khẩu. Do đó, đối với các dây chuyền cần bảo vệ bí mật logic tuyệt đối, **khuyến nghị người dùng bật thêm PLC Access Password** (lưu dạng hash PBKDF2-SHA256 + salt trên MCU).
 
 ### 4.2. Bảo Vệ File Dự Án (`.splc`)
 - **Mặc định (Không đặt mật khẩu):** File `.splc` lưu ở định dạng JSON/nhị phân chuẩn để kỹ sư dễ dàng dùng Git diff, sao lưu và quản lý phiên bản.
@@ -121,6 +151,21 @@ flowchart LR
   - Khóa mã hóa được dẫn xuất từ mật khẩu người dùng bằng **PBKDF2-HMAC-SHA256** (tối thiểu 100,000 vòng lặp, salt ngẫu nhiên 16 bytes) hoặc **Argon2id**.
   - Lưu kèm `Salt (16B)`, `Nonce (12B)`, `AuthTag (16B)` trong header file `.splc` để phát hiện mọi hành vi chỉnh sửa trái phép.
   - Riêng **Bytecode biên dịch (32-byte rules)** khi nạp xuống PLC **luôn luôn** được mã hóa trên đường truyền qua Secure Tunnel bất kể file `.splc` có đặt mật khẩu hay không.
+
+### 4.3. Định Dạng Header Nhị Phân Của File `.splc` Khi Mã Hóa (64 Bytes)
+Khi người dùng bật mật khẩu dự án, file `.splc` sử dụng cấu trúc khung cố định sau (tránh nhầm lẫn với file JSON UTF-8 thông thường):
+
+| Offset | Trường | Kích Thước | Giá Trị / Mô Tả |
+| :---: | :--- | :---: | :--- |
+| `0..7` | `Magic` | 8 Bytes | `53 50 4C 43 45 4E 43 31` (`"SPLCENC1"`). |
+| `8..9` | `FormatVersion` | UINT16 (LE) | `0x0001`. |
+| `10..11` | `KdfAlgorithm` | UINT16 (LE) | `0x0001` = PBKDF2-HMAC-SHA256, `0x0002` = Argon2id. |
+| `12..15` | `KdfIterations` | UINT32 (LE) | Số vòng lặp KDF (mặc định `100000` cho PBKDF2). |
+| `16..31` | `Salt` | 16 Bytes | Chuỗi ngẫu nhiên CSPRNG sinh mới mỗi lần Save. |
+| `32..43` | `Nonce` | 12 Bytes | Vector khởi tạo AES-256-GCM (sinh mới mỗi lần Save). |
+| `44..59` | `AuthTag` | 16 Bytes | Thẻ xác thực GCM 128-bit (AAD = bytes `0..43`). |
+| `60..63` | `PlaintextLen` | UINT32 (LE) | Độ dài dữ liệu JSON gốc trước khi mã hóa. |
+| `64..End` | `Ciphertext` | $N$ Bytes | Dữ liệu dự án `.splc` đã mã hóa AES-256-GCM. |
 
 ---
 

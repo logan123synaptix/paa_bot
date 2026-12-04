@@ -1,8 +1,14 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading;
 using System.Threading.Tasks;
 using SimplePLC.Studio.Models;
+using SimplePLC.Studio.Services;
 using SimplePLC.Studio.ViewModels;
 using Xunit;
 
@@ -467,5 +473,141 @@ public class MqttBrokerConfigViewModelTests
         Assert.Equal("offline", meta.MqttWillPayload);
         Assert.Equal((byte)1, meta.MqttWillQos);
         Assert.True(meta.MqttWillRetain);
+    }
+
+    [Fact]
+    public async Task TestConnectionCommand_WhenTcpSucceeds_RaisesCanExecuteChangedOnCapturedSyncContext()
+    {
+        // Arrange: Ephemeral local loopback TCP listener (zero external network dependency)
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var acceptCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var acceptTask = listener.AcceptTcpClientAsync(acceptCts.Token);
+
+        var meta = new ProjectMetadata
+        {
+            MqttBrokerEnabled = true,
+            MqttBrokerHost = "127.0.0.1",
+            MqttBrokerPort = port,
+            MqttTlsEnabled = false
+        };
+        var vm = new MqttBrokerConfigViewModel(meta);
+
+        var syncCtx = new TrackingSynchronizationContext();
+        var canExecuteOnUiContext = new ConcurrentQueue<bool>();
+        vm.TestConnectionCommand.CanExecuteChanged += (_, _) =>
+            canExecuteOnUiContext.Enqueue(ReferenceEquals(SynchronizationContext.Current, syncCtx));
+
+        // Act
+        await syncCtx.RunAsync(() => vm.TestConnectionCommand.ExecuteAsync(null));
+        using var accepted = await acceptTask;
+
+        // Assert
+        Assert.True(vm.IsTestSuccess);
+        Assert.Equal(LocalizationService.Instance["MqttBrokerTestSuccess"], vm.TestStatusMessage);
+        Assert.False(vm.IsTesting);
+        Assert.True(canExecuteOnUiContext.Count >= 2);
+        Assert.All(canExecuteOnUiContext, onUi => Assert.True(onUi));
+    }
+
+    [Fact]
+    public async Task TestConnectionCommand_WhenConnectionRefused_RaisesCanExecuteChangedOnCapturedSyncContext()
+    {
+        // Arrange: Bind then immediately stop to obtain an unused ephemeral port
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int unusedPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        var meta = new ProjectMetadata
+        {
+            MqttBrokerEnabled = true,
+            MqttBrokerHost = "127.0.0.1",
+            MqttBrokerPort = unusedPort,
+            MqttTlsEnabled = false
+        };
+        var vm = new MqttBrokerConfigViewModel(meta);
+
+        var syncCtx = new TrackingSynchronizationContext();
+        var canExecuteOnUiContext = new ConcurrentQueue<bool>();
+        vm.TestConnectionCommand.CanExecuteChanged += (_, _) =>
+            canExecuteOnUiContext.Enqueue(ReferenceEquals(SynchronizationContext.Current, syncCtx));
+
+        // Act
+        await syncCtx.RunAsync(() => vm.TestConnectionCommand.ExecuteAsync(null));
+
+        // Assert
+        Assert.False(vm.IsTestSuccess);
+        Assert.False(vm.IsTesting);
+        Assert.False(string.IsNullOrWhiteSpace(vm.TestStatusMessage));
+        Assert.True(canExecuteOnUiContext.Count >= 2);
+        Assert.All(canExecuteOnUiContext, onUi => Assert.True(onUi));
+    }
+
+    [Theory]
+    [InlineData("", 1883, "MqttBrokerErrEmptyHost")]
+    [InlineData("127.0.0.1", 0, "MqttBrokerErrInvalidPort")]
+    [InlineData("127.0.0.1", 70000, "MqttBrokerErrInvalidPort")]
+    public async Task TestConnectionCommand_WithInvalidHostOrPort_SetsFailureWithoutOpeningSocket(
+        string host, int port, string expectedLocKey)
+    {
+        // Arrange
+        var meta = new ProjectMetadata
+        {
+            MqttBrokerEnabled = true,
+            MqttBrokerHost = host,
+            MqttBrokerPort = port
+        };
+        var vm = new MqttBrokerConfigViewModel(meta)
+        {
+            Port = port
+        };
+
+        // Act
+        await vm.TestConnectionCommand.ExecuteAsync(null);
+
+        // Assert
+        Assert.False(vm.IsTestSuccess);
+        Assert.False(vm.IsTesting);
+        Assert.Equal(LocalizationService.Instance[expectedLocKey], vm.TestStatusMessage);
+    }
+
+    private sealed class TrackingSynchronizationContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var prev = Current;
+                SetSynchronizationContext(this);
+                try
+                {
+                    d(state);
+                }
+                finally
+                {
+                    SetSynchronizationContext(prev);
+                }
+            });
+        }
+
+        public Task RunAsync(Func<Task> action)
+        {
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Post(async _ =>
+            {
+                try
+                {
+                    await action();
+                    tcs.SetResult();
+                }
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            }, null);
+            return tcs.Task;
+        }
     }
 }

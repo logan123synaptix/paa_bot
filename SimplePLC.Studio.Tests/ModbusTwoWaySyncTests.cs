@@ -685,17 +685,17 @@ public class ModbusTwoWaySyncTests : IDisposable
         };
         channelVm.TargetTag = vreg0;
 
-        // Act 1: Chuyển kiểu dữ liệu kênh sang REAL (Float32)
+        // Act 1: Chuyển kiểu dữ liệu kênh sang REAL -> KHÔNG ghi đè ngược vreg0.DataType (SSOT 1 chiều)
         channelVm.DataType = ModbusDataType.Real;
-
-        // Assert 1: vreg0.DataType trong Tag Catalog tự động đồng bộ sang Float32
-        Assert.Equal(TagDataType.Float32, vreg0.DataType);
-
-        // Act 2: Chuyển lại kiểu dữ liệu kênh sang INT16
-        channelVm.DataType = ModbusDataType.Int16;
-
-        // Assert 2: vreg0.DataType tự động đồng bộ về Int32
         Assert.Equal(TagDataType.Int32, vreg0.DataType);
+
+        // Act 2: Đổi kiểu trên TagCatalog sang Float32 -> Channel tự đồng bộ sang Real
+        vreg0.DataType = TagDataType.Float32;
+        Assert.Equal(ModbusDataType.Real, channelVm.DataType);
+
+        // Act 3: Đổi lại trên TagCatalog về Int32 -> Channel tự đồng bộ về Int16
+        vreg0.DataType = TagDataType.Int32;
+        Assert.Equal(ModbusDataType.Int16, channelVm.DataType);
     }
 
     [Fact]

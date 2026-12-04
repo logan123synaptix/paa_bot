@@ -1578,11 +1578,32 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
         };
     }
 
+    private bool _isMetadataDirty;
+
+    /// <summary>
+    /// Đánh dấu ProjectMetadata đã thay đổi từ bên ngoài Tab System để đồng bộ lại ở lần chuyển tab kế tiếp.
+    /// </summary>
+    public void MarkMetadataDirty()
+    {
+        _isMetadataDirty = true;
+    }
+
+    /// <summary>
+    /// Chỉ tải lại cấu hình từ ProjectMetadata khi có thay đổi từ bên ngoài Tab System (_isMetadataDirty == true),
+    /// giữ nguyên Visual Tree đã cache khi chuyển tab thông thường.
+    /// </summary>
+    public void ReloadIfDirty()
+    {
+        if (!_isMetadataDirty) return;
+        ReloadFromMetadata();
+    }
+
     /// <summary>
     /// Tải lại toàn bộ các tham số cấu hình từ ProjectMetadata vào các thuộc tính giao diện.
     /// </summary>
     public void ReloadFromMetadata()
     {
+        _isMetadataDirty = false;
         ModbusPortConfigVM?.ReloadPortsFromMetadata();
         WireModbusPortEvents();
         OnPropertyChanged(nameof(Rs485StatusBadge));

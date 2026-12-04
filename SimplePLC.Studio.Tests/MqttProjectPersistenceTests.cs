@@ -382,7 +382,8 @@ public class MqttProjectPersistenceTests : IDisposable
         // Arrange
         var tagCatalog = new TagCatalogViewModel();
         var vreg2 = tagCatalog.AllTags.First(t => t.Name == "VREG2");
-        Assert.Equal(TagDataType.Int32, vreg2.DataType);
+        vreg2.DataType = TagDataType.Float32;
+        Assert.Equal(TagDataType.Float32, vreg2.DataType);
 
         var pinValid = new MqttPinBindingViewModel();
         var pinSentinel = new MqttPinBindingViewModel();

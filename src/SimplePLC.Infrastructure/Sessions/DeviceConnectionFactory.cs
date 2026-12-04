@@ -5,6 +5,7 @@ using SimplePLC.Domain.Enums;
 using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Infrastructure.Devices;
 using SimplePLC.Infrastructure.Gateways;
+using SimplePLC.Infrastructure.Security;
 using SimplePLC.Infrastructure.Simulator;
 using SimplePLC.Infrastructure.Transport;
 using SimplePLC.Infrastructure.Validators;
@@ -51,7 +52,38 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
                 var realTransport = _transportFactory != null ? _transportFactory(options) : new UsbCdcTransport();
                 await realTransport.OpenAsync(options, ct).ConfigureAwait(false);
                 transport = realTransport;
-                client = new ModbusRtuClient(transport);
+
+                if (usbCdc.UseSecureTunnel)
+                {
+                    if (usbCdc.RootCaPublicKeyXY is null || usbCdc.VendorSecret is null)
+                    {
+                        return DeviceConnectionResult.Failed("Secure Tunnel requires RootCaPublicKeyXY and VendorSecret.");
+                    }
+
+                    var cryptoProvider = NativeSecureChannelProvider.CreateBestAvailable();
+                    var secureSession = new SecureTunnelSession(cryptoProvider, usbCdc.RootCaPublicKeyXY, usbCdc.VendorSecret);
+                    var secureClient = new SecureModbusRtuClient(
+                        (tx, token) => TransceiveUsbCdcAsync(realTransport, tx, token),
+                        secureSession,
+                        slaveId);
+
+                    await secureClient.ConnectAsync(ct).ConfigureAwait(false);
+                    if (secureSession.IsPasswordRequired)
+                    {
+                        if (string.IsNullOrEmpty(usbCdc.PlcPassword) ||
+                            !await secureClient.UnlockPlcAsync(usbCdc.PlcPassword, ct).ConfigureAwait(false))
+                        {
+                            await secureClient.DisposeAsync().ConfigureAwait(false);
+                            return DeviceConnectionResult.Failed("PLC_PASSWORD_REQUIRED");
+                        }
+                    }
+
+                    client = secureClient;
+                }
+                else
+                {
+                    client = new ModbusRtuClient(transport);
+                }
             }
             else if (endpoint is TcpEndpoint tcpEp)
             {
@@ -180,5 +212,44 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
             }
             return DeviceConnectionResult.Failed(ex.Message);
         }
+    }
+
+    private static async Task<byte[]> TransceiveUsbCdcAsync(
+        IUsbCdcTransport transport,
+        ReadOnlyMemory<byte> txFrame,
+        CancellationToken ct)
+    {
+        transport.DiscardBuffers();
+        await transport.WriteAsync(txFrame, ct).ConfigureAwait(false);
+
+        byte[] rxBuffer = new byte[512];
+        int totalRead = 0;
+        using var readTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        readTimeoutCts.CancelAfter(TimeSpan.FromMilliseconds(450));
+
+        try
+        {
+            while (totalRead < rxBuffer.Length)
+            {
+                int n = await transport.ReadAsync(rxBuffer.AsMemory(totalRead), readTimeoutCts.Token).ConfigureAwait(false);
+                if (n <= 0)
+                {
+                    break;
+                }
+
+                totalRead += n;
+                if (totalRead >= 5 && Protocol.Security.SecureWireCodec.TryUnwrapModbusFc64RtuFrame(
+                        rxBuffer.AsSpan(0, totalRead), out _, out _, out _))
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // ARCH_ALLOW_SWALLOW: Inter-frame timeout after silent-drop or end of serial burst
+        }
+
+        return rxBuffer[..totalRead];
     }
 }

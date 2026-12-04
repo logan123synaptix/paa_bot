@@ -180,6 +180,125 @@ public sealed class RuleCompiler : IRuleCompiler
                     mqttSubCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxBlocks)));
         }
 
+        // Kiểm tra giới hạn số lượng khối Modbus Read / Write / DirectWrite theo phần cứng
+        int mbReadCount = nodeList.OfType<ModbusReadNodeViewModel>().Count();
+        if (mbReadCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxBlocks)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối Modbus Read ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "Modbus Read node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    mbReadCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxBlocks)));
+        }
+
+        int mbWriteCount = nodeList.OfType<ModbusWriteNodeViewModel>().Count();
+        if (mbWriteCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterWriteMaxBlocks)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối Modbus Write ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "Modbus Write node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    mbWriteCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterWriteMaxBlocks)));
+        }
+
+        int dwCount = nodeList.OfType<DirectWriteNodeViewModel>().Count();
+        if (dwCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.DirectWriteMaxBlocks)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối PulseOut / Direct Write ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "PulseOut / Direct Write node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    dwCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.DirectWriteMaxBlocks)));
+        }
+
+        int timerCount = nodeList.OfType<TimerNodeViewModel>().Count();
+        if (timerCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.FbMaxTimers)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối Timer ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "Timer node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    timerCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.FbMaxTimers)));
+        }
+
+        int counterCount = nodeList.OfType<CounterNodeViewModel>().Count();
+        if (counterCount > SimplePLC.Protocol.Constants.ModbusRegisterMap.FbMaxCounters)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Số lượng khối Counter ({0}) vượt quá giới hạn tối đa cho phép của phần cứng ({1} khối)."
+                    : "Counter node count ({0}) exceeds maximum hardware capacity ({1} blocks).",
+                    counterCount, SimplePLC.Protocol.Constants.ModbusRegisterMap.FbMaxCounters)));
+        }
+
+        ValidateNodeEndpointAndStringLimits(nodeList, studioDiagnostics);
+
+        // Kiểm tra giới hạn số Pin / Tag trên từng khối so với ModbusRegisterMap (Hardware Ground Truth)
+        foreach (var mbr in nodeList.OfType<ModbusReadNodeViewModel>())
+        {
+            if (mbr.Pins.Count > SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock)
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                    string.Format(LocalizationService.Instance.IsVietnamese
+                        ? "Khối '{0}' có {1} chân đọc, vượt quá giới hạn tối đa {2} chân/khối của phần cứng."
+                        : "Block '{0}' has {1} read pins, exceeding hardware limit of {2} pins per block.",
+                        mbr.DisplayTitle, mbr.Pins.Count, SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock),
+                    NodeId: mbr.Id));
+            }
+        }
+
+        foreach (var mbw in nodeList.OfType<ModbusWriteNodeViewModel>())
+        {
+            if (mbw.WriteMode == SimplePLC.Protocol.Enums.ModbusWriteMode.DirectRegisters &&
+                mbw.Pins.Count > SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock)
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                    string.Format(LocalizationService.Instance.IsVietnamese
+                        ? "Khối '{0}' có {1} chân ghi, vượt quá giới hạn tối đa {2} chân/khối của phần cứng."
+                        : "Block '{0}' has {1} write pins, exceeding hardware limit of {2} pins per block.",
+                        mbw.DisplayTitle, mbw.Pins.Count, SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock),
+                    NodeId: mbw.Id));
+            }
+        }
+
+        foreach (var mqttPub in nodeList.OfType<MqttPublishNodeViewModel>())
+        {
+            if (mqttPub.Fields.Count > SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxTagsPerBlock)
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                    string.Format(LocalizationService.Instance.IsVietnamese
+                        ? "Khối '{0}' có {1} trường dữ liệu, vượt quá giới hạn tối đa {2} Tag/khối của phần cứng."
+                        : "Block '{0}' has {1} fields, exceeding hardware limit of {2} tags per block.",
+                        mqttPub.DisplayTitle, mqttPub.Fields.Count, SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxTagsPerBlock),
+                    NodeId: mqttPub.Id));
+            }
+        }
+
+        foreach (var mqttSub in nodeList.OfType<MqttSubscribeNodeViewModel>())
+        {
+            if (mqttSub.Pins.Count > SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock)
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                    string.Format(LocalizationService.Instance.IsVietnamese
+                        ? "Khối '{0}' có {1} chân trích xuất, vượt quá giới hạn tối đa {2} chân/khối của phần cứng."
+                        : "Block '{0}' has {1} pins, exceeding hardware limit of {2} pins per block.",
+                        mqttSub.DisplayTitle, mqttSub.Pins.Count, SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock),
+                    NodeId: mqttSub.Id));
+            }
+        }
+
+        // Kiểm tra tương thích kiểu dữ liệu dây nối từ các khối Input (Single Source of Truth với UI Filter)
+        ValidateInputWireTypes(nodeList, connectionList, studioDiagnostics);
+
         // 1. Build POCO Graph Nodes
         int actionOrder = 0;
         foreach (var node in nodeList)
@@ -1089,6 +1208,16 @@ public sealed class RuleCompiler : IRuleCompiler
         // 3. Delegate to Core Application Compiler
         var coreResult = _coreCompiler.Compile(graph, targetProduct);
 
+        if (coreResult.Program != null && coreResult.Program.Rules.Count > targetProduct.MaxRules)
+        {
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                string.Format(LocalizationService.Instance.IsVietnamese
+                    ? "Tổng số Rule sinh ra ({0}) vượt quá giới hạn tối đa của thiết bị '{1}' ({2} rules)."
+                    : "Compiled rule count ({0}) exceeds maximum capacity of device '{1}' ({2} rules).",
+                    coreResult.Program.Rules.Count, targetProduct.ProductName, targetProduct.MaxRules)));
+        }
+
         // 4. Map Diagnostics
         foreach (var diag in coreResult.Diagnostics)
         {
@@ -1189,6 +1318,138 @@ public sealed class RuleCompiler : IRuleCompiler
             }
         }
         return fallbackMsg;
+    }
+
+    private static void ValidateNodeEndpointAndStringLimits(
+        IReadOnlyList<GraphNodeViewModel> nodeList,
+        List<SimplePLC.Studio.Models.Diagnostic> studioDiagnostics)
+    {
+        bool isVi = LocalizationService.Instance.IsVietnamese;
+
+        foreach (var http in nodeList.OfType<HttpClientNodeViewModel>())
+        {
+            if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(http.Url, out string urlErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, $"[DTU HTTP] {urlErr}", NodeId: http.Id));
+            }
+            if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(http.CustomHeaders, out string hdrErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, $"[DTU HTTP] {hdrErr}", NodeId: http.Id));
+            }
+        }
+
+        foreach (var tcp in nodeList.OfType<TcpClientNodeViewModel>())
+        {
+            if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(tcp.RemoteHost, out string hostErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, $"[DTU TCP] {hostErr}", NodeId: tcp.Id));
+            }
+            if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(tcp.HeartbeatPayload, out string hbErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, $"[DTU TCP] {hbErr}", NodeId: tcp.Id));
+            }
+            if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(tcp.RegistrationPayload, out string regErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, $"[DTU TCP] {regErr}", NodeId: tcp.Id));
+            }
+        }
+
+        foreach (var mqttPub in nodeList.OfType<MqttPublishNodeViewModel>())
+        {
+            if (!SimplePLC.Domain.Validation.MqttTopicValidator.Validate(mqttPub.Topic, out string topicErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, topicErr, NodeId: mqttPub.Id));
+            }
+            if (!string.IsNullOrEmpty(mqttPub.CustomTemplate) &&
+                System.Text.Encoding.UTF8.GetByteCount(mqttPub.CustomTemplate) > SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttTemplateMaxChars)
+            {
+                string msg = isVi
+                    ? $"Mẫu Payload của '{mqttPub.DisplayTitle}' vượt quá giới hạn tối đa {SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttTemplateMaxChars} bytes của phần cứng."
+                    : $"Payload template on '{mqttPub.DisplayTitle}' exceeds hardware limit of {SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttTemplateMaxChars} bytes.";
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, msg, NodeId: mqttPub.Id));
+            }
+        }
+
+        foreach (var mqttSub in nodeList.OfType<MqttSubscribeNodeViewModel>())
+        {
+            if (!SimplePLC.Domain.Validation.MqttTopicValidator.ValidateSubscribe(mqttSub.Topic, out string subTopicErr))
+            {
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error, subTopicErr, NodeId: mqttSub.Id));
+            }
+            foreach (var pin in mqttSub.Pins)
+            {
+                if (!string.IsNullOrEmpty(pin.JsonPath) &&
+                    System.Text.Encoding.UTF8.GetByteCount(pin.JsonPath) > SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeJsonKeyMaxChars)
+                {
+                    string msg = isVi
+                        ? $"JSON Key '{pin.JsonPath}' trên '{mqttSub.DisplayTitle}' vượt quá giới hạn tối đa {SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeJsonKeyMaxChars} ký tự của phần cứng."
+                        : $"JSON Key '{pin.JsonPath}' on '{mqttSub.DisplayTitle}' exceeds hardware limit of {SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeJsonKeyMaxChars} chars.";
+                    studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                        SimplePLC.Studio.Models.DiagnosticSeverity.Error, msg, NodeId: mqttSub.Id));
+                }
+            }
+        }
+    }
+
+    private static void ValidateInputWireTypes(
+        IReadOnlyList<GraphNodeViewModel> nodeList,
+        IReadOnlyList<ConnectionViewModel> connectionList,
+        List<SimplePLC.Studio.Models.Diagnostic> studioDiagnostics)
+    {
+        bool isVi = LocalizationService.Instance.IsVietnamese;
+
+        foreach (var inp in nodeList.OfType<InputNodeViewModel>())
+        {
+            bool hasBoolPin = false;
+            bool hasRegisterPin = false;
+
+            var outgoing = connectionList
+                .Where(c => c.Source?.Node == inp && c.Target?.Node != null)
+                .ToList();
+
+            foreach (var conn in outgoing)
+            {
+                var req = InputPinTypeContract.GetRequirement(conn.Target);
+                if (req == PinTypeRequirement.BoolOnly) hasBoolPin = true;
+                else if (req == PinTypeRequirement.RegisterOnly) hasRegisterPin = true;
+
+                if (inp.Tag != null && inp.Tag.Kind != TagKind.None && !InputPinTypeContract.IsTagCompatible(inp.Tag, req))
+                {
+                    string expected = InputPinTypeContract.GetRequirementLabel(req, isVi);
+                    string targetTitle = conn.Target!.Node!.DisplayTitle;
+                    string pinTitle = conn.Target.Title;
+                    string msg = isVi
+                        ? $"Sai kiểu dây nối: Tag '{inp.Tag.Name}' ({inp.Tag.DataType}) không thể nối vào chân '{pinTitle}' của khối '{targetTitle}' (yêu cầu {expected})."
+                        : $"Wire type mismatch: Tag '{inp.Tag.Name}' ({inp.Tag.DataType}) cannot connect to pin '{pinTitle}' on '{targetTitle}' (requires {expected}).";
+
+                    studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                        SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                        msg,
+                        NodeId: conn.Target.Node.Id,
+                        FieldName: pinTitle));
+                }
+            }
+
+            if (hasBoolPin && hasRegisterPin)
+            {
+                string conflictMsg = isVi
+                    ? $"Xung đột kiểu dây nối trên '{inp.DisplayTitle}': khối Input đang nối đồng thời vào chân yêu cầu BOOL và chân yêu cầu Thanh ghi."
+                    : $"Wire type conflict on '{inp.DisplayTitle}': Input node is wired to both BOOL-only and Register-only targets.";
+
+                studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                    SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                    conflictMsg,
+                    NodeId: inp.Id));
+            }
+        }
     }
 
     private static ushort ResolveTagIndex(TagModel? tag, ProductDefinition product)

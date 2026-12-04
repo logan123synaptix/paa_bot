@@ -23,7 +23,20 @@ public partial class ModbusWriteConfigDialogView : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
+        if (DataContext is ModbusWriteConfigDialogViewModel vm)
+        {
+            vm.RollbackIfCancelled();
+        }
         DialogResult = false;
         Close();
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (DialogResult != true && DataContext is ModbusWriteConfigDialogViewModel vm)
+        {
+            vm.RollbackIfCancelled();
+        }
+        base.OnClosing(e);
     }
 }

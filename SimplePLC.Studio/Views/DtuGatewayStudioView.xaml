@@ -190,17 +190,17 @@
 
         <Grid.ColumnDefinitions>
 
-            <!-- 0. Left Category Navigation Sidebar (245px) -->
+            <!-- 0. Left Category Navigation Sidebar -->
 
-            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="215" MinWidth="185" />
 
-            <!-- 1. Center Primary Configuration Workspace (Flexible Min 780px) -->
+            <!-- 1. Center Primary Configuration Workspace -->
 
-            <ColumnDefinition Width="*" MinWidth="480" />
+            <ColumnDefinition Width="*" MinWidth="420" />
 
-            <!-- 2. Right Context Inspector & Live Intelligence Panel (390px) -->
+            <!-- 2. Right Context Inspector & Live Intelligence Panel -->
 
-            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="305" MinWidth="260" />
 
         </Grid.ColumnDefinitions>
 
@@ -222,17 +222,18 @@
 
                     <StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <DockPanel LastChildFill="True" Margin="0,0,0,4">
 
-                            <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysSettings}" 
+                            <Path DockPanel.Dock="Left" Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysSettings}" 
 
                                   Stroke="{DynamicResource PrimaryBrush}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" />
 
                             <TextBlock Text="{Binding [DeviceConfigTitle], Source={x:Static services:LocalizationService.Instance}}" 
-
+                                       ToolTip="{Binding [DeviceConfigTitle], Source={x:Static services:LocalizationService.Instance}}"
+                                       TextTrimming="CharacterEllipsis"
                                        FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
 
-                        </StackPanel>
+                        </DockPanel>
 
                         <TextBlock Text="{Binding [DeviceConfigSubtitle], Source={x:Static services:LocalizationService.Instance}}" 
 
@@ -252,17 +253,18 @@
 
                         <Border Padding="4,6">
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <DockPanel LastChildFill="True" HorizontalAlignment="Center">
 
-                                <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysCheck}" 
+                                <Path DockPanel.Dock="Left" Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysCheck}" 
 
                                       Stroke="{DynamicResource SuccessBrush}" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center" />
 
                                 <TextBlock Text="{Binding [DeviceConfigAutoSyncedStatus], Source={x:Static services:LocalizationService.Instance}}" 
-
+                                           ToolTip="{Binding [DeviceConfigAutoSyncedStatus], Source={x:Static services:LocalizationService.Instance}}"
+                                           TextTrimming="CharacterEllipsis"
                                            FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
 
-                            </StackPanel>
+                            </DockPanel>
 
                         </Border>
 
@@ -306,10 +308,10 @@
 
                                       Stroke="{DynamicResource PrimaryBrush}" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center" />
 
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,4,0">
 
                                     <TextBlock Text="{Binding [DeviceNavRs485], Source={x:Static services:LocalizationService.Instance}}" 
-
+                                               TextTrimming="CharacterEllipsis"
                                                FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
 
                                     <TextBlock Text="{Binding [DeviceNavRs485Desc], Source={x:Static services:LocalizationService.Instance}}" 
@@ -565,13 +567,16 @@
 
 
 
+        <GridSplitter Grid.Column="0" Width="4" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                      Background="Transparent" Cursor="SizeWE" ShowsPreview="True" Panel.ZIndex="10" />
+
         <!-- ======================================================== -->
 
         <!-- COLUMN 1: CENTER PRIMARY CONFIGURATION WORKSPACE         -->
 
         <!-- ======================================================== -->
 
-        <Border Grid.Column="1" Background="{DynamicResource BgAppBrush}" Padding="22,18">
+        <Border Grid.Column="1" Background="{DynamicResource BgAppBrush}" Padding="16,14">
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 
@@ -954,7 +959,10 @@
 
         <!-- ======================================================== -->
 
-        <Border Grid.Column="2" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1,0,0,0" Padding="16,18">
+        <GridSplitter Grid.Column="2" Width="4" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                      Background="Transparent" Cursor="SizeWE" ShowsPreview="True" Panel.ZIndex="10" />
+
+        <Border Grid.Column="2" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1,0,0,0" Padding="14,14">
 
             <DockPanel LastChildFill="True">
 

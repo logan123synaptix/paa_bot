@@ -90,6 +90,11 @@ if (-not $SkipPublish -or -not (Test-Path "$stagingDir\SynaptixIDE.exe")) {
     }
     New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
 
+    if (Test-Path "$repoRoot\native\build-native.ps1") {
+        Write-Host "  Checking/Building SimplePLC.NativeSecurity.dll (win-x64)..." -ForegroundColor Gray
+        & "$repoRoot\native\build-native.ps1"
+    }
+
     dotnet publish "SimplePLC.Studio\SimplePLC.Studio.csproj" `
         -c Release `
         -r win-x64 `
@@ -110,6 +115,27 @@ if (-not $SkipPublish -or -not (Test-Path "$stagingDir\SynaptixIDE.exe")) {
 
     # Copy app.ico
     Copy-Item "SimplePLC.Studio\Assets\app.ico" "$stagingDir\app.ico" -Force
+
+    # Run .NET Obfuscar if installed (obfuscar.console / dotnet tool)
+    $obfuscarCmd = Get-Command "obfuscar.console" -ErrorAction SilentlyContinue
+    if ($obfuscarCmd -and (Test-Path "$scriptDir\obfuscar.xml")) {
+        Write-Host "  Obfuscating .NET 8 assemblies via Obfuscar..." -ForegroundColor Cyan
+        $obfOutDir = "$stagingDir\obfuscated"
+        Copy-Item "$scriptDir\obfuscar.xml" "$stagingDir\obfuscar.xml" -Force
+        Push-Location $stagingDir
+        & $obfuscarCmd.Source "obfuscar.xml"
+        $obfExit = $LASTEXITCODE
+        Pop-Location
+        if ($obfExit -ne 0) { throw "Obfuscar failed with exit code $obfExit." }
+        if (Test-Path $obfOutDir) {
+            Copy-Item "$obfOutDir\*.dll" $stagingDir -Force
+            Remove-Item $obfOutDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Remove-Item "$stagingDir\obfuscar.xml" -Force -ErrorAction SilentlyContinue
+        Write-Host "  Obfuscation completed cleanly." -ForegroundColor Green
+    } else {
+        Write-Host "  [INFO] obfuscar.console not found in PATH; skipping IL obfuscation step." -ForegroundColor Gray
+    }
 } else {
     Write-Host "`n[3/5] Skipping SimplePLC.Studio publish (-SkipPublish specified)." -ForegroundColor Gray
 }

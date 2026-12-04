@@ -4,6 +4,7 @@
              xmlns:services="clr-namespace:SimplePLC.Studio.Services"
              xmlns:controls="clr-namespace:SimplePLC.Studio.Controls"
              xmlns:vm="clr-namespace:SimplePLC.Studio.ViewModels"
+             xmlns:proto="clr-namespace:SimplePLC.Protocol.Constants;assembly=SimplePLC.Protocol"
              FontFamily="Segoe UI"
              TextOptions.TextFormattingMode="Display"
              TextOptions.TextRenderingMode="ClearType"
@@ -61,11 +62,13 @@
                                        FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" 
                                        VerticalAlignment="Bottom" Margin="0,0,0,5" />
 
-                            <DockPanel Grid.Row="0" Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                            <DockPanel Grid.Row="0" Grid.Column="2" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Url.Length, StringFormat='{}{0}/64'}" 
+                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}" 
+                                           ToolTip="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}"
+                                           TextTrimming="CharacterEllipsis"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="{Binding Url.Length, StringFormat='{}{0}/64'}" 
-                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
                             </DockPanel>
 
                             <!-- Row 1: Controls -->
@@ -78,7 +81,8 @@
                             </ComboBox>
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuHttpUrlMaxChars}" 
                                      ToolTip="{Binding [HttpClientFieldUrlTip], Source={x:Static services:LocalizationService.Instance}}" 
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
                         </Grid>
@@ -96,11 +100,13 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Row 0: Labels -->
-                            <DockPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                            <DockPanel Grid.Row="0" Grid.Column="0" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/56'}" 
+                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}" 
+                                           ToolTip="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}"
+                                           TextTrimming="CharacterEllipsis"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/56'}" 
-                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
                             </DockPanel>
 
                             <TextBlock Grid.Row="0" Grid.Column="2" 
@@ -110,7 +116,8 @@
 
                             <!-- Row 1: Controls -->
                             <TextBox Grid.Row="1" Grid.Column="0" 
-                                     Text="{Binding CustomHeaders, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding CustomHeaders, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuHttpHeadersMaxChars}" 
                                      ToolTip="{Binding [HttpClientFieldHeadersTip], Source={x:Static services:LocalizationService.Instance}}" 
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
 

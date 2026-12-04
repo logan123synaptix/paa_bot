@@ -1230,7 +1230,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
         {
 
-            await DisconnectPortAsync().ConfigureAwait(false);
+            await DisconnectPortAsync();
 
         }
 
@@ -1238,7 +1238,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
         {
 
-            await ConnectPortAsync().ConfigureAwait(false);
+            await ConnectPortAsync();
 
         }
 
@@ -1262,7 +1262,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
         {
 
-            await _probeService.OpenPortAsync(portToOpen, (int)BaudRate).ConfigureAwait(false);
+            await _probeService.OpenPortAsync(portToOpen, (int)BaudRate);
 
             IsPortConnected = _probeService.IsPortOpen;
 
@@ -1308,7 +1308,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
         {
 
-            await _probeService.ClosePortAsync().ConfigureAwait(false);
+            await _probeService.ClosePortAsync();
 
         }
 
@@ -1384,7 +1384,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
             {
 
-                await _probeService.OpenPortAsync(portToUse, (int)BaudRate).ConfigureAwait(false);
+                await _probeService.OpenPortAsync(portToUse, (int)BaudRate);
 
                 IsPortConnected = _probeService.IsPortOpen;
 
@@ -1426,7 +1426,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
                 TargetChannel.Endianness,
 
-                TargetChannel.Scale).ConfigureAwait(false);
+                TargetChannel.Scale);
 
 
 
@@ -1500,7 +1500,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
                 {
 
-                    IsProbing = true;
+                    DispatchToUi(() => IsProbing = true);
 
                     try
 
@@ -1526,7 +1526,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
 
 
-                        ApplyProbeResult(result);
+                        DispatchToUi(() => ApplyProbeResult(result));
 
                     }
 
@@ -1542,7 +1542,7 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
                     {
 
-                        IsProbing = false;
+                        DispatchToUi(() => IsProbing = false);
 
                     }
 
@@ -1570,10 +1570,24 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
 
 
-            IsPollingActive = false;
+            DispatchToUi(() => IsPollingActive = false);
 
         }, ct);
 
+    }
+
+    private static void DispatchToUi(Action action)
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher
+            && !dispatcher.HasShutdownStarted
+            && !dispatcher.HasShutdownFinished
+            && !dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(action);
+            return;
+        }
+
+        action();
     }
 
 

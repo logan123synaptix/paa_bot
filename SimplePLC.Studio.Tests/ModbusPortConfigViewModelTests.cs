@@ -293,4 +293,55 @@ public sealed class ModbusPortConfigViewModelTests
 
         SimplePLC.Studio.Services.LocalizationService.Instance.CurrentLanguage = "en";
     }
+
+    [Fact]
+    public void SelectedPort_UpdatesIsSelectedAcrossPorts_AndSelectedTagOptionSyncsWithTargetTag()
+    {
+        var catalog = new TagCatalogViewModel();
+        var meta = new ProjectMetadata { PhysicalRs485PortCount = 2 };
+        var vm = new ModbusPortConfigViewModel(meta, catalog);
+
+        Assert.True(vm.Ports[0].IsSelected);
+        Assert.False(vm.Ports[1].IsSelected);
+
+        vm.SelectedPort = vm.Ports[1];
+        Assert.False(vm.Ports[0].IsSelected);
+        Assert.True(vm.Ports[1].IsSelected);
+
+        vm.SelectedPort = vm.Ports[0];
+        Assert.True(vm.Ports[0].IsSelected);
+        Assert.False(vm.Ports[1].IsSelected);
+
+        vm.AddMasterChannelCommand.Execute(null);
+        var ch = vm.Ports[0].MasterChannels[0];
+        var vreg1Opt = ch.TagOptions.First(o => o.Tag.Name == "VREG1");
+        ch.SelectedTagOption = vreg1Opt;
+
+        Assert.Equal("VREG1", ch.TargetTag?.Name);
+        Assert.Same(vreg1Opt, ch.SelectedTagOption);
+    }
+
+    [Fact]
+    public void DtuGatewayStudioViewModel_ReloadIfDirty_SkipsReloadWhenClean_AndReloadsWhenDirty()
+    {
+        var catalog = new TagCatalogViewModel();
+        var meta = new ProjectMetadata { PhysicalRs485PortCount = 2 };
+        var dtuVm = new DtuGatewayStudioViewModel(meta, catalog);
+
+        var initialPort0 = dtuVm.ModbusPortConfigVM.Ports[0];
+
+        // Clean state: ReloadIfDirty must NOT destroy/recreate Ports
+        dtuVm.ReloadIfDirty();
+        Assert.Same(initialPort0, dtuVm.ModbusPortConfigVM.Ports[0]);
+
+        // Dirty state: MarkMetadataDirty -> ReloadIfDirty reloads Ports and clears dirty flag
+        dtuVm.MarkMetadataDirty();
+        dtuVm.ReloadIfDirty();
+        var reloadedPort0 = dtuVm.ModbusPortConfigVM.Ports[0];
+        Assert.NotSame(initialPort0, reloadedPort0);
+
+        // Subsequent ReloadIfDirty is clean again
+        dtuVm.ReloadIfDirty();
+        Assert.Same(reloadedPort0, dtuVm.ModbusPortConfigVM.Ports[0]);
+    }
 }

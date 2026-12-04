@@ -402,12 +402,14 @@ public partial class ModbusWriteNodeViewModel : GraphNodeViewModel
             {
                 var connector = new ConnectorViewModel
                 {
+                    Id = pin.Id,
                     Title = string.IsNullOrWhiteSpace(pin.Label) ? pin.Id : pin.Label,
                     TooltipKey = "PinTooltipMbWriteDataIn",
                     IsInput = true,
                     IsEvent = false,
                     Node = this
                 };
+                pin.Connector = connector;
                 InputConnectors.Add(connector);
             }
         }

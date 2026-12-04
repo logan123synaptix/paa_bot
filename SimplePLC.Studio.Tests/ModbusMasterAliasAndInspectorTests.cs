@@ -356,11 +356,11 @@ public class ModbusMasterAliasAndInspectorTests
 
         Assert.Equal(vflagTag, channelVm.TargetTag);
 
-        // Act: Switch to REAL (analog register)
+        // Act: Switch DataType directly -> does NOT clear TargetTag (Tag -> DataType 1-way SSOT)
         channelVm.DataType = ModbusDataType.Real;
 
-        // Assert: VFLAG0 is cleared because 1-bit boolean cannot store a 32-bit float!
-        Assert.Equal(noneTag, channelVm.TargetTag);
+        // Assert: TargetTag remains intact (only FunctionCode/Tag selection drives Tag compatibility)
+        Assert.Equal(vflagTag, channelVm.TargetTag);
     }
 
     [Fact]

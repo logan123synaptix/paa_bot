@@ -7,6 +7,7 @@ namespace SimplePLC.Studio.Tests;
 /// <summary>
 /// Unit tests for <see cref="ModbusReadNodeViewModel"/> verifying port assignment, trigger modes, and UI summaries.
 /// </summary>
+[Collection("LocalizationTests")]
 public class ModbusReadNodeViewModelTests
 {
     [Fact]
@@ -106,18 +107,28 @@ public class ModbusReadNodeViewModelTests
     [Fact]
     public void StatusPillText_ReflectsStateTransitions_AndErrors()
     {
-        var node = new ModbusReadNodeViewModel { PollIntervalMs = 500 };
-        Assert.Equal("READY", node.StatusPillText);
-        Assert.False(node.IsErrorActive);
+        var loc = SimplePLC.Studio.Services.LocalizationService.Instance;
+        string prevLang = loc.CurrentLanguage;
+        loc.CurrentLanguage = "en";
+        try
+        {
+            var node = new ModbusReadNodeViewModel { PollIntervalMs = 500 };
+            Assert.Equal("READY", node.StatusPillText);
+            Assert.False(node.IsErrorActive);
 
-        node.PollCount = 42;
-        Assert.Equal("42 polls", node.StatusPillText);
+            node.PollCount = 42;
+            Assert.Equal("42 polls", node.StatusPillText);
 
-        node.IsErrorActive = true;
-        Assert.Equal("ERR: TIMEOUT", node.StatusPillText);
+            node.IsErrorActive = true;
+            Assert.Equal("ERR: TIMEOUT", node.StatusPillText);
 
-        node.LastErrorMessage = "CRC";
-        Assert.Equal("ERR: CRC", node.StatusPillText);
+            node.LastErrorMessage = "CRC";
+            Assert.Equal("ERR: CRC", node.StatusPillText);
+        }
+        finally
+        {
+            loc.CurrentLanguage = prevLang;
+        }
     }
 
     [Fact]

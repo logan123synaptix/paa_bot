@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO.Ports;
 using System.Threading;
@@ -213,5 +214,108 @@ public class ModbusLiveTestInspectorViewModelTests
         Assert.Contains("Slave 3", vm.TargetSummary);
         Assert.Contains("FC04", vm.TargetSummary);
         Assert.Contains("30005", vm.TargetSummary);
+    }
+
+    [Fact]
+    public async Task ConnectAndReadOnceAsync_AfterAsyncAwait_ResumesOnCapturedSyncContext()
+    {
+        var discovery = new FakePortDiscoveryService { Ports = new[] { "COM3" } };
+        var probeService = new AsyncYieldingLiveProbeService();
+        var vm = new ModbusLiveTestInspectorViewModel(probeService, discovery)
+        {
+            TargetChannel = new ModbusMasterChannelItemViewModel
+            {
+                SlaveId = 1,
+                FunctionCode = 3,
+                Address = 40001
+            }
+        };
+
+        var syncCtx = new TrackingSynchronizationContext();
+        var propertyChangedOnUiContext = new ConcurrentQueue<bool>();
+        vm.PropertyChanged += (_, _) =>
+            propertyChangedOnUiContext.Enqueue(ReferenceEquals(SynchronizationContext.Current, syncCtx));
+
+        // Act
+        await syncCtx.RunAsync(async () =>
+        {
+            await vm.ConnectPortAsync();
+            await vm.ReadOnceAsync();
+            await vm.DisconnectPortAsync();
+        });
+
+        // Assert
+        Assert.NotEmpty(propertyChangedOnUiContext);
+        Assert.All(propertyChangedOnUiContext, onUi => Assert.True(onUi));
+    }
+
+    private sealed class AsyncYieldingLiveProbeService : IModbusLiveProbeService
+    {
+        public bool IsPortOpen { get; private set; }
+        public string? CurrentPortName { get; private set; }
+
+        public async Task OpenPortAsync(string portName, int baudRate = 9600, int dataBits = 8, Parity parity = Parity.None, StopBits stopBits = StopBits.One, CancellationToken cancellationToken = default)
+        {
+            await Task.Run(() => { }, cancellationToken).ConfigureAwait(false);
+            IsPortOpen = true;
+            CurrentPortName = portName;
+        }
+
+        public async Task ClosePortAsync(CancellationToken cancellationToken = default)
+        {
+            await Task.Run(() => { }, cancellationToken).ConfigureAwait(false);
+            IsPortOpen = false;
+            CurrentPortName = null;
+        }
+
+        public async Task<ModbusProbeResult> ProbeAsync(byte slaveId, byte functionCode, ushort address, ModbusDataType dataType, ModbusEndianness endianness, double scale, int timeoutMs = 1000, CancellationToken cancellationToken = default)
+        {
+            await Task.Run(() => { }, cancellationToken).ConfigureAwait(false);
+            return ModbusProbeResult.Success(12.3, "123", 10);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            IsPortOpen = false;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class TrackingSynchronizationContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var prev = Current;
+                SetSynchronizationContext(this);
+                try
+                {
+                    d(state);
+                }
+                finally
+                {
+                    SetSynchronizationContext(prev);
+                }
+            });
+        }
+
+        public Task RunAsync(Func<Task> action)
+        {
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Post(async _ =>
+            {
+                try
+                {
+                    await action();
+                    tcs.SetResult();
+                }
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            }, null);
+            return tcs.Task;
+        }
     }
 }

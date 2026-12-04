@@ -101,7 +101,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         }
         Node.Pins.Clear();
 
-        foreach (var ch in readChannels)
+        foreach (var ch in readChannels.Take(SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock))
         {
             int chWire = Services.Modbus.ModbusChannelSyncService.ToWireOffset(ch.Address, ch.FunctionCode);
             int offset = Math.Max(0, chWire - baseWire);
@@ -333,6 +333,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         _startAddress = node.StartAddress;
         _regCount = Math.Max((ushort)1, node.RegCount);
         _pollIntervalMs = node.PollIntervalMs;
+        _initialPinsSnapshot = node.Pins.Select(p => (p, p.Label, p.RegOffset, p.DataType, p.Endianness, p.Multiplier, p.TargetTag)).ToList();
 
         // Kế thừa Timeout từ cấu hình cổng vật lý ở System Tab nếu Node chưa được tùy chỉnh (IsTimeoutCustomized = false)
         if (node.IsTimeoutCustomized && node.TimeoutMs > 0)
@@ -629,14 +630,8 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
     {
         pin.TagListProvider = () =>
         {
-            bool isBitOp = FunctionCode is ModbusMasterFunctionCode.ReadCoils or ModbusMasterFunctionCode.ReadDiscreteInputs;
-            if (isBitOp || pin.DataType == ModbusDataType.Bool)
-            {
-                return TagCatalog.GetFilteredTagsByFunctionCode(TagAccessRole.WriteTarget, 1, includeNone: true);
-            }
             return TagCatalog.GetFilteredTagsByFunctionCode(TagAccessRole.WriteTarget, (byte)FunctionCode, includeNone: true);
         };
-        pin.TagProvider = GetCompatibleTagsForDataType;
         pin.SystemChannelsProvider = () =>
         {
             var p = _modbusPorts?.FirstOrDefault(x => x.PortIndex == PortIndex);
@@ -667,7 +662,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void AddPin()
     {
-        if (Node.Pins.Count >= 8) return;
+        if (Node.Pins.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock) return;
 
         ushort nextOffset = 0;
         if (Node.Pins.Count > 0)
@@ -925,9 +920,37 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         return string.Join(" ", frame.Select(b => b.ToString("X2")));
     }
 
+    private readonly List<(ModbusPinBindingViewModel Pin, string Label, ushort RegOffset, SimplePLC.Protocol.Enums.ModbusDataType DataType, SimplePLC.Protocol.Enums.ModbusEndianness Endianness, float Multiplier, SimplePLC.Studio.Models.TagModel? TargetTag)> _initialPinsSnapshot = new();
+    private bool _isApplied;
+
+    /// <summary>
+    /// Khôi phục nguyên trạng danh sách chân (Pins) của Node nếu người dùng bấm Cancel sau khi đã thao tác trên Dialog (ví dụ Import from System).
+    /// </summary>
+    public void RollbackIfCancelled()
+    {
+        if (_isApplied) return;
+
+        foreach (var p in Node.Pins)
+        {
+            p.PropertyChanged -= OnPinPropertyChanged;
+        }
+        Node.Pins.Clear();
+        foreach (var snap in _initialPinsSnapshot)
+        {
+            snap.Pin.Label = snap.Label;
+            snap.Pin.RegOffset = snap.RegOffset;
+            snap.Pin.DataType = snap.DataType;
+            snap.Pin.Endianness = snap.Endianness;
+            snap.Pin.Multiplier = snap.Multiplier;
+            snap.Pin.TargetTag = snap.TargetTag;
+            Node.Pins.Add(snap.Pin);
+        }
+    }
+
     [RelayCommand]
     public void Apply()
     {
+        _isApplied = true;
         if (HasRestrictedIdError)
         {
             SlaveId = 1;

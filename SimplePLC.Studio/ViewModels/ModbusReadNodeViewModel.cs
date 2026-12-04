@@ -171,15 +171,30 @@ public partial class ModbusReadNodeViewModel : GraphNodeViewModel
         }
     }
 
+    /// <summary>
+    /// Chuỗi hiển thị trạng thái vận hành của khối MB_READ (song ngữ VI/EN).
+    /// </summary>
     public string StatusPillText
     {
         get
         {
-            if (IsErrorActive) return !string.IsNullOrEmpty(LastErrorMessage) ? $"ERR: {LastErrorMessage}" : "ERR: TIMEOUT";
-            if (IsValidActive) return "VALID";
-            if (PollCount > 0) return $"{PollCount} polls";
-            return "READY";
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            if (IsErrorActive)
+            {
+                return !string.IsNullOrEmpty(LastErrorMessage)
+                    ? (isVi ? $"LỖI: {LastErrorMessage}" : $"ERR: {LastErrorMessage}")
+                    : (isVi ? "LỖI: HẾT GIỜ" : "ERR: TIMEOUT");
+            }
+            if (IsValidActive) return isVi ? "HỢP LỆ" : "VALID";
+            if (PollCount > 0) return isVi ? $"{PollCount} lượt đọc" : $"{PollCount} polls";
+            return isVi ? "SẴN SÀNG" : "READY";
         }
+    }
+
+    protected override void OnLanguageChanged()
+    {
+        base.OnLanguageChanged();
+        OnPropertyChanged(nameof(StatusPillText));
     }
 
     public ModbusReadNodeViewModel()
@@ -304,12 +319,16 @@ public partial class ModbusReadNodeViewModel : GraphNodeViewModel
     /// </summary>
     public void SynchronizeConnectorForPin(ModbusPinBindingViewModel pin)
     {
-        if (pin.Connector != null && OutputConnectors.Contains(pin.Connector))
+        if (pin.Connector != null)
         {
             pin.Connector.Title = pin.DisplayTitle;
             pin.Connector.SetBilingualDescription(
                 $"Giá trị thanh ghi Modbus offset +{pin.RegOffset} ({pin.DataType}, x{pin.Multiplier})",
                 $"Modbus register offset +{pin.RegOffset} ({pin.DataType}, x{pin.Multiplier})");
+            if (!OutputConnectors.Contains(pin.Connector))
+            {
+                OutputConnectors.Add(pin.Connector);
+            }
             return;
         }
 

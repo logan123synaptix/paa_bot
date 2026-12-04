@@ -157,14 +157,24 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
         ? $"{Title} [{Topic}] (QoS{Qos}, {Pins.Count} Pins)"
         : $"{CustomLabel} [{Topic}] (QoS{Qos}, {Pins.Count} Pins)";
 
+    /// <summary>
+    /// Chuỗi hiển thị trạng thái vận hành của khối MQTT Subscribe (song ngữ VI/EN).
+    /// </summary>
     public string StatusPillText
     {
         get
         {
-            if (IsErrorActive) return $"ERR: {LastErrorCode}";
-            if (MsgCount > 0) return $"{MsgCount} msgs";
-            return "READY";
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            if (IsErrorActive) return isVi ? $"LỖI: {LastErrorCode}" : $"ERR: {LastErrorCode}";
+            if (MsgCount > 0) return isVi ? $"{MsgCount} bản tin" : $"{MsgCount} msgs";
+            return isVi ? "SẴN SÀNG" : "READY";
         }
+    }
+
+    protected override void OnLanguageChanged()
+    {
+        base.OnLanguageChanged();
+        OnPropertyChanged(nameof(StatusPillText));
     }
 
     public MqttSubscribeNodeViewModel(string topic = "synaptix/commands/inbound")

@@ -31,15 +31,15 @@ public class TypeSafeTagBindingTests
     [Fact]
     public void ModbusPin_WhenDataTypeIsBool_AvailableTagsContainsOnlyDigitalTags()
     {
-        var node = new ModbusReadNodeViewModel();
+        var node = new ModbusReadNodeViewModel { FunctionCode = SimplePLC.Protocol.Enums.ModbusMasterFunctionCode.ReadCoils };
         var dialogVm = new ModbusReadConfigDialogViewModel(node, _tagCatalog);
-        var pin = new ModbusPinBindingViewModel { DataType = ModbusDataType.Bool };
+        var pin = new ModbusPinBindingViewModel();
         dialogVm.ConfigurePinTagProvider(pin);
 
         var available = pin.AvailableTags.ToList();
 
         Assert.NotEmpty(available);
-        // Mọi tag trong danh sách (trừ tag None) phải là Digital
+        // Mọi tag trong danh sách (trừ tag None) phải là Digital theo FunctionCode ReadCoils
         Assert.All(available.Where(t => t.Kind != TagKind.None), t => Assert.True(t.IsDigital || t.DataType == TagDataType.Boolean));
         // Khẳng định không chứa bất kỳ thanh ghi VREG nào
         Assert.DoesNotContain(available, t => t.Kind == TagKind.VirtualRegister);
@@ -81,11 +81,11 @@ public class TypeSafeTagBindingTests
 
         Assert.Equal(vflag9, pin.TargetTag);
 
-        // Act: Người dùng đổi kiểu dữ liệu sang INT16
+        // Act: Người dùng đổi kiểu dữ liệu sang INT16 -> KHÔNG tự xóa TargetTag (1-way SSOT)
         pin.DataType = ModbusDataType.Int16;
 
-        // Assert: TargetTag không tương thích phải tự động reset sạch về null
-        Assert.Null(pin.TargetTag);
+        // Assert: TargetTag vẫn được giữ nguyên (không bị xóa vòng)
+        Assert.Same(vflag9, pin.TargetTag);
     }
 
     /// <summary>

@@ -13,7 +13,12 @@ public abstract record DeviceEndpoint
 /// <summary>
 /// Kết nối trực tiếp qua cổng Native USB CDC (TinyUSB) trên vi điều khiển STM32.
 /// </summary>
-public sealed record UsbCdcEndpoint(string PortName) : DeviceEndpoint
+public sealed record UsbCdcEndpoint(
+    string PortName,
+    bool UseSecureTunnel = false,
+    byte[]? RootCaPublicKeyXY = null,
+    byte[]? VendorSecret = null,
+    string? PlcPassword = null) : DeviceEndpoint
 {
     public override string DisplayName => $"USB CDC ({PortName})";
 

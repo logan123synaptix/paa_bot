@@ -861,19 +861,17 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock FontSize="10.5" FontWeight="Bold" FontFamily="Segoe UI" TextAlignment="Center">
+                    <TextBlock FontSize="10.5" FontWeight="Bold" FontFamily="Segoe UI" TextAlignment="Center"
+                               Text="{Binding TriggerStatusPillText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                <Setter Property="Text" Value="{Binding TriggerParamText}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsSimWaitingDwell}" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                                        <Setter Property="Text" Value="{Binding SimDwellRemainingMs, StringFormat='WAIT {0}ms'}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsSimTriggered}" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
-                                        <Setter Property="Text" Value="ĐẠT (TRIG)" />
                                     </DataTrigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
@@ -882,7 +880,6 @@
                                             <Condition Binding="{Binding IsSimWaitingDwell}" Value="False" />
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                        <Setter Property="Text" Value="{Binding SimDiagText}" />
                                     </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -944,19 +941,17 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock FontSize="10.5" FontWeight="Bold" FontFamily="Segoe UI" TextAlignment="Center">
+                    <TextBlock FontSize="10.5" FontWeight="Bold" FontFamily="Segoe UI" TextAlignment="Center"
+                               Text="{Binding GuardStatusPillText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                <Setter Property="Text" Value="{Binding GuardAddressText}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsSimBlocked}" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                        <Setter Property="Text" Value="BỊ KHÓA" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsSimPassed}" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
-                                        <Setter Property="Text" Value="CHO PHÉP" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

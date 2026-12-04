@@ -94,25 +94,7 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
         OnPropertyChanged(nameof(CanToggleRegisterWidth));
         OnPropertyChanged(nameof(DataTypeTooltip));
 
-        // Đồng bộ kiểu dữ liệu cho TargetTag nếu là thanh ghi ảo cho phép đổi kiểu (VREG)
-        if (value.HasValue && TargetTag != null && TargetTag.Kind != TagKind.None && TargetTag.IsDataTypeEditable)
-        {
-            if (value.Value == ModbusDataType.Real && TargetTag.DataType != SimplePLC.Domain.Enums.TagDataType.Float32)
-            {
-                TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Float32;
-            }
-            else if (value.Value == ModbusDataType.Bool && TargetTag.DataType != SimplePLC.Domain.Enums.TagDataType.Boolean)
-            {
-                TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Boolean;
-            }
-            else if (value.Value is ModbusDataType.Int16 or ModbusDataType.Int32 or ModbusDataType.UInt16 or ModbusDataType.UInt32 && TargetTag.DataType != SimplePLC.Domain.Enums.TagDataType.Int32)
-            {
-                TargetTag.DataType = SimplePLC.Domain.Enums.TagDataType.Int32;
-            }
-        }
-
         RefreshTagOptions();
-        CoerceTargetTagCompatibility();
         TagWriteOwnershipService.Instance.NotifyOwnershipChanged();
     }
 
@@ -120,9 +102,9 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
     {
         if (TargetTag == null || TargetTag.Kind == TagKind.None || string.Equals(TargetTag.Name, "NONE", StringComparison.OrdinalIgnoreCase))
         {
-            if (IsBitOperation && DataType != ModbusDataType.Bool)
+            if (DataType != null)
             {
-                DataType = ModbusDataType.Bool;
+                DataType = null;
             }
             return;
         }
@@ -302,6 +284,7 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
     private string _targetTagName = string.Empty;
 
     private TagModel? _targetTag;
+    private TagModel? _subscribedTargetTag;
 
     /// <summary>
     /// Tag đích / nguồn được liên kết với kênh Modbus này.
@@ -313,7 +296,7 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
         set
         {
             // Bảo vệ chống hiện tượng WPF Selector tự động đẩy null trong quá trình làm mới ItemsSource (TwoWay transient clear)
-            if (value == null && _targetTag != null && _targetTag.Kind != TagKind.None && !string.Equals(_targetTag.Name, "NONE", StringComparison.OrdinalIgnoreCase))
+            if (value == null && _targetTag != null)
             {
                 return;
             }
@@ -323,8 +306,27 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
                 _targetTag = value;
                 OnTargetTagChanged(value);
                 OnPropertyChanged(nameof(TargetTag));
+                OnPropertyChanged(nameof(SelectedTagOption));
                 OnPropertyChanged(nameof(IsTagSelected));
                 OnPropertyChanged(nameof(TargetTagDisplay));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Phần tử TagOptionItem khớp với TargetTag hiện tại để bind trực tiếp qua SelectedItem (tránh Reflection SelectedValuePath).
+    /// </summary>
+    public TagOptionItem? SelectedTagOption
+    {
+        get => TargetTag == null
+            ? _tagOptions.FirstOrDefault(o => o.Tag.Kind == TagKind.None)
+            : _tagOptions.FirstOrDefault(o => ReferenceEquals(o.Tag, TargetTag) ||
+                  string.Equals(o.Tag.Name, TargetTag.Name, StringComparison.OrdinalIgnoreCase));
+        set
+        {
+            if (value != null && !ReferenceEquals(TargetTag, value.Tag))
+            {
+                TargetTag = value.Tag;
             }
         }
     }
@@ -387,7 +389,9 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
                     _tagOptions.Add(newOpt);
                 }
             }
+            OnPropertyChanged(nameof(TargetTag));
         }
+        OnPropertyChanged(nameof(SelectedTagOption));
     }
 
     private void UpdateTagOptionConflict(TagOptionItem opt)
@@ -469,37 +473,61 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
 
     private void OnTargetTagChanged(TagModel? value)
     {
-        if (value == null || value.Kind == TagKind.None || string.Equals(value.Name, "NONE", StringComparison.OrdinalIgnoreCase))
+        if (_subscribedTargetTag != null)
         {
-            TargetTagName = string.Empty;
-            TargetTagAlias = string.Empty;
-            DataType = IsBitOperation ? ModbusDataType.Bool : null; // Khi TargetTag là NONE thì Data Type thanh ghi để trống, còn thao tác Bit giữ Bool
+            _subscribedTargetTag.PropertyChanged -= OnSubscribedTargetTagPropertyChanged;
+            _subscribedTargetTag = null;
         }
-        else
-        {
-            TargetTagName = value.Name;
-            TargetTagAlias = value.Alias ?? string.Empty;
 
-            if (IsBitOperation || value.IsDigital || value.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean)
-            {
-                DataType = ModbusDataType.Bool;
-            }
-            else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
-            {
-                DataType = ModbusDataType.Real;
-            }
-            else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Int32)
-            {
-                if (DataType != ModbusDataType.Int32 && DataType != ModbusDataType.UInt16 && DataType != ModbusDataType.UInt32)
-                {
-                    DataType = ModbusDataType.Int16;
-                }
-            }
+        if (value != null && value.Kind != TagKind.None && !string.Equals(value.Name, "NONE", StringComparison.OrdinalIgnoreCase))
+        {
+            _subscribedTargetTag = value;
+            _subscribedTargetTag.PropertyChanged += OnSubscribedTargetTagPropertyChanged;
         }
+
+        SyncDataTypeFromTargetTag(value);
         OnPropertyChanged(nameof(DataTypeText));
         OnPropertyChanged(nameof(CanToggleRegisterWidth));
         OnPropertyChanged(nameof(DataTypeTooltip));
         TagWriteOwnershipService.Instance.NotifyOwnershipChanged();
+    }
+
+    private void OnSubscribedTargetTagPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TagModel.DataType) or nameof(TagModel.Kind))
+        {
+            SyncDataTypeFromTargetTag(_targetTag);
+        }
+    }
+
+    private void SyncDataTypeFromTargetTag(TagModel? value)
+    {
+        if (value == null || value.Kind == TagKind.None || string.Equals(value.Name, "NONE", StringComparison.OrdinalIgnoreCase))
+        {
+            TargetTagName = string.Empty;
+            TargetTagAlias = string.Empty;
+            DataType = null;
+            return;
+        }
+
+        TargetTagName = value.Name;
+        TargetTagAlias = value.Alias ?? string.Empty;
+
+        if (IsBitOperation || value.IsDigital || value.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean)
+        {
+            DataType = ModbusDataType.Bool;
+        }
+        else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Float32)
+        {
+            DataType = ModbusDataType.Real;
+        }
+        else if (value.DataType == SimplePLC.Domain.Enums.TagDataType.Int32)
+        {
+            if (DataType != ModbusDataType.Int32 && DataType != ModbusDataType.UInt16 && DataType != ModbusDataType.UInt32)
+            {
+                DataType = ModbusDataType.Int16;
+            }
+        }
     }
 
     /// <summary>
@@ -970,6 +998,10 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private ModbusMasterChannelItemViewModel? _selectedMasterChannel;
 
+    /// <summary>Cho biết cổng này có đang được chọn hiển thị trên giao diện hay không (hỗ trợ Tab-Caching qua Visibility).</summary>
+    [ObservableProperty]
+    private bool _isSelected;
+
     /// <summary>
     /// Danh sách các kênh truyền Modbus Master tuần hoàn và phát lệnh trên cổng này.
     /// </summary>
@@ -1147,7 +1179,9 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
     /// Thêm một kênh truyền Modbus Master mới với các giá trị mặc định chuẩn công nghiệp.
     /// </summary>
     [RelayCommand]
-    public void AddMasterChannel()
+    public void AddMasterChannel() => AddMasterChannelWithFunctionCode(3);
+
+    public void AddMasterChannelWithFunctionCode(byte defaultFunctionCode = 3)
     {
         var noneTag = _tagCatalog?.AllTags.FirstOrDefault(t => t.Kind == TagKind.None);
         ushort nextAddr = MasterChannels.Count > 0 ? (ushort)(MasterChannels.Max(c => c.Address) + 1) : (ushort)40001;
@@ -1155,7 +1189,7 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
         {
             AvailableTagsProvider = () => _tagCatalog?.AllTags ?? Enumerable.Empty<TagModel>(),
             SlaveId = 1,
-            FunctionCode = 3,
+            FunctionCode = defaultFunctionCode,
             Address = nextAddr,
             DataType = null, // Ban đầu là NONE thì Data Type để trống
             Endianness = ModbusEndianness.BigEndian_ABCD,
@@ -1461,7 +1495,12 @@ public partial class ModbusPortConfigViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedPortChanged(ModbusPortItemViewModel? value)
     {
+        foreach (var port in Ports)
+        {
+            port.IsSelected = ReferenceEquals(port, value);
+        }
         OnPropertyChanged(nameof(IsSlaveViewActive));
+        OnPropertyChanged(nameof(CanAddMasterChannel));
     }
 
     public IReadOnlyList<string> AvailableAccessRights { get; } = new[] { "ReadOnly", "ReadWrite" };
@@ -1988,20 +2027,76 @@ public partial class ModbusPortConfigViewModel : ObservableObject, IDisposable
         Ports.Clear();
         for (int i = 0; i < physicalLimit && i < _metadata.ModbusPorts.Count; i++)
         {
-            Ports.Add(new ModbusPortItemViewModel(_metadata.ModbusPorts[i], TagCatalog));
+            var portVm = new ModbusPortItemViewModel(_metadata.ModbusPorts[i], TagCatalog);
+            portVm.PropertyChanged += OnPortItemPropertyChanged;
+            Ports.Add(portVm);
         }
 
         HasPhysicalPorts = Ports.Count > 0;
         SelectedPort = Ports.FirstOrDefault(p => p.PortIndex == prevSelectedIndex) ?? Ports.FirstOrDefault();
+        NotifyChannelCapacityChanged();
     }
 
+    private void OnPortItemPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ModbusPortItemViewModel.ActivePolledChannelsCount)
+            or nameof(ModbusPortItemViewModel.ActiveWriteChannelsCount)
+            or nameof(ModbusPortItemViewModel.IsMasterMode))
+        {
+            NotifyChannelCapacityChanged();
+        }
+    }
+
+    private void NotifyChannelCapacityChanged()
+    {
+        OnPropertyChanged(nameof(TotalReadChannelsCount));
+        OnPropertyChanged(nameof(TotalWriteChannelsCount));
+        OnPropertyChanged(nameof(ChannelCapacitySummaryText));
+        OnPropertyChanged(nameof(HasChannelCapacityExceeded));
+        OnPropertyChanged(nameof(CanAddMasterChannel));
+    }
+
+    /// <summary>Giới hạn tổng số kênh đọc Modbus Master trên toàn thiết bị (V2.0: 4 khối × 4 chân = 16).</summary>
+    public static int MaxTotalReadChannels =>
+        SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxBlocks *
+        SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+
+    /// <summary>Giới hạn tổng số kênh ghi Modbus Master trên toàn thiết bị (V2.0: 4 khối × 4 chân = 16).</summary>
+    public static int MaxTotalWriteChannels =>
+        SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterWriteMaxBlocks *
+        SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+
+    /// <summary>Tổng số kênh đọc (FC01..04) đang khai báo trên toàn bộ các cổng RS-485.</summary>
+    public int TotalReadChannelsCount => Ports.Sum(p => p.ActivePolledChannelsCount);
+
+    /// <summary>Tổng số kênh ghi (FC05..16) đang khai báo trên toàn bộ các cổng RS-485.</summary>
+    public int TotalWriteChannelsCount => Ports.Sum(p => p.ActiveWriteChannelsCount);
+
+    /// <summary>Chuỗi tóm tắt dung lượng kênh Đọc / Ghi toàn thiết bị.</summary>
+    public string ChannelCapacitySummaryText => LocalizationService.Instance.IsVietnamese
+        ? $"Đọc: {TotalReadChannelsCount}/{MaxTotalReadChannels} · Ghi: {TotalWriteChannelsCount}/{MaxTotalWriteChannels}"
+        : $"Read: {TotalReadChannelsCount}/{MaxTotalReadChannels} · Write: {TotalWriteChannelsCount}/{MaxTotalWriteChannels}";
+
+    /// <summary>Cho biết số lượng kênh Đọc hoặc Ghi đang vượt giới hạn phần cứng hay không.</summary>
+    public bool HasChannelCapacityExceeded =>
+        TotalReadChannelsCount > MaxTotalReadChannels || TotalWriteChannelsCount > MaxTotalWriteChannels;
+
+    /// <summary>Cho phép thêm kênh Modbus Master mới khi cổng đang chọn ở chế độ Master và chưa chạm trần phần cứng.</summary>
+    public bool CanAddMasterChannel =>
+        SelectedPort != null &&
+        SelectedPort.IsMasterMode &&
+        (TotalReadChannelsCount < MaxTotalReadChannels || TotalWriteChannelsCount < MaxTotalWriteChannels);
+
     /// <summary>
-    /// Thêm một kênh truyền Modbus Master mới vào cổng đang chọn.
+    /// Thêm một kênh truyền Modbus Master mới vào cổng đang chọn (tự động chuyển sang FC06 nếu kênh Đọc đã đạt trần).
     /// </summary>
     [RelayCommand]
     public void AddMasterChannel()
     {
-        SelectedPort?.AddMasterChannel();
+        if (!CanAddMasterChannel || SelectedPort == null) return;
+        byte defaultFc = TotalReadChannelsCount < MaxTotalReadChannels ? (byte)3 : (byte)6;
+        SelectedPort.AddMasterChannelWithFunctionCode(defaultFc);
+        NotifyChannelCapacityChanged();
     }
 
     /// <summary>

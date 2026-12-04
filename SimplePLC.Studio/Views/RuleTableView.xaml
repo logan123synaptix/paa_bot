@@ -407,7 +407,7 @@
                           VirtualizingPanel.VirtualizationMode="Recycling"
                           ScrollViewer.CanContentScroll="True"
                           Background="{DynamicResource BgPanelBrush}" BorderThickness="0" MinRowHeight="42"
-                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           SelectedItem="{Binding SelectedRule}" SelectionMode="Single">
 
                     <DataGrid.Columns>
@@ -816,7 +816,7 @@
                                   CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="{DynamicResource BorderLightBrush}" RowHeight="36"
                                   BorderThickness="0" Background="Transparent" AlternatingRowBackground="{DynamicResource BgSubtleBrush}"
-                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   HeadersVisibility="Column" RowHeaderWidth="0"
                                   ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}">
                             <DataGrid.Columns>
@@ -955,7 +955,7 @@
                                   CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="{DynamicResource BorderLightBrush}" RowHeight="36"
                                   BorderThickness="0" Background="Transparent" AlternatingRowBackground="{DynamicResource BgSubtleBrush}"
-                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   HeadersVisibility="Column" RowHeaderWidth="0"
                                   ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}">
                             <DataGrid.Columns>
@@ -1065,7 +1065,7 @@
                                   CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="{DynamicResource BorderLightBrush}" RowHeight="36"
                                   BorderThickness="0" Background="Transparent" AlternatingRowBackground="{DynamicResource BgSubtleBrush}"
-                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   HeadersVisibility="Column" RowHeaderWidth="0"
                                   ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}">
                             <DataGrid.Columns>

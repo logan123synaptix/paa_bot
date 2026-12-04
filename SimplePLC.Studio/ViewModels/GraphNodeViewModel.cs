@@ -570,6 +570,7 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(CompactBadgeText))]
     [NotifyPropertyChangedFor(nameof(TriggerActionText))]
     [NotifyPropertyChangedFor(nameof(TriggerParamText))]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     [NotifyPropertyChangedFor(nameof(IsTimeTrigger))]
     [NotifyPropertyChangedFor(nameof(IsIntervalTrigger))]
     [NotifyPropertyChangedFor(nameof(IsStandardEdgeTrigger))]
@@ -651,10 +652,12 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(SummaryText))]
     [NotifyPropertyChangedFor(nameof(CompactBadgeText))]
     [NotifyPropertyChangedFor(nameof(TriggerParamText))]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private uint _forMs = 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SimStatusText))]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private bool _isSimTriggered;
 
     public string SimStatusText => IsSimTriggered
@@ -662,16 +665,48 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
         : LocalizationService.Tr("SimWaitingPulse");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private bool _isSimWaitingDwell;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private uint _simDwellRemainingMs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private bool _isSimEvaluated;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private string _simDiagText = string.Empty;
+
+    /// <summary>
+    /// Chuỗi hiển thị trạng thái Trigger trên canvas (hỗ trợ song ngữ VI/EN).
+    /// </summary>
+    public string TriggerStatusPillText
+    {
+        get
+        {
+            if (IsSimWaitingDwell)
+            {
+                return LocalizationService.Instance.IsVietnamese
+                    ? $"CHỜ {SimDwellRemainingMs}ms"
+                    : $"WAIT {SimDwellRemainingMs}ms";
+            }
+
+            if (IsSimTriggered)
+            {
+                return $"{LocalizationService.Tr("SimStatusTrue")} (TRIG)";
+            }
+
+            if (IsSimEvaluated)
+            {
+                return SimDiagText;
+            }
+
+            return TriggerParamText;
+        }
+    }
 
     public override string DisplayTitle => string.IsNullOrWhiteSpace(CustomLabel)
         ? LocalizationService.Tr("NodeTitleTrigger")
@@ -1021,6 +1056,7 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
         OnPropertyChanged(nameof(CompactBadgeText));
         OnPropertyChanged(nameof(TriggerActionText));
         OnPropertyChanged(nameof(TriggerParamText));
+        OnPropertyChanged(nameof(TriggerStatusPillText));
         OnPropertyChanged(nameof(CompareOpBadgeText));
         OnPropertyChanged(nameof(ConditionExpression));
         OnPropertyChanged(nameof(ThresholdPromptText));
@@ -1160,10 +1196,12 @@ public partial class GuardNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SimStatusText))]
+    [NotifyPropertyChangedFor(nameof(GuardStatusPillText))]
     private bool _isSimPassed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SimStatusText))]
+    [NotifyPropertyChangedFor(nameof(GuardStatusPillText))]
     private bool _isSimBlocked;
 
     public string SimStatusText => IsSimPassed
@@ -1177,6 +1215,8 @@ public partial class GuardNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
     [NotifyPropertyChangedFor(nameof(GuardTagShortText))]
     [NotifyPropertyChangedFor(nameof(LiveConditionBadgeText))]
     [NotifyPropertyChangedFor(nameof(IsInvalidTagType))]
+    [NotifyPropertyChangedFor(nameof(GuardAddressText))]
+    [NotifyPropertyChangedFor(nameof(GuardStatusPillText))]
     private TagModel? _guardTag;
 
     public bool IsInvalidTagType => GuardTag != null && GuardTag.Kind != TagKind.None && !GuardTag.IsDigital;
@@ -1246,6 +1286,19 @@ public partial class GuardNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
     }
 
     public string GuardAddressText => GuardTag?.Name ?? "TAG";
+
+    /// <summary>
+    /// Chuỗi hiển thị trạng thái Guard trên canvas (hỗ trợ song ngữ VI/EN).
+    /// </summary>
+    public string GuardStatusPillText
+    {
+        get
+        {
+            if (IsSimBlocked) return LocalizationService.Tr("SimStatusBlocked");
+            if (IsSimPassed) return LocalizationService.Tr("SimStatusPass");
+            return GuardAddressText;
+        }
+    }
 
     public override string SummaryText
     {
@@ -1329,6 +1382,7 @@ public partial class GuardNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         OnPropertyChanged(nameof(IsInvalidTagType));
         OnPropertyChanged(nameof(SimButtonContent));
         OnPropertyChanged(nameof(SimStatusText));
+        OnPropertyChanged(nameof(GuardStatusPillText));
     }
 }
 

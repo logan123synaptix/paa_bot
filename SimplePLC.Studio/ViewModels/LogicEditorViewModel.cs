@@ -69,8 +69,16 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         var dialogVm = new MqttConfigDialogViewModel(targetNode, TagCatalog);
         dialogVm.OnOpenDeviceBrokerSettings = () => OpenDeviceMqttBrokerConfig?.Invoke();
         var dialog = new Views.MqttConfigDialogView(dialogVm);
-        dialog.ShowDialog();
-        NotifyGraphModified();
+        bool? result;
+        using (BeginModalNodeConfig())
+        {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
+            NotifyGraphModified();
+        }
     }
 
     [RelayCommand]
@@ -82,9 +90,16 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         var dialogVm = new MqttSubConfigDialogViewModel(targetNode, TagCatalog);
         dialogVm.OnOpenDeviceBrokerSettings = () => OpenDeviceMqttBrokerConfig?.Invoke();
         var dialog = new Views.MqttSubConfigDialogView(dialogVm);
-        dialog.ShowDialog();
-        PropagateNodeTagChange(targetNode);
-        NotifyGraphModified();
+        bool? result;
+        using (BeginModalNodeConfig())
+        {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
+            NotifyGraphModified();
+        }
     }
 
     [RelayCommand]
@@ -129,9 +144,17 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             dialogVm.RefreshAvailablePorts(refreshedMeta?.ModbusPorts, refreshedMeta?.ZigbeeConfig);
         };
         var dialog = new Views.ModbusReadConfigDialogView(dialogVm);
-        dialog.ShowDialog();
-        PropagateNodeTagChange(targetNode);
-        NotifyGraphModified();
+        bool? result;
+        using (BeginModalNodeConfig())
+        {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
+            NotifyProjectMetadataChanged?.Invoke();
+            NotifyGraphModified();
+        }
     }
 
     [RelayCommand]
@@ -176,9 +199,17 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             dialogVm.RefreshAvailablePorts(refreshedMeta?.ModbusPorts, refreshedMeta?.ZigbeeConfig);
         };
         var dialog = new Views.ModbusWriteConfigDialogView(dialogVm);
-        dialog.ShowDialog();
-        PropagateNodeTagChange(targetNode);
-        NotifyGraphModified();
+        bool? result;
+        using (BeginModalNodeConfig())
+        {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
+            NotifyProjectMetadataChanged?.Invoke();
+            NotifyGraphModified();
+        }
     }
 
     [RelayCommand]
@@ -193,8 +224,16 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
         var dialogVm = new DirectWriteConfigDialogViewModel(targetNode, availableDos);
         var dialog = new Views.DirectWriteConfigDialogView(dialogVm);
-        dialog.ShowDialog();
-        NotifyGraphModified();
+        bool? result;
+        using (BeginModalNodeConfig())
+        {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
+            NotifyGraphModified();
+        }
     }
 
     [RelayCommand]
@@ -209,8 +248,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             dialog.Owner = System.Windows.Application.Current.MainWindow;
         }
-        if (dialog.ShowDialog() == true)
+        bool? result;
+        using (BeginModalNodeConfig())
         {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
             NotifyGraphModified();
         }
     }
@@ -227,8 +272,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             dialog.Owner = System.Windows.Application.Current.MainWindow;
         }
-        if (dialog.ShowDialog() == true)
+        bool? result;
+        using (BeginModalNodeConfig())
         {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
             NotifyGraphModified();
         }
     }
@@ -245,8 +296,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             dialog.Owner = System.Windows.Application.Current.MainWindow;
         }
-        if (dialog.ShowDialog() == true)
+        bool? result;
+        using (BeginModalNodeConfig())
         {
+            result = dialog.ShowDialog();
+        }
+        if (result == true)
+        {
+            ReconcileNodeConnectionsAfterConfig(targetNode);
             NotifyGraphModified();
         }
     }
@@ -444,11 +501,240 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(SelectedHttpClientNode))]
     [NotifyPropertyChangedFor(nameof(SelectedTcpClientNode))]
     [NotifyPropertyChangedFor(nameof(SelectedMathNode))]
+    [NotifyPropertyChangedFor(nameof(SelectedInputTag))]
+    [NotifyPropertyChangedFor(nameof(SelectedInputTagOption))]
     [NotifyPropertyChangedFor(nameof(NarrativePreview))]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     private GraphNodeViewModel? _selectedNode;
 
     public InputNodeViewModel? SelectedInputNode => SelectedNode as InputNodeViewModel;
+
+    private bool _isRefreshingInputTagOptions;
+    private readonly ObservableCollection<TagOptionItem> _selectedInputTagOptions = new();
+    private ReadOnlyObservableCollection<TagOptionItem>? _selectedInputTagOptionsReadOnly;
+
+    /// <summary>
+    /// Danh sách Tag khả dụng cho khối Input đang chọn, được lọc theo phép giao (Intersection)
+    /// của toàn bộ khối đích đang nối dây tới và gắn cảnh báo [⚠ Pin] nếu trùng chân MB_WRITE.
+    /// </summary>
+    public ReadOnlyObservableCollection<TagOptionItem> SelectedInputTagOptions =>
+        _selectedInputTagOptionsReadOnly ??= new ReadOnlyObservableCollection<TagOptionItem>(_selectedInputTagOptions);
+
+    /// <summary>
+    /// Thuộc tính proxy cho WPF ComboBox TwoWay binding của Input.Tag,
+    /// chặn triệt để hiện tượng WPF đẩy null khi _selectedInputTagOptions bị Clear/Rebuild.
+    /// </summary>
+    public TagModel? SelectedInputTag
+    {
+        get => SelectedInputNode?.Tag;
+        set
+        {
+            if (_isRefreshingInputTagOptions && value == null) return;
+            if (SelectedInputNode != null && !ReferenceEquals(SelectedInputNode.Tag, value))
+            {
+                SelectedInputNode.Tag = value;
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Item được chọn trực tiếp trong ComboBox Data Source Tag (SelectedItem Binding),
+    /// tránh lookup reflection của SelectedValuePath và miễn nhiễm với nhịp layout WPF.
+    /// </summary>
+    public TagOptionItem? SelectedInputTagOption
+    {
+        get
+        {
+            var tag = SelectedInputNode?.Tag;
+            if (tag == null) return null;
+            return _selectedInputTagOptions.FirstOrDefault(o =>
+                ReferenceEquals(o.Tag, tag) ||
+                string.Equals(o.Tag.Name, tag.Name, StringComparison.OrdinalIgnoreCase));
+        }
+        set
+        {
+            if (_isRefreshingInputTagOptions && value == null) return;
+            if (SelectedInputNode != null && !ReferenceEquals(SelectedInputNode.Tag, value?.Tag))
+            {
+                SelectedInputNode.Tag = value?.Tag;
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
+            }
+        }
+    }
+
+    [ObservableProperty]
+    private bool _hasSelectedInputWireConflict;
+
+    [ObservableProperty]
+    private string _selectedInputWireConflictText = string.Empty;
+
+    /// <summary>
+    /// Tính toán lại danh sách Tag khả dụng và cảnh báo xung đột cho khối Input đang chọn dựa trên các dây nối ra.
+    /// </summary>
+    public void RefreshSelectedInputTagOptions()
+    {
+        var inputNode = SelectedInputNode;
+        if (inputNode == null)
+        {
+            HasSelectedInputWireConflict = false;
+            SelectedInputWireConflictText = string.Empty;
+            OnPropertyChanged(nameof(SelectedInputTag));
+            OnPropertyChanged(nameof(SelectedInputTagOption));
+            return;
+        }
+
+        bool allowBool = true;
+        bool allowRegister = true;
+        var peerUsedInModbusWrite = new Dictionary<TagModel, string>();
+
+        foreach (var conn in Connections)
+        {
+            if (conn.Source?.Node != inputNode || conn.Target?.Node == null) continue;
+            var target = conn.Target;
+
+            var req = InputPinTypeContract.GetRequirement(target);
+            if (req == PinTypeRequirement.BoolOnly) allowRegister = false;
+            else if (req == PinTypeRequirement.RegisterOnly) allowBool = false;
+
+            if (target.Node is ModbusWriteNodeViewModel mbWrite)
+            {
+                bool isTrigPin = target == mbWrite.TrigConnector ||
+                                 string.Equals(target.Title, "Trig", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(target.Title, "EN", StringComparison.OrdinalIgnoreCase);
+                if (!isTrigPin)
+                {
+                    var matchedPin = mbWrite.Pins.FirstOrDefault(p =>
+                        p.Connector == target ||
+                        string.Equals(p.Id, target.Id, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.Label, target.Title, StringComparison.OrdinalIgnoreCase));
+                    foreach (var peer in mbWrite.Pins)
+                    {
+                        if (!ReferenceEquals(peer, matchedPin) &&
+                            peer.TargetTag != null &&
+                            peer.TargetTag.Kind != TagKind.None)
+                        {
+                            peerUsedInModbusWrite.TryAdd(peer.TargetTag, peer.Label);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!allowBool && !allowRegister)
+        {
+            HasSelectedInputWireConflict = true;
+            SelectedInputWireConflictText = LocalizationService.Instance.IsVietnamese
+                ? "⚠ Xung đột kiểu dây nối: khối Input đang nối đồng thời vào chân yêu cầu BOOL và chân yêu cầu Thanh ghi."
+                : "⚠ Wire type conflict: Input is wired to both BOOL-only and Register-only targets.";
+        }
+        else
+        {
+            HasSelectedInputWireConflict = false;
+            SelectedInputWireConflictText = string.Empty;
+        }
+
+        var filtered = new List<TagOptionItem>();
+        bool currentTagIncluded = inputNode.Tag == null || inputNode.Tag.Kind == TagKind.None;
+
+        foreach (var tag in TagCatalog.AllTags)
+        {
+            if (tag.Kind == TagKind.None || string.Equals(tag.Name, "NONE", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (allowBool || allowRegister)
+            {
+                bool isTagBool = tag.IsDigital || tag.DataType == TagDataType.Boolean;
+                if (isTagBool && !allowBool) continue;
+                if (!isTagBool && !allowRegister) continue;
+            }
+
+            if (inputNode.Tag != null && (ReferenceEquals(tag, inputNode.Tag) || string.Equals(tag.Name, inputNode.Tag.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                currentTagIncluded = true;
+            }
+
+            var opt = new TagOptionItem(tag, isSelectable: true, displayText: tag.DisplayName);
+            if (peerUsedInModbusWrite.TryGetValue(tag, out string? peerLabel))
+            {
+                opt.ConflictBadge = $"[⚠ {peerLabel}]";
+                opt.ConflictTooltip = LocalizationService.Instance.IsVietnamese
+                    ? $"Lưu ý: Tag này cũng đang được đọc ở chân '{peerLabel}' trong khối MB_WRITE."
+                    : $"Note: This tag is also read by pin '{peerLabel}' in MB_WRITE.";
+            }
+            filtered.Add(opt);
+        }
+
+        // Visual Truth (Axiom 2): Không bao giờ để ComboBox Data Source Tag bị trắng trơn khi Input đang giữ Tag hợp lệ
+        if (!currentTagIncluded && inputNode.Tag != null)
+        {
+            var mismatchOpt = new TagOptionItem(inputNode.Tag, isSelectable: true, displayText: inputNode.Tag.DisplayName)
+            {
+                ConflictBadge = LocalizationService.Instance.IsVietnamese ? "[⚠ Sai kiểu]" : "[⚠ Type]",
+                ConflictTooltip = LocalizationService.Instance.IsVietnamese
+                    ? "Tag hiện tại không khớp kiểu dữ liệu của chân đích đang nối."
+                    : "Current tag does not match the connected target pin data type."
+            };
+            filtered.Insert(0, mismatchOpt);
+
+            if (!HasSelectedInputWireConflict)
+            {
+                HasSelectedInputWireConflict = true;
+                SelectedInputWireConflictText = LocalizationService.Instance.IsVietnamese
+                    ? $"⚠ Tag '{inputNode.Tag.Name}' không khớp kiểu dữ liệu với chân đích đang nối."
+                    : $"⚠ Tag '{inputNode.Tag.Name}' does not match the connected target pin data type.";
+            }
+        }
+
+        bool match = _selectedInputTagOptions.Count == filtered.Count;
+        if (match)
+        {
+            for (int i = 0; i < filtered.Count; i++)
+            {
+                if (!ReferenceEquals(_selectedInputTagOptions[i].Tag, filtered[i].Tag))
+                {
+                    match = false;
+                    break;
+                }
+            }
+        }
+
+        if (match)
+        {
+            // In-place update: ZERO CollectionChanged(Reset), giữ nguyên ItemContainer của WPF ComboBox
+            for (int i = 0; i < filtered.Count; i++)
+            {
+                var existing = _selectedInputTagOptions[i];
+                var next = filtered[i];
+                existing.DisplayText = next.DisplayText;
+                existing.IsSelectable = next.IsSelectable;
+                existing.ConflictBadge = next.ConflictBadge;
+                existing.ConflictTooltip = next.ConflictTooltip;
+            }
+        }
+        else
+        {
+            _isRefreshingInputTagOptions = true;
+            try
+            {
+                _selectedInputTagOptions.Clear();
+                foreach (var opt in filtered)
+                {
+                    _selectedInputTagOptions.Add(opt);
+                }
+            }
+            finally
+            {
+                _isRefreshingInputTagOptions = false;
+            }
+        }
+        OnPropertyChanged(nameof(SelectedInputTag));
+        OnPropertyChanged(nameof(SelectedInputTagOption));
+    }
     public TriggerNodeViewModel? SelectedTriggerNode => SelectedNode as TriggerNodeViewModel;
     public ComparatorNodeViewModel? SelectedComparatorNode => SelectedNode as ComparatorNodeViewModel;
     public GuardNodeViewModel? SelectedGuardNode => SelectedNode as GuardNodeViewModel;
@@ -577,6 +863,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
 
         OnPropertyChanged(nameof(NarrativePreview));
+        RefreshSelectedInputTagOptions();
+        UpdateConnectionVisualMetadata();
     }
 
     private void OnTagPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -602,6 +890,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     inp.Tag.PropertyChanged -= OnTagPropertyChanged;
                     inp.Tag.PropertyChanged += OnTagPropertyChanged;
                 }
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
                 return;
@@ -616,6 +906,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     act.TargetTag.PropertyChanged -= OnTagPropertyChanged;
                     act.TargetTag.PropertyChanged += OnTagPropertyChanged;
                 }
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
                 return;
@@ -630,6 +922,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     guard.GuardTag.PropertyChanged -= OnTagPropertyChanged;
                     guard.GuardTag.PropertyChanged += OnTagPropertyChanged;
                 }
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
                 return;
@@ -645,6 +939,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 e.PropertyName == nameof(TimerNodeViewModel.OffTimeMs) ||
                 e.PropertyName == nameof(TimerNodeViewModel.StartWithOn))
             {
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
                 return;
@@ -659,6 +955,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 e.PropertyName == nameof(CounterNodeViewModel.PresetValue) ||
                 e.PropertyName == nameof(CounterNodeViewModel.CounterMode))
             {
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
                 return;
@@ -673,6 +971,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     mqtt.DataTag.PropertyChanged -= OnTagPropertyChanged;
                     mqtt.DataTag.PropertyChanged += OnTagPropertyChanged;
                 }
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
                 return;
@@ -680,6 +980,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
             if (e.PropertyName != null && SemanticNodeProperties.Contains(e.PropertyName))
             {
+                OnPropertyChanged(nameof(SelectedInputTag));
+                OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
                 NotifyGraphModified();
             }
@@ -1638,6 +1940,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     /// </summary>
     public void Dispose()
     {
+        if (TagCatalog != null)
+        {
+            TagCatalog.PropertyChanged -= OnTagCatalogPropertyChanged;
+            TagCatalog.TagsSynchronized -= OnTagCatalogSynchronized;
+        }
         if (_stateStore != null && _snapshotUpdatedHandler != null)
         {
             _stateStore.SnapshotUpdated -= _snapshotUpdatedHandler;
@@ -1651,6 +1958,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 UnhookGroupNode(group);
             }
             node.PropertyChanged -= OnNodeSelectionPropertyChanged;
+            node.InputConnectors.CollectionChanged -= OnNodeConnectorsChanged;
+            node.OutputConnectors.CollectionChanged -= OnNodeConnectorsChanged;
+            node.Dispose();
         }
         foreach (var item in _simWatchInputs)
         {
@@ -2557,8 +2867,26 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool _isModalConfigInProgress;
+
+    /// <summary>
+    /// Tạm hoãn việc tự động xóa dây nối trong OnNodeConnectorsChanged trong khi Dialog cấu hình khối đang mở,
+    /// để ReconcileNodeConnectionsAfterConfig có thể gắn lại dây (hoặc RollbackIfCancelled khôi phục nguyên trạng).
+    /// </summary>
+    public IDisposable BeginModalNodeConfig()
+    {
+        _isModalConfigInProgress = true;
+        return new ModalConfigScope(this);
+    }
+
+    private sealed class ModalConfigScope(LogicEditorViewModel owner) : IDisposable
+    {
+        public void Dispose() => owner._isModalConfigInProgress = false;
+    }
+
     private void OnNodeConnectorsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (_isModalConfigInProgress) return;
         if (e.OldItems != null)
         {
             var oldConnectors = e.OldItems.OfType<ConnectorViewModel>().ToHashSet();
@@ -2839,6 +3167,23 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         if (Connections.Any(c => c.Source == source && c.Target == target))
             return;
 
+        // Chặn nối dây sai kiểu dữ liệu ngay tại thời điểm kéo dây nếu Input đã có Tag cụ thể
+        if (source.Node is InputNodeViewModel srcInput &&
+            srcInput.Tag != null &&
+            srcInput.Tag.Kind != TagKind.None)
+        {
+            var req = InputPinTypeContract.GetRequirement(target);
+            if (!InputPinTypeContract.IsTagCompatible(srcInput.Tag, req))
+            {
+                bool isVi = LocalizationService.Instance.IsVietnamese;
+                string expected = InputPinTypeContract.GetRequirementLabel(req, isVi);
+                SaveStatusMessage = isVi
+                    ? $"Không thể nối Tag '{srcInput.Tag.Name}' ({srcInput.Tag.DataType}) vào chân '{target.Title}' (yêu cầu {expected})."
+                    : $"Cannot wire Tag '{srcInput.Tag.Name}' ({srcInput.Tag.DataType}) to pin '{target.Title}' (requires {expected}).";
+                return;
+            }
+        }
+
         // Tự động gỡ dây kết nối cũ tới cổng Input này nếu đã có
         RecordSnapshot("Connect");
 
@@ -2923,6 +3268,28 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static void ApplyWireTagSync(
+        ConnectorViewModel source,
+        TagModel? sourceTag,
+        bool isForwardPropagationOnly,
+        TagModel? currentTargetTag,
+        Action<TagModel?> assignTargetTag)
+    {
+        if (!isForwardPropagationOnly &&
+            source.Node is InputNodeViewModel inputNode &&
+            inputNode.Tag == null &&
+            currentTargetTag != null)
+        {
+            inputNode.Tag = currentTargetTag;
+            return;
+        }
+
+        if (isForwardPropagationOnly || sourceTag != null)
+        {
+            assignTargetTag(sourceTag);
+        }
+    }
+
     public void SyncWireBinding(ConnectorViewModel source, ConnectorViewModel target, bool isForwardPropagationOnly = false)
     {
         if (source?.Node == null || target?.Node == null) return;
@@ -2946,37 +3313,43 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         // 2. Target: TriggerNodeViewModel (Issue #13: Cắm dây vào In tự gán InputTag)
         if (target.Node is TriggerNodeViewModel trigNode)
         {
-            trigNode.InputTag = sourceTag;
+            ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, trigNode.InputTag, t => trigNode.InputTag = t);
         }
         // 3. Target: ComparatorNodeViewModel (Issue #13: Cắm dây từ Input/Scale tự gán InputTag)
         else if (target.Node is ComparatorNodeViewModel cmpNode)
         {
-            cmpNode.InputTag = sourceTag;
+            ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, cmpNode.InputTag, t => cmpNode.InputTag = t);
         }
         // 4. Target: ScaleNodeViewModel (Issue #13: Cắm dây từ Input tự gán InputTag)
         else if (target.Node is ScaleNodeViewModel scaleNode)
         {
-            scaleNode.InputTag = sourceTag;
+            ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, scaleNode.InputTag, t => scaleNode.InputTag = t);
         }
         // 5. Target: TimerNodeViewModel
         else if (target.Node is TimerNodeViewModel timerNode)
         {
-            timerNode.InputTag = sourceTag;
+            ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, timerNode.InputTag, t => timerNode.InputTag = t);
         }
         // 6. Target: CounterNodeViewModel
         else if (target.Node is CounterNodeViewModel counterNode)
         {
             bool isReset = string.Equals(target.Title, "R", StringComparison.OrdinalIgnoreCase) ||
                            string.Equals(target.Title, "Reset", StringComparison.OrdinalIgnoreCase);
-            if (isReset) counterNode.ResetTag = sourceTag;
-            else counterNode.InputTag = sourceTag;
+            if (isReset)
+            {
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, counterNode.ResetTag, t => counterNode.ResetTag = t);
+            }
+            else
+            {
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, counterNode.InputTag, t => counterNode.InputTag = t);
+            }
         }
         // 7. Target: GuardNodeViewModel
         else if (target.Node is GuardNodeViewModel guardNode)
         {
             if (source.Node is InputNodeViewModel inGrd)
             {
-                guardNode.GuardTag = inGrd.Tag;
+                ApplyWireTagSync(source, inGrd.Tag, isForwardPropagationOnly, guardNode.GuardTag, t => guardNode.GuardTag = t);
             }
             else if (sourceTag != null && source.Node is not TriggerNodeViewModel)
             {
@@ -2992,7 +3365,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 string.Equals(p.Label, target.Title, StringComparison.OrdinalIgnoreCase));
             if (pin != null)
             {
-                pin.TargetTag = sourceTag;
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, pin.TargetTag, t => pin.TargetTag = t);
             }
         }
         // 9. Target: MqttPublishNodeViewModel
@@ -3000,11 +3373,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             if (target == mqttNode.TriggerConnector || string.Equals(target.Title, "Trig", StringComparison.OrdinalIgnoreCase) || string.Equals(target.Title, "EN", StringComparison.OrdinalIgnoreCase))
             {
-                mqttNode.TriggerTag = sourceTag;
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, mqttNode.TriggerTag, t => mqttNode.TriggerTag = t);
             }
             else if (target == mqttNode.DefaultValConnector || string.Equals(target.Title, "Val", StringComparison.OrdinalIgnoreCase))
             {
-                mqttNode.DataTag = sourceTag;
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, mqttNode.DataTag, t => mqttNode.DataTag = t);
             }
             else if (mqttNode.IsCustomTemplateVisible)
             {
@@ -3018,7 +3391,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 var matchedField = mqttNode.Fields.FirstOrDefault(f => f.Connector == target || string.Equals(f.Key, target.Title, StringComparison.OrdinalIgnoreCase));
                 if (matchedField != null)
                 {
-                    matchedField.Tag = sourceTag;
+                    ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, matchedField.Tag, t => matchedField.Tag = t);
                 }
             }
         }
@@ -3030,9 +3403,28 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 string.Equals(p.Label, target.Title, StringComparison.OrdinalIgnoreCase));
             if (pin != null)
             {
-                pin.Tag = sourceTag;
-                pin.IsConstant = false;
-                mathTarget.NotifyBindingChanged();
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, pin.Tag, t =>
+                {
+                    pin.Tag = t;
+                    pin.IsConstant = false;
+                    mathTarget.NotifyBindingChanged();
+                });
+            }
+        }
+        // 11. Target: HttpClientNodeViewModel (Data pin)
+        else if (target.Node is HttpClientNodeViewModel httpNode)
+        {
+            if (target == httpNode.DataConnector || string.Equals(target.Title, "Data", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, httpNode.DataTag, t => httpNode.DataTag = t);
+            }
+        }
+        // 12. Target: TcpClientNodeViewModel (DataIn pin)
+        else if (target.Node is TcpClientNodeViewModel tcpNode)
+        {
+            if (target == tcpNode.DataInConnector || string.Equals(target.Title, "DataIn", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, tcpNode.DataTag, t => tcpNode.DataTag = t);
             }
         }
 
@@ -3085,6 +3477,261 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             if (pin != null && targetField?.Tag != null)
             {
                 pin.TargetTag = targetField.Tag;
+            }
+        }
+
+        if (!isForwardPropagationOnly && SelectedInputNode != null)
+        {
+            RefreshSelectedInputTagOptions();
+        }
+
+        if (!isForwardPropagationOnly)
+        {
+            UpdateConnectionVisualMetadata();
+        }
+    }
+
+    /// <summary>
+    /// Khôi phục liên kết chân cắm sau khi SyncConnectors() và đồng bộ ngược Tag từ các chân ModbusWrite
+    /// về các khối Input đang nối vào.
+    /// </summary>
+    public void SyncIncomingWiresFromModbusWrite(ModbusWriteNodeViewModel mbWrite)
+    {
+        ReconcileNodeConnectionsAfterConfig(mbWrite);
+    }
+
+    /// <summary>
+    /// Quy trình đối soát hợp nhất sau khi đóng Dialog cấu hình khối:
+    /// 1. Gắn lại các dây nối bị tách khỏi chân cắm động (InputConnectors / OutputConnectors).
+    /// 2. Gỡ bỏ sạch các dây dư nếu số chân mới ít hơn hoặc chân điều khiển bị ẩn.
+    /// 3. Đồng bộ Tag 2 chiều (Input đầu vào <-> Pin khối, và lan truyền xuống các khối phía sau).
+    /// 4. Làm mới bộ lọc Input và trạng thái trực quan của dây nối.
+    /// </summary>
+    public void ReconcileNodeConnectionsAfterConfig(GraphNodeViewModel node)
+    {
+        if (node == null) return;
+
+        // 1. Đối soát các dây đi vào (Incoming -> InputConnectors)
+        var incoming = Connections
+            .Where(c => c.Target?.Node == node && !c.IsGhost)
+            .ToList();
+
+        var dataInputConnectors = node.InputConnectors
+            .Where(c => !IsFixedControlInputConnector(node, c))
+            .ToList();
+
+        int inSlot = 0;
+        foreach (var conn in incoming)
+        {
+            var oldTarget = conn.Target;
+            if (oldTarget == null) continue;
+
+            if (!node.InputConnectors.Contains(oldTarget))
+            {
+                ConnectorViewModel? replacement = null;
+                if (!IsFixedControlInputConnector(node, oldTarget))
+                {
+                    replacement = dataInputConnectors.FirstOrDefault(c =>
+                        (!string.IsNullOrEmpty(oldTarget.Id) && string.Equals(c.Id, oldTarget.Id, StringComparison.OrdinalIgnoreCase)) ||
+                        string.Equals(c.Title, oldTarget.Title, StringComparison.OrdinalIgnoreCase));
+
+                    if (replacement == null)
+                    {
+                        while (inSlot < dataInputConnectors.Count &&
+                               Connections.Any(other => other != conn && other.Target == dataInputConnectors[inSlot]))
+                        {
+                            inSlot++;
+                        }
+                        if (inSlot < dataInputConnectors.Count)
+                        {
+                            replacement = dataInputConnectors[inSlot++];
+                        }
+                    }
+                }
+
+                if (replacement != null)
+                {
+                    oldTarget.IsConnected = false;
+                    conn.Target = replacement;
+                    replacement.IsConnected = true;
+                }
+                else
+                {
+                    Connections.Remove(conn);
+                    conn.Source.IsConnected = Connections.Any(c => c.Source == conn.Source || c.Target == conn.Source);
+                    oldTarget.IsConnected = false;
+                    continue;
+                }
+            }
+
+            SyncIncomingPinTag(conn, node);
+        }
+
+        // 2. Đối soát các dây đi ra (Outgoing -> OutputConnectors)
+        var outgoing = Connections
+            .Where(c => c.Source?.Node == node && !c.IsGhost)
+            .ToList();
+
+        var dataOutputConnectors = node.OutputConnectors
+            .Where(c => !IsStatusOutputConnector(node, c))
+            .ToList();
+
+        int outSlot = 0;
+        foreach (var conn in outgoing)
+        {
+            var oldSource = conn.Source;
+            if (oldSource == null) continue;
+
+            if (!node.OutputConnectors.Contains(oldSource))
+            {
+                ConnectorViewModel? replacement = null;
+                if (!IsStatusOutputConnector(node, oldSource))
+                {
+                    replacement = dataOutputConnectors.FirstOrDefault(c =>
+                        (!string.IsNullOrEmpty(oldSource.Id) && string.Equals(c.Id, oldSource.Id, StringComparison.OrdinalIgnoreCase)) ||
+                        string.Equals(c.Title, oldSource.Title, StringComparison.OrdinalIgnoreCase));
+
+                    if (replacement == null)
+                    {
+                        while (outSlot < dataOutputConnectors.Count &&
+                               Connections.Any(other => other != conn && other.Source == dataOutputConnectors[outSlot]))
+                        {
+                            outSlot++;
+                        }
+                        if (outSlot < dataOutputConnectors.Count)
+                        {
+                            replacement = dataOutputConnectors[outSlot++];
+                        }
+                    }
+                }
+
+                if (replacement != null)
+                {
+                    oldSource.IsConnected = false;
+                    conn.Source = replacement;
+                    replacement.IsConnected = true;
+                }
+                else
+                {
+                    Connections.Remove(conn);
+                    conn.Target.IsConnected = Connections.Any(c => c.Source == conn.Target || c.Target == conn.Target);
+                    oldSource.IsConnected = false;
+                }
+            }
+        }
+
+        // 3. Lan truyền Tag đầu ra xuống các khối phía sau
+        PropagateNodeTagChange(node);
+
+        // 4. Làm mới bộ lọc Input và trực quan dây nối
+        RefreshSelectedInputTagOptions();
+        UpdateConnectionVisualMetadata();
+    }
+
+    private static bool IsFixedControlInputConnector(GraphNodeViewModel node, ConnectorViewModel c)
+    {
+        return node switch
+        {
+            ModbusWriteNodeViewModel mbw => c == mbw.TrigConnector || c == mbw.ChannelConnector || c == mbw.CommandConnector || c == mbw.ParamConnector,
+            MqttPublishNodeViewModel mqtt => c == mqtt.TriggerConnector || c == mqtt.DefaultValConnector,
+            DirectWriteNodeViewModel dw => c == dw.TrigConnector || c == dw.ChannelConnector || c == dw.ParamConnector,
+            HttpClientNodeViewModel http => c == http.TrigConnector || c == http.DataConnector,
+            TcpClientNodeViewModel tcp => c == tcp.SendConnector || c == tcp.DataInConnector,
+            _ => false
+        };
+    }
+
+    private static bool IsStatusOutputConnector(GraphNodeViewModel node, ConnectorViewModel c)
+    {
+        return node switch
+        {
+            ModbusReadNodeViewModel mbr => c == mbr.ValidConnector || c == mbr.ErrorConnector || c == mbr.ErrCodeConnector,
+            ModbusWriteNodeViewModel mbw => c == mbw.DoneConnector || c == mbw.BusyConnector || c == mbw.ErrorConnector || c == mbw.ErrCodeConnector,
+            MqttSubscribeNodeViewModel sub => c == sub.ValidConnector || c == sub.ErrorConnector,
+            _ => false
+        };
+    }
+
+    private static void SyncIncomingPinTag(ConnectionViewModel conn, GraphNodeViewModel targetNode)
+    {
+        if (conn.Source?.Node is not InputNodeViewModel inp || conn.Target == null) return;
+        var target = conn.Target;
+
+        if (targetNode is ModbusWriteNodeViewModel mbWrite)
+        {
+            if (IsFixedControlInputConnector(mbWrite, target)) return;
+            var pin = mbWrite.Pins.FirstOrDefault(p =>
+                p.Connector == target ||
+                string.Equals(p.Id, target.Id, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(p.Label, target.Title, StringComparison.OrdinalIgnoreCase));
+            if (pin != null)
+            {
+                if (pin.TargetTag != null && pin.TargetTag.Kind != TagKind.None)
+                    inp.Tag = pin.TargetTag;
+                else if (inp.Tag != null && inp.Tag.Kind != TagKind.None)
+                    pin.TargetTag = inp.Tag;
+            }
+        }
+        else if (targetNode is MqttPublishNodeViewModel mqtt)
+        {
+            if (IsFixedControlInputConnector(mqtt, target)) return;
+            var field = mqtt.Fields.FirstOrDefault(f =>
+                f.Connector == target ||
+                string.Equals(f.Key, target.Title, StringComparison.OrdinalIgnoreCase));
+            if (field != null)
+            {
+                if (field.Tag != null && field.Tag.Kind != TagKind.None)
+                    inp.Tag = field.Tag;
+                else if (inp.Tag != null && inp.Tag.Kind != TagKind.None)
+                    field.Tag = inp.Tag;
+            }
+        }
+        else if (targetNode is MathNodeViewModel math)
+        {
+            var pin = math.Pins.FirstOrDefault(p =>
+                p.Connector == target ||
+                string.Equals(p.Label, target.Title, StringComparison.OrdinalIgnoreCase));
+            if (pin != null && !pin.IsConstant)
+            {
+                if (pin.Tag != null && pin.Tag.Kind != TagKind.None)
+                    inp.Tag = pin.Tag;
+                else if (inp.Tag != null && inp.Tag.Kind != TagKind.None)
+                    pin.Tag = inp.Tag;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cập nhật độ lệch tách làn (LaneOffset), trạng thái nổi bật (IsHighlighted) và lỗi (HasError) cho toàn bộ dây nối.
+    /// </summary>
+    public void UpdateConnectionVisualMetadata()
+    {
+        var activeConns = Connections.Where(c => !c.IsGhost).ToList();
+
+        // Nhóm các dây có cùng khối đích hoặc cùng khối nguồn để tách làn đoạn dây đứng
+        var targetGroups = activeConns
+            .Where(c => c.Target?.Node != null)
+            .GroupBy(c => c.Target!.Node!.Id);
+
+        foreach (var conn in activeConns)
+        {
+            conn.LaneOffset = 0;
+            conn.IsHighlighted = SelectedNode != null &&
+                                 (conn.Source?.Node == SelectedNode || conn.Target?.Node == SelectedNode);
+            conn.HasError = (conn.Target?.HasError == true) ||
+                            (conn.Source?.Node is InputNodeViewModel inpErr && inpErr.HasError);
+        }
+
+        foreach (var group in targetGroups)
+        {
+            var list = group.ToList();
+            if (list.Count <= 1) continue;
+
+            double step = 7.0;
+            double center = (list.Count - 1) / 2.0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                list[i].LaneOffset = (i - center) * step;
             }
         }
     }
@@ -3171,6 +3818,20 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     mathTarget.NotifyBindingChanged();
                 }
             }
+            else if (conn.Target?.Node is HttpClientNodeViewModel httpTarget)
+            {
+                if (conn.Target == httpTarget.DataConnector || string.Equals(conn.Target.Title, "Data", StringComparison.OrdinalIgnoreCase))
+                {
+                    httpTarget.DataTag = null;
+                }
+            }
+            else if (conn.Target?.Node is TcpClientNodeViewModel tcpTarget)
+            {
+                if (conn.Target == tcpTarget.DataInConnector || string.Equals(conn.Target.Title, "DataIn", StringComparison.OrdinalIgnoreCase))
+                {
+                    tcpTarget.DataTag = null;
+                }
+            }
 
             if (conn.Source?.Node is CounterNodeViewModel cntSource)
             {
@@ -3202,6 +3863,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 {
                     pin.TargetTag = null;
                 }
+            }
+
+            if (conn.Source?.Node == SelectedInputNode)
+            {
+                RefreshSelectedInputTagOptions();
             }
         }
     }
@@ -3268,7 +3934,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         return nodeType switch
         {
-            "Input" => new InputNodeViewModel(tag ?? TagCatalog.AllTags.FirstOrDefault(t => t.Kind == TagKind.DiscreteInput)),
+            "Input" => new InputNodeViewModel(tag),
             "Trigger" => new TriggerNodeViewModel(),
             "Guard" => new GuardNodeViewModel(tag ?? TagCatalog.AllTags.FirstOrDefault(t => t.Name == "VFLAG0") ?? TagCatalog.AllTags.FirstOrDefault(t => t.Kind == TagKind.DiscreteInput)),
             "Action" => new ActionNodeViewModel(tag ?? TagCatalog.AllTags.FirstOrDefault(t => t.Kind == TagKind.DiscreteOutput)),
@@ -6076,6 +6742,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 }
             }
         }
+
+        UpdateConnectionVisualMetadata();
 
         int errCount = result.Diagnostics?.Count(d => d.Severity == DiagnosticSeverity.Error) ?? 0;
         if (!result.IsValid)

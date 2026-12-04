@@ -23,46 +23,67 @@ extern "C" {
 
 /* --- Protocol Constants --- */
 #define SPLC_SECURE_PROTO_V1     0x01
-#define SPLC_MAX_PAYLOAD_SIZE    1024
+#define SPLC_SECURE_PROTO_V2     0x02
+#define SPLC_MODBUS_FC_SECURE    0x64
+#define SPLC_SUBFC_HANDSHAKE_REQ 0x01
+#define SPLC_SUBFC_HANDSHAKE_RSP 0x02
+#define SPLC_SUBFC_SECURE_DATA   0x03
+#define SPLC_SUBFC_GET_CERT      0x04
+
+#define SPLC_MAX_PAYLOAD_SIZE     1024  /**< Giới hạn tối đa cho Raw USB-CDC / TCP */
+#define SPLC_MAX_RTU_PAYLOAD_SIZE 216   /**< Giới hạn cho Modbus RTU FC 0x64 (216+16+16+5 = 253B <= 256B) */
 #define SPLC_AUTH_TAG_SIZE       16
 #define SPLC_NONCE_SIZE          12
 #define SPLC_PUBKEY_COORD_SIZE   32
 #define SPLC_PUBKEY_XY_SIZE      64
+#define SPLC_SIG_RS_SIZE         64
 #define SPLC_SALT_SIZE           16
+#define SPLC_UID_SIZE            12
 #define SPLC_VENDOR_TOKEN_SIZE   8
-#define SPLC_DEVICE_PROOF_SIZE   12
 
 /* --- Status Codes --- */
 #define SPLC_STATUS_OK                 0x00
 #define SPLC_STATUS_ERR_INVALID_TOKEN  0x01
 #define SPLC_STATUS_ERR_CRYPTO_BUSY    0x02
-#define SPLC_STATUS_ERR_UNAUTHORIZED   0x03
+#define SPLC_STATUS_PASSWORD_REQUIRED  0x03
 #define SPLC_STATUS_ERR_BAD_LENGTH     0x04
+#define SPLC_STATUS_ERR_LOCKED_OUT     0x05
 
 #pragma pack(push, 1)
+
+/**
+ * @brief Chứng chỉ thiết bị xuất xưởng ký bởi Offline Factory Root CA (144 Bytes)
+ */
+typedef struct {
+    uint8_t  uid_96bit[SPLC_UID_SIZE];         /**< 96-bit STM32 Unique ID */
+    uint16_t hw_revision;                      /**< Phiên bản phần cứng */
+    uint16_t cert_flags;                       /**< Cờ model / tính năng */
+    uint8_t  device_pubkey_xy[SPLC_PUBKEY_XY_SIZE]; /**< ECDSA P-256 Public Key của MCU */
+    uint8_t  factory_ca_sig_rs[SPLC_SIG_RS_SIZE];   /**< Chữ ký Root CA trên SHA256(bytes[0..79]) */
+} SPLC_DeviceCert_t;
 
 /**
  * @brief Gói tin yêu cầu bắt tay từ SynaptiX IDE (Đúng chuẩn 92 Bytes = 2+1+1+64+16+8)
  */
 typedef struct {
-    uint16_t magic_sof;          /**< 0x4853 ('S', 'H') */
-    uint8_t  protocol_version;   /**< 0x01 */
-    uint8_t  reserved;           /**< 0x00 */
-    uint8_t  app_pubkey_xy[64];  /**< NIST P-256 Ephemeral Public Key (X: 32B, Y: 32B) */
-    uint8_t  app_salt[16];       /**< Random Salt do App sinh chống Replay */
-    uint8_t  vendor_token[8];    /**< HMAC xác thực App chính hãng SynaptiX */
+    uint16_t magic_sof;                        /**< 0x4853 ('S', 'H') */
+    uint8_t  protocol_version;                 /**< 0x02 (PKI v2.0) */
+    uint8_t  reserved;                         /**< 0x00 */
+    uint8_t  app_pubkey_xy[SPLC_PUBKEY_XY_SIZE];/**< NIST P-256 Ephemeral Public Key (X: 32B, Y: 32B) */
+    uint8_t  app_salt[SPLC_SALT_SIZE];         /**< Random Salt do App sinh chống Replay */
+    uint8_t  vendor_token[SPLC_VENDOR_TOKEN_SIZE]; /**< HMAC xác thực App chính hãng SynaptiX */
 } SPLC_HandshakeReq_t;
 
 /**
- * @brief Gói tin phản hồi bắt tay từ STM32H5 MCU (Đúng chuẩn 96 Bytes = 2+1+1+64+16+12)
+ * @brief Gói tin phản hồi bắt tay từ STM32 MCU (Đúng chuẩn 148 Bytes = 2+1+1+64+16+64, vừa 1 khung Modbus RTU)
  */
 typedef struct {
-    uint16_t magic_sof;          /**< 0x5353 ('S', 'S') */
-    uint8_t  status_code;        /**< 0x00: Thành công, Mã lỗi khác 0 */
-    uint8_t  mcu_hw_revision;    /**< Phiên bản bo mạch phần cứng */
-    uint8_t  mcu_pubkey_xy[64];  /**< NIST P-256 Ephemeral Public Key của MCU */
-    uint8_t  mcu_salt[16];       /**< Random Salt do TRNG của STM32 sinh ra */
-    uint8_t  device_proof[12];   /**< Bằng chứng xác thực danh tính gắn với 96-bit UID */
+    uint16_t magic_sof;                        /**< 0x5353 ('S', 'S') */
+    uint8_t  status_code;                      /**< 0x00: OK, 0x03: Password Required */
+    uint8_t  mcu_hw_revision;                  /**< Phiên bản bo mạch phần cứng */
+    uint8_t  mcu_pubkey_xy[SPLC_PUBKEY_XY_SIZE];/**< NIST P-256 Ephemeral Public Key của MCU */
+    uint8_t  mcu_salt[SPLC_SALT_SIZE];         /**< Random Salt do TRNG của STM32 sinh ra */
+    uint8_t  mcu_challenge_sig_rs[SPLC_SIG_RS_SIZE]; /**< Chữ ký ECDSA chứng minh sở hữu PrivKey */
 } SPLC_HandshakeResp_t;
 
 /**
@@ -138,15 +159,17 @@ typedef struct {
 
 /* --- Static Assertions for Wire Contract Integrity (C11 / C++11) --- */
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Static_assert(sizeof(SPLC_DeviceCert_t) == 144, "SPLC_DeviceCert_t must be exactly 144 bytes");
 _Static_assert(sizeof(SPLC_HandshakeReq_t) == 92, "SPLC_HandshakeReq_t must be exactly 92 bytes");
-_Static_assert(sizeof(SPLC_HandshakeResp_t) == 96, "SPLC_HandshakeResp_t must be exactly 96 bytes");
+_Static_assert(sizeof(SPLC_HandshakeResp_t) == 148, "SPLC_HandshakeResp_t must be exactly 148 bytes");
 _Static_assert(sizeof(SPLC_SecureHeader_t) == 16, "SPLC_SecureHeader_t must be exactly 16 bytes");
 _Static_assert(sizeof(splc_dtu_http_config_t) == 128, "splc_dtu_http_config_t must be exactly 128 bytes");
 _Static_assert(sizeof(splc_dtu_tcp_config_t) == 128, "splc_dtu_tcp_config_t must be exactly 128 bytes");
 _Static_assert(sizeof(splc_dtu_routing_config_t) == 128, "splc_dtu_routing_config_t must be exactly 128 bytes");
 #elif defined(__cplusplus) && __cplusplus >= 201103L
+static_assert(sizeof(SPLC_DeviceCert_t) == 144, "SPLC_DeviceCert_t must be exactly 144 bytes");
 static_assert(sizeof(SPLC_HandshakeReq_t) == 92, "SPLC_HandshakeReq_t must be exactly 92 bytes");
-static_assert(sizeof(SPLC_HandshakeResp_t) == 96, "SPLC_HandshakeResp_t must be exactly 96 bytes");
+static_assert(sizeof(SPLC_HandshakeResp_t) == 148, "SPLC_HandshakeResp_t must be exactly 148 bytes");
 static_assert(sizeof(SPLC_SecureHeader_t) == 16, "SPLC_SecureHeader_t must be exactly 16 bytes");
 static_assert(sizeof(splc_dtu_http_config_t) == 128, "splc_dtu_http_config_t must be exactly 128 bytes");
 static_assert(sizeof(splc_dtu_tcp_config_t) == 128, "splc_dtu_tcp_config_t must be exactly 128 bytes");

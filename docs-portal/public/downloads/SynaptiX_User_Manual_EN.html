@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>SynaptiX IDE V2.15.17 - System User Manual</title>
+  <title>SynaptiX IDE V2.15.18 - System User Manual</title>
   <style>
 
     @page {
@@ -2748,9 +2748,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.17.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.18.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.17.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.18.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2780,10 +2780,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.17.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.18.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.17.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.18.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART

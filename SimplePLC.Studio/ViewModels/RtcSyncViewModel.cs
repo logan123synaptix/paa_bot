@@ -11,6 +11,9 @@ using SimplePLC.Studio.Services;
 
 namespace SimplePLC.Studio.ViewModels;
 
+/// <summary>
+/// Đại diện cho một tùy chọn múi giờ hiển thị trong hộp thoại đồng bộ RTC.
+/// </summary>
 public record TimezoneOption(string DisplayName, TimeZoneInfo TimeZoneInfo, bool IsLocalPc = false)
 {
     public override string ToString() => DisplayName;
@@ -105,7 +108,7 @@ public partial class RtcSyncViewModel : ObservableObject
         try
         {
             IsBusy = true;
-            var current = await _rtcClient.ReadRtcClockAsync(_slaveId).ConfigureAwait(false);
+            var current = await _rtcClient.ReadRtcClockAsync(_slaveId);
 
             if (System.Windows.Application.Current?.Dispatcher is { } dispatcher)
             {
@@ -269,7 +272,7 @@ public partial class RtcSyncViewModel : ObservableObject
                 manualTime = new DateTimeOffset(customDt, offset);
             }
 
-            SyncedResult = await _rtcClient.SyncToCustomTimezoneAsync(tz, manualTime, _slaveId).ConfigureAwait(false);
+            SyncedResult = await _rtcClient.SyncToCustomTimezoneAsync(tz, manualTime, _slaveId);
 
             if (System.Windows.Application.Current?.Dispatcher is { } dispatcher)
             {

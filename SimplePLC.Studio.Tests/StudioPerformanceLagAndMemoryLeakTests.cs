@@ -496,4 +496,80 @@ public sealed class StudioPerformanceLagAndMemoryLeakTests
         logicVM.DecrementSimWatchTag(anaItem);
         Assert.Equal(prevAna, ai0.Value);
     }
+
+    /// <summary>
+    /// Kiểm tra không rò rỉ bộ nhớ (WeakReference GC Audit) đối với các khối truyền thông &amp; hợp đồng kiểu dây nối mới
+    /// (<see cref="ModbusReadNodeViewModel"/>, <see cref="ModbusWriteNodeViewModel"/>, <see cref="MqttPublishNodeViewModel"/>,
+    /// <see cref="MqttSubscribeNodeViewModel"/>, <see cref="ComparatorNodeViewModel"/>) sau khi nối/ngắt dây và giải phóng.
+    /// </summary>
+    [Fact]
+    public void MemoryLeakAudit_WireTypeSyncModbusMqttNodes_ReleasesAllNodesAfterGC()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var ruleTable = new RuleTableViewModel(tagCatalog);
+        var weakRefs = new List<WeakReference>();
+
+        static void CreateConnectAndDiscard(TagCatalogViewModel catalog, RuleTableViewModel rules, List<WeakReference> refs)
+        {
+            var di0 = catalog.AllTags.First(t => t.Name == "DI0");
+            var vreg0 = catalog.AllTags.First(t => t.Name == "VREG0");
+
+            for (int i = 0; i < 15; i++)
+            {
+                using var logicVM = new LogicEditorViewModel(catalog, rules, uiDispatcher: act => act())
+                {
+                    DebounceDelayMs = 0
+                };
+
+                var inp = new InputNodeViewModel(di0) { Location = new Point(20, 40) };
+                var mbRead = new ModbusReadNodeViewModel { Location = new Point(240, 40) };
+                var mbWrite = new ModbusWriteNodeViewModel { Location = new Point(240, 220) };
+                var mqttPub = new MqttPublishNodeViewModel { Location = new Point(240, 400) };
+                var mqttSub = new MqttSubscribeNodeViewModel { Location = new Point(480, 40) };
+                var cmp = new ComparatorNodeViewModel(vreg0) { Location = new Point(480, 220) };
+
+                logicVM.Nodes.Add(inp);
+                logicVM.Nodes.Add(mbRead);
+                logicVM.Nodes.Add(mbWrite);
+                logicVM.Nodes.Add(mqttPub);
+                logicVM.Nodes.Add(mqttSub);
+                logicVM.Nodes.Add(cmp);
+
+                logicVM.Connect(inp.OutputConnectors[0], mbRead.TrigConnector);
+                logicVM.Connect(inp.OutputConnectors[0], mbWrite.TrigConnector);
+                logicVM.Connect(inp.OutputConnectors[0], mqttPub.InputConnectors[0]);
+                logicVM.CompileNow();
+
+                refs.Add(new WeakReference(logicVM));
+                refs.Add(new WeakReference(mbRead));
+                refs.Add(new WeakReference(mbWrite));
+                refs.Add(new WeakReference(mqttPub));
+                refs.Add(new WeakReference(mqttSub));
+                refs.Add(new WeakReference(cmp));
+            }
+        }
+
+        CreateConnectAndDiscard(tagCatalog, ruleTable, weakRefs);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        int stillAlive = weakRefs.Count(w => w.IsAlive);
+        _output.WriteLine($"[WireTypeSync WeakRef Audit] Total tracked={weakRefs.Count}, StillAlive={stillAlive}");
+        Assert.Equal(90, weakRefs.Count);
+        Assert.Equal(0, stillAlive);
+    }
+
+    /// <summary>
+    /// Kiểm tra phòng vệ Crash cho <see cref="InputPinTypeContract"/> với đầu vào null hoặc connector chưa gắn node.
+    /// </summary>
+    [Fact]
+    public void CrashDefense_InputPinTypeContract_HandlesNullAndUnboundConnectorsSafely()
+    {
+        Assert.Equal(PinTypeRequirement.Any, InputPinTypeContract.GetRequirement(null));
+
+        var orphanConnector = new ConnectorViewModel { Title = "Orphan", IsInput = true };
+        Assert.Equal(PinTypeRequirement.Any, InputPinTypeContract.GetRequirement(orphanConnector));
+    }
 }

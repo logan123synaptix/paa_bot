@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using SimplePLC.Infrastructure.Security;
 using SimplePLC.Protocol.Cryptography;
 using SimplePLC.Protocol.Enums;
+using SimplePLC.Protocol.Security;
 
 namespace SimplePLC.Infrastructure.Simulator;
 
@@ -16,6 +18,11 @@ public sealed class McuModbusRtuServer
 
     public McuReferenceSimulator Simulator => _simulator;
     public byte SlaveId => _slaveId;
+
+    /// <summary>
+    /// Mô-đun bảo mật tùy chọn (SPLC-SPEC-SECURITY-001 v2.0) xử lý FC <c>0x64</c>.
+    /// </summary>
+    public McuSecurityModule? SecurityModule { get; set; }
 
     public event Action<byte[]>? FrameReceived;
     public event Action<byte[]>? FrameSent;
@@ -56,13 +63,30 @@ public sealed class McuModbusRtuServer
 
         try
         {
-            byte[] response = rxFunc switch
+            byte[] response;
+            if (rxFunc == SecureWireConstants.ModbusFunctionSecure && SecurityModule is not null)
             {
-                0x03 => await HandleReadHoldingRegistersAsync(rxSlave, frame, ct).ConfigureAwait(false),
-                0x06 => await HandleWriteSingleRegisterAsync(rxSlave, frame, ct).ConfigureAwait(false),
-                0x10 => await HandleWriteMultipleRegistersAsync(rxSlave, frame, ct).ConfigureAwait(false),
-                _ => BuildExceptionResponse(rxSlave, rxFunc, ModbusExceptionCode.IllegalFunction)
-            };
+                if (!SecureWireCodec.TryUnwrapModbusFc64RtuFrame(frame, out _, out byte subFc, out ReadOnlyMemory<byte> payload))
+                {
+                    return Array.Empty<byte>();
+                }
+
+                response = await SecurityModule.ProcessFc64FrameAsync(
+                    rxSlave,
+                    subFc,
+                    payload,
+                    DispatchInnerModbusFrameAsync,
+                    ct).ConfigureAwait(false);
+            }
+            else if (SecurityModule?.StrictSecurityEnforced == true)
+            {
+                // Strict mode: silently drop all plaintext Modbus frames
+                return Array.Empty<byte>();
+            }
+            else
+            {
+                response = await DispatchStandardModbusAsync(rxSlave, rxFunc, frame, ct).ConfigureAwait(false);
+            }
 
             if (response.Length > 0)
             {
@@ -87,6 +111,42 @@ public sealed class McuModbusRtuServer
         {
             LogMessage?.Invoke($"[MCU] Exception during FC0x{rxFunc:X2} handling: {ex.Message}");
             return BuildExceptionResponse(rxSlave, rxFunc, ModbusExceptionCode.SlaveDeviceFailure);
+        }
+    }
+
+    private Task<byte[]> DispatchStandardModbusAsync(byte rxSlave, byte rxFunc, ReadOnlyMemory<byte> frame, CancellationToken ct)
+    {
+        return rxFunc switch
+        {
+            0x03 => HandleReadHoldingRegistersAsync(rxSlave, frame, ct),
+            0x06 => HandleWriteSingleRegisterAsync(rxSlave, frame, ct),
+            0x10 => HandleWriteMultipleRegistersAsync(rxSlave, frame, ct),
+            _ => Task.FromResult(BuildExceptionResponse(rxSlave, rxFunc, ModbusExceptionCode.IllegalFunction))
+        };
+    }
+
+    private async Task<byte[]> DispatchInnerModbusFrameAsync(ReadOnlyMemory<byte> innerFrame, CancellationToken ct)
+    {
+        if (innerFrame.Length < 4 || !ValidateIncomingCrc(innerFrame, out byte rxSlave, out byte rxFunc))
+        {
+            return Array.Empty<byte>();
+        }
+
+        try
+        {
+            return await DispatchStandardModbusAsync(rxSlave, rxFunc, innerFrame, ct).ConfigureAwait(false);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return BuildExceptionResponse(rxSlave, rxFunc, ModbusExceptionCode.IllegalDataAddress);
+        }
+        catch (InvalidOperationException)
+        {
+            return BuildExceptionResponse(rxSlave, rxFunc, ModbusExceptionCode.IllegalDataValue);
+        }
+        catch (TimeoutException)
+        {
+            return BuildExceptionResponse(rxSlave, rxFunc, ModbusExceptionCode.SlaveDeviceBusy);
         }
     }
 

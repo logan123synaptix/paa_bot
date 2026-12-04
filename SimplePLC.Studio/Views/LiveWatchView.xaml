@@ -357,7 +357,7 @@
                           VirtualizingPanel.VirtualizationMode="Recycling"
                           ScrollViewer.CanContentScroll="True"
                           Background="{DynamicResource BgPanelBrush}" RowBackground="{DynamicResource BgPanelBrush}" AlternatingRowBackground="{DynamicResource BgSubtleBrush}" BorderThickness="0" RowHeight="32"
-                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           TextOptions.TextFormattingMode="Display"
                           TextOptions.TextRenderingMode="ClearType"
                           RenderOptions.ClearTypeHint="Enabled">

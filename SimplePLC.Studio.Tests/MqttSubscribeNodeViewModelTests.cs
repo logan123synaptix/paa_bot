@@ -278,10 +278,10 @@ public class MqttSubscribeNodeViewModelTests
         pin.TargetTag = vreg;
         Assert.Equal(vreg, pin.TargetTag);
 
-        // Switch DataType to Bool -> VREG is no longer in AvailableTags -> Must reset to None
+        // Switch DataType on pin -> TargetTag remains intact and TagCatalog is not mutated (1-way SSOT)
         pin.DataType = MqttDataType.Bool;
-        Assert.NotNull(pin.TargetTag);
-        Assert.Equal(SimplePLC.Domain.Enums.TagKind.None, pin.TargetTag.Kind);
+        Assert.Same(vreg, pin.TargetTag);
+        Assert.Equal(SimplePLC.Domain.Enums.TagDataType.Int32, vreg.DataType);
     }
 
     [Fact]

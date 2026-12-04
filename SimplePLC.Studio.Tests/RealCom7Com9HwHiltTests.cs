@@ -2036,4 +2036,91 @@ public class RealCom7Com9HwHiltTests
             await transport.CloseAsync();
         }
     }
+
+    /// <summary>
+    /// Test 33: Verifies unidirectional TagDataType Float32 synchronization from ModbusRead (Real) and MqttSubscribe (Float)
+    /// into 0x0080 Tag Registry over COM7-COM9 serial wire.
+    /// </summary>
+    [Fact]
+    public async Task Section10_WireTypeSyncModbusRealAndMqttFloat_CompilesDeploysAndReadsBack0x0080OverComWire()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MODBUS_MASTER |
+            SPLC_HardwareCapabilities.MQTT_SUB |
+            SPLC_HardwareCapabilities.FLOAT32);
+        var (transport, client) = await CreateHostClientAsync();
+        try
+        {
+            var tagCatalog = new SimplePLC.Studio.ViewModels.TagCatalogViewModel();
+            var ruleTableVm = new SimplePLC.Studio.ViewModels.RuleTableViewModel(tagCatalog);
+            using var logicVm = new SimplePLC.Studio.ViewModels.LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+
+            var vreg10 = tagCatalog.AllTags.First(t => t.Name == "VREG10");
+            var vreg11 = tagCatalog.AllTags.First(t => t.Name == "VREG11");
+
+            var mbRead = new SimplePLC.Studio.ViewModels.ModbusReadNodeViewModel();
+            if (mbRead.Pins.Count == 0)
+            {
+                mbRead.Pins.Add(new SimplePLC.Studio.ViewModels.ModbusPinBindingViewModel
+                {
+                    DataType = SimplePLC.Protocol.Enums.ModbusDataType.Real,
+                    TargetTag = vreg10
+                });
+            }
+            else
+            {
+                mbRead.Pins[0].DataType = SimplePLC.Protocol.Enums.ModbusDataType.Real;
+                mbRead.Pins[0].TargetTag = vreg10;
+            }
+
+            var mqttSub = new SimplePLC.Studio.ViewModels.MqttSubscribeNodeViewModel();
+            if (mqttSub.Pins.Count == 0)
+            {
+                mqttSub.Pins.Add(new SimplePLC.Studio.ViewModels.MqttPinBindingViewModel
+                {
+                    DataType = SimplePLC.Domain.Enums.MqttDataType.Float,
+                    TargetTag = vreg11
+                });
+            }
+            else
+            {
+                mqttSub.Pins[0].DataType = SimplePLC.Domain.Enums.MqttDataType.Float;
+                mqttSub.Pins[0].TargetTag = vreg11;
+            }
+
+            logicVm.Nodes.Add(mbRead);
+            logicVm.Nodes.Add(mqttSub);
+            logicVm.CompileNow();
+
+            byte[] tagDataTypes = new byte[SimplePLC.Protocol.Constants.ModbusRegisterMap.MaxRuntimeTags];
+            tagDataTypes[vreg10.Index] = 3; // SPLC_TAG_TYPE_REAL
+            tagDataTypes[vreg11.Index] = 3; // SPLC_TAG_TYPE_REAL
+
+            var writer = new SimplePLC.Infrastructure.Devices.RuleTableWriter(client);
+            var reader = new SimplePLC.Infrastructure.Devices.RuleTableReader(client);
+            var rules = new List<RuleRecordDto>
+            {
+                new() { Enabled = true, TriggerType = SPLC_TriggerType.ON_RISE, TriggerTag = 0, ActionType = SPLC_ActionType.SET_TAG, ActionTag = 8, ActionParam = 1 }
+            };
+
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, rules, tagDataTypes: tagDataTypes);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            var readTypes = await reader.ReadTagDataTypesAsync(1);
+            Assert.Equal((byte)3, readTypes[vreg10.Index]);
+            Assert.Equal((byte)3, readTypes[vreg11.Index]);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
 }

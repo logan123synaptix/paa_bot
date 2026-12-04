@@ -103,28 +103,20 @@ public sealed class MqttEndToEndArchitectureTests
         pin.TagProvider = dt => tagCatalog.GetFilteredTags(TagAccessRole.WriteTarget, dt, includeNone: true);
         pin.TargetTag = vreg0;
 
-        // Act 1: Chuyển Pin sang Float
+        // Act 1: Chuyển Pin sang Float -> KHÔNG ghi đè ngược VREG0 trong TagCatalog
         pin.DataType = MqttDataType.Float;
-
-        // Assert 1: VREG0 trong Tag Catalog phải tự động đồng bộ sang Float32
-        Assert.Equal(TagDataType.Float32, vreg0.DataType);
-
-        // Act 2: Chuyển Pin sang Bool -> VREG0 không tương thích với Bool (Axiom 1: VREG là thanh ghi 32-bit, không thể là coil 1-bit) -> TargetTag tự động reset về None
-        pin.DataType = MqttDataType.Bool;
-
-        // Assert 2: TargetTag tự động reset về None, bảo vệ tính toàn vẹn kiểu dữ liệu phần cứng của VREG0
-        Assert.NotNull(pin.TargetTag);
-        Assert.Equal(TagKind.None, pin.TargetTag.Kind);
-
-        // Act 3: Đổi lại pin sang Int32 và gán lại VREG0
-        pin.DataType = MqttDataType.Int32;
-        pin.TargetTag = vreg0;
-        pin.DataType = MqttDataType.Float;
-        Assert.Equal(TagDataType.Float32, vreg0.DataType);
-        pin.DataType = MqttDataType.Int32;
-
-        // Assert 3: VREG0 phải tự động đồng bộ sang Int32
         Assert.Equal(TagDataType.Int32, vreg0.DataType);
+
+        // Act 2: Chuyển Pin sang Bool -> KHÔNG tự xóa TargetTag
+        pin.DataType = MqttDataType.Bool;
+        Assert.Same(vreg0, pin.TargetTag);
+
+        // Act 3: Đổi VREG0 trong TagCatalog sang Float32 -> Pin tự động sync sang Float (1-way SSOT)
+        vreg0.DataType = TagDataType.Float32;
+        Assert.Equal(MqttDataType.Float, pin.DataType);
+        // Act 4: Đổi lại VREG0 trong TagCatalog sang Int32 -> Pin tự động sync về Int32
+        vreg0.DataType = TagDataType.Int32;
+        Assert.Equal(MqttDataType.Int32, pin.DataType);
     }
 
     [Fact]
@@ -138,11 +130,12 @@ public sealed class MqttEndToEndArchitectureTests
         var pin = new MqttPinBindingViewModel("AnalogIn", "temp", MqttDataType.Float);
         pin.TagProvider = dt => tagCatalog.GetFilteredTags(TagAccessRole.WriteTarget, dt, includeNone: true);
 
-        // Act: Gán VREG2 vào chân Float
+        // Act: Gán VREG2 (Int32) vào chân đang có DataType = Float
         pin.TargetTag = vreg2;
 
-        // Assert: VREG2 phải được tự động chuyển kiểu sang Float32
-        Assert.Equal(TagDataType.Float32, vreg2.DataType);
+        // Assert: VREG2 giữ nguyên Int32 trong TagCatalog, còn Pin tự suy diễn theo VREG2 (1-way SSOT)
+        Assert.Equal(TagDataType.Int32, vreg2.DataType);
+        Assert.Equal(MqttDataType.Int32, pin.DataType);
     }
 
     [Fact]

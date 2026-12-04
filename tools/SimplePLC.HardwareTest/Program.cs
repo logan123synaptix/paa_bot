@@ -61,6 +61,10 @@ internal class Program
             {
                 mode = "auto-mqtt";
             }
+            else if (a == "--security" || a == "-sec")
+            {
+                mode = "security";
+            }
             else if (a == "--menu")
             {
                 mode = "menu";
@@ -120,6 +124,10 @@ internal class Program
         else if (mode == "auto-mqtt")
         {
             return await RunAutoMqttSuiteAsync(mcuPort, studioPort, baudRate, slaveId, cts.Token);
+        }
+        else if (mode == "security")
+        {
+            return await SecurityHardwareTestSuite.RunAsync(mcuPort, studioPort, baudRate, slaveId, cts.Token);
         }
         else
         {

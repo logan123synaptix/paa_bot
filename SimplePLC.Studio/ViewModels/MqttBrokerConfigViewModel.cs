@@ -599,7 +599,7 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
             using var client = new TcpClient();
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(6));
             
-            await client.ConnectAsync(Host.Trim(), Port, cts.Token).ConfigureAwait(false);
+            await client.ConnectAsync(Host.Trim(), Port, cts.Token);
 
             if (UseTls)
             {
@@ -658,7 +658,7 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
                     }
                 }
 
-                await sslStream.AuthenticateAsClientAsync(sslOptions, cts.Token).ConfigureAwait(false);
+                await sslStream.AuthenticateAsClientAsync(sslOptions, cts.Token);
 
                 IsTestSuccess = true;
                 if (UseMtls && clientCert != null)

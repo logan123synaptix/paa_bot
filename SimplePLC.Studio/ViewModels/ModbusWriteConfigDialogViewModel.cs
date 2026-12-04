@@ -198,7 +198,7 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         }
         Node.Pins.Clear();
 
-        foreach (var ch in writeChannels)
+        foreach (var ch in writeChannels.Take(SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock))
         {
             int chWire = Services.Modbus.ModbusChannelSyncService.ToWireOffset(ch.Address, ch.FunctionCode);
             int offset = Math.Max(0, chWire - baseWire);
@@ -365,10 +365,10 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     /// </summary>
     public bool CanAddPin => WriteMode == ModbusWriteMode.DirectRegisters
         && (FunctionCode is ModbusMasterWriteFunctionCode.WriteMultipleRegisters or ModbusMasterWriteFunctionCode.WriteMultipleCoils)
-        && Node.Pins.Count < 8;
+        && Node.Pins.Count < SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
 
     /// <summary>
-    /// Chú thích hướng dẫn trên nút Add Pin khi bị vô hiệu hóa do chuẩn Modbus FC05/FC06.
+    /// Chú thích hướng dẫn trên nút Add Pin khi bị vô hiệu hóa do chuẩn Modbus FC05/FC06 hoặc giới hạn phần cứng.
     /// </summary>
     public string AddPinTooltip
     {
@@ -381,11 +381,12 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
                     ? "Mã hàm FC 05 / FC 06 chỉ cho phép ghi 1 điểm đơn. Vui lòng chuyển sang FC 15 hoặc FC 16 để ghi nhiều chân."
                     : "Function FC 05 / FC 06 only supports a single point. Switch to FC 15 or FC 16 to write multiple pins.";
             }
-            if (Node.Pins.Count >= 8)
+            int maxPins = SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+            if (Node.Pins.Count >= maxPins)
             {
                 return isVi
-                    ? "Đã đạt giới hạn tối đa 8 chân Pin cho một khối ghi."
-                    : "Maximum limit of 8 pins reached for this write block.";
+                    ? $"Đã đạt giới hạn tối đa {maxPins} chân Pin cho một khối ghi theo cấu trúc phần cứng."
+                    : $"Maximum hardware limit of {maxPins} pins reached for this write block.";
             }
             return isVi ? "Thêm chân dữ liệu ghi vào khối" : "Add write register pin";
         }
@@ -604,6 +605,7 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         }
 
         _deadband = node.Deadband;
+        _initialPinsSnapshot = node.Pins.Select(p => (p, p.Label, p.RegOffset, p.DataType, p.Endianness, p.Multiplier, p.TargetTag)).ToList();
 
         foreach (var pin in node.Pins)
         {
@@ -974,20 +976,15 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     {
         pin.TagListProvider = () =>
         {
-            bool isBitOp = FunctionCode is ModbusMasterWriteFunctionCode.WriteSingleCoil or ModbusMasterWriteFunctionCode.WriteMultipleCoils;
-            if (isBitOp || pin.DataType == ModbusDataType.Bool)
-            {
-                return TagCatalog.GetFilteredTagsByFunctionCode(TagAccessRole.ReadSource, 5, includeNone: true);
-            }
             return TagCatalog.GetFilteredTagsByFunctionCode(TagAccessRole.ReadSource, (byte)FunctionCode, includeNone: true);
         };
-        pin.TagProvider = GetCompatibleTagsForDataType;
         pin.SystemChannelsProvider = () =>
         {
             var p = _modbusPorts?.FirstOrDefault(x => x.PortIndex == PortIndex);
             return p?.MasterChannels ?? Enumerable.Empty<SimplePLC.Studio.Models.ModbusMasterChannelModel>();
         };
         pin.PeerPinsProvider = () => Node.Pins;
+        pin.IsReadSourceOnly = true;
         pin.BaseAddressProvider = () => StartAddress;
         pin.FunctionCodeProvider = () => (byte)FunctionCode;
         pin.RefreshTagOptions();
@@ -1374,9 +1371,38 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         return string.Join(" ", bytes.Select(b => b.ToString("X2")));
     }
 
+    private readonly List<(ModbusPinBindingViewModel Pin, string Label, ushort RegOffset, SimplePLC.Protocol.Enums.ModbusDataType DataType, SimplePLC.Protocol.Enums.ModbusEndianness Endianness, float Multiplier, SimplePLC.Studio.Models.TagModel? TargetTag)> _initialPinsSnapshot = new();
+    private bool _isApplied;
+
+    /// <summary>
+    /// Khôi phục nguyên trạng danh sách chân (Pins) của Node nếu người dùng bấm Cancel sau khi đã thao tác trên Dialog (ví dụ Import from System).
+    /// </summary>
+    public void RollbackIfCancelled()
+    {
+        if (_isApplied) return;
+
+        foreach (var p in Node.Pins)
+        {
+            p.PropertyChanged -= OnPinPropertyChanged;
+        }
+        Node.Pins.Clear();
+        foreach (var snap in _initialPinsSnapshot)
+        {
+            snap.Pin.Label = snap.Label;
+            snap.Pin.RegOffset = snap.RegOffset;
+            snap.Pin.DataType = snap.DataType;
+            snap.Pin.Endianness = snap.Endianness;
+            snap.Pin.Multiplier = snap.Multiplier;
+            snap.Pin.TargetTag = snap.TargetTag;
+            Node.Pins.Add(snap.Pin);
+        }
+        Node.SyncConnectors();
+    }
+
     [RelayCommand]
     public void Apply()
     {
+        _isApplied = true;
         if (HasRestrictedIdError)
         {
             SlaveId = 1;

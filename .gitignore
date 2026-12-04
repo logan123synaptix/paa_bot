@@ -53,3 +53,8 @@ __pycache__/
 # Installer build output
 installer/dist/
 *_wpftmp.csproj
+
+# Native C++20 CMake build outputs
+native/build/
+native/build-win-x64/
+native/bin/

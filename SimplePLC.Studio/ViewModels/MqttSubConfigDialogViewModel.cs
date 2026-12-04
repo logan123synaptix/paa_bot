@@ -230,6 +230,7 @@ public partial class MqttSubConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void AddPin()
     {
+        if (Node.Pins.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock) return;
         int count = Node.Pins.Count;
         string defaultName = count switch
         {

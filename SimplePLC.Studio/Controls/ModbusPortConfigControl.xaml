@@ -218,15 +218,18 @@
 
         <Grid.ColumnDefinitions>
 
-            <ColumnDefinition Width="265" />
+            <ColumnDefinition Width="225" MinWidth="190" />
 
-            <ColumnDefinition Width="14" />
+            <ColumnDefinition Width="10" />
 
             <ColumnDefinition Width="*" />
 
         </Grid.ColumnDefinitions>
 
 
+
+        <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="Transparent" Cursor="SizeWE" ShowsPreview="True" />
 
         <!-- Left Column: Port List -->
 
@@ -390,7 +393,15 @@
 
         <Border Grid.Column="2" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="14,10">
 
-            <Grid DataContext="{Binding SelectedPort}">
+            <ItemsControl ItemsSource="{Binding Ports}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Grid />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type viewModels:ModbusPortItemViewModel}">
+                        <Grid Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
 
                 <Grid.RowDefinitions>
 
@@ -778,91 +789,113 @@
 
 
 
-                                <Button DockPanel.Dock="Right"
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border CornerRadius="4" Padding="8,3" Margin="0,0,8,0" VerticalAlignment="Center"
+                                            BorderThickness="1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource BgSubtleBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DataContext.HasChannelCapacityExceeded, RelativeSource={RelativeSource AncestorType=controls:ModbusPortConfigControl}}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding DataContext.ChannelCapacitySummaryText, RelativeSource={RelativeSource AncestorType=controls:ModbusPortConfigControl}}"
+                                                   FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.HasChannelCapacityExceeded, RelativeSource={RelativeSource AncestorType=controls:ModbusPortConfigControl}}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
 
-                                        Command="{Binding AddMasterChannelCommand}"
-
-                                        Style="{StaticResource TiaTactileBtnStyle}"
-
-                                        Height="26" Padding="10,2" VerticalAlignment="Center">
-
-                                    <StackPanel Orientation="Horizontal">
-
-                                        <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysPlus}"
-
-                                              Stroke="{DynamicResource TextPrimaryBrush}" Width="11" Height="11" Margin="0,0,6,0" VerticalAlignment="Center" />
-
-                                        <TextBlock Text="{Binding [ModbusBtnAddMasterChannel], Source={x:Static services:LocalizationService.Instance}}"
-
-                                                   FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-
-                                    </StackPanel>
-
-                                </Button>
+                                    <Button Command="{Binding DataContext.AddMasterChannelCommand, RelativeSource={RelativeSource AncestorType=controls:ModbusPortConfigControl}}"
+                                            IsEnabled="{Binding DataContext.CanAddMasterChannel, RelativeSource={RelativeSource AncestorType=controls:ModbusPortConfigControl}}"
+                                            Style="{StaticResource TiaTactileBtnStyle}"
+                                            Height="26" Padding="10,2" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysPlus}"
+                                                  Stroke="{DynamicResource TextPrimaryBrush}" Width="11" Height="11" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding [ModbusBtnAddMasterChannel], Source={x:Static services:LocalizationService.Instance}}"
+                                                       FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
 
                             </DockPanel>
 
 
 
-                            <!-- Row 1: The Master I/O Flat Data Table -->
+                            <!-- Row 1: The Master I/O Flat Data Table (Scrollable Horizontally for Narrow / High-DPI Screens) -->
 
                             <Border Grid.Row="1" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="0">
 
-                                <Grid>
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
 
-                                    <Grid.RowDefinitions>
+                                    <Grid>
 
-                                        <RowDefinition Height="28" />
+                                        <Grid.RowDefinitions>
 
-                                        <RowDefinition Height="*" />
+                                            <RowDefinition Height="28" />
 
-                                    </Grid.RowDefinitions>
+                                            <RowDefinition Height="*" />
+
+                                        </Grid.RowDefinitions>
 
 
 
-                                    <!-- Table Header Row (IBM Carbon Data Table Density) -->
+                                        <!-- Table Header Row (IBM Carbon Data Table Density) -->
 
-                                    <Border Grid.Row="0" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="6,0">
+                                        <Border Grid.Row="0" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="6,0">
 
-                                        <Grid>
+                                            <Grid>
 
-                                            <Grid.ColumnDefinitions>
+                                                <Grid.ColumnDefinitions>
 
-                                                <ColumnDefinition Width="65" />
+                                                    <ColumnDefinition Width="54" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="175" />
+                                                    <ColumnDefinition Width="155" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="75" />
+                                                    <ColumnDefinition Width="68" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="125" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="110" />
+                                                    <ColumnDefinition Width="96" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="105" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="60" />
+                                                    <ColumnDefinition Width="54" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="*" MinWidth="130" />
+                                                    <ColumnDefinition Width="*" MinWidth="100" />
 
-                                                <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="4" />
 
-                                                <ColumnDefinition Width="32" />
+                                                    <ColumnDefinition Width="28" />
 
-                                            </Grid.ColumnDefinitions>
+                                                </Grid.ColumnDefinitions>
 
 
 
@@ -978,21 +1011,19 @@
 
                                     <!-- Table Rows (When channels exist) -->
 
-                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-
-                                                  Visibility="{Binding HasMasterChannels, Converter={StaticResource BoolToVis}}"
-
-                                                  Padding="6,2">
-
-                                        <ListBox ItemsSource="{Binding MasterChannels}"
-
+                                        <ListBox Grid.Row="1"
+                                                 ItemsSource="{Binding MasterChannels}"
                                                  SelectedItem="{Binding SelectedMasterChannel}"
-
+                                                 MaxHeight="420"
                                                  services:ListBoxBehaviors.AutoSelectOnFocus="True"
-
+                                                 Visibility="{Binding HasMasterChannels, Converter={StaticResource BoolToVis}}"
+                                                 Padding="6,2"
                                                  BorderThickness="0" Background="Transparent"
-
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 ScrollViewer.CanContentScroll="True"
+                                                 VirtualizingPanel.IsVirtualizing="True"
+                                                 VirtualizingPanel.VirtualizationMode="Recycling">
 
                                             <ListBox.ItemContainerStyle>
 
@@ -1052,39 +1083,39 @@
 
                                                         <Grid.ColumnDefinitions>
 
-                                                            <ColumnDefinition Width="65" />
+                                                            <ColumnDefinition Width="54" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="175" />
+                                                            <ColumnDefinition Width="155" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="75" />
+                                                            <ColumnDefinition Width="68" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="120" />
+                                                            <ColumnDefinition Width="125" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="110" />
+                                                            <ColumnDefinition Width="96" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="120" />
+                                                            <ColumnDefinition Width="105" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="60" />
+                                                            <ColumnDefinition Width="54" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="*" MinWidth="130" />
+                                                            <ColumnDefinition Width="*" MinWidth="100" />
 
-                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="4" />
 
-                                                            <ColumnDefinition Width="32" />
+                                                            <ColumnDefinition Width="28" />
 
                                                         </Grid.ColumnDefinitions>
 
@@ -1139,8 +1170,7 @@
                                                         <ComboBox Grid.Column="6"
                                                                   ToolTip="{Binding [ModbusColTargetTagTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                                                   ItemsSource="{Binding TagOptions}"
-                                                                  SelectedValue="{Binding TargetTag, Mode=TwoWay}"
-                                                                  SelectedValuePath="Tag"
+                                                                  SelectedItem="{Binding SelectedTagOption, Mode=TwoWay}"
                                                                   Style="{StaticResource FlatCellComboBoxStyle}"
                                                                   Padding="4,2" FontSize="10.5" VerticalContentAlignment="Center">
                                                             <ComboBox.ItemContainerStyle>
@@ -1173,8 +1203,7 @@
                                                         <!-- Col 8: Data Type (Auto-Badge from Target Tag, click to toggle 16-bit/32-bit when applicable) -->
                                                         <Border Grid.Column="8"
                                                                 Background="{DynamicResource BgSubtleBrush}"
-                                                                BorderBrush="{DynamicResource IndustrialBorderSubtleBrush}"
-                                                                BorderThickness="1" CornerRadius="2" Height="25" Padding="4,2"
+                                                                BorderThickness="1" CornerRadius="4" Height="25" Padding="4,2"
                                                                 VerticalAlignment="Center" HorizontalAlignment="Stretch"
                                                                 ToolTip="{Binding DataTypeTooltip}">
                                                             <Border.InputBindings>
@@ -1183,17 +1212,32 @@
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
                                                                     <Setter Property="Cursor" Value="Arrow" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderSubtleBrush}" />
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding CanToggleRegisterWidth}" Value="True">
                                                                             <Setter Property="Cursor" Value="Hand" />
                                                                         </DataTrigger>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding CanToggleRegisterWidth}" Value="True" />
+                                                                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                                                                        </MultiDataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </Border.Style>
-                                                            <TextBlock Text="{Binding DataTypeText}"
-                                                                       FontSize="10.5" FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" />
+                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DataTypeText}"
+                                                                           FontSize="10.5" FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                           VerticalAlignment="Center" TextAlignment="Center" />
+                                                                <TextBlock Text="⇄"
+                                                                           Visibility="{Binding CanToggleRegisterWidth, Converter={StaticResource BoolToVis}}"
+                                                                           FontSize="10" FontWeight="Bold"
+                                                                           Foreground="{DynamicResource PrimaryBrush}"
+                                                                           Margin="4,0,0,0" VerticalAlignment="Center" />
+                                                            </StackPanel>
                                                         </Border>
 
 
@@ -1274,9 +1318,9 @@
 
                                         </ListBox>
 
-                                    </ScrollViewer>
-
                                 </Grid>
+
+                                </ScrollViewer>
 
                             </Border>
 
@@ -1724,7 +1768,10 @@
 
                 </Grid>
 
-            </Grid>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
         </Border>
 
