@@ -1,5 +1,22 @@
 ﻿# SimplePLC Platform Contract Changelog
 
+## [2.16.3 / Studio v2.15.16] - 2026-12-03 (COMMUNICATION MACRO LOWERING, MQTT V2.3 0x2000..0x2EE5, DTU ENDPOINT VALIDATOR & VIRTUAL IO WATCH)
+
+### Added & Standardized (Firmware MCU & App Studio Alignment)
+- **1. Nâng Cấp Bản Đồ Bộ Nhớ MQTT Telemetry V2.3 (`0x2000..0x2EE5`) & Bổ Sung Tag Trạng Thái Ngõ Ra:**
+  - `0x2000..0x29FF`: 8 Blocks MQTT Telemetry Publish (2,560 registers = 5,120 bytes; mỗi block **320 registers**, Header mở rộng lên **64 registers** gồm `DoneTagIndex` tại Offset `+15`, `ErrTagIndex` tại Offset `+16`, `Topic` tại `+32..+63` và `Template` 512 bytes tại `+64..+319`).
+  - `0x2A00..0x2DFF`: 8 Blocks MQTT Inbound Subscribe (1,024 registers = 2,048 bytes; bổ sung `ValidTagIndex` tại Offset `+5` và `ErrorTagIndex` tại Offset `+6`).
+  - `0x2E00..0x2E5F`: Cấu hình MQTT Broker (96 registers).
+  - `0x2E60..0x2E7F`: Cấu hình MQTT Last Will & Testament LWT (32 registers).
+  - `0x2E80..0x2EC6`: Vùng nạp phân đoạn chứng chỉ TLS (`0x2E80..0x2EBF`), `Ack` (`0x2EC0`), `Status` (`0x2EC1`), `Commit` (`0x2EC2`), `ActiveMask` (`0x2EC3`), `CRC-16` (`0x2EC4..0x2EC6`).
+  - `0x2EE0..0x2EE5`: Vùng MQTT Global Commit & Status (`Cmd = 0x2EE0`, `Status = 0x2EE1`, `ErrorCode = 0x2EE2`, `ActivePubCount = 0x2EE3`, `ActiveSubCount = 0x2EE4`).
+  - `0x1680..0x16BF` (`DtuRouting`): Bổ sung 5 chỉ số Tag trạng thái cho HTTP/TCP: `HttpBusyTagIndex` (`+4`), `HttpDoneTagIndex` (`+5`), `HttpErrorTagIndex` (`+6`), `TcpDoneTagIndex` (`+7`), `TcpErrorTagIndex` (`+8`).
+- **2. Hạ Cấp Chuỗi Truyền Thông (`CommunicationMacroLowering`):**
+  - Tự động hạ cấp chuỗi điều kiện (`Trigger` / `Guard` / `Comparator`) nối vào `MQTT_PUB.Trig` thành cặp Rule Reset/Set trên `VFLAG` ảo (`EnTagIndex`), và hạ cấp các chân ngõ ra trạng thái (`Done`, `Valid`, `Busy`, `Err`) nối tới `Action` / `Guard` / `Trigger` thành các Rule chuẩn thực thi trên MCU.
+- **3. Kiểm Định Điểm Cuối DTU (`DtuEndpointValidator`) & Simulation Watch (`SimWatchTagItem`):**
+  - Hợp nhất kiểm định chiều dài/ASCII (`HTTP Url <= 64`, `Headers <= 56`, `TCP Host <= 64`, `Heartbeat <= 16`, `Reg <= 32`) giữa Studio UI và Deploy Preflight, kèm đọc ngược `F6` dựng lại khối `HTTP_CLIENT` / `TCP_CLIENT`.
+  - Bổ sung bảng theo dõi & cưỡng bức `Simulation Watch & Force` (`SimWatchTagItem`) trong `VirtualIoBoardView` / `LogicEditorView` khi chạy mô phỏng `F5`.
+
 ## [2.16.1 / Studio v2.16.1] - 2026-11-30 (MQTT IIOT ZERO-GAP EXPANSION: PUB 512B, SUB 480B, CONTIGUOUS MEMORY MAP 0x2000..0x2E65 & DUAL-PHASE COMMIT)
 
 ### Added & Standardized (Firmware MCU & App Studio Alignment)

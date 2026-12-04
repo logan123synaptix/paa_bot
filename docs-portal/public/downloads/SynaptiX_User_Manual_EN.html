@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>SynaptiX IDE V2.15.16 - System User Manual</title>
+  <title>SynaptiX IDE V2.15.17 - System User Manual</title>
   <style>
 
     @page {
@@ -2651,6 +2651,8 @@ In two's complement integer hardware, every bit weight represents an exact power
 <li>A <a href="/blocks/comparator"><code>COMPARATOR</code></a> monitors <code>VREG0 &gt; 65.0</code> and feeds a <a href="/blocks/ton"><code>TON</code></a> (<code>5000 ms</code> debounce) bound to <code>VFLAG0</code> (<code>OverTempConfirmed</code>).</li>
 <li>Downstream rules use <code>VFLAG0</code> to energize <code>DO0</code> (<code>CoolingFan</code>) and trigger an <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a> alert simultaneously.</li>
 </ol>
+<h4>Communication Macro Lowering (<code>CommunicationMacroLowering</code>)</h4>
+<p>When engineers wire control chains into <a href="/blocks/mqtt-pub"><code>MQTT_PUB</code></a> (<code>Trig</code>) or wire status outputs (<code>Done</code>, <code>Valid</code>, <code>Busy</code>, <code>Err</code>) from <code>MQTT_PUB</code>, <a href="/blocks/mqtt-sub"><code>MQTT_SUB</code></a>, <a href="/blocks/http-client"><code>HTTP_CLIENT</code></a>, or <a href="/blocks/tcp-client"><code>TCP_CLIENT</code></a> into downstream <code>ACTION</code>, <code>GUARD</code>, or <code>TRIGGER</code> blocks, <code>CommunicationMacroLowering</code> automatically synthesizes deterministic ECA rules using virtual <code>VFLAG</code> handshake tags (<code>EnTagIndex</code>, <code>DoneTagIndex</code>, <code>ErrTagIndex</code>, <code>ValidTagIndex</code>, <code>HttpBusyTagIndex</code>, etc.) so communication events integrate 1:1 with the real-time scan engine.</p>
 <h3 class="subsection-title">Non-Blocking Asynchronous Fieldbus &amp; IIoT Workers</h3>
 <p>Network I/O inherently involves variable latency — an RS-485 sensor may take <code>25 ms</code> to reply at <code>9600 bps</code>, while a cellular/Wi-Fi TLS handshake or HTTP webhook may take <code>150–800 ms</code>.</p>
 <p>To guarantee that <strong>communication delays never stall local deterministic control</strong>, all six fieldbus and network function blocks execute asynchronously via lock-free internal request/completion queues:</p>
@@ -2746,9 +2748,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.16.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.17.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.16.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.17.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2778,10 +2780,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.16.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.17.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.16.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.17.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -3687,7 +3689,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <p>Starting in version v2.15.11, the Logic Graph Canvas natively supports <strong>Multi-Action Fan-Out Wiring</strong> directly from stateful macro blocks and arithmetic calculation nodes:</p>
 <ul>
 <li><strong>Parallel Fan-Out Dragging:</strong> From a single output pin (such as output <code>Q</code> on <code>TON</code>, <code>TOF</code>, <code>TP</code>, <code>CYCLE</code> timers, output <code>Q</code> on <code>CTU</code>, <code>CTD</code> counters, or output <code>Out</code> on <code>SCALE</code> and <code>MATH</code> blocks), engineers can draw multiple parallel wires into distinct downstream <code>ACTION</code> blocks (e.g., upon timer expiration, simultaneously energize contactor <code>DO0 = 1</code>, trigger alarm siren <code>DO1 = 1</code>, and set status flag <code>VFLAG0 = 1</code>).</li>
-<li><strong>Automated Macro Lowering, Active-Low &amp; Read-Before-Write Ordering:</strong> The rule compiler prioritizes active actions (<code>Parameter ≠ 0</code>) as <code>primaryQTag</code>, supports Active-Low (<code>SetTag(0)</code>) branches natively, orders auxiliary/self-resetting branches safely before <code>primaryQTag</code> during <code>EXPIRE</code>/<code>OFF</code> transitions, and enforces Read-Before-Write anti-dependency ordering (<code>RuleDependencyGraph</code>) so self-resetting coils (e.g., <code>VFLAG0 = 0</code>) never race with downstream consumers in the same scan.</li>
+<li><strong>Automated Macro Lowering, Active-Low &amp; Read-Before-Write Ordering:</strong> The rule compiler prioritizes active actions (<code>Parameter ≠ 0</code>) as <code>primaryQTag</code>, supports Active-Low (<code>SetTag(0)</code>) branches natively, orders auxiliary/self-resetting branches safely before <code>primaryQTag</code> during <code>EXPIRE</code>/<code>OFF</code> transitions, and enforces Read-Before-Write anti-dependency ordering (<code>RuleDependencyGraph</code>) so self-resetting coils (e.g., <code>VFLAG0 = 0</code>) never race with downstream consumers in the same scan. Similarly, <code>CommunicationMacroLowering</code> lowers <code>MQTT_PUB.Trig</code> chains and <code>Done</code>/<code>Valid</code>/<code>Busy</code>/<code>Err</code> status outputs from <code>MQTT_PUB</code>, <code>MQTT_SUB</code>, <code>HTTP_CLIENT</code>, and <code>TCP_CLIENT</code> into deterministic ECA rules.</li>
 <li><strong>Controlled Multi-Writer Group Validation:</strong> The compiler's <code>WriteConflictValidator</code> automatically recognizes synchronized multi-action pairs stemming from the same macro instance, preventing false-positive <code>ErrConflictingWriters</code> compiler errors while continuing to safeguard against unauthorized external writes.</li>
 </ul>
 <h4>2.4. Canvas Navigation, Editing &amp; Multi-Node Alignment Shortcuts</h4>
@@ -4184,7 +4186,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <tr>
 <td style="text-align:left"><code>Macro</code></td>
 <td style="text-align:left">Source Attribution Pill</td>
-<td style="text-align:left">Identifies whether the rule was expanded from a higher-level IEC macro block (for example, <code>TON #1</code>, <code>CTU #2</code>) or a direct pipeline.</td>
+<td style="text-align:left">Identifies whether the rule was expanded from a higher-level IEC or communication macro block (for example, <code>TON #1</code>, <code>CTU #2</code>, <code>MQTT_PUB</code>, <code>HTTP</code>, <code>TCP</code>) or a direct pipeline.</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>Narrative</code></td>
@@ -10673,6 +10675,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <p>The <code>MQTT_PUB</code> block transforms industrial tags into cloud messages across 3 flexible mechanisms:</p>
 <ul>
 <li><strong>Publish Trigger Modes (<code>PublishMode</code>):</strong> Dispatches on rising edges of pin <code>Trig</code>, periodically via <code>IntervalMs</code>, or on change of value (<code>Δ ≥ Deadband</code>).</li>
+<li><strong>Deterministic Macro Lowering (<code>CommunicationMacroLowering</code>):</strong> Upstream <code>TRIGGER</code> / <code>GUARD</code> / <code>COMPARATOR</code> chains wired into <code>Trig</code> are automatically lowered into Reset/Set ECA rules on an allocated virtual <code>VFLAG</code> (<code>EnTagIndex</code>), while downstream <code>ACTION</code> / <code>GUARD</code> / <code>TRIGGER</code> networks wired from <code>Done</code> (<code>DoneTagIndex</code>, Offset <code>+15</code>) and <code>Err</code> (<code>ErrTagIndex</code>, Offset <code>+16</code>) lower into deterministic status-reaction rules.</li>
 <li><strong>Flexible Serialization:</strong> Supports structured JSON (<code>Visual Field Builder</code>), raw single-value streams (<code>Raw</code>), or custom MES/ERP templates (<code>Custom &lt;= 512 bytes</code> worst-case expanded).</li>
 <li><strong>Non-Blocking In-Process Queue:</strong> Outbound frames enter an asynchronous task queue, ensuring broker network handshakes never stall local deterministic logic.</li>
 </ul>
@@ -10866,6 +10869,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <li><strong>Busy Guard (<code>Busy = 1</code>):</strong> Asserts <code>Busy = 1</code> throughout TCP connection setup and transmission.</li>
 <li><strong>Success Handshake (<code>Done = 1</code>):</strong> When the remote endpoint replies with <code>HTTP 200..299</code>, pin <code>Done</code> pulses <code>1</code> for one scan cycle and updates <code>Status</code> (e.g. <code>200</code>).</li>
 <li><strong>Network Fault Handling (<code>Err = 1</code>):</strong> If an HTTP <code>4xx / 5xx</code> error occurs or the connection times out (<code>TimeoutSec</code>), <code>Err</code> asserts and <code>Status</code> reflects the HTTP error code.</li>
+<li><strong>Status Pin Lowering (<code>CommunicationMacroLowering</code>):</strong> Wiring <code>Busy</code> (<code>HttpBusyTagIndex</code>, <code>DtuRouting</code> <code>+4</code>), <code>Done</code> (<code>+5</code>), or <code>Err</code> (<code>+6</code>) to downstream <code>ACTION</code>, <code>GUARD</code>, or <code>TRIGGER</code> blocks automatically lowers into deterministic ECA rules.</li>
 </ul>
 <h3 class="subsection-title">5. Validation, Error Handling &amp; Live Diagnostics</h3>
 <ul>
@@ -11231,7 +11235,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <ul>
 <li><strong>Hardware Checksum Verification (<code>0x0F43..0x0F46</code>):</strong> Prior to staging, Studio reads the CRC-16 checksums of the certificates currently stored in the MCU's flash memory.</li>
 <li><strong>Deploy Speed Optimization:</strong> If all required certificates on the device match the local project files with 100% integrity, Studio skips chunk transmission entirely. This preserves flash write endurance and ensures routine logic deploys remain blazing fast (&lt;100ms).</li>
-<li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x2E00</code>), validates chunk ACKs (<code>0x2E40</code>), and executes an atomic commit (<code>0x2E42 = 0xA5A5</code>).</li>
+<li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x2E80</code>), validates chunk ACKs (<code>0x2EC0</code>), and executes an atomic commit (<code>0x2EC2 = 0xA5A5</code>).</li>
 </ul>
 <h3 class="subsection-title">Part 2: Wi-Fi Provisioning &amp; Live Scanner (<code>Ctrl+Shift+W</code>)</h3>
 <p>For wireless-capable SynaptiX controllers and DTU gateways, press <code>Ctrl+Shift+W</code> (or select <strong>Device -&gt; Wi-Fi Network Configuration...</strong>) to configure 2.4 GHz IEEE 802.11b/g/n <strong>Station (<code>STA</code>)</strong> networking and monitor live RF link quality.</p>
@@ -11666,7 +11670,11 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 </tr>
 <tr>
 <td style="text-align:left">Digital Input Toggles (<code>DI0..DI7</code>)</td>
-<td style="text-align:left">Binary <code>[ 0 ]</code> / <code>[ 1 ]</code> tactile switches that simulate limit switches, E-Stop contacts, and proximity sensors, immediately logging state transitions into the Event Stream.</td>
+<td style="text-align:left">Binary <code>[ 0 ]</code> / <code>[ 1 ]</code> tactile switches in <code>VirtualIoBoardView</code> that simulate limit switches, E-Stop contacts, and proximity sensors, immediately logging state transitions into the Event Stream.</td>
+</tr>
+<tr>
+<td style="text-align:left">Simulation Watch &amp; Force (<code>SimWatchTagItem</code>)</td>
+<td style="text-align:left">Automatically lists every <code>Input</code>, <code>Guard</code>, <code>Trigger</code>, and <code>Comparator</code> tag referenced on the Logic Graph with role badges and instant <code>• 1</code> / <code>○ 0</code> tactile toggles (including virtual flags like <code>VFLAG0..VFLAG31</code>) directly inside the simulation panel.</td>
 </tr>
 <tr>
 <td style="text-align:left">Analog &amp; Register Sliders / Inputs (<code>AI0..AI3</code>, <code>VREG</code>)</td>
@@ -13377,12 +13385,12 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <tr>
 <td style="text-align:left">MQTT Telemetry Publishers (<code>MQTT_PUB</code>)</td>
 <td style="text-align:left"><code>8</code> blocks per project</td>
-<td style="text-align:left">Up to <code>8</code> telemetry fields (<code>{val1}..{val8}</code>) per <code>MQTT_PUB</code> block (<code>0x2000..0x28FF</code>).</td>
+<td style="text-align:left">Up to <code>8</code> telemetry fields (<code>{val1}..{val8}</code>) per <code>MQTT_PUB</code> block (<code>0x2000..0x29FF</code>).</td>
 </tr>
 <tr>
 <td style="text-align:left">MQTT Command Subscribers (<code>MQTT_SUB</code>)</td>
 <td style="text-align:left"><code>8</code> blocks per project</td>
-<td style="text-align:left">Up to <code>4</code> atomic JSON extraction pins per <code>MQTT_SUB</code> block (<code>480</code>-byte inbound payload, <code>0x2900..0x2CFF</code>); Inbound <code>FIFO</code> Queue <code>&lt;= 16</code> messages.</td>
+<td style="text-align:left">Up to <code>4</code> atomic JSON extraction pins per <code>MQTT_SUB</code> block (<code>480</code>-byte inbound payload, <code>0x2A00..0x2DFF</code>); Inbound <code>FIFO</code> Queue <code>&lt;= 16</code> messages.</td>
 </tr>
 <tr>
 <td style="text-align:left">Physical RS-485 Serial Ports</td>

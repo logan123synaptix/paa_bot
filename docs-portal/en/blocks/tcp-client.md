@@ -58,6 +58,7 @@ The `TCP_CLIENT` block maintains an active bidirectional socket stream to remote
 - **On-Connect Registration:** Optionally transmits an initial device identification frame as soon as the socket opens.
 - **Heartbeat Keep-Alive:** Transmits periodic `HeartbeatPayload` frames every `HeartbeatIntervalSec` seconds to maintain NAT table bindings and detect half-open sockets.
 - **Immediate Data Transmission:** When pin `Send` transitions high, the block serializes the outbound payload (with framing delimiters) and pushes it out over the network.
+- **Status Pin Lowering (`CommunicationMacroLowering`):** Wiring `Done` (`TcpDoneTagIndex`, `DtuRouting` `+7`) or `Err` (`TcpErrorTagIndex`, `+8`) to downstream `ACTION`, `GUARD`, or `TRIGGER` blocks automatically lowers into deterministic ECA rules.
 
 ---
 

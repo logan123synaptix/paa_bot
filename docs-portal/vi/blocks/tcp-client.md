@@ -58,6 +58,7 @@ Khối `TCP_CLIENT` duy trì luồng dữ liệu hai chiều liên tục tới m
 - **Gói báo danh khi kết nối (`OnConnect`):** Tùy chọn tự động phát một chuỗi định danh (như mã trạm thiết bị) ngay khi vừa thiết lập Socket thành công.
 - **Duy trì nhịp tim (`Heartbeat`):** Định kỳ phát gói ping `HeartbeatPayload` sau mỗi `HeartbeatIntervalSec` giây để giữ thông đường truyền qua các bộ định tuyến NAT/Firewall.
 - **Phát dữ liệu tức thời:** Khi có sườn lên ở chân `Send`, khối đóng gói chuỗi dữ liệu (kèm ký tự kết thúc khung `FramingDelimiter`) và gửi đi qua cổng mạng.
+- **Hạ cấp Chân Trạng thái (`CommunicationMacroLowering`):** Khi kéo dây từ `Done` (`TcpDoneTagIndex`, `DtuRouting` `+7`) hoặc `Err` (`TcpErrorTagIndex`, `+8`) sang khối `ACTION`, `GUARD`, `TRIGGER` phía sau, trình biên dịch tự động hạ cấp thành luật ECA tất định.
 
 ---
 

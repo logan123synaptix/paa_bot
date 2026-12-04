@@ -57,6 +57,7 @@ The `HTTP_CLIENT` block dispatches outbound REST webhook requests in an asynchro
 - **Busy Guard (`Busy = 1`):** Asserts `Busy = 1` throughout TCP connection setup and transmission.
 - **Success Handshake (`Done = 1`):** When the remote endpoint replies with `HTTP 200..299`, pin `Done` pulses `1` for one scan cycle and updates `Status` (e.g. `200`).
 - **Network Fault Handling (`Err = 1`):** If an HTTP `4xx / 5xx` error occurs or the connection times out (`TimeoutSec`), `Err` asserts and `Status` reflects the HTTP error code.
+- **Status Pin Lowering (`CommunicationMacroLowering`):** Wiring `Busy` (`HttpBusyTagIndex`, `DtuRouting` `+4`), `Done` (`+5`), or `Err` (`+6`) to downstream `ACTION`, `GUARD`, or `TRIGGER` blocks automatically lowers into deterministic ECA rules.
 
 ---
 

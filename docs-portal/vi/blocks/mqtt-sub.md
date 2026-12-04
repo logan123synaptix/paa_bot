@@ -65,7 +65,8 @@ Khối `MQTT_SUB` để trống hoàn toàn cạnh trái (0 chân vào) và xu�
 - **Nguyên tử toàn vẹn (All-or-Nothing):** Toàn bộ các trường trong gói tin JSON phải hợp lệ đồng thời (đúng cú pháp, đủ trường `JsonPath`, đúng kiểu dữ liệu và nằm trong dải an toàn `[MinValue .. MaxValue]`).
 - **Nếu 100% hợp lệ:** Cập nhật đồng loạt các chân ngõ ra và tag liên kết trong cùng 1 chu kỳ quét, đồng thời phát 1 xung `Valid = 1`.
 - **Nếu có bất kỳ lỗi nào:** Khối lập tức từ chối toàn bộ gói tin, kích hoạt cờ `Err = 1` và bảo lưu nguyên trạng bộ nhớ hiện tại. Không bao giờ cập nhật nửa vời làm chập chờn trạng thái thiết bị.
-- **Hợp đồng Tài nguyên:** Hỗ trợ tối đa **8 khối `MQTT_SUB`** mỗi dự án (`0x2900..0x2CFF`), mỗi khối giải mã gói tin JSON đến có kích thước tối đa **480 bytes** với tối đa `4` chân ngõ ra động (khóa JSON `<= 24 ký tự` ASCII).
+- **Hợp đồng Tài nguyên:** Hỗ trợ tối đa **8 khối `MQTT_SUB`** mỗi dự án (`0x2A00..0x2DFF`), mỗi khối giải mã gói tin JSON đến có kích thước tối đa **480 bytes** với tối đa `4` chân ngõ ra động (khóa JSON `<= 24 ký tự` ASCII).
+- **Hạ cấp Chân Trạng thái (`CommunicationMacroLowering`):** Khi kéo dây từ chân `Valid` (`ValidTagIndex`, Offset `+5`) hoặc `Err` (`ErrorTagIndex`, Offset `+6`) sang các khối `ACTION`, `GUARD` hoặc `TRIGGER` phía sau, trình biên dịch tự động hạ cấp thành luật ECA tất định thông qua các cờ `VFLAG` trạng thái.
 
 ---
 

@@ -2854,3 +2854,23 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
   - `SynaptiX_User_Manual_VI.pdf`: **132 trang | 7.76 MB**.
   - `SynaptiX_User_Manual_EN.pdf`: **128 trang | 7.61 MB**.
 - `powershell -ExecutionPolicy Bypass -File .agents/skills/synaptix-docs-techwriter/scripts/validate-docs.ps1`: **[PASS] All documentation, ICD specifications, and web wiki portal checks passed with 0 violations.**
+
+---
+
+## 56. Đồng Bộ Hóa Tài Liệu ICD Firmware (MQTT V2.3) & Wiki v2.15.16 (`CommunicationMacroLowering`, `SimWatchTagItem`)
+
+### 56.1. Cập Nhật Đặc Tả Firmware & Giao Thức (`docs/`)
+- Đồng bộ toàn bộ bản đồ bộ nhớ **MQTT Telemetry V2.3 (`0x2000..0x2EE5`)** khớp 100% với `ModbusRegisterMap.cs`:
+  - `0x2000..0x29FF`: 8 Blocks MQTT Telemetry Publish (**320 regs/block**, tổng **2,560 regs**; Header 64 regs với `DoneTagIndex` tại Offset `+15`, `ErrTagIndex` tại `+16`, `Topic` tại `+32..+63`, `Template` 512B tại `+64..+319`).
+  - `0x2A00..0x2DFF`: 8 Blocks MQTT Inbound Subscribe (1,024 regs; bổ sung `ValidTagIndex` tại `+5` và `ErrorTagIndex` tại `+6`).
+  - `0x2E00..0x2E5F` (MQTT Broker), `0x2E60..0x2E7F` (LWT), `0x2E80..0x2EC6` (TLS Cert Staging), `0x2EE0..0x2EE5` (Global Commit).
+  - `0x1680..0x16BF` (`DtuRouting`): Bổ sung `HttpBusyTagIndex (+4)`, `HttpDoneTagIndex (+5)`, `HttpErrorTagIndex (+6)`, `TcpDoneTagIndex (+7)`, `TcpErrorTagIndex (+8)`.
+- Cập nhật đồng bộ trên: `02-CURRENT_ARCHITECTURE.md`, `01-MASTER_PROFILE_V2_0.md`, `02-CONTRACT_CHANGELOG.md` (`v2.16.3`), `00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md`, `02..05` MQTT ICDs, `12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md`, `docs/README.md`, `docs/03-firmware/README.md`.
+
+### 56.2. Cập Nhật Web Wiki (`docs-portal/` EN & VI) & Tái Tạo Sổ Tay PDF
+- **`CommunicationMacroLowering`:** Cập nhật `mqtt-pub.md`, `mqtt-sub.md`, `http-client.md`, `tcp-client.md` (EN & VI) mô tả cơ chế hạ cấp chân `Trig` (`EnTagIndex`) và các chân ngõ ra trạng thái (`Done`, `Valid`, `Busy`, `Err`) thành luật ECA tất định qua biến `VFLAG`.
+- **`SimWatchTagItem` (Simulation Watch & Force):** Cập nhật `simulator-and-live-debug.md` (EN & VI) bổ sung bảng theo dõi & bật/tắt nhanh `• 1` / `○ 0` theo vai trò (`Input`, `Guard`, `Trigger`, `Comparator`) trong mô phỏng `F5`.
+- Cập nhật địa chỉ MQTT V2.3 trong `mqtt-and-wifi-config.md` & `macro-tokens-and-limits.md` (EN & VI).
+- Biên dịch lại hoàn chỉnh:
+  - `SynaptiX_User_Manual_VI.pdf`: **133 trang | 7.89 MB**.
+  - `SynaptiX_User_Manual_EN.pdf`: **129 trang | 7.74 MB**.

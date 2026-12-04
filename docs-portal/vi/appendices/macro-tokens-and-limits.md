@@ -58,8 +58,8 @@ Mọi thông số trần dưới đây được đồng bộ chặt chẽ giữa
 | Khối Quét Đọc Modbus (`MB_READ`) | `4` khối / dự án | Tối đa `4` chân ngõ ra ánh xạ biến trên mỗi khối `MB_READ` (nhãn chân `<= 12 ký tự`). |
 | Khối Ghi Chấp hành Modbus (`MB_WRITE`) | `4` khối / dự án | Hỗ trợ chế độ `Channel-Indexed` (độc quyền kênh) hoặc `Direct Registers` (`FC05, FC06, FC15, FC16`). |
 | Khối Xuất Phần cứng Trực tiếp (`DIRECT_WRITE`) | `8` khối (`DO0 .. DO7`) | Mỗi cọc ngõ ra vật lý quản lý bởi tối đa `1` khối chuyên trách (`DO`, `PWM`, `PTO`, hoặc `AddressableBus`). |
-| Khối Xuất bản MQTT (`MQTT_PUB`) | `8` khối / dự án | Gom nhóm tối đa `8` trường đo lường (`{val1}..{val8}`) trong một khối `MQTT_PUB` (`0x2000..0x28FF`). |
-| Khối Đăng ký Nhận lệnh (`MQTT_SUB`) | `8` khối / dự án | Tối đa `4` chân bóc tách khóa JSON nguyên tử / khối (gói tin đến `<= 480 bytes`, `0x2900..0x2CFF`); Hàng đợi đệm `FIFO <= 16` bản tin. |
+| Khối Xuất bản MQTT (`MQTT_PUB`) | `8` khối / dự án | Gom nhóm tối đa `8` trường đo lường (`{val1}..{val8}`) trong một khối `MQTT_PUB` (`0x2000..0x29FF`). |
+| Khối Đăng ký Nhận lệnh (`MQTT_SUB`) | `8` khối / dự án | Tối đa `4` chân bóc tách khóa JSON nguyên tử / khối (gói tin đến `<= 480 bytes`, `0x2A00..0x2DFF`); Hàng đợi đệm `FIFO <= 16` bản tin. |
 | Số Cổng Vật lý RS-485 | Tối đa `4` cổng (`#1 .. #4`) | Cấu hình độc lập từng cổng làm `Modbus RTU Master`, `Modbus RTU Slave`, hoặc `DTU Transference`. |
 
 ### 2.2 Giới hạn Chiều dài Chuỗi Ký tự & Bộ đệm Giao thức

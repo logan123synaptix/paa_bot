@@ -182,6 +182,9 @@ Function blocks compose seamlessly with rules through shared tags. For example:
 2. A [`COMPARATOR`](/blocks/comparator) monitors `VREG0 > 65.0` and feeds a [`TON`](/blocks/ton) (`5000 ms` debounce) bound to `VFLAG0` (`OverTempConfirmed`).
 3. Downstream rules use `VFLAG0` to energize `DO0` (`CoolingFan`) and trigger an [`MQTT_PUB`](/blocks/mqtt-pub) alert simultaneously.
 
+### Communication Macro Lowering (`CommunicationMacroLowering`)
+When engineers wire control chains into [`MQTT_PUB`](/blocks/mqtt-pub) (`Trig`) or wire status outputs (`Done`, `Valid`, `Busy`, `Err`) from `MQTT_PUB`, [`MQTT_SUB`](/blocks/mqtt-sub), [`HTTP_CLIENT`](/blocks/http-client), or [`TCP_CLIENT`](/blocks/tcp-client) into downstream `ACTION`, `GUARD`, or `TRIGGER` blocks, `CommunicationMacroLowering` automatically synthesizes deterministic ECA rules using virtual `VFLAG` handshake tags (`EnTagIndex`, `DoneTagIndex`, `ErrTagIndex`, `ValidTagIndex`, `HttpBusyTagIndex`, etc.) so communication events integrate 1:1 with the real-time scan engine.
+
 ---
 
 ## Pillar 3: Non-Blocking Asynchronous Fieldbus & IIoT Workers

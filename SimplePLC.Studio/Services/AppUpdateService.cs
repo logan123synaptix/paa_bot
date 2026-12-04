@@ -309,7 +309,17 @@ public class AppUpdateService
     }
 
     /// <summary>
-    /// Tải tệp cập nhật về thư mục tạm với tiến trình phần trăm.
+    /// Đường dẫn mặc định lưu nhật ký quá trình hoán đổi tệp cập nhật trong thư mục tạm.
+    /// </summary>
+    public static string DefaultUpdateLogPath => Path.Combine(Path.GetTempPath(), "SynaptiX_Update.log");
+
+    /// <summary>
+    /// Đường dẫn tệp đánh dấu lỗi cập nhật để cảnh báo người dùng ở lần khởi động kế tiếp.
+    /// </summary>
+    public static string DefaultFailedMarkerPath => Path.Combine(Path.GetTempPath(), "SynaptiX_Update_Failed.txt");
+
+    /// <summary>
+    /// Tải tệp cập nhật về thư mục tạm với tiến trình phần trăm và kiểm tra tính toàn vẹn PE.
     /// </summary>
     public async Task<string> DownloadUpdateAsync(string downloadUrl, IProgress<double> progress, CancellationToken ct = default)
     {
@@ -321,30 +331,196 @@ public class AppUpdateService
 
         long? totalBytes = response.Content.Headers.ContentLength;
 
-        using var contentStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        using var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
-
-        var buffer = new byte[81920];
-        long totalRead = 0;
-        int bytesRead;
-
-        while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false)) > 0)
+        using (var contentStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+        using (var fileStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
         {
-            await fileStream.WriteAsync(buffer, 0, bytesRead, ct).ConfigureAwait(false);
-            totalRead += bytesRead;
+            var buffer = new byte[81920];
+            long totalRead = 0;
+            int bytesRead;
 
-            if (totalBytes.HasValue && totalBytes.Value > 0)
+            while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false)) > 0)
             {
-                double pct = (double)totalRead / totalBytes.Value * 100.0;
-                progress.Report(pct);
+                await fileStream.WriteAsync(buffer, 0, bytesRead, ct).ConfigureAwait(false);
+                totalRead += bytesRead;
+
+                if (totalBytes.HasValue && totalBytes.Value > 0)
+                {
+                    double pct = (double)totalRead / totalBytes.Value * 100.0;
+                    progress.Report(pct);
+                }
             }
+
+            if (totalBytes.HasValue && totalBytes.Value > 0 && totalRead != totalBytes.Value)
+            {
+                throw new InvalidDataException($"Downloaded payload size ({totalRead} bytes) does not match expected Content-Length ({totalBytes.Value} bytes).");
+            }
+
+            await fileStream.FlushAsync(ct).ConfigureAwait(false);
         }
+
+        TryClearZoneIdentifier(tempFile);
+        ValidateDownloadedExecutable(tempFile);
 
         return tempFile;
     }
 
     /// <summary>
-    /// Áp dụng bản cập nhật: Khởi chạy script PowerShell ngầm để hoán đổi tệp .exe an toàn và khởi động lại SynaptiX IDE.
+    /// Kiểm tra tệp cập nhật đã tải xuống có tồn tại, đủ kích thước và mang chữ ký PE hợp lệ ('MZ') hay không.
+    /// </summary>
+    /// <param name="filePath">Đường dẫn tệp .exe đã tải.</param>
+    public static void ValidateDownloadedExecutable(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            throw new InvalidDataException("Downloaded update file does not exist.");
+        }
+
+        var fi = new FileInfo(filePath);
+        if (fi.Length < 1024)
+        {
+            throw new InvalidDataException($"Downloaded update file is too small ({fi.Length} bytes) to be a valid executable.");
+        }
+
+        Span<byte> header = stackalloc byte[2];
+        using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (fs.Read(header) < 2 || header[0] != (byte)'M' || header[1] != (byte)'Z')
+        {
+            throw new InvalidDataException("Downloaded update file is not a valid Windows executable (missing MZ header).");
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra quyền ghi vào thư mục cài đặt ứng dụng bằng tệp thăm dò tạm thời.
+    /// </summary>
+    /// <param name="directoryPath">Đường dẫn thư mục chứa tệp thực thi.</param>
+    /// <returns><c>true</c> nếu tiến trình hiện tại có quyền ghi trực tiếp; ngược lại <c>false</c> (cần UAC).</returns>
+    public static bool CanWriteToDirectory(string? directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath) || !Directory.Exists(directoryPath))
+        {
+            return false;
+        }
+
+        string probePath = Path.Combine(directoryPath, $".synaptix_write_probe_{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (File.Create(probePath)) { }
+            File.Delete(probePath);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Sinh kịch bản .cmd hoán đổi tệp thực thi an toàn (chờ PID thoát, thử ghi đè nhiều lần, ghi log và đánh dấu lỗi nếu thất bại).
+    /// </summary>
+    public static string BuildUpdaterCmdScript(
+        int currentPid,
+        string downloadedTempFile,
+        string targetExePath,
+        string logFilePath,
+        string failedMarkerPath)
+    {
+        return $@"@echo off
+setlocal enabledelayedexpansion
+set ""PID={currentPid}""
+set ""SRC={downloadedTempFile}""
+set ""DST={targetExePath}""
+set ""LOG={logFilePath}""
+set ""ERRFLAG={failedMarkerPath}""
+
+echo [%date% %time%] Starting SynaptiX update swap for PID %PID% > ""%LOG%""
+if exist ""%ERRFLAG%"" del /f /q ""%ERRFLAG%"" >nul 2>&1
+
+set /a WAIT_COUNT=0
+:waitloop
+tasklist /FI ""PID eq %PID%"" 2>nul | find ""%PID%"" >nul
+if %ERRORLEVEL%==0 (
+    set /a WAIT_COUNT+=1
+    if !WAIT_COUNT! GEQ 20 goto docopy
+    powershell -NoProfile -Command ""Start-Sleep -Milliseconds 500"" >nul 2>&1
+    if %ERRORLEVEL% NEQ 0 ping -n 2 127.0.0.1 >nul
+    goto waitloop
+)
+
+:docopy
+set ""COPIED=0""
+for /L %%i in (1,1,30) do (
+    copy /Y ""%SRC%"" ""%DST%"" >> ""%LOG%"" 2>&1
+    if !ERRORLEVEL!==0 (
+        set ""COPIED=1""
+        goto aftercopy
+    )
+    ping -n 2 127.0.0.1 >nul
+)
+
+:aftercopy
+if ""!COPIED!""==""1"" (
+    echo [%date% %time%] Update binary copied successfully. >> ""%LOG%""
+    del /f /q ""%SRC%"" >nul 2>&1
+    start """" ""%DST%""
+    del /f /q ""%~f0"" >nul 2>&1
+    exit /b 0
+)
+
+echo [%date% %time%] FAILED to overwrite ""%DST%"" after 30 attempts. >> ""%LOG%""
+echo Failed to overwrite SynaptixIDE.exe (Access Denied or locked by Antivirus). See log: %LOG% > ""%ERRFLAG%""
+start """" ""%DST%""
+del /f /q ""%~f0"" >nul 2>&1
+exit /b 1
+";
+    }
+
+    /// <summary>
+    /// Đọc và xóa tệp đánh dấu lỗi cập nhật từ lần chạy trước (nếu có).
+    /// </summary>
+    /// <param name="markerPathOverride">Đường dẫn tùy chọn phục vụ kiểm thử đơn vị.</param>
+    /// <returns>Nội dung thông báo lỗi hoặc <c>null</c> nếu không có lỗi.</returns>
+    public static string? ConsumeFailedUpdateMarker(string? markerPathOverride = null)
+    {
+        string path = markerPathOverride ?? DefaultFailedMarkerPath;
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            string content = File.ReadAllText(path).Trim();
+            File.Delete(path);
+            return string.IsNullOrWhiteSpace(content) ? "Update swap failed." : content;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static void TryClearZoneIdentifier(string filePath)
+    {
+        try
+        {
+            string zoneStream = filePath + ":Zone.Identifier";
+            if (File.Exists(zoneStream))
+            {
+                File.Delete(zoneStream);
+            }
+        }
+        catch
+        {
+            // Best-effort removal of NTFS Alternate Data Stream; failure is non-fatal.
+        }
+    }
+
+    /// <summary>
+    /// Áp dụng bản cập nhật: kiểm tra quyền ghi (tự xin UAC nếu cần), chạy script .cmd hoán đổi tệp .exe an toàn và khởi động lại SynaptiX IDE.
     /// </summary>
     public void ApplyUpdateAndRestart(string downloadedTempFile, string? targetExePath = null)
     {
@@ -354,22 +530,41 @@ public class AppUpdateService
             throw new InvalidOperationException("Không thể xác định đường dẫn tệp thực thi của ứng dụng hiện tại.");
         }
 
-        int currentPid = Process.GetCurrentProcess().Id;
-        string escapedTemp = downloadedTempFile.Replace("'", "''");
-        string escapedTarget = targetExePath.Replace("'", "''");
+        ValidateDownloadedExecutable(downloadedTempFile);
 
-        // PowerShell script: Chờ tiến trình app hiện tại thoát hẳn (tối đa 10s), vòng lặp retry ghi đè file .exe (tối đa 30 lần x 500ms = 15s)
-        string script = $"$p = Get-Process -Id {currentPid} -ErrorAction SilentlyContinue; if ($p) {{ [void]$p.WaitForExit(10000); }}; Start-Sleep -Milliseconds 500; $copied = $false; for ($i = 0; $i -lt 30; $i++) {{ try {{ Copy-Item -LiteralPath '{escapedTemp}' -Destination '{escapedTarget}' -Force -ErrorAction Stop; $copied = $true; break; }} catch {{ Start-Sleep -Milliseconds 500; }} }}; if ($copied) {{ Remove-Item -LiteralPath '{escapedTemp}' -Force -ErrorAction SilentlyContinue; Start-Process -FilePath '{escapedTarget}'; }}";
+        string? targetDir = Path.GetDirectoryName(targetExePath);
+        bool needsElevation = !CanWriteToDirectory(targetDir);
+
+        int currentPid = Process.GetCurrentProcess().Id;
+        string updaterCmdPath = Path.Combine(Path.GetTempPath(), $"SynaptiX_Updater_{Guid.NewGuid():N}.cmd");
+        string script = BuildUpdaterCmdScript(
+            currentPid,
+            downloadedTempFile,
+            targetExePath,
+            DefaultUpdateLogPath,
+            DefaultFailedMarkerPath);
+
+        File.WriteAllText(updaterCmdPath, script, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         var psi = new ProcessStartInfo
         {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -WindowStyle Hidden -Command \"{script}\"",
-            UseShellExecute = false,
-            CreateNoWindow = true
+            FileName = "cmd.exe",
+            Arguments = $"/c \"{updaterCmdPath}\"",
+            UseShellExecute = needsElevation,
+            Verb = needsElevation ? "runas" : string.Empty,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            CreateNoWindow = !needsElevation
         };
 
-        Process.Start(psi);
+        try
+        {
+            Process.Start(psi);
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            try { File.Delete(updaterCmdPath); } catch { /* Best-effort cleanup after UAC cancel */ }
+            throw new InvalidOperationException("Cập nhật đã bị hủy vì không được cấp quyền Quản trị (UAC).", ex);
+        }
 
         // Tắt app hiện tại để giải phóng file lock
         try

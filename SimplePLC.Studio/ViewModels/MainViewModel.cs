@@ -439,6 +439,24 @@ public partial class MainViewModel : ObservableObject
             await Task.Delay(2500);
             try
             {
+                string? failedUpdateReason = AppUpdateService.ConsumeFailedUpdateMarker();
+                if (!string.IsNullOrWhiteSpace(failedUpdateReason))
+                {
+                    System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                    {
+                        var mainWindow = System.Windows.Application.Current?.MainWindow;
+                        if (mainWindow != null && mainWindow.IsVisible)
+                        {
+                            string title = Loc.IsVietnamese ? "Cập nhật chưa hoàn tất" : "Update Incomplete";
+                            string msg = Loc.IsVietnamese
+                                ? $"Lần cập nhật trước không thể ghi đè tệp ứng dụng.\n\nChi tiết: {failedUpdateReason}\n\nVui lòng chạy SynaptiX IDE với quyền Administrator hoặc tải trực tiếp từ GitHub Releases."
+                                : $"The previous update could not overwrite the application binary.\n\nDetails: {failedUpdateReason}\n\nPlease run SynaptiX IDE as Administrator or download directly from GitHub Releases.";
+                            ShowNotification(msg, title);
+                        }
+                    });
+                    return;
+                }
+
                 var info = await UpdateService.CheckForUpdateAsync();
                 if (info.HasUpdate)
                 {

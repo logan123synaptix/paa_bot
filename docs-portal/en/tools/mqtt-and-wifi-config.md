@@ -187,7 +187,7 @@ Click **Test Connection** directly inside the `Ctrl+Shift+M` dialog before deplo
 To guarantee a unified engineering experience without fragmented menus, SynaptiX IDE **avoids standalone certificate download buttons**. All credential staging is fully automated within the single **Deploy (`F5`)** workflow:
 * **Hardware Checksum Verification (`0x0F43..0x0F46`):** Prior to staging, Studio reads the CRC-16 checksums of the certificates currently stored in the MCU's flash memory.
 * **Deploy Speed Optimization:** If all required certificates on the device match the local project files with 100% integrity, Studio skips chunk transmission entirely. This preserves flash write endurance and ensures routine logic deploys remain blazing fast (<100ms).
-* **Automated Provisioning:** When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte `SPLC_CertChunk_t` structs (`0x2E00`), validates chunk ACKs (`0x2E40`), and executes an atomic commit (`0x2E42 = 0xA5A5`).
+* **Automated Provisioning:** When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte `SPLC_CertChunk_t` structs (`0x2E80`), validates chunk ACKs (`0x2EC0`), and executes an atomic commit (`0x2EC2 = 0xA5A5`).
 
 ---
 

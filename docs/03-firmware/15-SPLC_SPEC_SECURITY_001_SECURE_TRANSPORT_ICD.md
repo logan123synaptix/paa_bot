@@ -1,201 +1,184 @@
 # SPLC-SPEC-SECURITY-001: SynaptiX Secure Transport & Mutual Ecosystem Authentication Protocol (Wire Contract ICD)
 
 **Tài liệu:** `SPLC-SPEC-SECURITY-001`  
-**Phiên bản:** `1.0`  
+**Phiên bản:** `2.0` (Nâng cấp Asymmetric Factory PKI & Modbus FC `0x64` Encapsulation)  
 **Trạng thái:** `OFFICIAL SPECIFICATION`  
-**Tiêu chuẩn liên quan:** `IEC 62443-4-2` (An ninh mạng Hệ thống Tự động hóa Công nghiệp), `RFC 8439` (ChaCha20-Poly1305 AEAD), `NIST SP 800-56A Rev 3` (ECDH P-256), `RFC 5869` (HKDF-SHA256), `SPLC-AF-003`  
-**Đối tượng:** Kỹ sư Firmware STM32H5 (C/C++), Kỹ sư Phần mềm SynaptiX Studio (.NET 8 C#)  
-**Tệp Header C quy chuẩn:** `docs/03-firmware/98-splc_secure_wire.h`  
+**Tiêu chuẩn liên quan:** `IEC 62443-4-2` (An ninh mạng Hệ thống Tự động hóa Công nghiệp), `RFC 8439` (ChaCha20-Poly1305 AEAD), `NIST SP 800-56A Rev 3` (ECDH P-256), `FIPS 186-5` (ECDSA P-256), `RFC 5869` (HKDF-SHA256)  
+**Đối tượng:** Kỹ sư Firmware STM32 (C/C++), Kỹ sư Phần mềm SynaptiX Studio (`.NET 8 C#` & `SimplePLC.NativeSecurity.dll`)  
+**Tài liệu kiến trúc liên quan:** [`09-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md`](../01-architecture/09-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md)
 
 ---
 
 ## 1. Mục Đích & Bối Cảnh Bảo Vệ (Threat Modeling & Objectives)
 
-Hệ sinh thái tự động hóa **SynaptiX** bao gồm phần mềm lập trình **SynaptiX IDE (SimplePLC Studio)** và dòng điều khiển biên công nghiệp chạy trên nền vi điều khiển **ARM Cortex-M33 (STM32H5)**.
+Hệ sinh thái tự động hóa **SynaptiX** bao gồm phần mềm lập trình **SynaptiX IDE (SimplePLC Studio)** và dòng điều khiển biên công nghiệp chạy trên nền vi điều khiển **STM32 MCU**.
 
-Nhằm bảo vệ tài sản trí tuệ (IP) và ngăn ngừa việc sao chép giải pháp, tiêu chuẩn **SPLC-SPEC-SECURITY-001** xác lập một cơ chế truyền thông an ninh khép kín đáp ứng **4 mục tiêu cốt lõi**:
+Tiêu chuẩn **SPLC-SPEC-SECURITY-001 v2.0** xác lập giao thức truyền thông an ninh khép kín đáp ứng **4 mục tiêu cốt lõi**:
 
 1. **Che giấu tuyệt đối giao thức (Dark Tunnel / Anti-Sniffing):**
-   - Toàn bộ dữ liệu truyền trên bus UART/RS-485 (bao gồm mã lệnh nạp rule 32-byte, địa chỉ thanh ghi, telemetry giám sát I/O) được mã hóa hoàn toàn. Người dùng bên ngoài cắm máy đo logic analyzer hoặc phần mềm bắt gói tin cổng COM sẽ chỉ thấy các chuỗi byte ngẫu nhiên vô nghĩa (High Entropy), không thể dò ra cấu trúc hay nguyên lý vận hành.
-2. **Khóa chống phần cứng nhái (Anti-Hardware Cloning):**
-   - Chỉ có phần cứng chính hãng sản xuất tại nhà máy của SynaptiX mới có thể kết nối với SynaptiX IDE. Thiết bị nhái (sao chép sơ đồ nguyên lý hoặc nạp firmware vào chip khác) sẽ bị phát hiện và từ chối kích hoạt ngay lập tức nhờ xác thực danh tính **96-bit Unique ID (UID)** của chip gắn liền với chữ ký xuất xưởng.
-3. **Khóa chống ứng dụng lạ (Anti-Unauthorized App):**
-   - Mạch điều khiển SynaptiX MCU từ chối tiếp nhận lệnh từ bất kỳ phần mềm bên thứ 3 nào (như script Python, tool Modbus công cộng). Khi gặp dữ liệu không qua được bắt tay xác thực, MCU chuyển sang **Chế độ Câm (Silent Drop)**.
-4. **Chống tấn công phát lại & Toàn vẹn dữ liệu (Anti-Replay & Message Integrity):**
-   - Sử dụng bộ đếm gói tin động (Monotonic Packet Counter) cùng mã chứng thực **Poly1305 Tag (16 bytes)**. Kẻ gian không thể ghi lại gói tin cũ để gửi lại, đồng thời bất kỳ hiện tượng nhiễu điện công nghiệp làm sai 1 bit trên đường truyền RS-485 đều bị loại bỏ ngay tại lớp giải mã.
+   - Toàn bộ dữ liệu kênh kỹ thuật `IDE ↔ PLC` (nạp rule 32-byte, cấu hình MQTT/WiFi/DTU, Live Watch, Diagnostics) được mã hóa bằng **ChaCha20-Poly1305 AEAD** với khóa phiên tạm thời (**Forward Secrecy**).
+2. **Khóa chống phần cứng nhái bằng PKI Bất đối xứng (Asymmetric Anti-Hardware Cloning):**
+   - Nâng cấp từ v1.0: Thay thế khóa đối xứng `MASTER_PRODUCTION_KEY` bằng **Factory Root CA (ECDSA P-256)**.
+   - SynaptiX IDE chỉ nhúng **Root CA Public Key** trong `SimplePLC.NativeSecurity.dll`. Ngay cả khi đối thủ dịch ngược hoàn toàn App, họ cũng **không thể tạo chứng chỉ giả cho bo mạch clone**.
+3. **Khóa chống ứng dụng lạ & Bảo vệ IP khách hàng (Anti-Unauthorized App & PLC Password):**
+   - MCU xác thực App qua `vendor_token` (tính trong Native C++ DLL). Gói tin không hợp lệ bị **Silent Drop**.
+   - Hỗ trợ **PLC Access Password** (tùy chọn) bên trong Secure Tunnel để khóa đọc ngược rule/cấu hình của khách hàng.
+4. **Chống tấn công phát lại & Tương thích Fieldbus (Anti-Replay & Dual-Transport):**
+   - Dùng `Monotonic Packet Counter (UINT64)` + `Poly1305 Tag (16B)`.
+   - Hỗ trợ đóng gói qua **Custom Modbus Function Code `0x64`** để dùng chung bus RS-485 / Modbus TCP với các thiết bị Modbus chuẩn (đồng hồ điện, biến tần, HMI) mà không xung đột khung truyền.
 
 ---
 
-## 2. Ngăn Xếp Mật Mã Lõi (Cryptographic Stack)
-
-Toàn bộ hệ thống vận hành theo kiến trúc **Mã hóa phần mềm tối ưu cho hệ nhúng** kết hợp tận dụng các khối tăng tốc phần cứng không bị giới hạn xuất khẩu của STM32H5:
+## 2. Ngăn Xếp Mật Mã Lõi (Cryptographic Stack v2.0)
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                        SYNAPTIX CRYPTO STACK                           │
+│                     SYNAPTIX CRYPTO STACK v2.0                         │
 ├────────────────────────┬───────────────────────────────────────────────┤
-│ Giai đoạn Bắt tay      │ • Trao đổi khóa: ECDH NIST P-256              │
+│ Xác thực Phần cứng     │ • ECDSA NIST P-256 (FIPS 186-5)               │
+│ (Asymmetric PKI)       │ • Offline Factory Root CA ➔ Device Cert (UID) │
+├────────────────────────┼───────────────────────────────────────────────┤
+│ Giai đoạn Bắt tay      │ • Trao đổi khóa: Ephemeral ECDH NIST P-256    │
 │ (Handshake Phase)      │ • Dẫn xuất khóa: HKDF-SHA256 (RFC 5869)       │
-│                        │ • Xác thực danh tính: Token HMAC-SHA256       │
+│                        │ • Xác thực App: HMAC-SHA256 Vendor Token      │
 ├────────────────────────┼───────────────────────────────────────────────┤
 │ Giai đoạn Vận chuyển   │ • Mã hóa đối xứng: ChaCha20 (RFC 8439)        │
 │ (Transport Tunnel)     │ • Xác thực toàn vẹn: Poly1305 MAC (16 bytes)  │
 │                        │ • Vector khởi tạo: 12-byte Monotonic Nonce    │
 ├────────────────────────┼───────────────────────────────────────────────┤
-│ Tối ưu phần cứng       │ • STM32H5: Tăng tốc PKA (P-256) & HASH (SHA)  │
-│                        │ • Studio: Native .NET 8 Cryptography APIs     │
+│ Thực thi & Lưu trữ     │ • STM32: PKA (P-256) + HASH + Flash RDP2      │
+│                        │ • Studio: SimplePLC.NativeSecurity.dll (C++20)│
 └────────────────────────┴───────────────────────────────────────────────┘
 ```
 
 ---
 
-## 3. Quy Trình Bắt Tay Xác Thực 2 Chiều (2-Way Handshake Protocol)
+## 3. Quy Trình Bắt Tay Xác Thực 2 Chiều (2-Way Handshake Protocol v2.0)
 
-Khi SynaptiX IDE mở cổng COM hoặc bấm "Kết nối", phiên làm việc bắt buộc phải trải qua 2 bước bắt tay trước khi được phép gửi bất kỳ lệnh logic nào:
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Studio as SynaptiX IDE (NativeSecurity.dll)
+    participant Bus as USB-CDC / RS-485 / TCP
+    participant MCU as STM32 Firmware (RDP2)
 
-```text
-SynaptiX IDE (Client)                                          STM32H5 Controller (Server)
-        │                                                                   │
-        │ ─── 1. SPLC_MSG_HANDSHAKE_REQ (Header 0x53 0x48, 88 Bytes) ────>  │
-        │      • magic_sof: 0x5348 ('S', 'H')                               │
-        │      • app_ephemeral_pubkey: 64 bytes (X, Y trên NIST P-256)      │
-        │      • app_random_salt: 16 bytes (TRNG sinh từ Client)            │
-        │      • app_vendor_token: 8 bytes (HMAC chứng minh App chính hãng) │
-        │                                                                   │
-        │                                                     [MCU XỬ LÝ & XÁC MINH]
-        │                                                     1. Xác minh app_vendor_token.
-        │                                                        Nếu SAI ➔ SILENT DROP (Im lặng).
-        │                                                     2. Sinh cặp khóa tạm thời (MCU Ephemeral).
-        │                                                     3. Tính Shared Secret qua khối PKA.
-        │                                                     4. Dẫn xuất SessionKey = HKDF(SharedSecret).
-        │                                                     5. Ký device_proof dựa trên 96-bit UID.
-        │                                                                   │
-        │ <── 2. SPLC_MSG_HANDSHAKE_RESP (Header 0x53 0x53, 96 Bytes) ────  │
-        │      • magic_sof: 0x5353 ('S', 'S')                               │
-        │      • mcu_ephemeral_pubkey: 64 bytes                             │
-        │      • mcu_random_salt: 16 bytes                                  │
-        │      • device_proof: 12 bytes (HMAC(UID, RootSecret))             │
-        │                                                                   │
-  [APP XỬ LÝ & XÁC MINH]                                                    │
-  1. Xác minh device_proof có khớp chữ ký xưởng.                            │
-     Nếu SAI ➔ Ngắt kết nối, báo "Thiết bị không ủy quyền".                │
-  2. Tính Shared Secret qua ECDiffieHellman.                                │
-  3. Dẫn xuất SessionKey = HKDF(SharedSecret).                              │
-        │                                                                   │
-        ▼                                                                   ▼
-  [ ĐÈN XANH KẾT NỐI ]                                              [ ACTIVE SECURE TUNNEL ]
+    Note over Studio: Sinh Ephemeral ECDH Keypair (P-256)<br/>Sinh app_salt (16B) & vendor_token (8B)
+    Studio->>Bus: SPLC_HandshakeReq_t (92 Bytes, SOF 0x53 0x48)
+    Bus->>MCU: UART/TCP RX
+
+    Note over MCU: 1. Xác minh vendor_token. Sai ➔ SILENT DROP.<br/>2. Sinh MCU Ephemeral ECDH Keypair & mcu_salt (16B).<br/>3. Tính SharedSecret = ECDH(mcu_priv, app_pub).<br/>4. Dẫn xuất SessionKey = HKDF-SHA256(SharedSecret, app_salt||mcu_salt).<br/>5. Ký ECDSA Challenge Sig bằng DevicePrivateKey.
+
+    MCU->>Bus: SPLC_HandshakeResp_t (292 Bytes, SOF 0x53 0x53)
+    Bus->>Studio: Rx Buffer
+
+    Note over Studio: 1. Xác minh device_cert.factory_ca_sig bằng Root CA Public Key.<br/>2. Xác minh mcu_challenge_sig bằng device_cert.device_pubkey.<br/>3. Tính SharedSecret & SessionKey bên trong Native C++ DLL.
+
+    alt Xác thực PKI & Challenge Thành Công
+        Note over Studio,MCU: ACTIVE SECURE TUNNEL (ChaCha20-Poly1305)
+        Studio->>MCU: Encrypted Modbus Frame (SOF 0x53 0x58 / FC 0x64)
+    else Chứng chỉ giả hoặc sai chữ ký
+        Note over Studio: Ngắt kết nối & Báo lỗi "Thiết bị không chính hãng"
+    end
 ```
 
 ---
 
-## 4. Định Dạng Khung Bắt Tay (Handshake Frame Formats)
+## 4. Định Dạng Khung Bắt Tay (Handshake Frame Formats — v2.0)
 
 ### 4.1. Gói Tin 1: Yêu Cầu Bắt Tay từ App (`SPLC_HandshakeReq_t`)
-Kích thước cố định: **92 bytes**.
+Kích thước cố định: **92 bytes** (Little-Endian cho trường số nguyên khung Header, Big-Endian cho tọa độ ECC/Modbus bên trong).
 
 | Byte Offset | Tên Trường | Kiểu Dữ Liệu | Giá Trị / Ý Nghĩa |
 | :---: | :--- | :---: | :--- |
 | `0..1` | `magic_sof` | UINT16 | `0x4853` (Little-Endian của `'S'`, `'H'`: `0x53`, `0x48`). |
-| `2` | `protocol_version`| UINT8 | `0x01` (Phiên bản giao thức bảo mật V1). |
+| `2` | `protocol_version` | UINT8 | `0x02` (Phiên bản giao thức bảo mật V2.0 — PKI). |
 | `3` | `reserved` | UINT8 | `0x00` (Dự phòng căn lề byte). |
-| `4..67` | `app_pubkey_xy` | UINT8[64] | Tọa độ $X$ (32 bytes) và $Y$ (32 bytes) của Ephemeral Public Key trên đường cong NIST P-256. |
-| `68..83`| `app_salt` | UINT8[16] | Chuỗi số ngẫu nhiên 128-bit do App sinh ra chống phát lại. |
-| `84..91`| `vendor_token` | UINT8[8] | 64-bit HMAC tính từ `app_salt` bằng SynaptiX Vendor Secret, chứng minh App chính hãng. |
+| `4..67` | `app_pubkey_xy` | UINT8[64] | Tọa độ $X$ (32 bytes) và $Y$ (32 bytes) của App Ephemeral Public Key trên NIST P-256. |
+| `68..83` | `app_salt` | UINT8[16] | Chuỗi ngẫu nhiên 128-bit do CSPRNG trong `NativeSecurity.dll` sinh ra. |
+| `84..91` | `vendor_token` | UINT8[8] | 64-bit HMAC-SHA256(`app_salt \|\| app_pubkey_xy`, `SYNAPTIX_VENDOR_SECRET`)[0..7]. |
 
-### 4.2. Gói Tin 2: Phản Hồi Bắt Tay từ MCU (`SPLC_HandshakeResp_t`)
-Kích thước cố định: **96 bytes**.
+### 4.2. Cấu Trúc Chứng Chỉ Thiết Bị (`SPLC_DeviceCert_t`)
+Kích thước cố định: **144 bytes** (nạp tại nhà máy vào vùng Flash bảo mật, ký bởi **Offline Factory Root CA**).
+
+| Byte Offset | Tên Trường | Kiểu Dữ Liệu | Giá Trị / Ý Nghĩa |
+| :---: | :--- | :---: | :--- |
+| `0..11` | `uid_96bit` | UINT8[12] | Mã định danh phần cứng 96-bit đọc từ thanh ghi `UID_BASE` của STM32. |
+| `12..13` | `hw_revision` | UINT16 | Mã phiên bản phần cứng bo mạch (ví dụ `0x0200` = Rev 2.0). |
+| `14..15` | `cert_flags` | UINT16 | Cờ phân loại sản phẩm / model PLC. |
+| `16..79` | `device_pubkey_xy` | UINT8[64] | Public Key ECDSA P-256 độc bản của thiết bị (X: 32B, Y: 32B). |
+| `80..143` | `factory_ca_sig_rs` | UINT8[64] | Chữ ký ECDSA P-256 (`r \|\| s`) của **Factory Root CA** trên `SHA256(bytes[0..79])`. |
+
+### 4.3. Gói Tin 2: Phản Hồi Bắt Tay từ MCU (`SPLC_HandshakeResp_t`)
+Kích thước cố định: **292 bytes**.
 
 | Byte Offset | Tên Trường | Kiểu Dữ Liệu | Giá Trị / Ý Nghĩa |
 | :---: | :--- | :---: | :--- |
 | `0..1` | `magic_sof` | UINT16 | `0x5353` (Little-Endian của `'S'`, `'S'`: `0x53`, `0x53`). |
-| `2` | `status_code` | UINT8 | `0x00` = Success, `0x01` = Invalid Token, `0x02` = Crypto Busy. |
-| `3` | `mcu_hw_revision` | UINT8 | Phiên bản bo mạch phần cứng (ví dụ: `0x10` = Rev 1.0). |
-| `4..67` | `mcu_pubkey_xy` | UINT8[64] | Tọa độ $X$ (32 bytes) và $Y$ (32 bytes) của MCU Ephemeral Public Key. |
-| `68..83`| `mcu_salt` | UINT8[16] | Chuỗi số ngẫu nhiên do bộ TRNG của STM32H5 sinh ra. |
-| `84..95`| `device_proof` | UINT8[12] | Bằng chứng xác thực danh tính chip gắn liền với 96-bit Unique ID (UID). |
+| `2` | `status_code` | UINT8 | `0x00` = Success, `0x01` = Invalid Token, `0x02` = Crypto Busy, `0x03` = Password Required. |
+| `3` | `mcu_hw_revision` | UINT8 | Phiên bản bo mạch phần cứng rút gọn (`0x20` = Rev 2.0). |
+| `4..67` | `mcu_pubkey_xy` | UINT8[64] | Tọa độ $X, Y$ của MCU Ephemeral ECDH Public Key. |
+| `68..83` | `mcu_salt` | UINT8[16] | Chuỗi số ngẫu nhiên 128-bit từ bộ TRNG của STM32. |
+| `84..227` | `device_cert` | `SPLC_DeviceCert_t` | Chứng chỉ thiết bị 144 bytes gắn liền với `UID_96BIT`. |
+| `228..291` | `mcu_challenge_sig_rs` | UINT8[64] | Chữ ký ECDSA P-256 bằng `DevicePrivateKey` trên `SHA256(app_salt \|\| mcu_salt \|\| mcu_pubkey_xy \|\| app_pubkey_xy)`. |
 
 ---
 
-## 5. Cấu Trúc Khung Dữ Liệu Mã Hóa (Secure Data Frame Wire Layout)
+## 5. Cấu Trúc Khung Dữ Liệu Mã Hóa & Đóng Gói Modbus FC `0x64`
 
-Sau khi giai đoạn bắt tay hoàn tất, mọi gói tin truyền nhận tiếp theo (lệnh nạp 32-byte rules, đọc ghi I/O, telemetry) đều bắt buộc phải đóng trong **Khung Vận Chuyển An Ninh (Secure Frame)**:
+### 5.1. Khung Vận Chuyển An Ninh (`SPLC_SecureFrame`)
 
 ```
 Byte Offset:   0    1      2      3      4               15   16               16+N-1  16+N           16+N+15
              ┌──────────┬──────────────┬───────────────────┬────────────────────────┬──────────────────────┐
 Field:       │ SOF (2B) │  Length (2B) │    Nonce (12B)    │  Ciphertext (N Bytes)  │  Poly1305 Tag (16B)  │
-Value:       │  'S' 'X' │   0x00..0xFF │  SessionID+Count  │   ChaCha20 Encrypted   │   Message Auth Tag   │
+Value:       │  'S' 'X' │  1..1024     │  SessionID+Count  │   ChaCha20 Encrypted   │   Message Auth Tag   │
              └──────────┴──────────────┴───────────────────┴────────────────────────┴──────────────────────┘
 ```
 
-### 5.1. Bảng Đặc Tả Chi Tiết Trường Byte
-
 | Byte Offset | Tên Trường | Kích Thước | Kiểu | Mô Tả Kỹ Thuật |
 | :---: | :--- | :---: | :---: | :--- |
-| `0..1` | `magic_sof` | 2 Bytes | UINT16 | `0x5853` (Little-Endian của `'S'`, `'X'`: `0x53`, `0x58`). Ký tự đồng bộ khung UART. |
-| `2..3` | `payload_len` | 2 Bytes | UINT16 | Độ dài chính xác của vùng `Ciphertext` ($1 \le N \le 1024$ bytes). |
-| `4..7` | `session_id` | 4 Bytes | UINT32 | Mã định danh phiên ngẫu nhiên (sinh ra từ pha Handshake). |
-| `8..15`| `packet_counter`| 8 Bytes | UINT64 | Bộ đếm gói tin tăng dần đơn điệu ($0, 1, 2, ...$). Mỗi chiều truyền duy trì bộ đếm riêng biệt. |
-| `16..(16+N-1)` | `ciphertext` | $N$ Bytes | BYTE[N] | Nội dung gốc (Plaintext) đã được mã hóa bằng thuật toán **ChaCha20** với khóa `SessionKey`. |
-| `(16+N)..(31+N)`| `auth_tag` | 16 Bytes | BYTE[16] | Mã xác thực thông điệp 128-bit do thuật toán **Poly1305** tính trên Header + Ciphertext. |
+| `0..1` | `magic_sof` | 2 Bytes | UINT16 | `0x5853` (Little-Endian của `'S'`, `'X'`: `0x53`, `0x58`). |
+| `2..3` | `payload_len` | 2 Bytes | UINT16 | Độ dài chính xác của `Ciphertext` ($1 \le N \le 1024$ bytes). |
+| `4..7` | `session_id` | 4 Bytes | UINT32 | Mã định danh phiên ngẫu nhiên (dẫn xuất từ HKDF). |
+| `8..15` | `packet_counter` | 8 Bytes | UINT64 | Bộ đếm gói tin tăng dần đơn điệu ($0, 1, 2, \dots$). Mỗi chiều truyền duy trì bộ đếm riêng. |
+| `16..(16+N-1)` | `ciphertext` | $N$ Bytes | BYTE[N] | Khung Modbus RTU gốc đã mã hóa bằng **ChaCha20** với `SessionKey`. |
+| `(16+N)..(31+N)` | `auth_tag` | 16 Bytes | BYTE[16] | Mã xác thực **Poly1305** tính trên AAD (`Header 16B`) + `Ciphertext`. |
 
-### 5.2. Nguyên Tắc An Ninh Của Vector Khởi Tạo (Nonce Security Invariant)
-* Khung truyền Nonce chuẩn RFC 8439 có độ dài **12 bytes** = `session_id (4B)` + `packet_counter (8B)`.
-* Với mỗi gói tin gửi đi, `packet_counter` bắt buộc phải tăng thêm 1 đơn vị.
-* **Quy tắc tuyệt đối:** Không bao giờ tái sử dụng cùng một bộ (Key, Nonce) cho hai gói tin khác nhau. Nếu `packet_counter` đạt giá trị cực đại ($2^{64}-1$), kết nối bắt buộc phải tự động đóng và tái bắt tay (Re-keying).
+### 5.2. Đóng Gói Trên Bus Dùng Chung (Custom Modbus Function Code `0x64`)
+Khi truyền qua bus **RS-485** hoặc **Modbus TCP** có nhiều thiết bị bên thứ 3 dùng chung đường truyền, các gói Secure Transport được bọc trong khung Modbus chuẩn với Function Code dành riêng **`0x64`** (User-Defined Function Code theo chuẩn Modbus Organization):
 
-### 5.3. Định Dạng Nội Dung Gốc (Plaintext Inside Ciphertext) & Phạm Vi Cổng
-1. **Plaintext là gì?**
-   - Nội dung gốc (Plaintext) trước khi mã hóa ChaCha20-Poly1305 chính là **khung Modbus RTU hoàn chỉnh nguyên bản** (`[SlaveID (1B)][FunctionCode (1B)][Data (N Bytes)][CRC16 (2B)]`).
-   - *Ý nghĩa kiến trúc:* Tầng Secure Transport đóng vai trò như một lớp vỏ bọc an ninh (Secure Tunneling Wrapper). Khi MCU giải mã và xác thực Poly1305 thành công, nó thu được khung Modbus RTU gốc và chuyển thẳng cho Modbus Engine hiện hành xử lý, **không cần sửa đổi bất kỳ logic nội bộ nào của bộ parser Modbus**.
-2. **Cổng giao tiếp áp dụng:**
-   - Kênh **App Link kết nối với SynaptiX Studio** (chủ yếu là Native USB-CDC hoặc cổng UART chính kết nối máy tính).
+| Byte Offset | Trường | Giá Trị | Mô Tả |
+| :---: | :--- | :---: | :--- |
+| `0` | `SlaveID` | `0x01..0xF7` | Địa chỉ nút PLC mục tiêu. |
+| `1` | `FunctionCode` | `0x64` | Mã hàm Secure Tunnel độc quyền của SynaptiX. |
+| `2` | `SubFunction` | `0x01 / 0x02 / 0x03` | `0x01` = HandshakeReq, `0x02` = HandshakeResp, `0x03` = SecureDataFrame. |
+| `3..(3+M-1)` | `SecurePayload` | $M$ Bytes | Toàn bộ `SPLC_HandshakeReq_t`, `SPLC_HandshakeResp_t`, hoặc `SPLC_SecureFrame`. |
+| `Last 2B` | `CRC16` | UINT16 (LE) | Modbus CRC-16 chuẩn (`0xA001`) trên RS-485 (Modbus TCP dùng MBAP Header thay cho SlaveID/CRC16). |
 
----
+> [!NOTE]
+> Thiết bị Modbus bên thứ 3 (đồng hồ điện, biến tần, HMI) trên cùng đường RS-485 vẫn hoạt động bình thường với các mã hàm chuẩn (`0x01..0x10`) vì bộ lọc khung chỉ chuyển hướng `FC 0x64` vào Secure Tunnel Engine.
 
-## 6. Cơ Chế Chống Hàng Giả & Khóa Hệ Sinh Thái (Anti-Clone Mechanism)
-
-### 6.1. Phân Cấp Khóa & Cơ Chế Xác Thực (Key Architecture)
-1. **Khóa Vendor Token (`vendor_token` - 8 bytes):**
-   - Được Studio sinh ra bằng: $\text{HMAC-SHA256}(\text{app\_salt},\, \text{SYNAPTIX\_VENDOR\_SECRET})[0..7]$.
-   - Khóa `SYNAPTIX_VENDOR_SECRET` được lưu trữ an toàn trong ứng dụng Studio (được bảo vệ qua Windows DPAPI / obfuscation).
-2. **Khóa Thiết Bị (`device_proof` - 12 bytes):**
-   - Được MCU sinh ra bằng: $\text{HMAC-SHA256}(\text{mcu\_salt},\, \text{FACTORY\_DEVICE\_TOKEN})[0..11]$.
-   - `FACTORY_DEVICE_TOKEN` là bí mật độc bản của từng chip, được tính bằng $\text{HMAC-SHA256}(\text{UID\_96BIT},\, \text{MASTER\_PRODUCTION\_KEY})$ và nạp vào vùng Flash bảo mật (OBKeys / Secure Area) lúc xuất xưởng.
-
-### 6.2. Quy Trình Cấp Phép Xuất Xưởng & Lộ Trình Khóa JTAG (RDP2)
-> [!IMPORTANT]
-> **Quy tắc bất khả đảo ngược (Non-reversible Operation):** Kích hoạt RDP Level 2 trên STM32 sẽ khóa vĩnh viễn cổng SWD/JTAG, hoàn toàn không thể gỡ bỏ hay nạp lại firmware. Do đó, quy trình triển khai phân tách nghiêm ngặt thành 2 giai đoạn:
-> 1. **Giai đoạn R&D, Dev & Pilot:** Tuyệt đối **KHÔNG kích hoạt RDP2**. Giữ RDP Level 0 hoặc Level 1 (Level 1 cho phép Mass Erase để mở lại khi cần debug).
-> 2. **Giai đoạn Dây chuyền Sản xuất Hàng loạt (Mass Production Jig):**
->    - Bước 1: Jig tự động nạp Bootloader và Firmware an toàn qua SWD.
->    - Bước 2: Đọc mã 96-bit UID (`0x08FFF800` / `UID_BASE`), sinh `FACTORY_DEVICE_TOKEN` và ghi vào vùng nhớ bảo mật (OBKeys).
->    - Bước 3: Chạy toàn bộ bài kiểm tra xuất xưởng (FAT - Factory Acceptance Test).
->    - Bước 4: **Chỉ khi bài kiểm tra PASS 100%**, Jig mới gửi lệnh nâng Option Bytes lên **RDP2** ngay trước khâu đóng gói vỏ hộp thương mại.
+### 5.3. Nguyên Tắc Nonce & Timing Budget
+- **Nonce Invariant:** `Nonce (12B) = session_id (4B) || packet_counter (8B)`. Không bao giờ tái sử dụng cặp `(SessionKey, Nonce)`. Khi `packet_counter` tiệm cận giới hạn hoặc đổi phiên, bắt buộc Re-keying.
+- **Timing Budget (115200 bps):**
+  - Thời gian Handshake ECDH+ECDSA trên STM32 (PKA HW): $\le 35\text{ms}$ (Timeout IDE: $500\text{ms}$).
+  - Độ trễ giải mã ChaCha20-Poly1305 mỗi gói tin: $< 200\mu\text{s}$ (không ảnh hưởng chu kỳ quét PLC).
 
 ---
 
-## 7. Xử Lý Sự Cố, An Toàn Thất Bại & Phòng Vệ (Fail-Safe Defense Rules)
+## 6. Xử Lý Sự Cố, Mật Khẩu Dự Án & Phòng Vệ (Fail-Safe Defense)
 
-1. **Chế độ Tương Thích Nhận Diện Kép (Dual-Mode / Auto-Detect Compatibility):**
-   - Sau khi khởi động, cổng App Link vận hành ở chế độ **Auto-Detect**:
-     - Nếu 2 byte đầu tiên nhận được là `0x4853 ('SH')`: Chuyển sang luồng xử lý **Secure Handshake Protocol**.
-     - Nếu byte đầu tiên là `SlaveID (1..247)` theo chuẩn Modbus thông thường: Chuyển sang luồng **Standard Modbus RTU Parser** (phục vụ các công cụ kiểm thử Modbus hiện có và Studio chưa kích hoạt mã hóa).
-   - Quy tắc **Im Lặng Khi Sai (Silent Drop)** chỉ kích hoạt:
-     - Hoặc là: **Sau khi đã hoàn tất pha Handshake thành công** (trong phạm vi phiên làm việc mã hóa đang active).
-     - Hoặc là: Khi thiết bị đã được bật cờ bảo mật nghiêm ngặt (`STRICT_SECURITY_ENFORCED = 1`) từ nhà máy.
-2. **Khóa phạt trễ (Penalty Lockout):**
-   - Nếu nhận 3 yêu cầu Handshake sai liên tiếp trong vòng 10 giây: MCU tự động vô hiệu hóa cổng UART trong 5 giây để triệt tiêu các cuộc tấn công vét cạn (Brute-force).
-3. **Tự hủy khóa trong RAM (Key Zeroization):**
-   - Khi mất tín hiệu cổng COM quá 500ms hoặc khi người dùng bấm "Ngắt kết nối": Cả App và MCU đều phải gọi hàm xóa bộ nhớ (`memset(session_key, 0, 32)`) để hủy khóa phiên khỏi RAM ngay lập tức.
-4. **Hủy gói tin khi Auth Tag không khớp:**
-   - Nếu đường truyền bị nhiễu điện từ trường công nghiệp hoặc bị can thiệp làm sai khác 1 bit: Hàm Poly1305 verification sẽ trả về lỗi $\rightarrow$ MCU vứt bỏ gói tin ngay lập tức, không cho phép payload đi vào bộ máy thực thi PLC.
+1. **Silent Drop & Penalty Lockout:**
+   - Khi bật `STRICT_SECURITY_ENFORCED = 1` hoặc trong phiên đang active, mọi gói tin sai `vendor_token` hoặc sai `Poly1305 Tag` đều bị hủy im lặng (**Silent Drop**).
+   - 3 lần Handshake sai liên tiếp trong 10 giây $\rightarrow$ khóa cổng giao tiếp **5 giây** (chống Brute-force).
+2. **Tự hủy khóa trong RAM (Key Zeroization):**
+   - Mất kết nối $> 500\text{ms}$ hoặc đóng cổng $\rightarrow$ xóa trắng `session_key` và `shared_secret` trong cả RAM MCU (`memset_s` / volatile zero) lẫn bộ nhớ unmanaged của `SimplePLC.NativeSecurity.dll`.
+3. **PLC Access Password (Tùy chọn bảo vệ logic khách hàng):**
+   - Nếu `status_code == 0x03` (Password Required), IDE phải gửi lệnh xác thực mật khẩu bên trong Secure Tunnel (băm PBKDF2-SHA256 với salt) trước khi MCU cho phép đọc/ghi Rule Table hoặc Flash Config.
 
 ---
 
-## 8. Cấu Trúc File Header C Quy Chuẩn (`splc_secure_wire.h`)
-
-Kỹ sư Firmware sử dụng tệp định nghĩa header sau cho mã nguồn vi điều khiển:
+## 7. File Header C Quy Chuẩn (`splc_secure_wire.h` — v2.0)
 
 ```c
 #ifndef SPLC_SECURE_WIRE_H
@@ -208,58 +191,79 @@ Kỹ sư Firmware sử dụng tệp định nghĩa header sau cho mã nguồn vi
 extern "C" {
 #endif
 
-#define SPLC_SOF_HANDSHAKE_REQ   0x5348  /* 'S', 'H' */
-#define SPLC_SOF_HANDSHAKE_RESP  0x5353  /* 'S', 'S' */
-#define SPLC_SOF_SECURE_DATA     0x5853  /* 'S', 'X' */
+#define SPLC_SECURE_PROTO_V2     0x02
+#define SPLC_MODBUS_FC_SECURE    0x64
+#define SPLC_SUBFC_HANDSHAKE_REQ 0x01
+#define SPLC_SUBFC_HANDSHAKE_RSP 0x02
+#define SPLC_SUBFC_SECURE_DATA   0x03
+
+#define SPLC_SOF_HANDSHAKE_REQ   0x4853  /* Little-Endian of 'S', 'H' */
+#define SPLC_SOF_HANDSHAKE_RESP  0x5353  /* Little-Endian of 'S', 'S' */
+#define SPLC_SOF_SECURE_DATA     0x5853  /* Little-Endian of 'S', 'X' */
 
 #define SPLC_MAX_PAYLOAD_SIZE    1024
 #define SPLC_AUTH_TAG_SIZE       16
 #define SPLC_NONCE_SIZE          12
 #define SPLC_PUBKEY_SIZE         64
+#define SPLC_SIG_SIZE            64
 #define SPLC_SALT_SIZE           16
+#define SPLC_UID_SIZE            12
 
 #pragma pack(push, 1)
 
 /**
- * @brief Gói tin yêu cầu bắt tay từ SynaptiX IDE (Đúng chuẩn 92 Bytes = 2+1+1+64+16+8)
+ * @brief Chứng chỉ thiết bị xuất xưởng ký bởi Offline Factory Root CA (144 Bytes)
  */
 typedef struct {
-    uint16_t magic_sof;          /* 0x4853 ('S', 'H') */
-    uint8_t  protocol_version;   /* 0x01 */
-    uint8_t  reserved;           /* 0x00 */
-    uint8_t  app_pubkey_xy[64];  /* NIST P-256 Public Key (X: 32B, Y: 32B) */
-    uint8_t  app_salt[16];       /* Random Salt từ App */
-    uint8_t  vendor_token[8];    /* HMAC xác thực App chính hãng */
-} SPLC_HandshakeReq_t;
-
-/* --- Static Assertions for Wire Contract Integrity (C11) --- */
-_Static_assert(sizeof(SPLC_HandshakeReq_t) == 92, "SPLC_HandshakeReq_t must be 92 bytes");
-_Static_assert(sizeof(SPLC_HandshakeResp_t) == 96, "SPLC_HandshakeResp_t must be 96 bytes");
-_Static_assert(sizeof(SPLC_SecureHeader_t) == 16, "SPLC_SecureHeader_t must be 16 bytes");
+    uint8_t  uid_96bit[SPLC_UID_SIZE];       /* 96-bit STM32 Unique ID */
+    uint16_t hw_revision;                    /* Phiên bản phần cứng */
+    uint16_t cert_flags;                     /* Cờ model / tính năng */
+    uint8_t  device_pubkey_xy[SPLC_PUBKEY_SIZE]; /* ECDSA P-256 Public Key của MCU */
+    uint8_t  factory_ca_sig_rs[SPLC_SIG_SIZE];   /* Chữ ký Root CA trên bytes[0..79] */
+} SPLC_DeviceCert_t;
 
 /**
- * @brief Gói tin phản hồi bắt tay từ STM32H5 MCU (96 Bytes)
+ * @brief Gói tin yêu cầu bắt tay từ SynaptiX IDE (92 Bytes)
  */
 typedef struct {
-    uint16_t magic_sof;          /* 0x5353 ('S', 'S') */
-    uint8_t  status_code;        /* 0x00: Thành công, Khác 0: Lỗi */
-    uint8_t  mcu_hw_revision;    /* Phiên bản bo mạch */
-    uint8_t  mcu_pubkey_xy[64];  /* NIST P-256 Public Key của MCU */
-    uint8_t  mcu_salt[16];       /* Random Salt từ TRNG của MCU */
-    uint8_t  device_proof[12];   /* Bằng chứng xác thực gắn với 96-bit UID */
+    uint16_t magic_sof;                      /* 0x4853 ('S', 'H') */
+    uint8_t  protocol_version;               /* 0x02 */
+    uint8_t  reserved;                       /* 0x00 */
+    uint8_t  app_pubkey_xy[SPLC_PUBKEY_SIZE];/* App Ephemeral ECDH P-256 PubKey */
+    uint8_t  app_salt[SPLC_SALT_SIZE];       /* Random Salt từ App */
+    uint8_t  vendor_token[8];                /* HMAC xác thực App chính hãng */
+} SPLC_HandshakeReq_t;
+
+/**
+ * @brief Gói tin phản hồi bắt tay từ MCU (292 Bytes)
+ */
+typedef struct {
+    uint16_t magic_sof;                      /* 0x5353 ('S', 'S') */
+    uint8_t  status_code;                    /* 0x00: OK, 0x03: Password Required */
+    uint8_t  mcu_hw_revision;                /* Phiên bản bo mạch */
+    uint8_t  mcu_pubkey_xy[SPLC_PUBKEY_SIZE];/* MCU Ephemeral ECDH P-256 PubKey */
+    uint8_t  mcu_salt[SPLC_SALT_SIZE];       /* Random Salt từ TRNG MCU */
+    SPLC_DeviceCert_t device_cert;           /* Chứng chỉ thiết bị (144 Bytes) */
+    uint8_t  mcu_challenge_sig_rs[SPLC_SIG_SIZE]; /* Chữ ký ECDSA chứng minh sở hữu PrivKey */
 } SPLC_HandshakeResp_t;
 
 /**
  * @brief Tiêu đề Khung vận chuyển dữ liệu mã hóa (16 Bytes Header)
  */
 typedef struct {
-    uint16_t magic_sof;          /* 0x5853 ('S', 'X') */
-    uint16_t payload_len;        /* Số byte của ciphertext (1..1024) */
-    uint32_t session_id;         /* ID phiên làm việc */
-    uint64_t packet_counter;     /* Bộ đếm gói tin tăng dần (chống Replay) */
+    uint16_t magic_sof;                      /* 0x5853 ('S', 'X') */
+    uint16_t payload_len;                    /* Độ dài ciphertext (1..1024) */
+    uint32_t session_id;                     /* ID phiên làm việc */
+    uint64_t packet_counter;                 /* Bộ đếm gói tin tăng dần (chống Replay) */
 } SPLC_SecureHeader_t;
 
 #pragma pack(pop)
+
+/* --- Static Assertions for Wire Contract Integrity (C11) --- */
+_Static_assert(sizeof(SPLC_DeviceCert_t) == 144, "SPLC_DeviceCert_t must be 144 bytes");
+_Static_assert(sizeof(SPLC_HandshakeReq_t) == 92, "SPLC_HandshakeReq_t must be 92 bytes");
+_Static_assert(sizeof(SPLC_HandshakeResp_t) == 292, "SPLC_HandshakeResp_t must be 292 bytes");
+_Static_assert(sizeof(SPLC_SecureHeader_t) == 16, "SPLC_SecureHeader_t must be 16 bytes");
 
 #ifdef __cplusplus
 }

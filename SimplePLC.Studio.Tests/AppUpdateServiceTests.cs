@@ -115,18 +115,187 @@ public class AppUpdateServiceTests
     {
         var loc = LocalizationService.Instance;
         loc.CurrentLanguage = "vi";
-        string viMsg = string.Format(loc["UpdateMessage"], "2.15.16");
-        Assert.Contains("v2.15.16", viMsg);
+        string viMsg = string.Format(loc["UpdateMessage"], "2.15.17");
+        Assert.Contains("v2.15.17", viMsg);
         Assert.DoesNotContain("SPLC-AF-003", viMsg);
 
         // Switch to English and test
         loc.CurrentLanguage = "en";
-        string enMsg = string.Format(loc["UpdateMessage"], "2.15.16");
-        Assert.Contains("v2.15.16", enMsg);
+        string enMsg = string.Format(loc["UpdateMessage"], "2.15.17");
+        Assert.Contains("v2.15.17", enMsg);
         Assert.Contains("up to date", enMsg);
         Assert.DoesNotContain("SPLC-AF-003", enMsg);
 
         // Restore language
         loc.CurrentLanguage = "vi";
+    }
+
+    [Fact]
+    public void ValidateDownloadedExecutable_ValidPeHeader_Succeeds()
+    {
+        string tempExe = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_valid_{Guid.NewGuid():N}.exe");
+        try
+        {
+            byte[] payload = new byte[2048];
+            payload[0] = (byte)'M';
+            payload[1] = (byte)'Z';
+            System.IO.File.WriteAllBytes(tempExe, payload);
+
+            var ex = Record.Exception(() => AppUpdateService.ValidateDownloadedExecutable(tempExe));
+            Assert.Null(ex);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempExe)) System.IO.File.Delete(tempExe);
+        }
+    }
+
+    [Theory]
+    [InlineData(new byte[0])]
+    [InlineData(new byte[] { (byte)'<', (byte)'!', (byte)'D', (byte)'O', (byte)'C' })]
+    public void ValidateDownloadedExecutable_InvalidOrTruncatedFile_ThrowsInvalidDataException(byte[] content)
+    {
+        string tempExe = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_bad_{Guid.NewGuid():N}.exe");
+        try
+        {
+            byte[] padded = new byte[Math.Max(content.Length, 2048)];
+            if (content.Length == 0) padded = Array.Empty<byte>();
+            else Array.Copy(content, padded, content.Length);
+
+            System.IO.File.WriteAllBytes(tempExe, padded);
+
+            Assert.Throws<System.IO.InvalidDataException>(() => AppUpdateService.ValidateDownloadedExecutable(tempExe));
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempExe)) System.IO.File.Delete(tempExe);
+        }
+    }
+
+    [Fact]
+    public void CanWriteToDirectory_WritableTempDir_ReturnsTrue()
+    {
+        string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_probe_{Guid.NewGuid():N}");
+        System.IO.Directory.CreateDirectory(tempDir);
+        try
+        {
+            Assert.True(AppUpdateService.CanWriteToDirectory(tempDir));
+            Assert.Empty(System.IO.Directory.GetFiles(tempDir));
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(tempDir)) System.IO.Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void BuildUpdaterCmdScript_ContainsPidWaitCopyRetryLogAndFailureMarker()
+    {
+        string script = AppUpdateService.BuildUpdaterCmdScript(
+            currentPid: 4242,
+            downloadedTempFile: @"C:\Temp\update.exe",
+            targetExePath: @"C:\Program Files\SynaptiX\SynaptixIDE.exe",
+            logFilePath: @"C:\Temp\SynaptiX_Update.log",
+            failedMarkerPath: @"C:\Temp\SynaptiX_Update_Failed.txt");
+
+        Assert.Contains("4242", script);
+        Assert.Contains("copy /Y", script);
+        Assert.Contains(@"C:\Temp\update.exe", script);
+        Assert.Contains(@"C:\Program Files\SynaptiX\SynaptixIDE.exe", script);
+        Assert.Contains("SynaptiX_Update.log", script);
+        Assert.Contains("SynaptiX_Update_Failed.txt", script);
+    }
+
+    [Fact]
+    public void ConsumeFailedUpdateMarker_ReadsAndDeletesMarkerFile()
+    {
+        string markerPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_marker_{Guid.NewGuid():N}.txt");
+        try
+        {
+            System.IO.File.WriteAllText(markerPath, "Access Denied");
+            string? first = AppUpdateService.ConsumeFailedUpdateMarker(markerPath);
+            string? second = AppUpdateService.ConsumeFailedUpdateMarker(markerPath);
+
+            Assert.Equal("Access Denied", first);
+            Assert.Null(second);
+            Assert.False(System.IO.File.Exists(markerPath));
+        }
+        finally
+        {
+            if (System.IO.File.Exists(markerPath)) System.IO.File.Delete(markerPath);
+        }
+    }
+
+    [Fact]
+    public void ApplyUpdateAndRestart_MissingTargetExe_ThrowsInvalidOperationException()
+    {
+        var service = new AppUpdateService();
+        Assert.Throws<InvalidOperationException>(() =>
+            service.ApplyUpdateAndRestart(@"C:\nonexistent_temp.exe", @"C:\nonexistent_dir\SynaptixIDE.exe"));
+    }
+
+    [Fact]
+    public void ValidateDownloadedExecutable_TooSmallEvenWithMzHeader_ThrowsInvalidDataException()
+    {
+        string tempExe = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_small_{Guid.NewGuid():N}.exe");
+        try
+        {
+            byte[] payload = new byte[512];
+            payload[0] = (byte)'M';
+            payload[1] = (byte)'Z';
+            System.IO.File.WriteAllBytes(tempExe, payload);
+
+            Assert.Throws<System.IO.InvalidDataException>(() => AppUpdateService.ValidateDownloadedExecutable(tempExe));
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempExe)) System.IO.File.Delete(tempExe);
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("C:\\definitely_missing_update_file_12345.exe")]
+    public void ValidateDownloadedExecutable_MissingOrNullPath_ThrowsInvalidDataException(string? path)
+    {
+        Assert.Throws<System.IO.InvalidDataException>(() => AppUpdateService.ValidateDownloadedExecutable(path!));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Z:\\nonexistent_directory_probe_99999")]
+    public void CanWriteToDirectory_InvalidOrNonExistentDir_ReturnsFalseSafely(string? dir)
+    {
+        Assert.False(AppUpdateService.CanWriteToDirectory(dir));
+    }
+
+    [Fact]
+    public void ConsumeFailedUpdateMarker_WhenMarkerDoesNotExist_ReturnsNull()
+    {
+        string missingPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"missing_marker_{Guid.NewGuid():N}.txt");
+        Assert.Null(AppUpdateService.ConsumeFailedUpdateMarker(missingPath));
+    }
+
+    [Fact]
+    public void ApplyUpdateAndRestart_ValidTargetButInvalidTempFile_ThrowsInvalidDataExceptionBeforeSpawning()
+    {
+        string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"test_upd_{Guid.NewGuid():N}");
+        System.IO.Directory.CreateDirectory(tempDir);
+        string dummyTarget = System.IO.Path.Combine(tempDir, "SynaptixIDE.exe");
+        string badTemp = System.IO.Path.Combine(tempDir, "bad_download.exe");
+        try
+        {
+            System.IO.File.WriteAllBytes(dummyTarget, new byte[2048]);
+            System.IO.File.WriteAllText(badTemp, "<html>404 Not Found</html>");
+
+            var service = new AppUpdateService();
+            Assert.Throws<System.IO.InvalidDataException>(() => service.ApplyUpdateAndRestart(badTemp, dummyTarget));
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(tempDir)) System.IO.Directory.Delete(tempDir, true);
+        }
     }
 }

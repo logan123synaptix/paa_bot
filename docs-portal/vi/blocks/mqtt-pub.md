@@ -77,6 +77,7 @@ Khối `MQTT_PUB` tự động đồng bộ các chân ngõ vào bên trái (`Sy
 
 Khối `MQTT_PUB` chuyển dữ liệu cảm biến thành bản tin mạng theo 3 phương thức linh hoạt:
 - **Chế độ Kích hoạt (`PublishMode`):** Phát tin theo sườn lên chân `Trig`, phát định kỳ theo chu kỳ `IntervalMs`, hoặc chỉ phát khi dữ liệu biến thiên vượt ngưỡng (`Δ ≥ Deadband`).
+- **Hạ cấp Macro Truyền thông Tất định (`CommunicationMacroLowering`):** Chuỗi `TRIGGER` / `GUARD` / `COMPARATOR` nối vào chân `Trig` được tự động hạ cấp thành cặp luật Reset/Set trên biến `VFLAG` ảo (`EnTagIndex`); đồng thời các nhánh `ACTION` / `GUARD` / `TRIGGER` nối từ ngõ ra `Done` (`DoneTagIndex`, Offset `+15`) và `Err` (`ErrTagIndex`, Offset `+16`) được hạ cấp thành luật phản hồi trạng thái chuẩn trên vi điều khiển.
 - **Đóng gói linh hoạt:** Hỗ trợ tạo tự động gói JSON chuẩn (`Visual Field Builder`), chuỗi số thô (`Raw`) hoặc mẫu tùy biến theo chuẩn MES/ERP (`Custom <= 512 bytes` sau bung).
 - **Hàng đợi ngầm không chặn:** Gói tin được đưa vào hàng đợi mạng bất đồng bộ, hoàn toàn không làm gián đoạn chu kỳ quét điều khiển thời gian thực.
 

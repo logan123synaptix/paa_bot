@@ -151,7 +151,12 @@ typedef struct __attribute__((packed)) {
     uint16_t max_packet_size;   /* +0x06..0x07: Kích thước tối đa bộ đệm gói tin (512..2048) */
     uint8_t  payload_mode;      /* +0x08: 0 = Standard IEC, 1 = Custom, 2 = Raw Passthrough */
     uint8_t  payload_flags;     /* +0x09: Mặt nạ cờ các trường JSON đính kèm trong Standard Mode */
-    uint8_t  reserved[118];     /* +0x0A..0x7F: Dự phòng mở rộng tương lai */
+    uint16_t http_busy_tag;     /* Reg +4: Chỉ số Tag trạng thái Busy của HTTP Client (0xFFFF = không dùng) */
+    uint16_t http_done_tag;     /* Reg +5: Chỉ số Tag xuất xung Done của HTTP Client (0xFFFF = không dùng) */
+    uint16_t http_error_tag;    /* Reg +6: Chỉ số Tag xuất xung Error của HTTP Client (0xFFFF = không dùng) */
+    uint16_t tcp_done_tag;      /* Reg +7: Chỉ số Tag xuất xung Done của TCP Client (0xFFFF = không dùng) */
+    uint16_t tcp_error_tag;     /* Reg +8: Chỉ số Tag xuất xung Error của TCP Client (0xFFFF = không dùng) */
+    uint8_t  reserved[108];     /* Dự phòng mở rộng tương lai (tổng 64 regs = 128 Bytes) */
 } splc_dtu_routing_config_t;
 ```
 

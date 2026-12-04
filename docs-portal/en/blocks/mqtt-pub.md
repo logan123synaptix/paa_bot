@@ -77,6 +77,7 @@ The `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) function block packages live 
 
 The `MQTT_PUB` block transforms industrial tags into cloud messages across 3 flexible mechanisms:
 - **Publish Trigger Modes (`PublishMode`):** Dispatches on rising edges of pin `Trig`, periodically via `IntervalMs`, or on change of value (`Δ ≥ Deadband`).
+- **Deterministic Macro Lowering (`CommunicationMacroLowering`):** Upstream `TRIGGER` / `GUARD` / `COMPARATOR` chains wired into `Trig` are automatically lowered into Reset/Set ECA rules on an allocated virtual `VFLAG` (`EnTagIndex`), while downstream `ACTION` / `GUARD` / `TRIGGER` networks wired from `Done` (`DoneTagIndex`, Offset `+15`) and `Err` (`ErrTagIndex`, Offset `+16`) lower into deterministic status-reaction rules.
 - **Flexible Serialization:** Supports structured JSON (`Visual Field Builder`), raw single-value streams (`Raw`), or custom MES/ERP templates (`Custom <= 512 bytes` worst-case expanded).
 - **Non-Blocking In-Process Queue:** Outbound frames enter an asynchronous task queue, ensuring broker network handshakes never stall local deterministic logic.
 

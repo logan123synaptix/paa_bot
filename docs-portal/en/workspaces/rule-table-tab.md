@@ -63,7 +63,7 @@ The SynaptiX Controller provides a deterministic budget of **100 rule slots (`R1
 | `Trigger` & `Comparator / Threshold` | Stage 1 & Stage 2 Summary | Displays the monitored source tag, edge/timing mode (`ON_RISE`, `ON_FALL`, `ON_CHANGE`, `INTERVAL`, `TIME_WINDOW`), dwell filter (`ForMs`), relational operator (`==`, `!=`, `>`, `>=`, `<`, `<=`, `BETWEEN`), and typed threshold (`INT32` or `REAL`). |
 | `Guard` | Stage 3 Safety Interlock | Displays the permissive interlock tag and required state (`== 1` normal or `== 0` inverted), or `--` when unguarded. |
 | `Action` | Stage 4 Output Command | Displays the deterministic command (`SET_TAG`, `TOGGLE_TAG`, `INC_COUNTER`, `WRITE_REMOTE`, `SEND_ALARM`, `LOG_EVENT`), target tag, and write parameter. |
-| `Macro` | Source Attribution Pill | Identifies whether the rule was expanded from a higher-level IEC macro block (for example, `TON #1`, `CTU #2`) or a direct pipeline. |
+| `Macro` | Source Attribution Pill | Identifies whether the rule was expanded from a higher-level IEC or communication macro block (for example, `TON #1`, `CTU #2`, `MQTT_PUB`, `HTTP`, `TCP`) or a direct pipeline. |
 | `Narrative` | Plain-Language Specification | Auto-generated cause-and-effect sentence suitable for direct inclusion in plant commissioning documentation. |
 | `Actions` | Row Action Icons | Provides one-click Edit in Logic Graph (centers the source nodes on Canvas) and Delete Rule. |
 | Bottom Logic Flow Inspector | Collapsible Detail Strip | Renders the selected row's 4-stage pipeline (`Trigger → Comparator → Guard → Action`) as structured visual stage cards for rapid verification. |

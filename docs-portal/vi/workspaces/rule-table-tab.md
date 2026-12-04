@@ -63,7 +63,7 @@ SynaptiX Controller cung cấp ngân sách cố định **100 khe luật (`R1..R
 | `Trigger` & `Comparator / Threshold` | Tóm tắt Tầng 1 & Tầng 2 | Hiển thị biến nguồn giám sát, chế độ kích hoạt (`ON_RISE`, `ON_FALL`, `ON_CHANGE`, `INTERVAL`, `TIME_WINDOW`), thời gian lọc chống dội (`ForMs`), toán tử quan hệ (`==`, `!=`, `>`, `>=`, `<`, `<=`, `BETWEEN`) và ngưỡng so sánh (`INT32` hoặc `REAL`). |
 | `Guard` | Tầng 3 — Khóa Liên động | Hiển thị biến điều kiện an toàn và mức logic yêu cầu (`== 1` thuận hoặc `== 0` đảo), hoặc hiển thị `--` nếu luật không qua cổng khóa. |
 | `Action` | Tầng 4 — Lệnh Chấp hành | Hiển thị mã lệnh đầu ra (`SET_TAG`, `TOGGLE_TAG`, `INC_COUNTER`, `WRITE_REMOTE`, `SEND_ALARM`, `LOG_EVENT`), biến đích và tham số ghi. |
-| `Macro` | Huy hiệu Truy vết Nguồn | Cho biết dòng luật này được sinh tự động từ khối hàm IEC cấp cao nào (ví dụ: `TON #1`, `CTU #2`) hay từ chuỗi mạch đơn thuần. |
+| `Macro` | Huy hiệu Truy vết Nguồn | Cho biết dòng luật này được sinh tự động từ khối hàm IEC hoặc khối truyền thông nào (ví dụ: `TON #1`, `CTU #2`, `MQTT_PUB`, `HTTP`, `TCP`) hay từ chuỗi mạch đơn thuần. |
 | `Narrative` | Câu Đặc tả Tự nhiên | Câu thuyết minh nguyên lý Nhân – Quả tự động sinh ra để kỹ sư đối chiếu nhanh với quy trình vận hành chuẩn (SOP). |
 | `Actions` | Nút Thao tác Dòng | Cung cấp nút Edit in Logic Graph (nhảy về đúng nhánh mạch nguồn trên Canvas) và nút Delete Rule (xóa luật). |
 | Khay Logic Flow Inspector | Thanh chi tiết dưới cùng | Trực quan hóa dòng luật đang chọn thành sơ đồ 4 khối nối tiếp (`Trigger → Comparator → Guard → Action`) giúp rà soát từng tham số rõ ràng. |

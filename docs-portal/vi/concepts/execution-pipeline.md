@@ -182,6 +182,9 @@ Các khối hàm và chuỗi luật ghép nối mượt mà thông qua Tag trung
 2. Khối [`COMPARATOR`](/vi/blocks/comparator) kiểm tra `VREG0 > 65.0` rồi kích vào khối [`TON`](/vi/blocks/ton) (`5000 ms` chống nhiễu dao động) gắn với cờ `VFLAG0` (`OverTempConfirmed`).
 3. Các nhánh phía sau dùng chung `VFLAG0` để vừa đóng rơ-le `DO0` (`CoolingFan`) vừa kích khối [`MQTT_PUB`](/vi/blocks/mqtt-pub) bắn cảnh báo tức thời lên máy chủ.
 
+### Hạ cấp Macro Truyền thông (`CommunicationMacroLowering`)
+Khi kỹ sư nối chuỗi điều kiện vào chân `Trig` của [`MQTT_PUB`](/vi/blocks/mqtt-pub) hoặc kéo dây từ các chân trạng thái (`Done`, `Valid`, `Busy`, `Err`) của `MQTT_PUB`, [`MQTT_SUB`](/vi/blocks/mqtt-sub), [`HTTP_CLIENT`](/vi/blocks/http-client), [`TCP_CLIENT`](/vi/blocks/tcp-client) sang khối `ACTION`, `GUARD`, `TRIGGER` phía sau, trình biên dịch `CommunicationMacroLowering` tự động sinh các luật ECA tất định thông qua các biến cờ `VFLAG` bắt tay (`EnTagIndex`, `DoneTagIndex`, `ErrTagIndex`, `ValidTagIndex`, `HttpBusyTagIndex`, v.v.) giúp sự kiện mạng phối hợp đồng bộ 1:1 với vòng quét thời gian thực.
+
 ---
 
 ## Trụ cột 3: Tiến trình Fieldbus & IIoT Bất đồng bộ Không Chặn (Non-Blocking)

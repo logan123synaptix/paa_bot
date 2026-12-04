@@ -58,8 +58,8 @@ Every parameter below reflects the hard deterministic ceiling enforced by both S
 | Modbus RTU Master Pollers (`MB_READ`) | `4` blocks per project | Up to `4` dynamic tag-mapped output pins per `MB_READ` block (`PinLabel <= 12 chars`). |
 | Modbus RTU Master Writers (`MB_WRITE`) | `4` blocks per project | Supports `Channel-Indexed` mode or `Direct Registers` (`FC05, FC06, FC15, FC16`). |
 | Direct Hardware Actuators (`DIRECT_WRITE`) | `8` blocks (`DO0 .. DO7`) | `1` dedicated hardware block per physical digital output pin (`DO`, `PWM`, `PTO`, or `AddressableBus`). |
-| MQTT Telemetry Publishers (`MQTT_PUB`) | `8` blocks per project | Up to `8` telemetry fields (`{val1}..{val8}`) per `MQTT_PUB` block (`0x2000..0x28FF`). |
-| MQTT Command Subscribers (`MQTT_SUB`) | `8` blocks per project | Up to `4` atomic JSON extraction pins per `MQTT_SUB` block (`480`-byte inbound payload, `0x2900..0x2CFF`); Inbound `FIFO` Queue `<= 16` messages. |
+| MQTT Telemetry Publishers (`MQTT_PUB`) | `8` blocks per project | Up to `8` telemetry fields (`{val1}..{val8}`) per `MQTT_PUB` block (`0x2000..0x29FF`). |
+| MQTT Command Subscribers (`MQTT_SUB`) | `8` blocks per project | Up to `4` atomic JSON extraction pins per `MQTT_SUB` block (`480`-byte inbound payload, `0x2A00..0x2DFF`); Inbound `FIFO` Queue `<= 16` messages. |
 | Physical RS-485 Serial Ports | Up to `4` ports (`#1 .. #4`) | Independently configurable as `Modbus RTU Master`, `Modbus RTU Slave`, or `DTU Transference`. |
 
 ### 2.2 Fixed String & Protocol Buffer Ceilings

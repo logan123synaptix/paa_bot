@@ -166,10 +166,10 @@ Bảng ma trận truy xuất 1:1 kết nối tất cả các khía cạnh kỹ t
 Tập hợp 15 Interface Control Documents (ICD) nhị phân chi tiết:
 * [`00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md): Tiêu chuẩn kiểm định và bảng đối soát nghiệm thu firmware MCU (Checklists CHKL-01..22).
 * [`01-SPLC_SPEC_SYSTEM_TAGS_006_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/01-SPLC_SPEC_SYSTEM_TAGS_006_ICD.md): 8 Thẻ Hệ thống thời gian thực `SYS_TAG_*` (`0x0820..0x0827`).
-* [`02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md): Phân hệ phát viễn trắc MQTT Telemetry (`0x2000..0x297F`, `0x2D80`).
-* [`03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md): Phân hệ nhận bản tin Inbound MQTT Subscribe (`0x2980..0x2D7F`).
-* [`04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md): Khế ước nạp phân đoạn chứng chỉ bảo mật X.509 Root CA & TLS Staging (`0x2E00..0x2E46`).
-* [`05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md): Cấu hình bản tin di chúc Last Will & Testament (`0x2DE0..0x2DFF`).
+* [`02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md): Phân hệ phát viễn trắc MQTT Telemetry (`0x2000..0x29FF`, `0x2E00`).
+* [`03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md): Phân hệ nhận bản tin Inbound MQTT Subscribe (`0x2A00..0x2DFF`).
+* [`04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md): Khế ước nạp phân đoạn chứng chỉ bảo mật X.509 Root CA & TLS Staging (`0x2E80..0x2EC6`).
+* [`05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md): Cấu hình bản tin di chúc Last Will & Testament (`0x2E60..0x2E7F`).
 * [`06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md): Kênh Modbus RTU Master đọc cảm biến `MB_READ` (`0x1000..0x10FF`).
 * [`07-SPLC_SPEC_MODBUS_MASTER_002_WRITE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/07-SPLC_SPEC_MODBUS_MASTER_002_WRITE_ICD.md): Kênh Modbus RTU Master điều khiển chấp hành `MB_WRITE` (`0x1100..0x11FF`).
 * [`08-SPLC_SPEC_DIRECT_WRITE_003_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/08-SPLC_SPEC_DIRECT_WRITE_003_ICD.md): Khối phát xung phần cứng và chấp hành trực tiếp ngõ ra số `PULSE_OUT` (`0x1200..0x12FF`).

@@ -57,6 +57,7 @@ Khối `HTTP_CLIENT` gửi yêu cầu REST Webhook ra máy chủ bên ngoài qua
 - **Trạng thái Bận (`Busy = 1`):** Bật cờ `Busy = 1` trong suốt thời gian thiết lập kết nối TCP và gửi dữ liệu.
 - **Phản hồi thành công (`Done = 1`):** Khi máy chủ trả mã `HTTP 200..299`, chân `Done` phát 1 xung báo hoàn tất và cập nhật mã `Status` (ví dụ `200`).
 - **Xử lý sự cố mạng (`Err = 1`):** Nếu máy chủ trả mã lỗi `4xx / 5xx` hoặc quá thời gian `TimeoutSec`, cờ `Err` bật lên và `Status` phản ánh mã lỗi tương ứng.
+- **Hạ cấp Chân Trạng thái (`CommunicationMacroLowering`):** Khi kéo dây từ `Busy` (`HttpBusyTagIndex`, `DtuRouting` `+4`), `Done` (`+5`) hoặc `Err` (`+6`) sang khối `ACTION`, `GUARD`, `TRIGGER` phía sau, trình biên dịch tự động hạ cấp thành luật ECA tất định.
 
 ---
 
