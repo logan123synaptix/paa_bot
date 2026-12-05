@@ -21,18 +21,18 @@ def generate_cover(lang: str) -> str:
         title = "SynaptiX IDE"
         subtitle = "HƯỚNG DẪN SỬ DỤNG & VẬN HÀNH KỸ THUẬT"
         lead = "Môi trường Kỹ thuật Lập trình Logic FBD, Giám sát Thời gian thực & Quản trị Toàn diện Hệ sinh thái Thiết bị SynaptiX IIoT."
-        badges = ["PHIÊN BẢN 2.15 LTS", "CHUẨN IEC 61131-3", "SIL 2 / SIL 3 CAPABLE"]
+        badges = ["PHIÊN BẢN 2.15.18 LTS", "CHUẨN IEC 61131-3", "SIL 2 / SIL 3 CAPABLE"]
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Phiên bản 2.15 &bull; Tháng 11 / 2026"
+        footer_meta = "Phiên bản 2.15.18 LTS &bull; Tháng 12 / 2026"
         corp_tag = "SYNAPTIX TECHNOLOGY JSC"
     else:
         category = "SYNAPTIX IIOT AUTOMATION ECOSYSTEM"
         title = "SynaptiX IDE"
         subtitle = "SYSTEM OPERATING & USER MANUAL"
         lead = "Industrial Engineering Environment for FBD Logic Programming, Real-time Telemetry & Full-lifecycle SynaptiX IIoT Device Management."
-        badges = ["VERSION 2.15 LTS", "IEC 61131-3 COMPLIANT", "SIL 2 / SIL 3 CAPABLE"]
+        badges = ["VERSION 2.15.18 LTS", "IEC 61131-3 COMPLIANT", "SIL 2 / SIL 3 CAPABLE"]
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Version 2.15 &bull; November 2026"
+        footer_meta = "Version 2.15.18 LTS &bull; December 2026"
         corp_tag = "SYNAPTIX TECHNOLOGY JSC"
 
     badges_html = "".join([f'<span class="cover-badge">{b}</span>' for b in badges])

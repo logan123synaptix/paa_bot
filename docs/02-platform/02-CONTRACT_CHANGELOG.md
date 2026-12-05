@@ -1,5 +1,21 @@
 ﻿# SimplePLC Platform Contract Changelog
 
+## [2.16.5 / Studio v2.15.18] - 2026-12-04 (NATIVE C++20 SECURITY CORE, CHACHA20-POLY1305 TUNNEL, ENCRYPTED .SYNX & INPUT PIN TYPE CONTRACT)
+- **Native Security & Anti-Clone Core (`native/SimplePLC.NativeSecurity/`, `installer/obfuscar.xml`):**
+  - Implemented native C++20 crypto/anti-clone DLL (`SimplePLC.NativeSecurity.dll`) with RFC 8439 **ChaCha20-Poly1305 AEAD** (`SecureTunnelSession`, `NativeSecureChannelProvider`, `ManagedSecureCryptoEngine`), **Secure Modbus RTU Tunnel** (`SecureModbusRtuClient`), and MCU-side security module (`McuSecurityModule`).
+  - Added Obfuscar symbol obfuscation profile (`installer/obfuscar.xml`) and updated architecture & wire ICDs (`docs/01-architecture/08-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md`, `docs/03-firmware/14-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`, `docs/03-firmware/98-splc_secure_wire.h`).
+- **Encrypted `.synx` Project Persistence & PLC Access Protection (`ProjectEncryptionCodec`, `PlcPasswordDialog`):**
+  - Added optional password-protected `.synx` project encryption using **AES-256-GCM** + **PBKDF2-HMAC-SHA256** (100,000 iterations, 64-byte `"SPLCENC1"` header) in `ProjectFileService`.
+  - Added `PlcPasswordDialog` for unlocking encrypted projects and protected PLC targets.
+- **Studio Type-Safety & Wire Reconciliation (`InputPinTypeContract`, `ModbusPinBindingViewModel`, `MqttPinBindingViewModel`):**
+  - Introduced `InputPinTypeContract` as Single Source of Truth for `PinTypeRequirement` (`Any`, `BoolOnly`, `RegisterOnly`) shared across UI context-aware tag filtering, connection-time wire guard, and `RuleCompiler`.
+  - Hardened two-way dialog/wire reconciliation for `ModbusWrite` / `ModbusRead` / `MqttPub` / `MqttSub`, hardware contract limits, and high-DPI display responsiveness.
+
+## [2.16.4 / Studio v2.15.17] - 2026-12-04 (AUTO-UPDATER PE HEADER VALIDATION & UAC ELEVATION)
+- **Self-Updater Hardening (`AppUpdateService`, `app.manifest`):**
+  - Added `ValidateDownloadedExecutable` (`>= 1024` bytes + Windows PE `MZ` header verification) and `:Zone.Identifier` ADS cleanup before swapping executables.
+  - Added `CanWriteToDirectory` write-probe with automatic UAC elevation (`Verb = "runas"`) when updating installations in protected directories such as `Program Files`.
+
 ## [2.16.3 / Studio v2.15.16] - 2026-12-03 (COMMUNICATION MACRO LOWERING, MQTT V2.3 0x2000..0x2EE5, DTU ENDPOINT VALIDATOR & VIRTUAL IO WATCH)
 
 ### Added & Standardized (Firmware MCU & App Studio Alignment)

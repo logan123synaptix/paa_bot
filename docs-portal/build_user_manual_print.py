@@ -1850,7 +1850,7 @@ def generate_cover_html(lang: str) -> str:
         sub = "HƯỚNG DẪN SỬ DỤNG & VẬN HÀNH KỸ THUẬT"
         lead = "Môi trường Kỹ thuật Lập trình Logic Khối hàm FBD, Giám sát Thời gian thực & Quản trị Hệ sinh thái Thiết bị SynaptiX IIoT."
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Phiên bản 2.15 LTS &bull; Tháng 11 / 2026"
+        footer_meta = "Phiên bản 2.15.18 LTS &bull; Tháng 12 / 2026"
     else:
         corp_tag = "SYNAPTIX TECHNOLOGY JSC"
         cat = "SYNAPTIX IIOT AUTOMATION ECOSYSTEM"
@@ -1858,7 +1858,7 @@ def generate_cover_html(lang: str) -> str:
         sub = "SYSTEM OPERATING & USER MANUAL"
         lead = "Industrial Engineering Environment for FBD Logic Programming, Real-time Telemetry & SynaptiX IIoT Device Ecosystem Management."
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Version 2.15 LTS &bull; November 2026"
+        footer_meta = "Version 2.15.18 LTS &bull; December 2026"
 
     return f"""
     <div class="page-sheet-cover">

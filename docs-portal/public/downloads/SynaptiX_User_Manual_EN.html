@@ -1444,7 +1444,7 @@
 
       <div class="cover-footer">
         <span class="cover-footer-left">SynaptiX &ndash; Industrial IoT</span>
-        <span class="cover-footer-right">Version 2.15 LTS &bull; November 2026</span>
+        <span class="cover-footer-right">Version 2.15.18 LTS &bull; December 2026</span>
       </div>
     </div>
     
@@ -1540,7 +1540,7 @@
                 <div class="toc-item-sub">
                   <span class="toc-title">2.2 IDE User Interface Anatomy & Workspace Tour</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">19</span>
+                  <span class="toc-page">20</span>
                 </div>
                 
                 <div class="toc-item-sub">
@@ -2871,6 +2871,12 @@ In two's complement integer hardware, every bit weight represents an exact power
 <li>Behind strict corporate proxies or GitHub API rate limits, the updater automatically falls back to web redirect resolution and provides an <strong>Open in Browser</strong> fallback button if direct download is restricted by IT policy.</li>
 </ul>
 </li>
+<li><strong>Pre-Swap Binary Verification &amp; Automatic UAC Elevation (<code>v2.15.17+</code>):</strong>
+<ul>
+<li>Before replacing the application executable, the updater verifies that the downloaded package is a valid Windows PE binary (<code>MZ</code> header and minimum file size check) and strips Windows <code>:Zone.Identifier</code> download markers.</li>
+<li>If SynaptiX IDE is installed in a protected system directory (such as <code>Program Files</code>), the updater automatically probes write permissions and requests a standard Windows UAC elevation prompt (<code>runas</code>) to swap the binary cleanly without manual reinstallation.</li>
+</ul>
+</li>
 </ol>
 <div class="callout callout-danger"><div class="callout-header"><span class="callout-prefix">[ Save Project & Disconnect Before Applying Updates ]</span></div><div class="callout-body">
 <p>Before clicking <strong>Update Now</strong> to launch the new installer, always save your active project (<code>Ctrl+S</code>) and disconnect any active live hardware session (<code>F4</code>) so no uncommitted edits are interrupted when the application restarts.</p>
@@ -3798,6 +3804,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <ul>
 <li><strong>Bad-Data Defense on Inspector Inputs:</strong> Every numeric threshold, timer preset (<code>PT</code>), and counter preset (<code>PV</code>) in the Right Inspector enforces physical IEC 61131-3 memory contracts. Entering <code>&quot;25.5&quot;</code> or <code>&quot;abc&quot;</code> into an <code>INT32</code> field automatically reverts to the last committed integer value on <code>LostFocus</code> or <code>Enter</code>, guaranteeing visual truth between the schematic and SynaptiX Runtime memory.</li>
+<li><strong>Type-Safe Pin Contracts &amp; Context-Aware Tag Filtering (<code>v2.15.18+</code>):</strong> Every target pin enforces a unified <code>InputPinTypeContract</code> (<code>BoolOnly</code>, <code>RegisterOnly</code>, or <code>Any</code>). When an <code>INPUT</code> block is wired to a boolean pin (such as <code>TON.IN</code>, <code>GUARD</code>, <code>ACTION</code>, or <code>MB_WRITE.Trig</code>), its tag selector automatically filters to discrete <code>BOOL</code> tags, while register pins (such as <code>MB_WRITE.Channel</code>/<code>Data</code>, <code>SCALE</code>, or numeric <code>COMPARATOR</code>) filter to numeric <code>INT32</code>/<code>REAL</code> tags—blocking incompatible wires at connection time and keeping two-way Modbus/MQTT dialog bindings synchronized with canvas wires.</li>
 <li><strong>Macro Block Rule Budget Awareness:</strong> While a standard pipeline (<code>INPUT → TRIGGER → COMPARATOR → GUARD → ACTION</code>) compiles into <strong>1 ECA rule</strong>, stateful IEC function blocks automatically expand into coordinated multi-rule state machines during <code>F7</code> compilation (<code>TON</code>, <code>TOF</code>, and <code>TP</code> expand into <strong>2 rules</strong> each; <code>CTU</code> and <code>CTD</code> expand into <strong>4 rules</strong> each). Monitor total utilization against the 100-rule hardware budget in the <a href="/workspaces/rule-table-tab">Rule Table</a>.</li>
 <li><strong>Unlocking All Blocks in Offline Sandbox Mode:</strong> When disconnected from physical hardware and using the full <strong>Edge Controller</strong> preset (or Sandbox Design Mode), all 20 function blocks across RS-485 and IIoT categories are unlocked for rapid prototyping. Before field deployment, switch to your exact target hardware preset in the <a href="/workspaces/system-tab">System Workspace</a> and press <code>F7</code> to verify full hardware compatibility.</li>
 </ul>

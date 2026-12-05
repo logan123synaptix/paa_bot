@@ -149,6 +149,9 @@ SynaptiX IDE trang bị sẵn **Trình Quản lý Cập nhật Phần mềm** th
 4. **Tải xuống Một Chạm & Cơ chế Dự phòng Qua Trình duyệt:**
    - Nhấn **Cập nhật ngay (Update Now)** để tải gói cài đặt kèm thanh tiến trình phần trăm trực quan, hoặc chọn **Để sau (Later)** để tiếp tục hoàn tất ca nghiệm thu hiện tại.
    - Trong môi trường mạng doanh nghiệp giới hạn truy cập API, bộ cập nhật tự động chuyển hướng dự phòng thông minh và cung cấp sẵn nút **Mở trong trình duyệt (Open in Browser)** để tải gói cài đặt thủ công dễ dàng.
+5. **Xác thực Tệp Thực thi & Tự động Xin Quyền UAC (`v2.15.17+`):**
+   - Trước khi hoán đổi tệp chương trình, bộ cập nhật tự động kiểm tra chữ ký đầu tệp Windows PE (`MZ` header, dung lượng tối thiểu) và gỡ bỏ cờ chặn tải xuống `:Zone.Identifier`.
+   - Nếu SynaptiX IDE được cài trong thư mục hệ thống được bảo vệ (như `Program Files`), hệ thống tự động thăm dò quyền ghi và bật hộp thoại xin quyền quản trị **UAC (`runas`)** để hoàn tất nâng cấp mượt mà mà không cần cài lại thủ công.
 
 ::: danger Lưu Dự án & Ngắt Kết nối Thiết bị Trước Khi Nâng cấp
 Trước khi nhấn **Cập nhật ngay (Update Now)** để chạy bộ cài phiên bản mới, hãy luôn lưu lại dự án đang làm việc (`Ctrl+S`) và ngắt phiên kết nối trực tuyến với thiết bị (`F4`) nhằm đảm bảo an toàn tuyệt đối cho dữ liệu dự án.

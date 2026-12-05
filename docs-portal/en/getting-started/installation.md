@@ -149,6 +149,9 @@ SynaptiX IDE includes a non-intrusive **Software Update Manager** designed speci
 4. **One-Click Download & Upgrade (or Browser Fallback):**
    - Click **Update Now** to stream the installer with a real-time percentage progress bar, or click **Later** to defer until your current commissioning session is saved and disconnected.
    - Behind strict corporate proxies or GitHub API rate limits, the updater automatically falls back to web redirect resolution and provides an **Open in Browser** fallback button if direct download is restricted by IT policy.
+5. **Pre-Swap Binary Verification & Automatic UAC Elevation (`v2.15.17+`):**
+   - Before replacing the application executable, the updater verifies that the downloaded package is a valid Windows PE binary (`MZ` header and minimum file size check) and strips Windows `:Zone.Identifier` download markers.
+   - If SynaptiX IDE is installed in a protected system directory (such as `Program Files`), the updater automatically probes write permissions and requests a standard Windows UAC elevation prompt (`runas`) to swap the binary cleanly without manual reinstallation.
 
 ::: danger Save Project & Disconnect Before Applying Updates
 Before clicking **Update Now** to launch the new installer, always save your active project (`Ctrl+S`) and disconnect any active live hardware session (`F4`) so no uncommitted edits are interrupted when the application restarts.

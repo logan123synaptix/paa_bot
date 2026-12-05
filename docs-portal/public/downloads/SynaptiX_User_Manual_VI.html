@@ -1444,7 +1444,7 @@
 
       <div class="cover-footer">
         <span class="cover-footer-left">SynaptiX &ndash; Industrial IoT</span>
-        <span class="cover-footer-right">Phiên bản 2.15 LTS &bull; Tháng 11 / 2026</span>
+        <span class="cover-footer-right">Phiên bản 2.15.18 LTS &bull; Tháng 12 / 2026</span>
       </div>
     </div>
     
@@ -1540,7 +1540,7 @@
                 <div class="toc-item-sub">
                   <span class="toc-title">2.2 Tổng quan Giải phẫu Giao diện Người dùng IDE</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">20</span>
+                  <span class="toc-page">21</span>
                 </div>
                 
                 <div class="toc-item-sub">
@@ -2871,6 +2871,12 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 <li>Trong môi trường mạng doanh nghiệp giới hạn truy cập API, bộ cập nhật tự động chuyển hướng dự phòng thông minh và cung cấp sẵn nút <strong>Mở trong trình duyệt (Open in Browser)</strong> để tải gói cài đặt thủ công dễ dàng.</li>
 </ul>
 </li>
+<li><strong>Xác thực Tệp Thực thi &amp; Tự động Xin Quyền UAC (<code>v2.15.17+</code>):</strong>
+<ul>
+<li>Trước khi hoán đổi tệp chương trình, bộ cập nhật tự động kiểm tra chữ ký đầu tệp Windows PE (<code>MZ</code> header, dung lượng tối thiểu) và gỡ bỏ cờ chặn tải xuống <code>:Zone.Identifier</code>.</li>
+<li>Nếu SynaptiX IDE được cài trong thư mục hệ thống được bảo vệ (như <code>Program Files</code>), hệ thống tự động thăm dò quyền ghi và bật hộp thoại xin quyền quản trị <strong>UAC (<code>runas</code>)</strong> để hoàn tất nâng cấp mượt mà mà không cần cài lại thủ công.</li>
+</ul>
+</li>
 </ol>
 <div class="callout callout-danger"><div class="callout-header"><span class="callout-prefix">[ Lưu Dự án & Ngắt Kết nối Thiết bị Trước Khi Nâng cấp ]</span></div><div class="callout-body">
 <p>Trước khi nhấn <strong>Cập nhật ngay (Update Now)</strong> để chạy bộ cài phiên bản mới, hãy luôn lưu lại dự án đang làm việc (<code>Ctrl+S</code>) và ngắt phiên kết nối trực tuyến với thiết bị (<code>F4</code>) nhằm đảm bảo an toàn tuyệt đối cho dữ liệu dự án.</p>
@@ -3799,6 +3805,7 @@ Trong kiến trúc thanh ghi số nguyên bù 2 của vi xử lý, trọng số 
 </div></div>
 <ul>
 <li><strong>Cơ chế Chống Nhập Dữ liệu Sai (Bad-Data Defense) tại Inspector:</strong> Mọi ô nhập ngưỡng số, thời gian đặt (<code>PT</code>) và giá trị đặt bộ đếm (<code>PV</code>) trong Bảng Thuộc tính đều tuân thủ hợp đồng bộ nhớ vật lý chuẩn IEC 61131-3. Nếu kỹ sư gõ nhầm số thập phân <code>&quot;25.5&quot;</code> hoặc ký tự <code>&quot;abc&quot;</code> vào tham số kiểu nguyên <code>INT32</code>, ngay khi rời ô (<code>LostFocus</code>) hoặc nhấn <code>Enter</code>, ô nhập sẽ tự động khôi phục về giá trị nguyên hợp lệ gần nhất—đảm bảo sự trung thực tuyệt đối giữa giao diện IDE và bộ nhớ SynaptiX Runtime.</li>
+<li><strong>Hợp đồng Kiểu Chân &amp; Lọc Tag theo Ngữ cảnh Đấu dây (<code>v2.15.18+</code>):</strong> Mọi chân nhận tín hiệu đều áp dụng chung hợp đồng <code>InputPinTypeContract</code> (<code>BoolOnly</code>, <code>RegisterOnly</code> hoặc <code>Any</code>). Khi khối <code>INPUT</code> nối vào chân logic rời rạc (như <code>TON.IN</code>, <code>GUARD</code>, <code>ACTION</code> hoặc <code>MB_WRITE.Trig</code>), danh sách chọn Tag tự động lọc chỉ hiển thị biến <code>BOOL</code>; ngược lại khi nối vào chân thanh ghi số (như <code>MB_WRITE.Channel</code>/<code>Data</code>, <code>SCALE</code>, <code>COMPARATOR</code> số), danh sách lọc theo <code>INT32</code>/<code>REAL</code>—ngăn chặn đấu nhầm kiểu ngay tại thời điểm kéo dây và đồng bộ hai chiều với cấu hình chân trên hộp thoại Modbus/MQTT.</li>
 <li><strong>Quản lý Ngân sách Luật khi Dùng Khối Hàm Trạng thái (Macro Blocks):</strong> Một chuỗi điều khiển tiêu chuẩn (<code>INPUT → TRIGGER → COMPARATOR → GUARD → ACTION</code>) biên dịch thành <strong>1 luật ECA</strong>, trong khi các khối hàm chuẩn IEC có bộ nhớ trạng thái sẽ tự động hạ cấp thành tổ hợp nhiều luật phối hợp khi nhấn <code>F7</code> (<code>TON</code>, <code>TOF</code>, <code>TP</code> sinh <strong>2 luật</strong>/khối; <code>CTU</code>, <code>CTD</code> sinh <strong>4 luật</strong>/khối). Hãy theo dõi thanh phần trăm dung lượng trên tổng ngân sách 100 luật tại <a href="/vi/workspaces/rule-table-tab">Bảng Luật — Rule Table</a>.</li>
 <li><strong>Mở khóa Toàn bộ Khối hàm trong Chế độ Thiết kế Thử nghiệm (Sandbox):</strong> Khi làm việc ngoại tuyến với hồ sơ <strong>Edge Controller</strong> đầy đủ (hoặc chế độ Sandbox), toàn bộ 20 khối hàm bao gồm cả nhóm RS-485 và IIoT Cloud đều được mở khóa để kỹ sư phác thảo giải pháp nhanh. Trước khi mang ra hiện trường, hãy chọn đúng biến thể phần cứng thực tế tại <a href="/vi/workspaces/system-tab">Không gian Hệ thống — System</a> và nhấn <code>F7</code> để trình biên dịch kiểm chứng tính tương thích phần cứng.</li>
 </ul>

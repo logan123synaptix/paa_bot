@@ -2874,3 +2874,19 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - Biên dịch lại hoàn chỉnh:
   - `SynaptiX_User_Manual_VI.pdf`: **133 trang | 7.89 MB**.
   - `SynaptiX_User_Manual_EN.pdf`: **129 trang | 7.74 MB**.
+
+---
+
+## 57. Đồng Bộ Hóa Tài Liệu Phiên Bản v2.15.17 – v2.15.18 (Security Core, Encrypted `.synx`, Updater UAC & `InputPinTypeContract`)
+
+### 57.1. Cập Nhật Nhật Ký Hợp Đồng Nền Tảng (`02-CONTRACT_CHANGELOG.md`)
+- Bổ sung **`[2.16.4 / Studio v2.15.17]`**: Chuẩn hóa cơ chế tự cập nhật `AppUpdateService` với kiểm tra đầu tệp thực thi Windows PE (`MZ` header & dung lượng tối thiểu), xóa ADS `:Zone.Identifier` và tự động xin quyền UAC (`Verb = "runas"`) khi cài đặt trong thư mục bảo vệ như `Program Files`.
+- Bổ sung **`[2.16.5 / Studio v2.15.18]`**: Ghi nhận nhân bảo mật Native C++20 (`SimplePLC.NativeSecurity.dll`), Obfuscar (`installer/obfuscar.xml`), kênh truyền mã hóa **ChaCha20-Poly1305 AEAD** (`RFC 8439`), lưu trữ tệp dự án `.synx` mã hóa **AES-256-GCM + PBKDF2-HMAC-SHA256** (`SPLCENC1`), hộp thoại `PlcPasswordDialog`, và hợp đồng kiểu chân `InputPinTypeContract`.
+
+### 57.2. Cập Nhật Web Wiki (`docs-portal/` EN & VI) & Tái Tạo Sổ Tay PDF
+- **`getting-started/installation.md` (EN & VI):** Bổ sung quy trình xác thực nhị phân PE (`MZ` header), gỡ `:Zone.Identifier` và tự động nâng quyền UAC của Trình Quản lý Cập nhật (`v2.15.17+`).
+- **`workspaces/logic-graph-tab.md` (EN & VI):** Bổ sung hợp đồng `InputPinTypeContract` (`BoolOnly`, `RegisterOnly`, `Any`), lọc Tag theo ngữ cảnh đấu dây và đồng bộ hai chiều hộp thoại Modbus/MQTT (`v2.15.18+`).
+- *(Theo yêu cầu người dùng, không đưa nội dung mã hóa dự án `.synx` và bảo mật kênh truyền lên Web Wiki / Sổ tay người dùng cuối ở giai đoạn này.)*
+- Biên dịch lại hoàn chỉnh:
+  - `SynaptiX_User_Manual_VI.pdf`: **135 trang | 7.93 MB**.
+  - `SynaptiX_User_Manual_EN.pdf`: **130 trang | 7.78 MB**.
