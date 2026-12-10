@@ -1128,6 +1128,31 @@ public sealed class RuleCompiler : IRuleCompiler
                     ushort? httpDataTag = http.DataTag != null && http.DataTag.Kind != TagKind.None
                         ? ResolveTagIndex(http.DataTag, targetProduct)
                         : null;
+                    if (httpDataTag == null)
+                    {
+                        var httpDataConn = connectionList.FirstOrDefault(c => c.Target?.Node == http &&
+                            (c.Target == http.DataConnector || string.Equals(c.Target.Title, "Data", StringComparison.OrdinalIgnoreCase)));
+                        if (httpDataConn?.Source?.Node is InputNodeViewModel hIn && hIn.Tag != null)
+                        {
+                            httpDataTag = ResolveTagIndex(hIn.Tag, targetProduct);
+                        }
+                        else if (httpDataConn?.Source?.Node is ScaleNodeViewModel hScl && hScl.OutputTag != null)
+                        {
+                            httpDataTag = ResolveTagIndex(hScl.OutputTag, targetProduct);
+                        }
+                        else if (httpDataConn?.Source?.Node is MathNodeViewModel hMth && hMth.OutputTag != null)
+                        {
+                            httpDataTag = ResolveTagIndex(hMth.OutputTag, targetProduct);
+                        }
+                        else if (httpDataConn?.Source?.Node is ModbusReadNodeViewModel hMb)
+                        {
+                            var mbPin = hMb.Pins.FirstOrDefault(p => p.Connector == httpDataConn.Source);
+                            if (mbPin?.TargetTag != null)
+                            {
+                                httpDataTag = ResolveTagIndex(mbPin.TargetTag, targetProduct);
+                            }
+                        }
+                    }
                     graph.Nodes.Add(new LogicNode
                     {
                         Id = http.Id,

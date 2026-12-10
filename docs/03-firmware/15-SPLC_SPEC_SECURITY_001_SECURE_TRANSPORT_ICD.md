@@ -122,10 +122,10 @@ Kích thước cố định: **148 bytes** (tổng khung Modbus RTU = `153 bytes
 | :---: | :--- | :---: | :--- |
 | `0..1` | `magic_sof` | UINT16 | `0x5353` (Little-Endian của `'S'`, `'S'`: `0x53`, `0x53`). |
 | `2` | `status_code` | UINT8 | `0x00` = Success, `0x01` = Invalid Token *(dành riêng, MCU phiên bản này không gửi — sai token là Silent Drop)*, `0x02` = Crypto Busy *(dành riêng, MCU phiên bản này không gửi — `non_os` tính đồng bộ)*, `0x03` = Password Required. |
-| `3` | `mcu_hw_revision` | UINT8 | Phiên bản bo mạch phần cứng rút gọn (`0x20` = Rev 2.0). |
+| `3` | `mcu_hw_revision` | UINT8 | Phiên bản giao thức / phần cứng rút gọn `1 B` (đưa vào byte cuối của chữ ký thách thức `162 B`; IDE không đối chiếu giá trị này với `device_cert.hw_revision`). |
 | `4..67` | `mcu_pubkey_xy` | UINT8[64] | Tọa độ $X, Y$ của MCU Ephemeral ECDH Public Key (Big-Endian). |
 | `68..83` | `mcu_salt` | UINT8[16] | Chuỗi số ngẫu nhiên 128-bit từ bộ TRNG của STM32. |
-| `84..147` | `mcu_challenge_sig_rs` | UINT8[64] | Chữ ký ECDSA P-256 bằng `DevicePrivateKey` trên `SHA256(app_salt \|\| mcu_salt \|\| mcu_pubkey_xy \|\| app_pubkey_xy)`. |
+| `84..147` | `mcu_challenge_sig_rs` | UINT8[64] | Chữ ký ECDSA P-256 bằng `DevicePrivateKey` trên `SHA256(app_salt \|\| mcu_salt \|\| mcu_pubkey_xy \|\| app_pubkey_xy \|\| status_code \|\| version)` (`162 B`, xem mục 6.3). |
 
 ---
 
@@ -294,6 +294,7 @@ extern "C" {
 
 #define SPLC_MAX_PAYLOAD_SIZE     216
 #define SPLC_MAX_RTU_PAYLOAD_SIZE 216
+#define SPLC_MAX_TCP_ADU_SIZE     260
 #define SPLC_AUTH_TAG_SIZE        16
 #define SPLC_NONCE_SIZE           12
 #define SPLC_PUBKEY_COORD_SIZE    32
@@ -302,6 +303,8 @@ extern "C" {
 #define SPLC_SALT_SIZE            16
 #define SPLC_UID_SIZE             12
 #define SPLC_VENDOR_TOKEN_SIZE    8
+#define SPLC_HKDF_OKM_SIZE        68
+#define SPLC_CHALLENGE_INPUT_SIZE 162
 
 /* --- Status Codes & Inner Auth Sub-Commands --- */
 #define SPLC_STATUS_OK                 0x00

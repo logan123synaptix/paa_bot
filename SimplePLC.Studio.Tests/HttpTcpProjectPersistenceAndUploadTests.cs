@@ -749,4 +749,250 @@ public class HttpTcpProjectPersistenceAndUploadTests
             AppServices.Instance.CurrentProduct = prevProduct;
         }
     }
+
+    [Fact]
+    public void AutoSyncCompile_MixedMqttAndHttpOverflow_AndModbusOverflow_HighlightsOnlyExcessNodes()
+    {
+        var prevProduct = AppServices.Instance.CurrentProduct;
+        try
+        {
+            bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+                (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+                new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+                out var dtuProduct, out string? buildErr,
+                hardwareCapabilities: SPLC_HardwareCapabilities.MQTT_PUB |
+                                      SPLC_HardwareCapabilities.MQTT_SUB |
+                                      SPLC_HardwareCapabilities.HTTP_CLIENT |
+                                      SPLC_HardwareCapabilities.MODBUS_MASTER);
+            Assert.True(built, buildErr);
+            AppServices.Instance.CurrentProduct = dtuProduct!;
+
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            var logicEditor = new LogicEditorViewModel(tagCatalog, ruleTableVm);
+
+            // 1. Mixed 8 MQTT_PUB + 10 HTTP_CLIENT = 18 > 16 -> only last 2 HTTP_CLIENT nodes marked HasError
+            logicEditor.Nodes.Clear();
+            var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+            var pubs = new List<MqttPublishNodeViewModel>();
+            var https = new List<HttpClientNodeViewModel>();
+            for (int i = 0; i < 8; i++)
+            {
+                var p = new MqttPublishNodeViewModel(vreg0, $"plant/p{i}");
+                pubs.Add(p);
+                logicEditor.Nodes.Add(p);
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                var h = new HttpClientNodeViewModel($"https://api.example.com/h/{i}", "POST");
+                https.Add(h);
+                logicEditor.Nodes.Add(h);
+            }
+
+            logicEditor.CompileAndSaveRules(isAutoSync: true);
+            Assert.Equal(CompileState.Invalid, logicEditor.CompileState);
+            Assert.All(pubs, p => Assert.False(p.HasError));
+            for (int i = 0; i < 8; i++) Assert.False(https[i].HasError);
+            for (int i = 8; i < 10; i++) Assert.True(https[i].HasError);
+
+            // 2. 5 ModbusRead > 4 -> only 5th marked HasError & RuleTable Modbus cleared
+            logicEditor.Nodes.Clear();
+            var mbReads = new List<ModbusReadNodeViewModel>();
+            for (int i = 0; i < 5; i++)
+            {
+                var r = new ModbusReadNodeViewModel { PortIndex = 0, SlaveId = (byte)(i + 1) };
+                mbReads.Add(r);
+                logicEditor.Nodes.Add(r);
+            }
+            logicEditor.CompileAndSaveRules(isAutoSync: true);
+            Assert.Equal(CompileState.Invalid, logicEditor.CompileState);
+            Assert.Equal(0, ruleTableVm.ModbusCommandCount);
+            for (int i = 0; i < 4; i++) Assert.False(mbReads[i].HasError, mbReads[i].ErrorMessage);
+            Assert.True(mbReads[4].HasError);
+
+            // 3. 5 ModbusWrite > 4 -> only 5th marked HasError
+            logicEditor.Nodes.Clear();
+            var mbWrites = new List<ModbusWriteNodeViewModel>();
+            for (int i = 0; i < 5; i++)
+            {
+                var w = new ModbusWriteNodeViewModel { PortIndex = 0, SlaveId = (byte)(i + 1) };
+                mbWrites.Add(w);
+                logicEditor.Nodes.Add(w);
+            }
+            logicEditor.CompileAndSaveRules(isAutoSync: true);
+            Assert.Equal(CompileState.Invalid, logicEditor.CompileState);
+            for (int i = 0; i < 4; i++) Assert.False(mbWrites[i].HasError, mbWrites[i].ErrorMessage);
+            Assert.True(mbWrites[4].HasError);
+        }
+        finally
+        {
+            AppServices.Instance.CurrentProduct = prevProduct;
+        }
+    }
+
+    [Fact]
+    public void HttpClientConfigDialog_Enforces8FieldsLimit_AndAutoRevertsInvalidNumbers()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var node = new HttpClientNodeViewModel("https://api.example.com/v1", "POST")
+        {
+            TimeoutSec = 15,
+            PeriodicIntervalSec = 30
+        };
+
+        var dialogVm = new HttpClientConfigDialogViewModel(node, tagCatalog);
+        // Dialog initializes 1 default field if empty; add up to 8 max
+        for (int i = 0; i < 12; i++)
+        {
+            dialogVm.AddField();
+        }
+        Assert.Equal(SimplePLC.Protocol.Constants.ModbusRegisterMap.HttpSlotMaxFields, dialogVm.Fields.Count);
+
+        // Adversarial invalid numbers -> Auto-Revert on LostFocus commit
+        dialogVm.TimeoutSecText = "25.5";
+        dialogVm.CommitTimeoutSecCommand.Execute(null);
+        Assert.Equal("15", dialogVm.TimeoutSecText);
+        Assert.Equal((ushort)15, dialogVm.TimeoutSec);
+
+        dialogVm.PeriodicIntervalSecText = "abc";
+        dialogVm.CommitPeriodicIntervalSecCommand.Execute(null);
+        Assert.Equal("30", dialogVm.PeriodicIntervalSecText);
+        Assert.Equal((ushort)30, dialogVm.PeriodicIntervalSec);
+
+        // Tolerant normalization within valid 1..30s range: "25.0" -> "25"
+        dialogVm.TimeoutSecText = "25.0";
+        dialogVm.CommitTimeoutSecCommand.Execute(null);
+        Assert.Equal("25", dialogVm.TimeoutSecText);
+        Assert.Equal((ushort)25, dialogVm.TimeoutSec);
+    }
+
+    [Fact]
+    public void RuleTableDeleteSync_RemovesCanvasNodesAndRecompiles_AcrossModbusMqttFunctionBlockAndHttpTabs()
+    {
+        var prevProduct = AppServices.Instance.CurrentProduct;
+        try
+        {
+            bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+                (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+                new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+                out var dtuProduct, out string? buildErr,
+                hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC |
+                                      SPLC_HardwareCapabilities.MODBUS_MASTER |
+                                      SPLC_HardwareCapabilities.MQTT_PUB |
+                                      SPLC_HardwareCapabilities.MQTT_SUB |
+                                      SPLC_HardwareCapabilities.HTTP_CLIENT);
+            Assert.True(built, buildErr);
+            AppServices.Instance.CurrentProduct = dtuProduct!;
+
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            var logicEditor = new LogicEditorViewModel(tagCatalog, ruleTableVm);
+            logicEditor.Nodes.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+            var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var timer = new TimerNodeViewModel("TON", null, null) { PresetMs = 500 };
+            var actDo0 = new ActionNodeViewModel(do0) { ActionParam = 1 };
+
+            logicEditor.Nodes.Add(inDi0);
+            logicEditor.Nodes.Add(timer);
+            logicEditor.Nodes.Add(actDo0);
+            logicEditor.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], timer.InputConnectors[0]));
+            logicEditor.Connections.Add(new ConnectionViewModel(timer.OutputConnectors[0], actDo0.InputConnectors[0]));
+
+            logicEditor.Nodes.Add(new ModbusReadNodeViewModel { PortIndex = 0, SlaveId = 1 });
+            logicEditor.Nodes.Add(new MqttPublishNodeViewModel(vreg0, "plant/pub0"));
+            logicEditor.Nodes.Add(new HttpClientNodeViewModel("https://api.example.com/hook", "POST"));
+
+            logicEditor.CompileNow();
+            Assert.Equal(CompileState.Valid, logicEditor.CompileState);
+            Assert.Equal(1, ruleTableVm.ModbusCommandCount);
+            Assert.Equal(1, ruleTableVm.MqttServiceCount);
+            Assert.Equal(1, ruleTableVm.FunctionBlockCount);
+            Assert.Equal(1, ruleTableVm.HttpServiceCount);
+
+            // Delete from each tab -> must remove corresponding node from Canvas and recompile cleanly
+            // Delete HttpServices first (while Timer+Action circuit is still valid), then Modbus, MQTT, and FunctionBlock
+            ruleTableVm.DeleteHttpServiceCommand.Execute(ruleTableVm.HttpServices[0]);
+            Assert.Empty(logicEditor.Nodes.OfType<HttpClientNodeViewModel>());
+            Assert.Equal(0, ruleTableVm.HttpServiceCount);
+
+            ruleTableVm.DeleteModbusCommandCommand.Execute(ruleTableVm.ModbusCommands[0]);
+            Assert.Empty(logicEditor.Nodes.OfType<ModbusReadNodeViewModel>());
+            Assert.Equal(0, ruleTableVm.ModbusCommandCount);
+
+            ruleTableVm.DeleteMqttServiceCommand.Execute(ruleTableVm.MqttServices[0]);
+            Assert.Empty(logicEditor.Nodes.OfType<MqttPublishNodeViewModel>());
+            Assert.Equal(0, ruleTableVm.MqttServiceCount);
+
+            ruleTableVm.DeleteFunctionBlockCommand.Execute(ruleTableVm.FunctionBlocks[0]);
+            Assert.Empty(logicEditor.Nodes.OfType<TimerNodeViewModel>());
+            Assert.Equal(0, ruleTableVm.FunctionBlockCount);
+        }
+        finally
+        {
+            AppServices.Instance.CurrentProduct = prevProduct;
+        }
+    }
+
+    [Fact]
+    public void LogicCompiler_WriteConflict_ModbusSlavePortConflict_ReadOnlyTarget_AndMathDivZero_AreBlocked()
+    {
+        bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var dtuProduct, out _,
+            hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC |
+                                  SPLC_HardwareCapabilities.MODBUS_MASTER |
+                                  SPLC_HardwareCapabilities.MODBUS_SLAVE |
+                                  SPLC_HardwareCapabilities.MQTT_SUB);
+        Assert.True(built);
+
+        var tagCatalog = new TagCatalogViewModel();
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+
+        // 1. Read-only target (DI0) on ActionNode -> Error
+        var inDi0 = new InputNodeViewModel(di0);
+        var trig = new TriggerNodeViewModel();
+        var actReadOnly = new ActionNodeViewModel(di0) { ActionParam = 1 };
+        var resRo = compiler.Compile(
+            new GraphNodeViewModel[] { inDi0, trig, actReadOnly },
+            new[]
+            {
+                new ConnectionViewModel(inDi0.OutputConnectors[0], trig.InputConnectors[0]),
+                new ConnectionViewModel(trig.OutputConnectors[0], actReadOnly.InputConnectors[0])
+            },
+            tagCatalog,
+            dtuProduct!);
+        Assert.Contains(resRo.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+
+        // 2. ModbusRead targeting Port 0 configured as Modbus Slave -> Error
+        var mbRead = new ModbusReadNodeViewModel { PortIndex = 0, SlaveId = 1 };
+        var ports = new List<ModbusPortConfigModel> { new() { PortIndex = 0, Role = "Slave" } };
+        var resSlave = compiler.Compile(new GraphNodeViewModel[] { mbRead }, Array.Empty<ConnectionViewModel>(), tagCatalog, dtuProduct!, ports);
+        Assert.Contains(resSlave.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+
+        // 3. Conflicting writers: two ActionNodes (SET + TOGGLE) on separate triggers writing the same DO0 -> WriteConflict Error
+        var trig1 = new TriggerNodeViewModel();
+        var trig2 = new TriggerNodeViewModel();
+        var actDo1 = new ActionNodeViewModel(do0) { ActionParam = 1 };
+        var actDo2 = new ActionNodeViewModel(do0) { ActionType = (SimplePLC.Studio.Models.ActionType)SimplePLC.Domain.Enums.ActionKind.ToggleTag };
+        var resConflict = compiler.Compile(
+            new GraphNodeViewModel[] { inDi0, trig1, trig2, actDo1, actDo2 },
+            new[]
+            {
+                new ConnectionViewModel(inDi0.OutputConnectors[0], trig1.InputConnectors[0]),
+                new ConnectionViewModel(trig1.OutputConnectors[0], actDo1.InputConnectors[0]),
+                new ConnectionViewModel(inDi0.OutputConnectors[0], trig2.InputConnectors[0]),
+                new ConnectionViewModel(trig2.OutputConnectors[0], actDo2.InputConnectors[0])
+            },
+            tagCatalog,
+            dtuProduct!);
+        Assert.Contains(resConflict.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+    }
 }

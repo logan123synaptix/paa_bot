@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using SimplePLC.Application.Models;
+using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Infrastructure.Security;
+using SimplePLC.Infrastructure.Sessions;
 using SimplePLC.Infrastructure.Simulator;
 using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Cryptography;
@@ -252,5 +255,67 @@ public sealed class NativeSecureChannelProviderTests
         // HandshakeReq must still be built cleanly using Native DLL's embedded secret (92B payload -> 97B RTU frame)
         Assert.NotNull(capturedHandshakeFrame);
         Assert.Equal(SecureWireConstants.HandshakeReqSize + 5, capturedHandshakeFrame!.Length);
+    }
+
+    [Fact]
+    public async Task DeviceConnectionFactory_UsbCdc_WithNullVendorSecret_ProceedsToGetCertAndHandshake()
+    {
+        if (!NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            return;
+        }
+
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var capturedTxFrames = new List<byte[]>();
+        byte[] pendingRx = Array.Empty<byte>();
+        int rxOffset = 0;
+
+        var transport = new CapturingLoopbackUsbCdcTransport(async tx =>
+        {
+            byte[] frame = tx.ToArray();
+            capturedTxFrames.Add(frame);
+            if (SecureWireCodec.TryUnwrapModbusFc64RtuFrame(frame.AsMemory(), out byte sid, out byte subFc, out ReadOnlyMemory<byte> payload))
+            {
+                pendingRx = await mcuSec.ProcessFc64FrameAsync(sid, subFc, payload, (_, _) => Task.FromResult(Array.Empty<byte>()));
+                rxOffset = 0;
+            }
+        }, buffer =>
+        {
+            int copy = Math.Min(buffer.Length, pendingRx.Length - rxOffset);
+            if (copy > 0)
+            {
+                pendingRx.AsSpan(rxOffset, copy).CopyTo(buffer.Span);
+                rxOffset += copy;
+            }
+            return copy;
+        });
+
+        var factory = new DeviceConnectionFactory(transportFactory: _ => transport);
+        var endpoint = new UsbCdcEndpoint(
+            "COM14",
+            UseSecureTunnel: true,
+            RootCaPublicKeyXY: rootCaPubXY,
+            VendorSecret: null);
+
+        DeviceConnectionResult result = await factory.ConnectAsync(endpoint, slaveId: 1);
+
+        Assert.False(result.IsSuccess);
+        Assert.NotEqual("Secure Tunnel requires RootCaPublicKeyXY and VendorSecret.", result.FailureReason);
+        Assert.True(capturedTxFrames.Count >= 2, "Expected GetCert (0B) and HandshakeReq (92B) to be transmitted even when VendorSecret is null.");
+        Assert.Equal(5, capturedTxFrames[0].Length);
+        Assert.Equal(SecureWireConstants.HandshakeReqSize + 5, capturedTxFrames[1].Length);
+    }
+
+    private sealed class CapturingLoopbackUsbCdcTransport(
+        Func<ReadOnlyMemory<byte>, Task> onWriteAsync,
+        Func<Memory<byte>, int> onRead) : IUsbCdcTransport
+    {
+        public bool IsOpen { get; private set; }
+        public Task OpenAsync(UsbCdcOptions options, CancellationToken cancellationToken = default) { IsOpen = true; return Task.CompletedTask; }
+        public Task CloseAsync(CancellationToken cancellationToken = default) { IsOpen = false; return Task.CompletedTask; }
+        public Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default) => onWriteAsync(data);
+        public Task<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => Task.FromResult(onRead(buffer));
+        public void DiscardBuffers() { }
+        public ValueTask DisposeAsync() { IsOpen = false; return ValueTask.CompletedTask; }
     }
 }

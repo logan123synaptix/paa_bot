@@ -2925,3 +2925,19 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`, `TcpClientConfigControl.xaml`, `RuleTableView.xaml`).
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 55 files.
+
+---
+
+## 60. Phát Hành Phiên Bản v2.15.22 (Đồng Bộ Tài Liệu Bảo Mật Sector 25 / Secure Transport ICD, HTTP/TCP F6 Reconstruct & Kiểm Thử E2E/HILT)
+
+### 60.1. Thay Đổi Kỹ Thuật & Tài Liệu Hợp Đồng
+- **Đồng Bộ Hóa Tài Liệu Bảo Mật & Giao Thức (`docs/`):**
+  - [`09-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/01-architecture/09-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md): Cập nhật lưu trữ khóa thiết bị trong **Flash Sector 25 (`0x08032000`, Write Protect + `PRODUCT_STATE Closed`/`Locked`)** thay cho mô tả OTP/RDP2 cũ.
+  - [`15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md): Bổ sung hằng số kích thước (`SPLC_MAX_TCP_ADU_SIZE = 260`, `SPLC_HKDF_OKM_SIZE = 68`, `SPLC_CHALLENGE_INPUT_SIZE = 162`) và làm rõ ngữ nghĩa `mcu_hw_revision` trong thách thức `162 B`.
+- **Biên Dịch, Tái Tạo (`F6`), Nạp & Mô Phỏng HTTP/TCP (`SimplePLC.Studio/`, `SimplePLC.Infrastructure/`):**
+  - Hoàn thiện `RuleCompiler`, `LogicEditorViewModel` & `LogicEditorViewModel.Reconstruct.cs`, `DeployViewModel`, `MainViewModel`, `HttpClientConfigDialogViewModel`, `RuleTableWriter` và `McuReferenceSimulator`.
+  - Bổ sung kiểm thử hồi quy và HILT: `HttpTcpProjectPersistenceAndUploadTests.cs`, `RealCom7Com9HwHiltTests.cs`, `NativeSecureChannelProviderTests.cs`.
+
+### 60.2. Kiểm Định Trước Phát Hành v2.15.22
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 10 files.

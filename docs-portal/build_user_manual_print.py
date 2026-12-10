@@ -1852,7 +1852,7 @@ def generate_cover_html(lang: str) -> str:
         sub = "HƯỚNG DẪN SỬ DỤNG & VẬN HÀNH KỸ THUẬT"
         lead = "Môi trường Kỹ thuật Lập trình Logic Khối hàm FBD, Giám sát Thời gian thực & Quản trị Hệ sinh thái Thiết bị SynaptiX IIoT."
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Phiên bản 2.15.21 LTS &bull; Tháng 12 / 2026"
+        footer_meta = "Phiên bản 2.15.22 LTS &bull; Tháng 12 / 2026"
     else:
         corp_tag = "SYNAPTIX TECHNOLOGY JSC"
         cat = "SYNAPTIX IIOT AUTOMATION ECOSYSTEM"
@@ -1860,7 +1860,7 @@ def generate_cover_html(lang: str) -> str:
         sub = "SYSTEM OPERATING & USER MANUAL"
         lead = "Industrial Engineering Environment for FBD Logic Programming, Real-time Telemetry & SynaptiX IIoT Device Ecosystem Management."
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Version 2.15.21 LTS &bull; December 2026"
+        footer_meta = "Version 2.15.22 LTS &bull; December 2026"
 
     return f"""
     <div class="page-sheet-cover">
@@ -1893,7 +1893,7 @@ def generate_doc_control_html(lang: str) -> str:
         
         info_rows = [
             ("Mã tài liệu / Số hiệu", "<strong>DOC-SPX-UM-001</strong> (Official Industrial User Manual)"),
-            ("Phiên bản phần mềm áp dụng", "SynaptiX IDE &amp; Runtime Engine v2.15.21 LTS (.NET 8 64-bit)"),
+            ("Phiên bản phần mềm áp dụng", "SynaptiX IDE &amp; Runtime Engine v2.15.22 LTS (.NET 8 64-bit)"),
             ("Ngày phát hành", "Tháng 12 Năm 2026 (Xuất bản chính thức toàn cầu)"),
             ("Đơn vị sở hữu & Phát hành", "<strong>CÔNG TY CỔ PHẦN CÔNG NGHỆ SYNAPTIX</strong> (SYNAPTIX TECHNOLOGY JSC)"),
             ("Mã số thuế / Đăng ký KD", "0111000485 &bull; Sở Kế hoạch &amp; Đầu tư TP. Hà Nội cấp"),
@@ -1909,7 +1909,8 @@ def generate_doc_control_html(lang: str) -> str:
             ("v2.15.0", "15/11/2026", "Bổ sung cụm khối MATH (ALU), bộ cài đặt Inno Setup, bảo mật MQTT TLS X.509, tối ưu nạp an toàn.", "Đã thay thế"),
             ("v2.15.19", "08/12/2026", "Native C++20 SHA-256/HMAC, SecurityGateway, PlcSecurityConfigDialog, Provisioning Factory Suite, Group Operations &amp; Live Watch Concurrency.", "Đã thay thế"),
             ("v2.15.20", "09/12/2026", "Siết chặt bảo mật Device Password, DPAPI, TimerNoQSelector, chuẩn hóa SmartInputParser/NumericInputHelper &amp; hoàn thiện giao diện IDE.", "Đã thay thế"),
-            ("v2.15.21", "09/12/2026", "Mở rộng DTU Routing +9..+12, Unified 16-Slot Outbound (MQTT_PUB + HTTP_CLIENT), Rule-Commit-Before-DTU, Wi-Fi HTTP/TCP Loopback &amp; NumericTextCommitHelper.", "<strong>Hiện hành (LTS)</strong>"),
+            ("v2.15.21", "09/12/2026", "Mở rộng DTU Routing +9..+12, Unified 16-Slot Outbound (MQTT_PUB + HTTP_CLIENT), Rule-Commit-Before-DTU, Wi-Fi HTTP/TCP Loopback &amp; NumericTextCommitHelper.", "Đã thay thế"),
+            ("v2.15.22", "10/12/2026", "Đồng bộ đặc tả Sector 25 &amp; PRODUCT_STATE trong tài liệu bảo mật, hoàn thiện tái tạo F6 &amp; biên dịch HTTP/TCP/RuleTableWriter, mở rộng kiểm thử E2E/HILT.", "<strong>Hiện hành (LTS)</strong>"),
         ]
 
         std_headers = ["Bộ Tiêu chuẩn", "Tên Tiêu chuẩn & Phạm vi Áp dụng", "Cấp độ Tuân thủ"]
@@ -1932,7 +1933,7 @@ def generate_doc_control_html(lang: str) -> str:
         
         info_rows = [
             ("Document ID / Number", "<strong>DOC-SPX-UM-001</strong> (Official Industrial User Manual)"),
-            ("Software Target Release", "SynaptiX IDE &amp; Runtime Engine v2.15.21 LTS (.NET 8 64-bit)"),
+            ("Software Target Release", "SynaptiX IDE &amp; Runtime Engine v2.15.22 LTS (.NET 8 64-bit)"),
             ("Publication Date", "December 2026 (Official Global Release)"),
             ("Legal Entity &amp; Publisher", "<strong>SYNAPTIX TECHNOLOGY JOINT STOCK COMPANY</strong> (SYNAPTIX TECHNOLOGY JSC)"),
             ("Enterprise Tax Code", "0111000485 &bull; Licensed by Hanoi Department of Planning &amp; Investment"),
@@ -1948,7 +1949,8 @@ def generate_doc_control_html(lang: str) -> str:
             ("v2.15.0", "Nov 15, 2026", "Added MATH ALU block suite, Inno Setup engine, MQTT TLS X.509, atomic deploy hardening.", "Superseded"),
             ("v2.15.19", "Dec 08, 2026", "Native C++20 SHA-256/HMAC, SecurityGateway, PlcSecurityConfigDialog, Provisioning Factory Suite, Group Operations &amp; Live Watch Concurrency.", "Superseded"),
             ("v2.15.20", "Dec 09, 2026", "Device Password hardening, DPAPI credential protection, TimerNoQSelector, SmartInputParser/NumericInputHelper QA hardening &amp; Studio UI polish.", "Superseded"),
-            ("v2.15.21", "Dec 09, 2026", "DTU Routing +9..+12 tags, Unified 16-Slot Outbound (MQTT_PUB + HTTP_CLIENT), Rule-Commit-Before-DTU ordering, Wi-Fi HTTP/TCP loopback &amp; NumericTextCommitHelper.", "<strong>Active LTS</strong>"),
+            ("v2.15.21", "Dec 09, 2026", "DTU Routing +9..+12 tags, Unified 16-Slot Outbound (MQTT_PUB + HTTP_CLIENT), Rule-Commit-Before-DTU ordering, Wi-Fi HTTP/TCP loopback &amp; NumericTextCommitHelper.", "Superseded"),
+            ("v2.15.22", "Dec 10, 2026", "Synced Sector 25 &amp; PRODUCT_STATE security docs, HTTP/TCP reconstruction &amp; RuleTableWriter hardening, expanded E2E/HILT &amp; security tests.", "<strong>Active LTS</strong>"),
         ]
 
         std_headers = ["Standard Code", "Title & International Regulatory Scope", "Compliance Level"]
@@ -2222,7 +2224,7 @@ def build_html(lang: str, page_map: dict = None) -> str:
         ch_html.append('</div>')
         chapters_html.append("\n".join(ch_html))
         
-    doc_title = "SynaptiX IDE V2.15.21 - Hướng dẫn Sử dụng Hệ thống" if lang == "vi" else "SynaptiX IDE V2.15.21 - System User Manual"
+    doc_title = "SynaptiX IDE V2.15.22 - Hướng dẫn Sử dụng Hệ thống" if lang == "vi" else "SynaptiX IDE V2.15.22 - System User Manual"
     
     return f"""<!DOCTYPE html>
 <html lang="{lang}">

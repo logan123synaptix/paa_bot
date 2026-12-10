@@ -1384,7 +1384,7 @@ public partial class DeployViewModel : ObservableObject
                 slaveId: 1,
                 ct: default,
                 progressLogger: AppendLog,
-                httpClientConfigs: _logicEditorVM?.CurrentProgram?.HttpClientConfigs).ConfigureAwait(true);
+                httpClientConfigs: _logicEditorVM?.CurrentProgram?.HttpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>()).ConfigureAwait(true);
 
             if (deployResult.IsSuccess)
             {

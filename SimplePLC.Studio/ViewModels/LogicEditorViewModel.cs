@@ -1627,10 +1627,19 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             var weakSelf = new WeakReference<LogicEditorViewModel>(this);
             _ruleTable.OnDeleteHttpServiceRequested += svc =>
             {
-                if (weakSelf.TryGetTarget(out var self))
-                {
-                    self.HandleDeleteHttpServiceRequested(svc);
-                }
+                if (weakSelf.TryGetTarget(out var self)) self.HandleDeleteHttpServiceRequested(svc);
+            };
+            _ruleTable.OnDeleteModbusCommandRequested += cmd =>
+            {
+                if (weakSelf.TryGetTarget(out var self)) self.HandleDeleteModbusCommandRequested(cmd);
+            };
+            _ruleTable.OnDeleteMqttServiceRequested += svc =>
+            {
+                if (weakSelf.TryGetTarget(out var self)) self.HandleDeleteMqttServiceRequested(svc);
+            };
+            _ruleTable.OnDeleteFunctionBlockRequested += fb =>
+            {
+                if (weakSelf.TryGetTarget(out var self)) self.HandleDeleteFunctionBlockRequested(fb);
             };
         }
         _navigateToTab = navigateToTab;
@@ -2001,6 +2010,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, bool> _liveTimerPrevIn = new();
     private readonly Dictionary<string, int> _liveTriggerPrevIn = new();
     private readonly Dictionary<string, bool> _liveHttpPrevTrig = new();
+    private readonly Dictionary<string, long> _liveHttpPeriodicElapsedMs = new();
     private readonly Dictionary<string, bool> _liveTcpPrevSend = new();
     private readonly Dictionary<string, DateTime> _liveTriggerPulseTimes = new();
 
@@ -2866,7 +2876,23 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 httpNode.LastErrorMessage = string.Empty;
                 httpNode.IsDoneActive = true;
                 httpNode.LastStatusCode = 200;
-                if (risingEdge)
+
+                bool periodicTick = false;
+                if (httpNode.IsPeriodicMode && httpNode.PeriodicIntervalSec > 0)
+                {
+                    const long stepMs = 100;
+                    _liveHttpPeriodicElapsedMs.TryGetValue(httpNode.Id, out long elapsed);
+                    elapsed += stepMs;
+                    long intervalMs = (long)httpNode.PeriodicIntervalSec * 1000L;
+                    if (elapsed >= intervalMs)
+                    {
+                        elapsed %= intervalMs;
+                        periodicTick = true;
+                    }
+                    _liveHttpPeriodicElapsedMs[httpNode.Id] = elapsed;
+                }
+
+                if (risingEdge || periodicTick)
                 {
                     httpNode.RequestCount++;
                 }
@@ -2877,6 +2903,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 httpNode.IsDoneActive = false;
                 httpNode.IsErrorActive = false;
                 httpNode.LastErrorMessage = string.Empty;
+                _liveHttpPeriodicElapsedMs[httpNode.Id] = 0;
             }
 
             PropagateSimPinState(httpNode, httpNode.BusyConnector, "Busy", httpNode.IsBusyActive);
@@ -6843,16 +6870,48 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         var httpNodes = Nodes.OfType<HttpClientNodeViewModel>().ToList();
         if (svc.BlockIndex >= 0 && svc.BlockIndex < httpNodes.Count)
-        {
-            var target = httpNodes[svc.BlockIndex];
-            var attached = Connections.Where(c => c.Source?.Node == target || c.Target?.Node == target).ToList();
-            foreach (var conn in attached)
-            {
-                Connections.Remove(conn);
-            }
-            Nodes.Remove(target);
-            CompileNow();
-        }
+            RemoveNodeAndRecompile(httpNodes[svc.BlockIndex]);
+    }
+
+    private void HandleDeleteModbusCommandRequested(ModbusCommandItemViewModel cmd)
+    {
+        GraphNodeViewModel? target = ResolveIndexedNode<ModbusReadNodeViewModel>(cmd.Id, "MB")
+            ?? (GraphNodeViewModel?)ResolveIndexedNode<ModbusWriteNodeViewModel>(cmd.Id, "MW");
+        RemoveNodeAndRecompile(target);
+    }
+
+    private void HandleDeleteMqttServiceRequested(MqttServiceItemViewModel svc)
+    {
+        GraphNodeViewModel? target = ResolveIndexedNode<MqttPublishNodeViewModel>(svc.Id, "PUB")
+            ?? (GraphNodeViewModel?)ResolveIndexedNode<MqttSubscribeNodeViewModel>(svc.Id, "SUB");
+        RemoveNodeAndRecompile(target);
+    }
+
+    private void HandleDeleteFunctionBlockRequested(FunctionBlockItemViewModel fb)
+    {
+        GraphNodeViewModel? target = ResolveIndexedNode<TimerNodeViewModel>(fb.Id, "T")
+            ?? (GraphNodeViewModel?)ResolveIndexedNode<CounterNodeViewModel>(fb.Id, "C");
+        RemoveNodeAndRecompile(target);
+    }
+
+    private TNode? ResolveIndexedNode<TNode>(string? id, string prefix) where TNode : GraphNodeViewModel
+    {
+        if (string.IsNullOrEmpty(id) || !id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (!int.TryParse(id.AsSpan(prefix.Length), out int oneBased) || oneBased < 1)
+            return null;
+        var list = Nodes.OfType<TNode>().ToList();
+        return oneBased <= list.Count ? list[oneBased - 1] : null;
+    }
+
+    private void RemoveNodeAndRecompile(GraphNodeViewModel? target)
+    {
+        if (target == null) return;
+        var attached = Connections.Where(c => c.Source?.Node == target || c.Target?.Node == target).ToList();
+        foreach (var conn in attached)
+            Connections.Remove(conn);
+        Nodes.Remove(target);
+        CompileNow();
     }
 
     public void CompileNow()
@@ -8284,6 +8343,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         _liveTimerPrevIn.Clear();
         _liveTriggerPrevIn.Clear();
         _liveHttpPrevTrig.Clear();
+        _liveHttpPeriodicElapsedMs.Clear();
         _liveTcpPrevSend.Clear();
         _liveTriggerPulseTimes.Clear();
 

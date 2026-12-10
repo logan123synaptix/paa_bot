@@ -404,7 +404,46 @@ public partial class LogicEditorViewModel
                 }
 
                 Nodes.Add(httpNode);
-                currentY += 220;
+
+                if (h.TrigTagIndex.HasValue)
+                {
+                    var trigTag = TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == h.TrigTagIndex.Value);
+                    if (trigTag != null)
+                    {
+                        var inTrig = new InputNodeViewModel(trigTag) { Location = new Point(260, currentY) };
+                        Nodes.Add(inTrig);
+                        Connect(inTrig.OutputConnectors[0], httpNode.TrigConnector);
+                    }
+                }
+
+                void WireHttpOutput(ushort? tagIndex, ConnectorViewModel sourceConn, int yOffset)
+                {
+                    if (!tagIndex.HasValue) return;
+                    var matchedRules = ruleList.Where(r => r.TriggerTag?.Index == tagIndex.Value).ToList();
+                    foreach (var mr in matchedRules)
+                    {
+                        consumedRuleIds.Add(mr.Id);
+                    }
+
+                    var outTag = matchedRules.FirstOrDefault()?.ActionTag
+                        ?? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == tagIndex.Value);
+                    if (outTag == null) return;
+                    var actOut = new ActionNodeViewModel(outTag)
+                    {
+                        ActionType = ActionType.SET_TAG,
+                        ActionParam = 1,
+                        Location = new Point(880, currentY + yOffset)
+                    };
+                    Nodes.Add(actOut);
+                    Connect(sourceConn, actOut.InputConnectors[0]);
+                }
+
+                WireHttpOutput(h.BusyTagIndex, httpNode.BusyConnector, -40);
+                WireHttpOutput(h.DoneTagIndex, httpNode.DoneConnector, 30);
+                WireHttpOutput(h.ErrorTagIndex, httpNode.ErrorConnector, 100);
+                WireHttpOutput(h.StatusCodeTagIndex, httpNode.StatusCodeConnector, 170);
+
+                currentY += 260;
             }
         }
 

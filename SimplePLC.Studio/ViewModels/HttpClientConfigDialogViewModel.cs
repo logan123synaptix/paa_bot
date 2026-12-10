@@ -376,6 +376,10 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void AddField()
     {
+        if (Fields.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.HttpSlotMaxFields)
+        {
+            return;
+        }
         var defaultTag = TagCatalog?.AllTags?.FirstOrDefault(t => t.Kind != TagKind.None && !string.IsNullOrWhiteSpace(t.Name))
                          ?? TagCatalog?.AllTags?.FirstOrDefault();
         string keyName = (defaultTag != null && defaultTag.Kind != TagKind.None) ? defaultTag.Name.ToLowerInvariant() : $"field_{Fields.Count + 1}";

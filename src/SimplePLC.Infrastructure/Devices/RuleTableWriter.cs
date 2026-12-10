@@ -169,7 +169,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
         SPLC_HardwareCapabilities caps = SPLC_HardwareCapabilities.NONE;
         Exception? capsReadException = null;
 
-        bool hasHttpSlotWork = httpClientConfigs != null && httpClientConfigs.Count > 0;
+        bool hasHttpSlotWork = httpClientConfigs != null;
         if (hasMqttWork || hasModbusWork || hasDtuWork || hasHttpSlotWork || mqttConfigs != null || brokerConfig != null || mqttSubConfigs != null)
         {
             try
@@ -362,7 +362,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
 
         // 3.1 Nạp cấu hình 16 Outbound Communication slots (0x2000..0x33FF): MQTT_PUB (BlockKind=0) + HTTP_CLIENT (BlockKind=1)
         bool isHttpSupported = (caps & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
-        bool hasOutboundWrite = (isMqttPubSupported && mqttConfigs != null) || (isHttpSupported && httpClientConfigs != null && httpClientConfigs.Count > 0);
+        bool hasOutboundWrite = (isMqttPubSupported && mqttConfigs != null) || (isHttpSupported && httpClientConfigs != null);
         if (hasOutboundWrite)
         {
             int pubCount = (isMqttPubSupported && mqttConfigs != null)

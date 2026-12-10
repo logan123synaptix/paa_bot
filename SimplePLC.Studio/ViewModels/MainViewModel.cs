@@ -2833,6 +2833,16 @@ public partial class MainViewModel : ObservableObject
                 CurrentProjectMetadata.MqttPassword = fullConfig.BrokerConfig.Password ?? string.Empty;
             }
 
+            var uploadedWill = fullConfig.MqttWillConfig ?? fullConfig.DtuConfig?.MqttWillConfig;
+            if (uploadedWill != null)
+            {
+                CurrentProjectMetadata.MqttWillEnabled = uploadedWill.Enabled;
+                CurrentProjectMetadata.MqttWillTopic = uploadedWill.Topic ?? string.Empty;
+                CurrentProjectMetadata.MqttWillPayload = uploadedWill.Payload ?? string.Empty;
+                CurrentProjectMetadata.MqttWillQos = uploadedWill.Qos;
+                CurrentProjectMetadata.MqttWillRetain = uploadedWill.Retain;
+            }
+
             if (fullConfig.ModbusPorts != null && fullConfig.ModbusPorts.Count > 0)
             {
                 CurrentProjectMetadata.ModbusPorts = fullConfig.ModbusPorts.Select(p => new ModbusPortConfigModel

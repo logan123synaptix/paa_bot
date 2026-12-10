@@ -16,7 +16,7 @@ Hệ sinh thái **SynaptiX IDE (`.NET 8 WPF`)** và bộ điều khiển **Simpl
 | :--- | :--- | :--- |
 | **1. Dịch ngược App (.NET IL Decompilation)** | Dùng ILSpy/dnSpy đọc mã nguồn C#, lấy thuật toán biên dịch bytecode, giao thức giao tiếp, hoặc khóa bí mật. | **Kiến trúc Hybrid:** Tách lõi mật mã, handshake, và framing xuống **Native C++20 DLL** (`SimplePLC.NativeSecurity.dll`) + **Obfuscar/ConfuserEx** cho các DLL `.NET 8`. |
 | **2. Nghe lén đường truyền (Wire Sniffing)** | Dùng Logic Analyzer / Wireshark / Serial Monitor bắt gói tin USB-CDC, RS-485, hoặc TCP để giải mã cấu trúc thanh ghi và rule 32-byte. | **Secure Tunnel v2.0:** Mã hóa toàn bộ kênh kỹ thuật `IDE ↔ PLC` bằng **ECDH P-256 + ChaCha20-Poly1305 AEAD** với khóa phiên tạm thời (Forward Secrecy). |
-| **3. Làm giả phần cứng (Hardware Cloning)** | Sao chép PCB, trích xuất khóa từ App để tạo thiết bị nhái chạy được với SynaptiX IDE chính hãng. | **Asymmetric Factory PKI (ECDSA P-256):** App chỉ giữ **Root CA Public Key**. Mỗi MCU thật có Private Key khóa trong **Flash RDP Level 2** + Chứng chỉ gắn **96-bit UID**. |
+| **3. Làm giả phần cứng (Hardware Cloning)** | Sao chép PCB, trích xuất khóa từ App để tạo thiết bị nhái chạy được với SynaptiX IDE chính hãng. | **Asymmetric Factory PKI (ECDSA P-256):** App chỉ giữ **Root CA Public Key**. Mỗi MCU thật có Private Key trong **Flash Sector 25 (`0x08032000`, Write Protect + `PRODUCT_STATE Closed`/`Locked`)** + Chứng chỉ gắn **96-bit UID**. |
 | **4. Đánh cắp logic dự án (`.synx` / Bytecode Theft)** | Dùng phần mềm lạ đọc ngược rule từ PLC thật hoặc mở file `.synx` của khách hàng. | **Mutual Auth + PLC Password:** MCU từ chối phần mềm lạ (Silent Drop) và chặn kết nối ngay tại `DeviceConnectionFactory` nếu sai mật khẩu (`PlcPasswordDialog`); file `.synx` hỗ trợ mã hóa **AES-256-GCM** (`SPLCENC1`). |
 
 ---
@@ -102,11 +102,11 @@ flowchart LR
         RootCA -->|Ký Device Cert| Jig
     end
 
-    subgraph MCU ["STM32 MCU (Flash Bảo Mật + RDP2)"]
+    subgraph MCU ["STM32 MCU (Sector 25 Write-Protected + PRODUCT_STATE)"]
         UID["96-bit MCU UID"]
         DevPriv["Device Private Key (Sinh riêng cho từng chip)"]
         DevCert["Device Certificate (UID + DevPubKey + RootSig)"]
-        Jig -->|Nạp & Khóa RDP2| DevPriv
+        Jig -->|Nạp & Khóa PRODUCT_STATE| DevPriv
         Jig -->|Nạp| DevCert
     end
 
@@ -125,17 +125,17 @@ flowchart LR
    - Trạm nạp đọc **96-bit Unique ID (`UID`)** của chip STM32.
    - Sinh cặp khóa **Device Keypair (ECDSA P-256)** riêng biệt cho chip đó.
    - Ký **Device Certificate** (gồm `UID`, `HwRevision`, `DevicePublicKey`) bằng `Factory Root CA Private Key`.
-   - Ghi `DevicePrivateKey` + `DeviceCertificate` vào vùng Flash bảo mật (OBKeys / OTP / Protected Sector) và kích hoạt **RDP Level 2** (khóa vĩnh viễn SWD/JTAG) sau khi PASS 100% bài test FAT.
+   - Ghi `DevicePrivateKey` + `DeviceCertificate` vào vùng Flash bảo mật (Sector riêng `0x08032000..0x08033FFF`, không dùng OTP) kèm **Write Protection**, và kích hoạt **`PRODUCT_STATE Closed` / `Locked`** sau khi PASS 100% bài test FAT.
 3. **SynaptiX IDE** chỉ nhúng **Factory Root CA Public Key** (64 bytes). Kẻ tấn công có dịch ngược hoàn toàn App cũng chỉ lấy được Public Key — **không thể tự ký được Device Certificate hợp lệ cho bo mạch clone**.
 
 ### 3.2. Quy Trình Quản Lý Dev CA vs Production CA
 Để kỹ sư phần mềm và firmware phát triển/kiểm thử thuận tiện mà không chạm vào khóa sản xuất:
 
-| Môi trường | Root CA Sử Dụng | RDP Level trên MCU | Nguồn Nạp Khóa |
+| Môi trường | Root CA Sử Dụng | Trạng Thái Bảo Vệ MCU | Nguồn Nạp Khóa |
 | :--- | :--- | :---: | :--- |
-| **Local Dev / Unit Test / `McuEmulator`** | **Dev Root CA** (Cặp khóa thử nghiệm cố định trong test) | RDP0 / RDP1 | C++ `Debug` build hoặc `TestSecureChannelProvider` |
+| **Local Dev / Unit Test / `McuEmulator`** | **Dev Root CA** (Cặp khóa thử nghiệm cố định trong test) | `Open` / `Provisioned` | C++ `Debug` build hoặc `ManagedSecureCryptoEngine` |
 | **CI/CD Release (`SynaptixIDE.exe`)** | **Production Root CA Public Key** (64B) | N/A | Nạp qua GitHub Actions Secret / Header sinh lúc build Release |
-| **Mass Production Jig (Nhà máy)** | **Production Root CA Private Key** (Air-gapped) | **RDP2 (Vĩnh viễn)** | HSM / USB Token offline tại xưởng |
+| **Mass Production Jig (Nhà máy)** | **Production Root CA Private Key** (Air-gapped) | **`Closed` / `Locked`** | HSM / USB Token offline tại xưởng |
 
 ---
 

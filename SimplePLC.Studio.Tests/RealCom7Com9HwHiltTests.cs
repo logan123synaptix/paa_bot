@@ -2689,4 +2689,682 @@ public class RealCom7Com9HwHiltTests
             await transport.CloseAsync();
         }
     }
+
+    [Fact]
+    public async Task RealCom7Com9_OptionA_Mixed8MqttPub8Http8SubAndModbusMaster_FullDeployLoopbackAndF6Upload_SucceedsOverSerialRtu()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int httpPort = GetFreeLoopbackPort();
+        using var listener = new System.Net.HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{httpPort}/");
+        listener.Start();
+
+        string? slot15Body = null;
+        string? slot15Path = null;
+        var serverTask = Task.Run(async () =>
+        {
+            var ctx = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(25));
+            slot15Path = ctx.Request.Url?.AbsolutePath;
+            using var sr = new System.IO.StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8);
+            slot15Body = await sr.ReadToEndAsync();
+            ctx.Response.StatusCode = 200;
+            ctx.Response.Close();
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MODBUS_MASTER |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.MQTT_SUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 8000);
+        try
+        {
+            var dtuProduct = DeviceProfileBuilder.TryBuild(
+                (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+                new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+                out var prod, out _,
+                hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC |
+                                      SPLC_HardwareCapabilities.MODBUS_MASTER |
+                                      SPLC_HardwareCapabilities.MQTT_PUB |
+                                      SPLC_HardwareCapabilities.MQTT_SUB |
+                                      SPLC_HardwareCapabilities.HTTP_CLIENT |
+                                      SPLC_HardwareCapabilities.TRANSPARENT_STREAM) ? prod! : throw new InvalidOperationException();
+
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            using var logicVm = new LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            logicVm.Nodes.Clear();
+            logicVm.Connections.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+            var inDi0 = new InputNodeViewModel(di0);
+            logicVm.Nodes.Add(inDi0);
+
+            // 8 MQTT_PUB (slots 0..7)
+            for (int i = 0; i < 8; i++)
+            {
+                logicVm.Nodes.Add(new MqttPublishNodeViewModel(null, $"plant/pub/{i}")
+                {
+                    PublishMode = "Periodic",
+                    IntervalMs = 5000
+                });
+            }
+
+            // 8 HTTP_CLIENT (slots 8..15), slot 15 triggered by DI0 with 128-char URL & CustomTemplate
+            string url128 = $"http://127.0.0.1:{httpPort}/slot15?" + new string('p', 128 - $"http://127.0.0.1:{httpPort}/slot15?".Length);
+            HttpClientNodeViewModel? slot15Http = null;
+            for (int i = 0; i < 8; i++)
+            {
+                bool isLast = i == 7;
+                var h = new HttpClientNodeViewModel(
+                    isLast ? url128 : $"http://127.0.0.1:{httpPort}/h{i}",
+                    isLast ? "PUT" : "POST")
+                {
+                    PayloadMode = isLast ? "Custom" : "JSON",
+                    CustomHeaders = isLast ? "Authorization: Bearer " + new string('z', 106) : "Content-Type: application/json",
+                    CustomTemplate = isLast ? "{\"slot15\":{val}}" : string.Empty,
+                    DataTag = isLast ? vreg0 : null
+                };
+                if (!isLast)
+                {
+                    h.Fields.Add(new HttpPayloadFieldViewModel { Key = $"k{i}", Unit = "U", Tag = vreg0 });
+                }
+                logicVm.Nodes.Add(h);
+                if (isLast) slot15Http = h;
+            }
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], slot15Http!.TrigConnector));
+
+            // 8 MQTT_SUB (0x3400..0x37FF)
+            for (int i = 0; i < 8; i++)
+            {
+                logicVm.Nodes.Add(new MqttSubscribeNodeViewModel($"plant/sub/{i}"));
+            }
+
+            // ModbusRead (Port 0) & ModbusWrite (Port 1)
+            logicVm.Nodes.Add(new ModbusReadNodeViewModel { PortIndex = 0, SlaveId = 1, StartAddress = 100, RegCount = 2 });
+            logicVm.Nodes.Add(new ModbusWriteNodeViewModel { PortIndex = 1, SlaveId = 2, StartAddress = 200, PointCount = 1 });
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.Equal(8, compileRes.Program!.MqttTelemetryConfigs.Count);
+            Assert.Equal(8, compileRes.Program.HttpClientConfigs.Count);
+            Assert.Equal(8, compileRes.Program.MqttSubscriptionConfigs.Count);
+            Assert.Single(compileRes.Program.ModbusMasterConfigs);
+            Assert.Single(compileRes.Program.ModbusMasterWriteConfigs);
+
+            var ruleDtos = compileRes.Program.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                1,
+                ruleDtos,
+                mqttConfigs: compileRes.Program.MqttTelemetryConfigs,
+                brokerConfig: new MqttBrokerConfigDto { Enabled = true, Host = "127.0.0.1", Port = 1883 },
+                mqttSubConfigs: compileRes.Program.MqttSubscriptionConfigs,
+                modbusMasterConfigs: compileRes.Program.ModbusMasterConfigs,
+                modbusMasterWriteConfigs: compileRes.Program.ModbusMasterWriteConfigs,
+                httpClientConfigs: compileRes.Program.HttpClientConfigs);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Verify 0x38E3 ActivePubCount == 8 (BlockKind=0 only) & 0x38E4 ActiveSubCount == 8
+            var counts = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, 2);
+            Assert.Equal((ushort)8, counts[0]);
+            Assert.Equal((ushort)8, counts[1]);
+
+            // Trigger slot 15 (0x32C0) via DI0 = 1 and vreg0 = 777
+            mcu.Simulator.Control.SetTagValue((ushort)vreg0.Index, 777);
+            mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
+            await serverTask;
+
+            Assert.Equal("/slot15", slot15Path);
+            Assert.Equal("{\"slot15\":777}", slot15Body);
+
+            // Full F6 Upload over COM7 <-> COM9
+            var reader = new RuleTableReader(client);
+            var full = await reader.ReadFullDeviceConfigurationAsync(1);
+            Assert.Equal(8, full.MqttTelemetries.Count);
+            Assert.Equal(8, full.HttpClientConfigs.Count);
+            Assert.Equal(8, full.MqttSubscriptions.Count);
+            Assert.Single(full.ModbusMasterReads);
+            Assert.Single(full.ModbusMasterWrites);
+            Assert.Equal(url128, full.HttpClientConfigs[7].Url);
+            Assert.Equal("{\"slot15\":{val}}", full.HttpClientConfigs[7].CustomTemplate);
+
+            ruleTableVm.UpdateSubsystemsFromDevice(full);
+            Assert.Equal(8, ruleTableVm.HttpServiceCount);
+            Assert.Equal(16, ruleTableVm.MqttServiceCount);
+            Assert.Equal(2, ruleTableVm.ModbusCommandCount);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_OptionA_HttpError500AndPeriodicMode_FiresErrorAndStatusOverSerialRtu()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int httpPort = GetFreeLoopbackPort();
+        using var listener = new System.Net.HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{httpPort}/");
+        listener.Start();
+
+        using var serverCts = new System.Threading.CancellationTokenSource();
+        int requestHits = 0;
+        var firstHitTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var serverTask = Task.Run(async () =>
+        {
+            while (!serverCts.Token.IsCancellationRequested)
+            {
+                try
+                {
+                    var ctx = await listener.GetContextAsync().WaitAsync(serverCts.Token);
+                    ctx.Response.StatusCode = 500;
+                    ctx.Response.Close();
+                    if (System.Threading.Interlocked.Increment(ref requestHits) == 1)
+                        firstHitTcs.TrySetResult();
+                }
+                catch (OperationCanceledException) { break; }
+                catch (System.Net.HttpListenerException) { break; }
+            }
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            using var logicVm = new LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            logicVm.Nodes.Clear();
+            logicVm.Connections.Clear();
+
+            var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+            var do1 = tagCatalog.AllTags.First(t => t.Name == "DO1");
+
+            var httpNode = new HttpClientNodeViewModel($"http://127.0.0.1:{httpPort}/err500", "POST")
+            {
+                TriggerMode = "Periodic",
+                PeriodicIntervalSec = 2
+            };
+            var actDone = new ActionNodeViewModel(do0) { ActionParam = 1 };
+            var actErr = new ActionNodeViewModel(do1) { ActionParam = 1 };
+
+            logicVm.Nodes.Add(httpNode);
+            logicVm.Nodes.Add(actDone);
+            logicVm.Nodes.Add(actErr);
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.DoneConnector, actDone.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.ErrorConnector, actErr.InputConnectors[0]));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.NotNull(compileRes.Program);
+            Assert.Equal(2, compileRes.Program!.Rules.Count);
+            Assert.NotNull(compileRes.Program.HttpClientConfigs[0].ErrorTagIndex);
+
+            ruleTableVm.UpdateSubsystemsFromProgram(compileRes.Program);
+            Assert.Equal(1, ruleTableVm.HttpServiceCount);
+            Assert.Contains("2s", ruleTableVm.HttpServices[0].TriggerDisplay);
+
+            var ruleDtos = compileRes.Program.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, ruleDtos, httpClientConfigs: compileRes.Program.HttpClientConfigs);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            await firstHitTcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            int do1Val = await WaitForTagValueOverWireAsync(client, (ushort)do1.Index, 1, timeoutMs: 3000);
+            int errTagVal = await ReadRuntimeTagOverWireAsync(client, compileRes.Program.HttpClientConfigs[0].ErrorTagIndex!.Value);
+            int do0Val = await ReadRuntimeTagOverWireAsync(client, (ushort)do0.Index);
+            Assert.Equal(500, mcu.Simulator.DtuHttpLastStatusCode);
+            Assert.Equal(1, errTagVal);
+            Assert.Equal(1, do1Val);
+            Assert.Equal(0, do0Val);
+            serverCts.Cancel();
+            listener.Stop();
+            await serverTask;
+        }
+        finally
+        {
+            serverCts.Cancel();
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_OptionA_Float32TagAndDirectDataWire_SerializesExactRealValueOverHttp()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int httpPort = GetFreeLoopbackPort();
+        using var listener = new System.Net.HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{httpPort}/");
+        listener.Start();
+
+        var received = new List<(string Path, string Body)>();
+        var serverTask = Task.Run(async () =>
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var ctx = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                using var sr = new System.IO.StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8);
+                received.Add((ctx.Request.Url?.AbsolutePath ?? string.Empty, await sr.ReadToEndAsync()));
+                ctx.Response.StatusCode = 200;
+                ctx.Response.Close();
+            }
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var logicVm = new LogicEditorViewModel(tagCatalog);
+            logicVm.Nodes.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var vregFloat = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+            vregFloat.DataType = TagDataType.Float32;
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var inFloat = new InputNodeViewModel(vregFloat);
+
+            // Slot 0: JSON Fields with Float32 tag
+            var httpJson = new HttpClientNodeViewModel($"http://127.0.0.1:{httpPort}/json-real", "POST")
+            {
+                PayloadMode = "JSON"
+            };
+            httpJson.Fields.Add(new HttpPayloadFieldViewModel { Key = "temp_c", Unit = "C", Tag = vregFloat });
+
+            // Slot 1: Custom template wired directly via DataConnector (no DataTag property set!)
+            var httpWire = new HttpClientNodeViewModel($"http://127.0.0.1:{httpPort}/wire-real", "PUT")
+            {
+                PayloadMode = "Custom",
+                CustomTemplate = "{\"wired\":{val}}"
+            };
+
+            logicVm.Nodes.Add(inDi0);
+            logicVm.Nodes.Add(inFloat);
+            logicVm.Nodes.Add(httpJson);
+            logicVm.Nodes.Add(httpWire);
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], httpJson.TrigConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], httpWire.TrigConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(inFloat.OutputConnectors[0], httpWire.DataConnector));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.Equal((ushort)vregFloat.Index, compileRes.Program!.HttpClientConfigs[1].DataTagIndex);
+
+            var tagTypes = new byte[ModbusRegisterMap.MaxRuntimeTags];
+            tagTypes[vregFloat.Index] = (byte)SPLC_TagDataType.REAL;
+
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                1,
+                compileRes.Program.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList(),
+                tagDataTypes: tagTypes,
+                httpClientConfigs: compileRes.Program.HttpClientConfigs);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Write Float32 25.5f into vregFloat and trigger DI0 = 1
+            mcu.Simulator.Control.SetTagValue((ushort)vregFloat.Index, BitConverter.SingleToInt32Bits(25.5f));
+            mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
+
+            await serverTask;
+            Assert.Contains(received, x => x.Path == "/json-real" && x.Body.Contains("\"temp_c\":25.5"));
+            Assert.Contains(received, x => x.Path == "/wire-real" && x.Body == "{\"wired\":25.5}");
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_OptionA_StaleSlotCleanupToZero_AndCrcFaultRollback_SucceedsOverSerialRtu()
+    {
+        if (!IsComPairAvailable()) return;
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var writer = new RuleTableWriter(client);
+            var reader = new RuleTableReader(client);
+
+            // 1. Deploy 4 HTTP slots
+            var fourSlots = Enumerable.Range(0, 4).Select(i => new HttpClientSlotConfigDto
+            {
+                BlockIndex = (byte)i,
+                Enabled = true,
+                Method = DtuHttpMethod.Post,
+                Url = $"https://api.example.com/s{i}"
+            }).ToList();
+
+            var res1 = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: fourSlots);
+            Assert.True(res1.IsSuccess, res1.ErrorMessage);
+            Assert.Equal(4, (await reader.ReadFullDeviceConfigurationAsync(1)).HttpClientConfigs.Count);
+
+            // 2. Delete all HTTP blocks -> deploy empty list -> all 4 stale slots must be cleared to 0
+            var res2 = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: Array.Empty<HttpClientSlotConfigDto>());
+            Assert.True(res2.IsSuccess, res2.ErrorMessage);
+            Assert.Empty((await reader.ReadFullDeviceConfigurationAsync(1)).HttpClientConfigs);
+
+            // 3. Deploy 1 valid rule, then inject invalid CRC (0xDEAD) during staging commit -> Active Rule Table must remain intact
+            var validRule = new List<RuleRecordDto>
+            {
+                new() { TriggerTag = 0, TriggerType = SPLC_TriggerType.ON_RISE, ActionTag = 8, ActionType = SPLC_ActionType.SET_TAG, ActionParam = 1, Enabled = true }
+            };
+            var res3 = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(1, validRule);
+            Assert.True(res3.IsSuccess, res3.ErrorMessage);
+
+            await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.RuleCountStagedAddress, new ushort[] { 1, 0xDEAD });
+            var badRuleRegs = new ushort[ModbusRegisterMap.RegistersPerRule];
+            RegisterCodec.EncodeRuleRecord(validRule[0], badRuleRegs);
+            await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.StagingRuleTableBaseAddress, badRuleRegs);
+            await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.CommitCommandAddress, ModbusRegisterMap.CommitMagic);
+            var commitStatus = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.ConfigStatusAddress, 2);
+            Assert.Equal((ushort)4, commitStatus[0]); // ERROR
+            Assert.Equal((ushort)SPLC_ErrorCode.CRC_MISMATCH, commitStatus[1]);
+
+            var activeRules = await reader.ReadActiveRulesAsync(1);
+            Assert.Single(activeRules);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_OptionA_MqttTlsBrokerLwtAndHttpCoexistence_CommitsAt0x3800To0x38E5_OverSerialRtu()
+    {
+        if (!IsComPairAvailable()) return;
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.MQTT_SUB |
+            SPLC_HardwareCapabilities.MQTT_TLS_CERT |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 8000);
+        try
+        {
+            var writer = new RuleTableWriter(client);
+            var reader = new RuleTableReader(client);
+
+            var pubs = new List<MqttTelemetryConfigDto>
+            {
+                new() { Topic = "tls/pub0", PublishMode = "Periodic", IntervalMs = 2000, PayloadMode = "JSON" }
+            };
+            var subs = new List<MqttSubscriptionConfigDto>
+            {
+                new() { Topic = "tls/sub0", Qos = 1, QueueMode = MqttQueueMode.Fifo }
+            };
+            var https = new List<HttpClientSlotConfigDto>
+            {
+                new() { BlockIndex = 1, Enabled = true, Method = DtuHttpMethod.Post, Url = "https://tls-hook.example.com/ingest" }
+            };
+            var broker = new MqttBrokerConfigDto { Enabled = true, Host = "broker.hivemq.com", Port = 8883, UseTls = true, ClientId = "SYNX-TLS-01" };
+            var will = new MqttWillConfigDto { Enabled = true, Topic = "tls/lwt", Payload = "OFFLINE", Qos = 1, Retain = true };
+            var certs = new MqttTlsCertificatesDto
+            {
+                RootCaBytes = System.Text.Encoding.ASCII.GetBytes("-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END CERTIFICATE-----")
+            };
+
+            var res = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                1,
+                Array.Empty<RuleRecordDto>(),
+                mqttConfigs: pubs,
+                brokerConfig: broker,
+                mqttSubConfigs: subs,
+                mqttWillConfig: will,
+                tlsCertificates: certs,
+                httpClientConfigs: https);
+            Assert.True(res.IsSuccess, res.ErrorMessage);
+
+            // Verify shifted addresses 0x3800..0x38E5 and BlockKind isolation
+            var counts = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, 2);
+            Assert.Equal((ushort)1, counts[0]); // Only BlockKind=0 MQTT_PUB
+            Assert.Equal((ushort)1, counts[1]); // MQTT_SUB at 0x3400
+
+            var certMask = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttCertActiveTypeMaskAddress, 1);
+            Assert.Equal((ushort)ModbusRegisterMap.MqttCertTypeRootCa, certMask[0]);
+
+            var full = await reader.ReadFullDeviceConfigurationAsync(1);
+            Assert.Single(full.MqttTelemetries);
+            Assert.Single(full.HttpClientConfigs);
+            Assert.Single(full.MqttSubscriptions);
+            Assert.Equal("broker.hivemq.com", full.BrokerConfig?.Host);
+            Assert.Equal("tls/lwt", full.MqttWillConfig?.Topic);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_FullRoundtripSymmetry_DeployUploadReconstructRecompile_PreservesHttpWiresMqttTlsLwtAndLogic()
+    {
+        if (!IsComPairAvailable()) return;
+
+        bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var product, out _,
+            hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC |
+                                  SPLC_HardwareCapabilities.MQTT_PUB |
+                                  SPLC_HardwareCapabilities.MQTT_SUB |
+                                  SPLC_HardwareCapabilities.MQTT_TLS_CERT |
+                                  SPLC_HardwareCapabilities.HTTP_CLIENT |
+                                  SPLC_HardwareCapabilities.WIFI);
+        Assert.True(built);
+
+        var tagCatalog = new TagCatalogViewModel();
+        tagCatalog.SyncWithProductDefinition(product!);
+        var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var di1 = tagCatalog.AllTags.First(t => t.Name == "DI1");
+        var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+        var do1 = tagCatalog.AllTags.First(t => t.Name == "DO1");
+        var do2 = tagCatalog.AllTags.First(t => t.Name == "DO2");
+        var ai0 = tagCatalog.AllTags.First(t => t.Name == "AI0");
+        var vflag0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualFlag);
+        var vreg0 = tagCatalog.AllTags.First(t => t.Name == "VREG0");
+        var vreg1 = tagCatalog.AllTags.First(t => t.Name == "VREG1");
+        var vreg2 = tagCatalog.AllTags.First(t => t.Name == "VREG2");
+
+        // Build original Canvas graph with full HTTP 6-pin wiring + MQTT Pub + MQTT Sub + Logic Rule
+        var inTrig = new InputNodeViewModel(di0);
+        var inData = new InputNodeViewModel(ai0);
+        var httpNode = new HttpClientNodeViewModel("https://roundtrip.example.com/v2/events", "PUT")
+        {
+            CustomHeaders = "Authorization: Bearer tok",
+            TimeoutSec = 15,
+            TriggerMode = "OnDataReceived",
+            PayloadMode = "JSON"
+        };
+        httpNode.Fields.Add(new HttpPayloadFieldViewModel { Key = "temp", Unit = "C", Tag = ai0 });
+        httpNode.Fields.Add(new HttpPayloadFieldViewModel { Key = "vreg", Unit = "", Tag = vreg1 });
+        var actBusy = new ActionNodeViewModel(vflag0) { ActionParam = 1 };
+        var actDone = new ActionNodeViewModel(do0) { ActionParam = 1 };
+        var actErr = new ActionNodeViewModel(do1) { ActionParam = 1 };
+        var actStatus = new ActionNodeViewModel(vreg0) { ActionParam = 1 };
+
+        var mqttPub = new MqttPublishNodeViewModel(null, "plant/pub0");
+        mqttPub.AddFieldWithDetails("di0", di0, "");
+        var mqttSub = new MqttSubscribeNodeViewModel("plant/sub0");
+        mqttSub.AddPin();
+        mqttSub.Pins[0].JsonPath = "sp";
+        mqttSub.Pins[0].TargetTag = vreg2;
+
+        var inLogic = new InputNodeViewModel(di1);
+        var trigLogic = new TriggerNodeViewModel();
+        var actLogic = new ActionNodeViewModel(do2) { ActionParam = 1 };
+
+        var nodes = new GraphNodeViewModel[]
+        {
+            inTrig, inData, httpNode, actBusy, actDone, actErr, actStatus,
+            mqttPub, mqttSub,
+            inLogic, trigLogic, actLogic
+        };
+        var conns = new[]
+        {
+            new ConnectionViewModel(inTrig.OutputConnectors[0], httpNode.TrigConnector),
+            new ConnectionViewModel(inData.OutputConnectors[0], httpNode.DataConnector),
+            new ConnectionViewModel(httpNode.BusyConnector, actBusy.InputConnectors[0]),
+            new ConnectionViewModel(httpNode.DoneConnector, actDone.InputConnectors[0]),
+            new ConnectionViewModel(httpNode.ErrorConnector, actErr.InputConnectors[0]),
+            new ConnectionViewModel(httpNode.StatusCodeConnector, actStatus.InputConnectors[0]),
+            new ConnectionViewModel(inLogic.OutputConnectors[0], trigLogic.InputConnectors[0]),
+            new ConnectionViewModel(trigLogic.OutputConnectors[0], actLogic.InputConnectors[0])
+        };
+
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        var compiled = compiler.Compile(nodes, conns, tagCatalog, product!);
+        Assert.True(compiled.IsValid);
+        Assert.NotNull(compiled.Program);
+        Assert.Single(compiled.Program!.HttpClientConfigs);
+        var origHttp = compiled.Program.HttpClientConfigs[0];
+        Assert.Equal((ushort)di0.Index, origHttp.TrigTagIndex);
+        Assert.Equal((ushort)ai0.Index, origHttp.DataTagIndex);
+        Assert.NotNull(origHttp.BusyTagIndex);
+        Assert.NotNull(origHttp.DoneTagIndex);
+        Assert.NotNull(origHttp.ErrorTagIndex);
+        Assert.NotNull(origHttp.StatusCodeTagIndex);
+
+        var broker = new MqttBrokerConfigDto { Enabled = true, Host = "mqtt.roundtrip.local", Port = 8883, UseTls = true, ClientId = "SYNX-RT-01" };
+        var will = new MqttWillConfigDto { Enabled = true, Topic = "plant/lwt", Payload = "DOWN", Qos = 1, Retain = true };
+        var certs = new MqttTlsCertificatesDto
+        {
+            RootCaBytes = System.Text.Encoding.ASCII.GetBytes("-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END CERTIFICATE-----")
+        };
+
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.MQTT_SUB |
+            SPLC_HardwareCapabilities.MQTT_TLS_CERT |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.WIFI);
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 8000);
+        try
+        {
+            var writer = new RuleTableWriter(client);
+            var reader = new RuleTableReader(client);
+
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                1,
+                compiled.Program.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList(),
+                mqttConfigs: compiled.Program.MqttTelemetryConfigs,
+                brokerConfig: broker,
+                mqttSubConfigs: compiled.Program.MqttSubscriptionConfigs,
+                mqttWillConfig: will,
+                tlsCertificates: certs,
+                httpClientConfigs: compiled.Program.HttpClientConfigs);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Upload back from COM9 via COM7
+            var uploadedConfig = await reader.ReadFullDeviceConfigurationAsync(1);
+            var domainTable = SimplePLC.Application.Mapping.RuleMapper.ToDomainTable(uploadedConfig.Rules, product!);
+            Assert.Equal("mqtt.roundtrip.local", uploadedConfig.BrokerConfig?.Host);
+            Assert.True(uploadedConfig.BrokerConfig?.UseTls);
+            Assert.Equal("plant/lwt", uploadedConfig.MqttWillConfig?.Topic);
+            Assert.Equal("DOWN", uploadedConfig.MqttWillConfig?.Payload);
+
+            // Reconstruct onto fresh LogicEditorViewModel and Recompile
+            var reconstructedEditor = new LogicEditorViewModel(tagCatalog);
+            reconstructedEditor.ReconstructFullGraphFromDevice(
+                uploadedConfig,
+                domainTable.Rules.Select(r => SimplePLC.Studio.Models.RuleItemModel.FromDomainRule(r, tagCatalog.AllTags)));
+
+            var recompiled = compiler.Compile(
+                reconstructedEditor.Nodes,
+                reconstructedEditor.Connections,
+                reconstructedEditor.TagCatalog,
+                product!);
+            Assert.True(recompiled.IsValid, string.Join(" | ", recompiled.Diagnostics.Select(d => $"{d.Severity}:{d.Message}")));
+            Assert.NotNull(recompiled.Program);
+            Assert.Single(recompiled.Program!.HttpClientConfigs);
+            Assert.Single(recompiled.Program.MqttTelemetryConfigs);
+            Assert.Single(recompiled.Program.MqttSubscriptionConfigs);
+            Assert.NotEmpty(recompiled.Program.Rules);
+
+            var rtHttp = recompiled.Program.HttpClientConfigs[0];
+            Assert.Equal(origHttp.Url, rtHttp.Url);
+            Assert.Equal(origHttp.Method, rtHttp.Method);
+            Assert.Equal(origHttp.CustomHeaders, rtHttp.CustomHeaders);
+            Assert.Equal(origHttp.TimeoutSec, rtHttp.TimeoutSec);
+            Assert.Equal(origHttp.TriggerMode, rtHttp.TriggerMode);
+            Assert.Equal(origHttp.PayloadMode, rtHttp.PayloadMode);
+            Assert.Equal(origHttp.TrigTagIndex, rtHttp.TrigTagIndex);
+            Assert.Equal(origHttp.DataTagIndex, rtHttp.DataTagIndex);
+            Assert.Equal(origHttp.BusyTagIndex, rtHttp.BusyTagIndex);
+            Assert.Equal(origHttp.DoneTagIndex, rtHttp.DoneTagIndex);
+            Assert.Equal(origHttp.ErrorTagIndex, rtHttp.ErrorTagIndex);
+            Assert.Equal(origHttp.StatusCodeTagIndex, rtHttp.StatusCodeTagIndex);
+            Assert.Equal(2, rtHttp.Fields.Count);
+            Assert.Equal("temp", rtHttp.Fields[0].Key);
+            Assert.Equal("vreg", rtHttp.Fields[1].Key);
+
+            Assert.Equal("plant/pub0", recompiled.Program.MqttTelemetryConfigs[0].Topic);
+            Assert.Equal("plant/sub0", recompiled.Program.MqttSubscriptionConfigs[0].Topic);
+            Assert.Equal((ushort)vreg2.Index, recompiled.Program.MqttSubscriptionConfigs[0].Pins[0].TargetTagIndex);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
 }

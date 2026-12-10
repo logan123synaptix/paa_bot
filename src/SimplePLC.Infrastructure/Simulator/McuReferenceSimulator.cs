@@ -1913,6 +1913,8 @@ public sealed class McuReferenceSimulator
             _memory.InternalWrite(ModbusRegisterMap.ConfigStatusAddress, 3); // READY
             _memory.InternalWrite(ModbusRegisterMap.ConfigErrorCodeAddress, (ushort)SPLC_ErrorCode.NONE);
             _hasCommittedCurrentStaging = true;
+            Array.Clear(_httpSlotElapsedMs);
+            Array.Clear(_httpSlotPrevTrigVal);
         }
         else
         {
@@ -2964,36 +2966,66 @@ public sealed class McuReferenceSimulator
         return anyActive;
     }
 
+    private bool IsTagFloat32(ushort tagIndex)
+    {
+        if (tagIndex >= ModbusRegisterMap.MaxRuntimeTags) return false;
+        ushort reg = _memory.InternalRead((ushort)(ModbusRegisterMap.TagDataTypesBaseAddress + (tagIndex / 2)));
+        byte typeByte = (tagIndex % 2 == 0) ? (byte)(reg >> 8) : (byte)(reg & 0xFF);
+        return typeByte == (byte)SPLC_TagDataType.REAL;
+    }
+
+    private string FormatTagValueForJson(ushort tagIndex)
+    {
+        int raw = ReadTagValue(tagIndex);
+        if (IsTagFloat32(tagIndex))
+        {
+            float f = BitConverter.Int32BitsToSingle(raw);
+            return float.IsFinite(f) ? f.ToString("G", System.Globalization.CultureInfo.InvariantCulture) : "0";
+        }
+        return raw.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private string BuildSimulatedHttpSlotPayload(HttpClientSlotConfigDto slot)
     {
         if (slot.PayloadMode == DtuPayloadMode.Standard && slot.Fields.Count > 0)
         {
-            var dict = new Dictionary<string, int>(slot.Fields.Count);
+            var dict = new Dictionary<string, object>(slot.Fields.Count);
             foreach (var f in slot.Fields)
             {
                 if (!string.IsNullOrWhiteSpace(f.Key))
-                    dict[f.Key] = ReadTagValue(f.TagIndex);
+                {
+                    int raw = ReadTagValue(f.TagIndex);
+                    if (IsTagFloat32(f.TagIndex))
+                    {
+                        float fl = BitConverter.Int32BitsToSingle(raw);
+                        dict[f.Key] = float.IsFinite(fl) ? Math.Round(fl, 4) : 0.0;
+                    }
+                    else
+                    {
+                        dict[f.Key] = raw;
+                    }
+                }
             }
             return System.Text.Json.JsonSerializer.Serialize(dict);
         }
 
-        int dataVal = slot.DataTagIndex.HasValue ? ReadTagValue(slot.DataTagIndex.Value) : 0;
+        string dataValText = slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : "0";
         if (slot.PayloadMode == DtuPayloadMode.Custom && !string.IsNullOrWhiteSpace(slot.CustomTemplate))
         {
             return slot.CustomTemplate
                 .Replace("{device}", "SYNX_SIM", StringComparison.Ordinal)
                 .Replace("{ts}", _totalElapsedMs.ToString(), StringComparison.Ordinal)
-                .Replace("{val}", dataVal.ToString(), StringComparison.Ordinal)
+                .Replace("{val}", dataValText, StringComparison.Ordinal)
                 .Replace("{tag}", $"TAG_{slot.DataTagIndex ?? 0}", StringComparison.Ordinal);
         }
 
         if (slot.PayloadMode == DtuPayloadMode.Raw)
         {
-            return slot.DataTagIndex.HasValue ? dataVal.ToString() : (slot.CustomTemplate ?? string.Empty);
+            return slot.DataTagIndex.HasValue ? dataValText : (slot.CustomTemplate ?? string.Empty);
         }
 
         return slot.DataTagIndex.HasValue
-            ? $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs},\"val\":{dataVal}}}"
+            ? $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs},\"val\":{dataValText}}}"
             : $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs}}}";
     }
 
