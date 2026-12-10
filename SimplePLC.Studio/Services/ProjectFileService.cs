@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SimplePLC.Studio.Models;
+using SimplePLC.Studio.Services.Security;
 
 namespace SimplePLC.Studio.Services;
 
@@ -47,7 +48,10 @@ public static class ProjectFileService
         if (string.IsNullOrWhiteSpace(filePath))
             throw new ArgumentException("File path cannot be empty.", nameof(filePath));
 
-        project.Metadata.LastModified = DateTime.UtcNow;
+        if (project.Metadata != null)
+        {
+            project.Metadata.LastModified = DateTime.UtcNow;
+        }
 
         string dir = Path.GetDirectoryName(filePath) ?? string.Empty;
         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -78,18 +82,25 @@ public static class ProjectFileService
         }
 
         string tempPath = filePath + ".tmp";
-        string json = JsonSerializer.Serialize(project, JsonOptions);
-        if (!string.IsNullOrEmpty(password))
+        try
         {
-            byte[] encrypted = ProjectEncryptionCodec.Encrypt(System.Text.Encoding.UTF8.GetBytes(json), password);
-            File.WriteAllBytes(tempPath, encrypted);
-        }
-        else
-        {
-            File.WriteAllText(tempPath, json, System.Text.Encoding.UTF8);
-        }
+            string json = SerializeProjectJson(project, protectSecrets: string.IsNullOrEmpty(password));
+            if (!string.IsNullOrEmpty(password))
+            {
+                byte[] encrypted = ProjectEncryptionCodec.Encrypt(System.Text.Encoding.UTF8.GetBytes(json), password);
+                File.WriteAllBytes(tempPath, encrypted);
+            }
+            else
+            {
+                File.WriteAllText(tempPath, json, System.Text.Encoding.UTF8);
+            }
 
-        File.Move(tempPath, filePath, overwrite: true);
+            File.Move(tempPath, filePath, overwrite: true);
+        }
+        finally
+        {
+            CleanupTempFile(tempPath);
+        }
 
         AddRecentProject(filePath, project.Metadata?.ProjectName, project.Metadata?.TargetDevice);
     }
@@ -100,7 +111,10 @@ public static class ProjectFileService
         if (string.IsNullOrWhiteSpace(filePath))
             throw new ArgumentException("File path cannot be empty.", nameof(filePath));
 
-        project.Metadata.LastModified = DateTime.UtcNow;
+        if (project.Metadata != null)
+        {
+            project.Metadata.LastModified = DateTime.UtcNow;
+        }
 
         string dir = Path.GetDirectoryName(filePath) ?? string.Empty;
         if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -124,17 +138,25 @@ public static class ProjectFileService
                 string backupPath = filePath + ".bak";
                 File.Copy(filePath, backupPath, overwrite: true);
             }
-            catch
+            catch (Exception ex)
             {
-                // Best-effort backup
+                // Best-effort backup; ignore failure so save can proceed
+                System.Diagnostics.Debug.WriteLine($"[ProjectFileService] Best-effort backup failed: {ex.Message}");
             }
         }
 
         string tempPath = filePath + ".tmp";
-        string json = JsonSerializer.Serialize(project, JsonOptions);
-        await File.WriteAllTextAsync(tempPath, json, System.Text.Encoding.UTF8);
+        try
+        {
+            string json = SerializeProjectJson(project, protectSecrets: true);
+            await File.WriteAllTextAsync(tempPath, json, System.Text.Encoding.UTF8);
 
-        File.Move(tempPath, filePath, overwrite: true);
+            File.Move(tempPath, filePath, overwrite: true);
+        }
+        finally
+        {
+            CleanupTempFile(tempPath);
+        }
 
         AddRecentProject(filePath, project.Metadata?.ProjectName, project.Metadata?.TargetDevice);
     }
@@ -159,11 +181,9 @@ public static class ProjectFileService
             json = File.ReadAllText(filePath, System.Text.Encoding.UTF8);
         }
 
-        var project = JsonSerializer.Deserialize<ProjectModel>(json, JsonOptions);
+        var project = DeserializeAndValidateProject(json);
 
-        if (project == null)
-            throw new InvalidDataException("Project file format is invalid or empty.");
-
+        UnprotectMetadataSecrets(project.Metadata);
         AddRecentProject(filePath, project.Metadata?.ProjectName, project.Metadata?.TargetDevice);
         return project;
     }
@@ -174,13 +194,95 @@ public static class ProjectFileService
             throw new FileNotFoundException($"Project file not found: {filePath}", filePath);
 
         string json = await File.ReadAllTextAsync(filePath, System.Text.Encoding.UTF8);
+        var project = DeserializeAndValidateProject(json);
+
+        UnprotectMetadataSecrets(project.Metadata);
+        AddRecentProject(filePath, project.Metadata?.ProjectName, project.Metadata?.TargetDevice);
+        return project;
+    }
+
+    private static ProjectModel DeserializeAndValidateProject(string json)
+    {
+        using (var doc = JsonDocument.Parse(json))
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                (!doc.RootElement.TryGetProperty("metadata", out _) &&
+                 !doc.RootElement.TryGetProperty("Metadata", out _) &&
+                 !doc.RootElement.TryGetProperty("nodes", out _) &&
+                 !doc.RootElement.TryGetProperty("Nodes", out _) &&
+                 !doc.RootElement.TryGetProperty("rules", out _) &&
+                 !doc.RootElement.TryGetProperty("Rules", out _) &&
+                 !doc.RootElement.TryGetProperty("tags", out _) &&
+                 !doc.RootElement.TryGetProperty("Tags", out _)))
+            {
+                throw new InvalidDataException("Project file format is invalid or empty.");
+            }
+        }
+
         var project = JsonSerializer.Deserialize<ProjectModel>(json, JsonOptions);
 
         if (project == null)
             throw new InvalidDataException("Project file format is invalid or empty.");
 
-        AddRecentProject(filePath, project.Metadata?.ProjectName, project.Metadata?.TargetDevice);
         return project;
+    }
+
+    private static string SerializeProjectJson(ProjectModel project, bool protectSecrets)
+    {
+        if (!protectSecrets || project.Metadata == null)
+        {
+            return JsonSerializer.Serialize(project, JsonOptions);
+        }
+
+        ProjectMetadata meta = project.Metadata;
+        string origMqttPwd = meta.MqttPassword;
+        string origClientKeyPem = meta.MqttTlsClientKeyPem;
+        string origClientKeyPwd = meta.MqttTlsClientKeyPassword;
+        string origWifiPwd = meta.WifiPassword;
+
+        try
+        {
+            var protector = CredentialProtectionService.Instance;
+            meta.MqttPassword = protector.Protect(origMqttPwd);
+            meta.MqttTlsClientKeyPem = protector.Protect(origClientKeyPem);
+            meta.MqttTlsClientKeyPassword = protector.Protect(origClientKeyPwd);
+            meta.WifiPassword = protector.Protect(origWifiPwd);
+
+            return JsonSerializer.Serialize(project, JsonOptions);
+        }
+        finally
+        {
+            // Restore in-memory plaintext secrets so callers/UI state are not mutated by serialization
+            meta.MqttPassword = origMqttPwd;
+            meta.MqttTlsClientKeyPem = origClientKeyPem;
+            meta.MqttTlsClientKeyPassword = origClientKeyPwd;
+            meta.WifiPassword = origWifiPwd;
+        }
+    }
+
+    private static void UnprotectMetadataSecrets(ProjectMetadata? metadata)
+    {
+        if (metadata == null) return;
+
+        var protector = CredentialProtectionService.Instance;
+        metadata.MqttPassword = protector.Unprotect(metadata.MqttPassword);
+        metadata.MqttTlsClientKeyPem = protector.Unprotect(metadata.MqttTlsClientKeyPem);
+        metadata.MqttTlsClientKeyPassword = protector.Unprotect(metadata.MqttTlsClientKeyPassword);
+        metadata.WifiPassword = protector.Unprotect(metadata.WifiPassword);
+    }
+
+    private static void CleanupTempFile(string tempPath)
+    {
+        if (!File.Exists(tempPath)) return;
+        try
+        {
+            File.Delete(tempPath);
+        }
+        catch (Exception ex)
+        {
+            // Best-effort temp file cleanup on teardown
+            System.Diagnostics.Debug.WriteLine($"[ProjectFileService] Failed to delete temp file '{tempPath}': {ex.Message}");
+        }
     }
 
     public static List<string> GetRecentProjects()

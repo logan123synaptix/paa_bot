@@ -1,9 +1,31 @@
 ﻿# SimplePLC Platform Contract Changelog
 
+## [2.16.7 / Studio v2.15.19] - 2026-12-09 (DTU ROUTING +9..+12 TAGS, WI-FI HTTP/TCP SUPPORT & COM7/COM9 HILT E2E)
+- **DTU Routing Register Expansion (`0x1680..0x16BF`, `DtuConfigCodec`, `docs/03-firmware/12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md`, `99-splc_dtu_wire.h`):**
+  - Allocated 4 tag index registers from the `reserved` area of `0x1680`: `HttpTrigTagIndex` (`+9`), `HttpStatusTagIndex` (`+10`), `TcpSendTagIndex` (`+11`), and `TcpConnectedTagIndex` (`+12`) (`0xFFFF` = unused).
+  - Extended `CommunicationMacroLowering` to lower `HTTP_CLIENT.Trig`, `HTTP_CLIENT.Status`, `TCP_CLIENT.Send`, and `TCP_CLIENT.Conn` into deterministic ECA rules and VFLAG/VREG bindings, and preserved them in `DeployViewModel`.
+- **Rule-Commit-Before-DTU Ordering (`RuleTableWriter.cs`):**
+  - Reordered `DeployRulesAsync` to stage and commit the Rule Table before writing `0x1600..0x16BF`, preventing startup rising-edge misses on `Conn`/`Err` during active MCU scan cycles.
+- **All Wi-Fi Presets & Simulator Loopback (`HardwareDevicePreset`, `McuReferenceSimulator`, `SimplePLC.McuEmulator`):**
+  - Enabled `SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM` for all Wi-Fi device presets (`SYNX_RIO_440_WF`, `SYNX_DL_424`, `SYNX_GW_220`, `SYNX_DTU_485`) and `McuEmulator` (`wifi` / `gateway`, plus `--dtu-loopback`).
+  - Added `IDtuNetworkTransport` (`SimulatedDtuTransport` & `LoopbackDtuTransport`), `F8` live simulation visuals (`LogicEditorViewModel`), and real COM7 ↔ COM9 HILT E2E tests (`RealCom7Com9HwHiltTests`).
+
+## [2.16.6 / Studio v2.15.18+] - 2026-12-08 (NATIVE SHA-256/HMAC, SECURITY GATEWAY, FACTORY PROVISIONING & GROUP OPERATIONS)
+- **Native Crypto & Security Gateway Hardening (`native/SimplePLC.NativeSecurity/`, `SimplePLC.Infrastructure/Security/`):**
+  - Implemented inline SHA-256/HMAC in native C++20 (`splc_native_security.cpp`) and enforced native security provider in `Release` builds (`6f09953`).
+  - Added `ISecurityGateway`, `SecurityGateway`, `ISecureWireFramer`, and `AppSecurityKeys` to unify secure tunnel framing (`UseSecureTunnel: true` across USB CDC & Modbus TCP endpoints) and interactive `PLC_PASSWORD_REQUIRED` unlock retry (`PromptPasswordForEndpointIfNeeded`).
+  - Added `PlcSecurityConfigDialog` (`Device → PLC Security`) for device security configuration.
+- **Factory Provisioning Suite & DTU C Wire Header (`tools/SimplePLC.Provisioning.*`, `tools/SimplePLC.FactoryTool/`):**
+  - Added `SimplePLC.Provisioning.Core`, `SimplePLC.FactoryTool` (`SynaptixFactoryTool.exe`), and `SimplePLC.ProvisioningCli` for STM32H5 factory security provisioning (`tests/SimplePLC.Provisioning.Tests/`).
+  - Extracted DTU (`0x1600..0x16BF`) C binary wire definitions into [`docs/03-firmware/99-splc_dtu_wire.h`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/99-splc_dtu_wire.h) and synced `09-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md` and `15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`.
+- **Logic Graph Group Lifecycle & Live Watch Concurrency (`SimplePLC.Studio/`):**
+  - Added **Remove from Group** (`RemoveSelectedFromGroupCommand`), **Delete Group & Members** (`DeleteSelectedGroupWithMembersCommand`), and `GraphClipboardData.Groups` support so Copy/Cut/Paste preserves Group Frames and member nodes/wires (`GroupOperationsTests`).
+  - Enabled `[RelayCommand(AllowConcurrentExecutions = true)]` in `LiveWatchViewModel` (`LiveWatchConcurrencyTests`) and standardized `RtcSyncDialogView.xaml` to Fluent 2 `DynamicResource` tokens.
+
 ## [2.16.5 / Studio v2.15.18] - 2026-12-04 (NATIVE C++20 SECURITY CORE, CHACHA20-POLY1305 TUNNEL, ENCRYPTED .SYNX & INPUT PIN TYPE CONTRACT)
 - **Native Security & Anti-Clone Core (`native/SimplePLC.NativeSecurity/`, `installer/obfuscar.xml`):**
   - Implemented native C++20 crypto/anti-clone DLL (`SimplePLC.NativeSecurity.dll`) with RFC 8439 **ChaCha20-Poly1305 AEAD** (`SecureTunnelSession`, `NativeSecureChannelProvider`, `ManagedSecureCryptoEngine`), **Secure Modbus RTU Tunnel** (`SecureModbusRtuClient`), and MCU-side security module (`McuSecurityModule`).
-  - Added Obfuscar symbol obfuscation profile (`installer/obfuscar.xml`) and updated architecture & wire ICDs (`docs/01-architecture/08-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md`, `docs/03-firmware/14-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`, `docs/03-firmware/98-splc_secure_wire.h`).
+  - Added Obfuscar symbol obfuscation profile (`installer/obfuscar.xml`) and updated architecture & wire ICDs (`docs/01-architecture/09-SPLC_SPEC_APP_SECURITY_AND_ANTI_CLONE_ARCHITECTURE.md`, `docs/03-firmware/15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`, `docs/03-firmware/98-splc_secure_wire.h`).
 - **Encrypted `.synx` Project Persistence & PLC Access Protection (`ProjectEncryptionCodec`, `PlcPasswordDialog`):**
   - Added optional password-protected `.synx` project encryption using **AES-256-GCM** + **PBKDF2-HMAC-SHA256** (100,000 iterations, 64-byte `"SPLCENC1"` header) in `ProjectFileService`.
   - Added `PlcPasswordDialog` for unlocking encrypted projects and protected PLC targets.

@@ -93,7 +93,8 @@ public sealed class DeployRulesUseCase
         MqttTlsCertificatesDto? tlsCertificates = null,
         byte slaveId = 1,
         CancellationToken ct = default,
-        Action<string>? progressLogger = null)
+        Action<string>? progressLogger = null,
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
     {
         ArgumentNullException.ThrowIfNull(ruleTable);
 
@@ -135,7 +136,8 @@ public sealed class DeployRulesUseCase
                 mqttWillConfig,
                 tlsCertificates,
                 ct,
-                progressLogger).ConfigureAwait(false);
+                progressLogger,
+                httpClientConfigs).ConfigureAwait(false);
         }
         finally
         {

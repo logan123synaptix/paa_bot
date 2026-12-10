@@ -32,6 +32,7 @@ public sealed class DeviceSession : IDeviceSession
     public IDiagnosticGateway Diagnostics { get; }
     public IRtcClockClient RtcClock { get; }
     public IWifiClient Wifi { get; }
+    public ISecurityGateway Security { get; }
 
     public bool IsActive => !_isDisposed && (_transport != null && Endpoint is not SimulatorEndpoint ? _transport.IsOpen : _modbusClient.IsConnected);
 
@@ -54,7 +55,8 @@ public sealed class DeviceSession : IDeviceSession
         IFunctionBlockGateway? functionBlocks = null,
         IDiagnosticGateway? diagnostics = null,
         IRtcClockClient? rtcClock = null,
-        IWifiClient? wifi = null)
+        IWifiClient? wifi = null,
+        ISecurityGateway? security = null)
     {
         Endpoint = endpoint ?? throw new ArgumentNullException(nameof(endpoint));
         Descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
@@ -69,6 +71,7 @@ public sealed class DeviceSession : IDeviceSession
         Diagnostics = diagnostics ?? new SimplePLC.Infrastructure.Devices.DiagnosticGateway(_modbusClient);
         RtcClock = rtcClock ?? new SimplePLC.Infrastructure.Devices.RtcClockClient(_modbusClient);
         Wifi = wifi ?? new SimplePLC.Infrastructure.Devices.WifiClient(_modbusClient);
+        Security = security ?? new SimplePLC.Infrastructure.Security.SecurityGateway(_modbusClient);
         ResourceInfo = resourceInfo ?? DeviceResourceInfoDto.CreateRemoteIo8Di8Do4Ai();
         Product = product ?? ProductDefinition.CreateRemoteIo8Di8Do4Ai();
     }
@@ -84,10 +87,7 @@ public sealed class DeviceSession : IDeviceSession
         {
             await _modbusClient.DisposeAsync().ConfigureAwait(false);
         }
-        catch
-        {
-            // Bỏ qua lỗi trong quá trình dispose client
-        }
+        catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup during Modbus client dispose */ }
 
         if (_transport != null)
         {
@@ -95,10 +95,7 @@ public sealed class DeviceSession : IDeviceSession
             {
                 await _transport.DisposeAsync().ConfigureAwait(false);
             }
-            catch
-            {
-                // Bỏ qua lỗi trong quá trình dispose transport
-            }
+            catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup during transport dispose */ }
         }
     }
 }

@@ -286,4 +286,42 @@ public class HttpClientConfigDialogViewModelTests
         Assert.Null(_dialogVm.DataTag);
         Assert.Null(_dialogVm.SelectedDataTagOption?.Tag);
     }
+
+    [Fact]
+    public void NumericCommit_TimeoutAndInterval_NormalizesTolerantAndRevertsInvalidInputs()
+    {
+        // Nominal
+        _dialogVm.TimeoutSecText = "20";
+        _dialogVm.CommitTimeoutSec();
+        Assert.Equal((ushort)20, _dialogVm.TimeoutSec);
+        Assert.Equal("20", _dialogVm.TimeoutSecText);
+
+        // Tolerant normalization
+        _dialogVm.TimeoutSecText = "15.0";
+        _dialogVm.CommitTimeoutSec();
+        Assert.Equal((ushort)15, _dialogVm.TimeoutSec);
+        Assert.Equal("15", _dialogVm.TimeoutSecText);
+
+        // Adversarial: non-numeric & out-of-range (>30, 0)
+        _dialogVm.TimeoutSecText = "abc";
+        _dialogVm.CommitTimeoutSec();
+        Assert.Equal((ushort)15, _dialogVm.TimeoutSec);
+        Assert.Equal("15", _dialogVm.TimeoutSecText);
+
+        _dialogVm.TimeoutSecText = "99";
+        _dialogVm.CommitTimeoutSec();
+        Assert.Equal((ushort)15, _dialogVm.TimeoutSec);
+        Assert.Equal("15", _dialogVm.TimeoutSecText);
+
+        // PeriodicIntervalSec
+        _dialogVm.PeriodicIntervalSecText = "45,0";
+        _dialogVm.CommitPeriodicIntervalSec();
+        Assert.Equal((ushort)45, _dialogVm.PeriodicIntervalSec);
+        Assert.Equal("45", _dialogVm.PeriodicIntervalSecText);
+
+        _dialogVm.PeriodicIntervalSecText = "";
+        _dialogVm.CommitPeriodicIntervalSec();
+        Assert.Equal((ushort)45, _dialogVm.PeriodicIntervalSec);
+        Assert.Equal("45", _dialogVm.PeriodicIntervalSecText);
+    }
 }

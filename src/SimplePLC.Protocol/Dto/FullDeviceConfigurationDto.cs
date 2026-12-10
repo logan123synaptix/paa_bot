@@ -14,6 +14,8 @@ public sealed class FullDeviceConfigurationDto
     public IReadOnlyList<ModbusMasterWriteConfigDto> ModbusMasterWrites { get; init; } = Array.Empty<ModbusMasterWriteConfigDto>();
     public IReadOnlyList<DirectWriteConfigDto> DirectWrites { get; init; } = Array.Empty<DirectWriteConfigDto>();
     public IReadOnlyList<MqttTelemetryConfigDto> MqttTelemetries { get; init; } = Array.Empty<MqttTelemetryConfigDto>();
+    /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
+    public IReadOnlyList<HttpClientSlotConfigDto> HttpClientConfigs { get; init; } = Array.Empty<HttpClientSlotConfigDto>();
     public IReadOnlyList<MqttSubscriptionConfigDto> MqttSubscriptions { get; init; } = Array.Empty<MqttSubscriptionConfigDto>();
     public MqttBrokerConfigDto? BrokerConfig { get; init; }
     public MqttWillConfigDto? MqttWillConfig { get; init; }

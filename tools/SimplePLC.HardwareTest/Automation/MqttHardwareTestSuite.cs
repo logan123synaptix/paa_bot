@@ -388,8 +388,8 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
             if (!deployResult.IsSuccess)
                 throw new Exception($"Stress cycle {cycle} failed: {deployResult.ErrorMessage}");
 
-            ushort[] readback = await ReadChunkedAsync(ModbusRegisterMap.MqttTelemetryTableBaseAddress, 32, ct);
-            var dec = MqttTelemetryCodec.DecodeBlock(readback.Concat(new ushort[64]).ToArray());
+            ushort[] readback = await ReadChunkedAsync(ModbusRegisterMap.MqttTelemetryTableBaseAddress, ModbusRegisterMap.MqttRegistersPerBlock, ct);
+            var dec = MqttTelemetryCodec.DecodeBlock(readback);
             if (dec.Topic != $"stress/cycle/{cycle}")
                 throw new Exception($"Stress cycle {cycle} verification mismatch! Got '{dec.Topic}'");
         }
@@ -496,8 +496,8 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
             throw new Exception("Coexistence broker verification mismatch!");
 
         // Xác minh đọc lại telemetry
-        ushort[] telemRegs = await ReadChunkedAsync(ModbusRegisterMap.MqttTelemetryTableBaseAddress, 32, ct);
-        var decodedTelem = MqttTelemetryCodec.DecodeBlock(telemRegs.Concat(new ushort[64]).ToArray());
+        ushort[] telemRegs = await ReadChunkedAsync(ModbusRegisterMap.MqttTelemetryTableBaseAddress, ModbusRegisterMap.MqttRegistersPerBlock, ct);
+        var decodedTelem = MqttTelemetryCodec.DecodeBlock(telemRegs);
         if (decodedTelem.Topic != "plant/furnace1/temp")
             throw new Exception("Coexistence telemetry verification mismatch!");
 

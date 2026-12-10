@@ -395,7 +395,11 @@ public partial class AiChatViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ToastNotificationService.Instance.ShowWarning($"Không thể mở trình duyệt: {ex.Message}", "Lỗi");
+            ToastNotificationService.Instance.ShowWarning(
+                Services.LocalizationService.Instance.IsVietnamese
+                    ? $"Không thể mở trình duyệt: {ex.Message}"
+                    : $"Could not open browser: {ex.Message}",
+                Services.LocalizationService.Instance.IsVietnamese ? "Lỗi" : "Error");
         }
     }
 
@@ -412,7 +416,11 @@ public partial class AiChatViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ToastNotificationService.Instance.ShowWarning($"Không thể mở trình duyệt: {ex.Message}", "Lỗi");
+            ToastNotificationService.Instance.ShowWarning(
+                Services.LocalizationService.Instance.IsVietnamese
+                    ? $"Không thể mở trình duyệt: {ex.Message}"
+                    : $"Could not open browser: {ex.Message}",
+                Services.LocalizationService.Instance.IsVietnamese ? "Lỗi" : "Error");
         }
     }
 
@@ -1353,6 +1361,14 @@ public partial class AiChatViewModel : ObservableObject
             bool isCounter = string.Equals(rule.Type, "COUNTER", StringComparison.OrdinalIgnoreCase);
             bool isScale = string.Equals(rule.Type, "SCALE", StringComparison.OrdinalIgnoreCase);
             bool isMath = string.Equals(rule.Type, "MATH", StringComparison.OrdinalIgnoreCase);
+            bool isHttpClient = string.Equals(rule.Type, "HTTP_CLIENT", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(rule.Type, "HTTP", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(rule.ActionTag, "HTTP_CLIENT", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(rule.ActionType, "HTTP_CLIENT", StringComparison.OrdinalIgnoreCase);
+            bool isTcpClient = string.Equals(rule.Type, "TCP_CLIENT", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(rule.Type, "TCP", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(rule.ActionTag, "TCP_CLIENT", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(rule.ActionType, "TCP_CLIENT", StringComparison.OrdinalIgnoreCase);
 
             if (isMqttPub)
             {
@@ -1394,6 +1410,97 @@ public partial class AiChatViewModel : ObservableObject
                     SourcePort = "Out",
                     TargetNodeId = actId,
                     TargetPort = "Val"
+                });
+
+                y += 180;
+                ruleIdx++;
+                continue;
+            }
+
+            if (isHttpClient)
+            {
+                string srcTag = !string.IsNullOrWhiteSpace(rule.InputTag) && rule.InputTag != "NONE"
+                    ? rule.InputTag
+                    : (!string.IsNullOrWhiteSpace(rule.SourceTag) ? rule.SourceTag : "DI0");
+                string url = !string.IsNullOrWhiteSpace(rule.HttpUrl) ? rule.HttpUrl : "http://api.myserver.com/telemetry";
+                string method = string.Equals(rule.HttpMethod, "PUT", StringComparison.OrdinalIgnoreCase) ? "PUT" : "POST";
+
+                tx.AddedNodes.Add(new DraftNode
+                {
+                    Id = inId,
+                    NodeType = "Input",
+                    Label = isAppEnglish ? $"Input ({srcTag})" : $"Ngõ vào ({srcTag})",
+                    PositionX = x,
+                    PositionY = y,
+                    TagName = srcTag
+                });
+
+                tx.AddedNodes.Add(new DraftNode
+                {
+                    Id = actId,
+                    NodeType = "HttpClient",
+                    Label = isAppEnglish ? $"HTTP {method}" : $"HTTP {method}",
+                    PositionX = x + 240,
+                    PositionY = y,
+                    TagName = srcTag,
+                    HttpUrl = url,
+                    HttpMethod = method,
+                    HttpTriggerMode = string.Equals(rule.Trigger, "INTERVAL", StringComparison.OrdinalIgnoreCase) ? "Periodic" : "Event",
+                    HttpPayloadMode = string.IsNullOrWhiteSpace(rule.Mode) ? "JSON" : rule.Mode
+                });
+
+                tx.AddedWires.Add(new DraftWire
+                {
+                    SourceNodeId = inId,
+                    SourcePort = "Out",
+                    TargetNodeId = actId,
+                    TargetPort = "Trig"
+                });
+
+                y += 180;
+                ruleIdx++;
+                continue;
+            }
+
+            if (isTcpClient)
+            {
+                string srcTag = !string.IsNullOrWhiteSpace(rule.InputTag) && rule.InputTag != "NONE"
+                    ? rule.InputTag
+                    : (!string.IsNullOrWhiteSpace(rule.SourceTag) ? rule.SourceTag : "DI0");
+                string host = !string.IsNullOrWhiteSpace(rule.TcpHost) ? rule.TcpHost : "192.168.1.100";
+                int tcpPort = rule.TcpPort > 0 && rule.TcpPort <= 65535 ? rule.TcpPort : 8888;
+                string framing = string.IsNullOrWhiteSpace(rule.TcpFraming) ? "CRLF" : rule.TcpFraming;
+
+                tx.AddedNodes.Add(new DraftNode
+                {
+                    Id = inId,
+                    NodeType = "Input",
+                    Label = isAppEnglish ? $"Input ({srcTag})" : $"Ngõ vào ({srcTag})",
+                    PositionX = x,
+                    PositionY = y,
+                    TagName = srcTag
+                });
+
+                tx.AddedNodes.Add(new DraftNode
+                {
+                    Id = actId,
+                    NodeType = "TcpClient",
+                    Label = $"TCP {host}:{tcpPort}",
+                    PositionX = x + 240,
+                    PositionY = y,
+                    TagName = srcTag,
+                    TcpRemoteHost = host,
+                    TcpRemotePort = tcpPort,
+                    TcpFramingDelimiter = framing,
+                    TcpPayloadMode = string.IsNullOrWhiteSpace(rule.Mode) ? "Raw" : rule.Mode
+                });
+
+                tx.AddedWires.Add(new DraftWire
+                {
+                    SourceNodeId = inId,
+                    SourcePort = "Out",
+                    TargetNodeId = actId,
+                    TargetPort = "Send"
                 });
 
                 y += 180;
@@ -1548,6 +1655,26 @@ public partial class AiChatViewModel : ObservableObject
                     OutputTagName = qTag
                 });
 
+                tx.AddedNodes.Add(new DraftNode
+                {
+                    Id = actId,
+                    NodeType = "Action",
+                    Label = isAppEnglish ? $"Action ({qTag})" : $"Tác vụ ({qTag})",
+                    PositionX = x + 280,
+                    PositionY = y,
+                    TagName = qTag,
+                    ActionType = "Set",
+                    ActionParam = 1
+                });
+
+                tx.AddedWires.Add(new DraftWire
+                {
+                    SourceNodeId = trgId,
+                    SourcePort = "Q",
+                    TargetNodeId = actId,
+                    TargetPort = "In"
+                });
+
                 y += 180;
                 ruleIdx++;
                 continue;
@@ -1575,6 +1702,26 @@ public partial class AiChatViewModel : ObservableObject
                     ResetTagName = rTag,
                     CvTagName = cvTag,
                     OutputTagName = qTag
+                });
+
+                tx.AddedNodes.Add(new DraftNode
+                {
+                    Id = actId,
+                    NodeType = "Action",
+                    Label = isAppEnglish ? $"Action ({qTag})" : $"Tác vụ ({qTag})",
+                    PositionX = x + 280,
+                    PositionY = y,
+                    TagName = qTag,
+                    ActionType = "Set",
+                    ActionParam = 1
+                });
+
+                tx.AddedWires.Add(new DraftWire
+                {
+                    SourceNodeId = trgId,
+                    SourcePort = "Q",
+                    TargetNodeId = actId,
+                    TargetPort = "In"
                 });
 
                 y += 180;

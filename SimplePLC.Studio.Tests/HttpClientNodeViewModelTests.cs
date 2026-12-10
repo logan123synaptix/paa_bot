@@ -43,13 +43,13 @@ public class HttpClientNodeViewModelTests
     public void Url_ExceedingLimit_PreservesInputAndReportsValidationError()
     {
         var node = new HttpClientNodeViewModel();
-        string longUrl = "http://very-long-domain-name-that-definitely-exceeds-the-maximum-limit-of-sixty-four-characters.com/api";
+        string longUrl = "http://very-long-domain-name-that-definitely-exceeds-the-maximum-limit-of-one-hundred-twenty-eight-characters-for-option-a-http-slot.com/api";
 
         node.Url = longUrl;
 
         Assert.Equal(longUrl, node.Url);
         Assert.True(node.HasUrlError);
-        Assert.Contains("64", node.UrlValidationError);
+        Assert.Contains("128", node.UrlValidationError);
     }
 
     [Fact]
@@ -74,13 +74,13 @@ public class HttpClientNodeViewModelTests
     public void CustomHeaders_ExceedingLimit_PreservesInputAndReportsValidationError()
     {
         var node = new HttpClientNodeViewModel();
-        string longHeaders = "Authorization: Bearer my-extremely-long-jwt-token-string-that-is-way-too-long-for-mcu";
+        string longHeaders = "Authorization: Bearer " + new string('x', 110); // 132 chars > 128
 
         node.CustomHeaders = longHeaders;
 
         Assert.Equal(longHeaders, node.CustomHeaders);
         Assert.True(node.HasHeadersError);
-        Assert.Contains("56", node.HeadersValidationError);
+        Assert.Contains("128", node.HeadersValidationError);
     }
 
     [Fact]

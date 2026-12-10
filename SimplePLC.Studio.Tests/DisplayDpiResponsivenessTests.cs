@@ -109,7 +109,7 @@ public sealed class DisplayDpiResponsivenessTests
 
         var ruleDoc = XDocument.Load(Path.Combine(studioDir, "Views", "RuleTableView.xaml"));
         var ruleGrids = ruleDoc.Descendants().Where(e => e.Name.LocalName == "DataGrid").ToList();
-        Assert.Equal(4, ruleGrids.Count);
+        Assert.Equal(5, ruleGrids.Count);
         foreach (var dg in ruleGrids)
         {
             var hScroll = dg.Attributes().FirstOrDefault(a => a.Name.LocalName == "HorizontalScrollBarVisibility")?.Value;

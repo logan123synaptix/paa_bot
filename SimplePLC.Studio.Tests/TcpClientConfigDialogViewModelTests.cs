@@ -326,4 +326,61 @@ public class TcpClientConfigDialogViewModelTests
         Assert.Equal("PING (45s)", _dialogVm.SummaryHeartbeatText);
         Assert.Contains("[TX PING] -> PING (Every 45s)", _dialogVm.PreviewStreamText);
     }
+
+    [Fact]
+    public void NumericCommit_PortReconnectAndHeartbeat_NormalizesTolerantAndRevertsInvalidInputs()
+    {
+        // RemotePort: Nominal + Tolerant + Adversarial (0, abc, >65535)
+        _dialogVm.RemotePortText = "9100.0";
+        _dialogVm.CommitRemotePort();
+        Assert.Equal((ushort)9100, _dialogVm.RemotePort);
+        Assert.Equal("9100", _dialogVm.RemotePortText);
+
+        _dialogVm.RemotePortText = "0";
+        _dialogVm.CommitRemotePort();
+        Assert.Equal((ushort)9100, _dialogVm.RemotePort);
+        Assert.Equal("9100", _dialogVm.RemotePortText);
+
+        _dialogVm.RemotePortText = "notaport";
+        _dialogVm.CommitRemotePort();
+        Assert.Equal((ushort)9100, _dialogVm.RemotePort);
+        Assert.Equal("9100", _dialogVm.RemotePortText);
+
+        // ReconnectDelaySec
+        _dialogVm.ReconnectDelaySecText = "12,0";
+        _dialogVm.CommitReconnectDelaySec();
+        Assert.Equal((ushort)12, _dialogVm.ReconnectDelaySec);
+        Assert.Equal("12", _dialogVm.ReconnectDelaySecText);
+
+        _dialogVm.ReconnectDelaySecText = "-1";
+        _dialogVm.CommitReconnectDelaySec();
+        Assert.Equal((ushort)12, _dialogVm.ReconnectDelaySec);
+        Assert.Equal("12", _dialogVm.ReconnectDelaySecText);
+
+        // HeartbeatIntervalSec (0 allowed)
+        _dialogVm.HeartbeatIntervalSecText = "0";
+        _dialogVm.CommitHeartbeatIntervalSec();
+        Assert.Equal((ushort)0, _dialogVm.HeartbeatIntervalSec);
+        Assert.Equal("0", _dialogVm.HeartbeatIntervalSecText);
+
+        _dialogVm.HeartbeatIntervalSecText = "bad";
+        _dialogVm.CommitHeartbeatIntervalSec();
+        Assert.False(_dialogVm.IsHeartbeatEnabled);
+        Assert.Equal("0", _dialogVm.HeartbeatIntervalSecText);
+    }
+
+    [Fact]
+    public void ShowJsonValidBadge_HiddenInRawMode_VisibleOnlyInValidCustomMode()
+    {
+        _dialogVm.PayloadMode = "Raw";
+        Assert.False(_dialogVm.ShowJsonValidBadge);
+
+        _dialogVm.PayloadMode = "Custom";
+        _dialogVm.CustomTemplate = "{\"val\": 123}";
+        Assert.True(_dialogVm.ShowJsonValidBadge);
+
+        _dialogVm.CustomTemplate = "{invalid json";
+        Assert.False(_dialogVm.ShowJsonValidBadge);
+        Assert.True(_dialogVm.HasJsonError);
+    }
 }

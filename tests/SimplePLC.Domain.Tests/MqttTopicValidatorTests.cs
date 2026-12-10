@@ -50,4 +50,45 @@ public class MqttTopicValidatorTests
         Assert.False(valid);
         Assert.Contains("32", err);
     }
+
+    [Theory]
+    [InlineData("factory/+/telemetry")]
+    [InlineData("factory/#")]
+    public void Validate_PublishTopicWithWildcards_ReturnsFalse(string topic)
+    {
+        bool valid = MqttTopicValidator.Validate(topic, out string err);
+
+        Assert.False(valid);
+        Assert.NotEmpty(err);
+    }
+
+    [Theory]
+    [InlineData("$SYS/broker/uptime")]
+    [InlineData("$share/group/topic")]
+    public void Validate_SystemDollarPrefix_ReturnsFalseForBothPubAndSub(string topic)
+    {
+        Assert.False(MqttTopicValidator.Validate(topic, out _));
+        Assert.False(MqttTopicValidator.ValidateSubscribe(topic, out _));
+    }
+
+    [Theory]
+    [InlineData("factory//telemetry")]
+    [InlineData("/factory/telemetry")]
+    [InlineData("factory/telemetry/")]
+    public void Validate_EmptyLevelOrLeadingTrailingSlash_ReturnsFalse(string topic)
+    {
+        Assert.False(MqttTopicValidator.Validate(topic, out _));
+        Assert.False(MqttTopicValidator.ValidateSubscribe(topic, out _));
+    }
+
+    [Theory]
+    [InlineData("factory/my sensor/temp")]
+    [InlineData("factory/sensor\ttemp")]
+    [InlineData("factory/sensor\ntemp")]
+    [InlineData("factory/sensor\0temp")]
+    public void Validate_WhitespaceOrControlChars_ReturnsFalse(string topic)
+    {
+        Assert.False(MqttTopicValidator.Validate(topic, out _));
+        Assert.False(MqttTopicValidator.ValidateSubscribe(topic, out _));
+    }
 }

@@ -9,23 +9,32 @@ public sealed class SecureCryptoGoldenVectorTests
     [Fact]
     public void DeriveSessionKeys_GoldenVector1_MatchesRfc5869HkdfSha256()
     {
-        // Golden Vector 1 from SPLC-SPEC-SECURITY-001 Section 8.1
+        // Golden Vector 1 from SPLC-SPEC-SECURITY-001 Section 8.1 (68B OKM)
         byte[] ikm = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
         byte[] appSalt = Enumerable.Range(0xA0, 16).Select(i => (byte)i).ToArray();
         byte[] mcuSalt = Enumerable.Range(0xB0, 16).Select(i => (byte)i).ToArray();
 
-        ManagedSecureCryptoEngine.DeriveSessionKeys(ikm, appSalt, mcuSalt, out byte[] sessionKey, out uint sessionId);
+        ManagedSecureCryptoEngine.DeriveSessionKeys(
+            ikm,
+            appSalt,
+            mcuSalt,
+            out byte[] appToMcuKey,
+            out byte[] mcuToAppKey,
+            out uint sessionId);
 
         byte[] combinedSalt = appSalt.Concat(mcuSalt).ToArray();
         byte[] expectedOkm = HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             ikm,
-            36,
+            68,
             combinedSalt,
             "SPLC-SEC-V2-SESSION"u8.ToArray());
 
-        Assert.Equal(expectedOkm[..32], sessionKey);
-        Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(expectedOkm.AsSpan(32, 4)), sessionId);
+        Assert.Equal(expectedOkm[..32], appToMcuKey);
+        Assert.Equal(expectedOkm.AsSpan(32, 32).ToArray(), mcuToAppKey);
+        Assert.NotEqual(appToMcuKey, mcuToAppKey);
+        Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(expectedOkm.AsSpan(64, 4)), sessionId);
+        Assert.Equal("74ACFA01", Convert.ToHexString(expectedOkm.AsSpan(64, 4)));
     }
 
     [Fact]
@@ -35,7 +44,7 @@ public sealed class SecureCryptoGoldenVectorTests
         byte[] sessionKey = Enumerable.Range(0x10, 32).Select(i => (byte)i).ToArray();
         const uint sessionId = 0x12345678;
         const ulong packetCounter = 0;
-        byte[] modbusRead0820 = { 0x01, 0x03, 0x08, 0x20, 0x00, 0x01, 0x86, 0x60 };
+        byte[] modbusRead0820 = { 0x01, 0x03, 0x08, 0x20, 0x00, 0x01, 0x87, 0xA0 };
 
         using var engine = new ManagedSecureCryptoEngine();
         byte[] encrypted = engine.EncryptFrame(sessionKey, sessionId, packetCounter, modbusRead0820);
@@ -52,6 +61,19 @@ public sealed class SecureCryptoGoldenVectorTests
         Assert.True(ok);
         Assert.Equal(0UL, rxCounter);
         Assert.Equal(modbusRead0820, decrypted);
+    }
+
+    [Fact]
+    public void EncryptFrame_GoldenVector2_WithVector1SessionKey_MatchesIcdHexExactly()
+    {
+        byte[] sessionKey = Convert.FromHexString("4C7B1D29FD46F5994D0E21D813CE15BF5513E9896FA1B5514DDE6AD016A6469D");
+        byte[] plaintext = Convert.FromHexString("01030820000187A0");
+        byte[] expectedWire = Convert.FromHexString("53580800785634120000000000000000B6975E8F1668E94E3EE324F1E013366EA416659125C6B052");
+
+        using var engine = new ManagedSecureCryptoEngine();
+        byte[] actualWire = engine.EncryptFrame(sessionKey, 0x12345678, 0, plaintext);
+
+        Assert.Equal(expectedWire, actualWire);
     }
 
     [Fact]
@@ -112,5 +134,16 @@ public sealed class SecureCryptoGoldenVectorTests
         byte[] decrypted = new byte[plaintext.Length];
         Assert.True(ChaCha20Poly1305Rfc8439.TryDecrypt(key, nonce, actualCiphertext, actualTag, decrypted, aad));
         Assert.Equal(plaintext, decrypted);
+
+        // Kiểm chứng thêm nhánh fallback thuần .NET khớp bit-for-bit với vector RFC 8439
+        byte[] fallbackCiphertext = new byte[plaintext.Length];
+        byte[] fallbackTag = new byte[16];
+        ChaCha20Poly1305Rfc8439.EncryptFallback(key, nonce, plaintext, fallbackCiphertext, fallbackTag, aad);
+        Assert.Equal(expectedCiphertext, fallbackCiphertext);
+        Assert.Equal(expectedTag, fallbackTag);
+
+        byte[] fallbackDecrypted = new byte[plaintext.Length];
+        Assert.True(ChaCha20Poly1305Rfc8439.TryDecryptFallback(key, nonce, fallbackCiphertext, fallbackTag, fallbackDecrypted, aad));
+        Assert.Equal(plaintext, fallbackDecrypted);
     }
 }

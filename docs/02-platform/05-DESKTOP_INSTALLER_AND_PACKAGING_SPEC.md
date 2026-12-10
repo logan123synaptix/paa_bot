@@ -27,12 +27,15 @@ The packaging pipeline achieves:
 
 ```mermaid
 flowchart TD
-    A[Source Code Repository] -->|dotnet publish win-x64| B[Self-Contained Output: /staging]
-    C[Peripheral Tools: McuEmulator] -->|Copy to /staging/Tools| B
+    A[Source Code Repository] -->|native/build-native.ps1| N[Native Security DLL: SimplePLC.NativeSecurity.dll]
+    A -->|dotnet publish win-x64| B[Self-Contained Output: installer/dist/staging]
+    N --> B
+    C[Peripheral Tools: McuEmulator] -->|dotnet publish to /staging/Tools| B
+    B -->|obfuscar.console obfuscar.xml| O[Obfuscated .NET 8 Assemblies]
     D[Installer Assets: BMPs, EULA] -->|Inno Setup Script: SynaptixIDE.iss| E[Inno Setup Compiler: ISCC.exe]
-    B --> E
-    E -->|LZMA2 Ultra Solid Compression| F[SynaptiX_IDE_Setup_v2.15.0.exe]
-    F -->|Get-FileHash SHA256| G[SynaptiX_IDE_Setup_v2.15.0.exe.sha256]
+    O --> E
+    E -->|LZMA2 Ultra64 Solid Compression| F[SynaptiX_IDE_Setup_v2.15.x.exe]
+    F -->|Get-FileHash SHA256| G[SHA-256 Integrity Digest]
 ```
 
 ### 2.2. Directory Layout of Deployed Installation
@@ -42,7 +45,7 @@ When the installer executes on target Windows hosts, it establishes the followin
 | Relative Path | Content Description | Permissions & Lifecycle |
 |:---|:---|:---|
 | `SynaptixIDE.exe` | Main WPF Desktop Application Host | Read/Execute for Users, Write for Admins |
-| `*.dll` | Self-contained .NET 8 runtime & project libraries | Immutable binary payload |
+| `*.dll` | Self-contained .NET 8 runtime, obfuscated project assemblies (`SimplePLC.Domain.dll`, `SimplePLC.Protocol.dll`, `SimplePLC.Application.dll`, `SimplePLC.Infrastructure.dll`, `SynaptixIDE.dll`), and native C++20 `SimplePLC.NativeSecurity.dll` | Immutable binary payload |
 | `Tools/SimplePLC.McuEmulator.exe` | Standalone virtual PLC & Modbus/Serial hardware emulator | Read/Execute for Engineers |
 | `Styles/`, `Assets/` | Vector resources, theme dictionaries, syntax definitions | Application runtime assets |
 | `unins000.exe`, `unins000.dat` | Deterministic uninstaller engine | Managed by Inno Setup engine |
@@ -80,8 +83,8 @@ WizardStyle=modern
 ### 3.1. Registry Invariants & Protocol Associations
 To allow industrial deep-linking and integration with enterprise asset management, the installer registers:
 1. **Uninstall Entry:** `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{AppId}` with version, publisher URL, and estimated disk footprint (~180 MB).
-2. **Project File Association (`.splc`):**
-   - Key: `HKCR\.splc` $\rightarrow$ `Synaptix.Project`
+2. **Project File Association (`.synx`):**
+   - Key: `HKCR\.synx` (`Software\Classes\.synx` via `HKA`) $\rightarrow$ `SynaptixProject` (`SynaptiX Project File`)
    - Command: `"{app}\SynaptixIDE.exe" "%1"`
 
 ---
@@ -114,12 +117,16 @@ powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1
 ```
 
 ### 5.1. Execution Gates in `build-installer.ps1`:
-1. **Environment Detection:** Validates `ISCC.exe` presence in `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`.
-2. **Process Safety:** Terminates any active instances of `SynaptixIDE.exe` or `SimplePLC.McuEmulator.exe` to prevent assembly lockouts.
-3. **Clean Publish:** Executes `dotnet publish SimplePLC.Studio/SimplePLC.Studio.csproj -c Release -r win-x64 --self-contained true -o installer/staging`.
-4. **Tool Bundling:** Compiles `SimplePLC.McuEmulator` and copies the executable into `installer/staging/Tools/`.
-5. **Inno Setup Invocation:** Compiles `SynaptixIDE.iss`.
-6. **Checksum Generation:** Generates `SynaptiX_IDE_Setup_v2.15.0.exe.sha256` using `Get-FileHash -Algorithm SHA256`.
+1. **Process Safety (`[1/5]`):** Terminates any active instances of `SynaptixIDE`, `SynaptiX_IDE_Setup*`, `SynaptiX_Setup*`, and `SimplePLC.McuEmulator` to prevent assembly lockouts.
+2. **Brand Assets (`[2/5]`):** Verifies `wizard_large.bmp` and `wizard_small.bmp` (or generates them via `installer/generate_assets.py` using Python/Pillow).
+3. **Native Security Build & Clean Publish (`[3/5]`):**
+   - Runs `native/build-native.ps1` (when present) to compile `SimplePLC.NativeSecurity.dll` (`win-x64`) via CMake + MSVC or `x86_64-w64-mingw32-g++` (falling back to `ManagedSecureCryptoEngine` if no x64 C++ toolchain is available).
+   - Executes `dotnet publish SimplePLC.Studio\SimplePLC.Studio.csproj -c Release -r win-x64 --self-contained true -o installer/dist/staging`.
+   - Publishes `tools\SimplePLC.McuEmulator\SimplePLC.McuEmulator.csproj` (`win-x64`, self-contained) into `installer/dist/staging/Tools/`.
+   - Copies `SimplePLC.Studio\Assets\app.ico` into `installer/dist/staging/`.
+4. **IL Obfuscation (`Obfuscar`):** If `obfuscar.console` is available in `PATH` and `installer/obfuscar.xml` exists, obfuscates `SimplePLC.Domain.dll`, `SimplePLC.Protocol.dll`, `SimplePLC.Application.dll`, `SimplePLC.Infrastructure.dll`, and `SynaptixIDE.dll` (with `KeepPublicApi=true`, `HidePrivateApi=true`, `RenameProperties=true`, `RenameEvents=true`, `RenameFields=true`, `HideStrings=true`, `OptimizeMethods=true`) and replaces the staging DLLs with the obfuscated output.
+5. **Environment Detection (`[4/5]`):** Locates `iscc.exe` in `PATH` or standard Inno Setup 6 installation directories.
+6. **Inno Setup Compilation & SHA-256 Output (`[5/5]`):** Compiles `installer/SynaptixIDE.iss` (`/DMyAppVersion=$Version`, LZMA2 `ultra64` solid compression) to `installer/dist/SynaptiX_IDE_Setup_v<Version>.exe` and outputs the SHA-256 digest via `Get-FileHash -Algorithm SHA256`.
 
 ---
 

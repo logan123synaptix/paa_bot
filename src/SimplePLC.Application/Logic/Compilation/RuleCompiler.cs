@@ -116,7 +116,16 @@ public sealed class RuleCompiler : IRuleCompiler
                 nodeMap.TryGetValue(e.SourceNodeId, out var src) &&
                 src.Kind is LogicNodeKind.Trigger or LogicNodeKind.Guard or LogicNodeKind.Comparator));
 
-        if (actionNodes.Count == 0 && timerNodes.Count == 0 && counterNodes.Count == 0 && scaleNodes.Count == 0 && mathNodes.Count == 0 && !hasModbusStatusRules && !hasMqttEventTriggerLowering)
+        bool hasDtuTriggerLowering =
+            httpNodes.Any(h =>
+                graph.GetIncomingEdges(h.Id).Any(e =>
+                    string.Equals(e.TargetPort, "Trig", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(e.TargetPort, "EN", StringComparison.OrdinalIgnoreCase))) ||
+            tcpNodes.Any(t =>
+                graph.GetIncomingEdges(t.Id).Any(e =>
+                    string.Equals(e.TargetPort, "Send", StringComparison.OrdinalIgnoreCase)));
+
+        if (actionNodes.Count == 0 && timerNodes.Count == 0 && counterNodes.Count == 0 && scaleNodes.Count == 0 && mathNodes.Count == 0 && !hasModbusStatusRules && !hasMqttEventTriggerLowering && !hasDtuTriggerLowering)
         {
             var telemetryOnlyProgram = new CompiledProgram(
                 programId ?? Guid.NewGuid().ToString("N"),
@@ -133,7 +142,8 @@ public sealed class RuleCompiler : IRuleCompiler
                 slaveMapConfigs,
                 dtuHttpConfig: peripheralResult.DtuHttpConfig,
                 dtuTcpConfig: peripheralResult.DtuTcpConfig,
-                dtuConfig: peripheralResult.DtuConfig);
+                dtuConfig: peripheralResult.DtuConfig,
+                httpClientConfigs: peripheralResult.HttpClientConfigs);
 
             return CompileResult.Success(telemetryOnlyProgram, diagnostics);
         }
@@ -405,7 +415,8 @@ public sealed class RuleCompiler : IRuleCompiler
             slaveMapConfigs,
             dtuHttpConfig: peripheralResult.DtuHttpConfig,
             dtuTcpConfig: peripheralResult.DtuTcpConfig,
-            dtuConfig: peripheralResult.DtuConfig);
+            dtuConfig: peripheralResult.DtuConfig,
+            httpClientConfigs: peripheralResult.HttpClientConfigs);
 
         return CompileResult.Success(program, diagnostics);
     }

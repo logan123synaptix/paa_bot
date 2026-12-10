@@ -31,17 +31,44 @@ public static class TextBoxBehaviors
     public static ICommand? GetCommitOnLostFocusCommand(DependencyObject obj) => (ICommand?)obj.GetValue(CommitOnLostFocusCommandProperty);
     public static void SetCommitOnLostFocusCommand(DependencyObject obj, ICommand? value) => obj.SetValue(CommitOnLostFocusCommandProperty, value);
 
+    public static readonly DependencyProperty CommitOnLostFocusParameterProperty =
+        DependencyProperty.RegisterAttached(
+            "CommitOnLostFocusParameter",
+            typeof(object),
+            typeof(TextBoxBehaviors),
+            new UIPropertyMetadata(null));
+
+    public static object? GetCommitOnLostFocusParameter(DependencyObject obj) => obj.GetValue(CommitOnLostFocusParameterProperty);
+    public static void SetCommitOnLostFocusParameter(DependencyObject obj, object? value) => obj.SetValue(CommitOnLostFocusParameterProperty, value);
+
+    private static readonly DependencyProperty InitialTextSnapshotProperty =
+        DependencyProperty.RegisterAttached(
+            "InitialTextSnapshot",
+            typeof(string),
+            typeof(TextBoxBehaviors),
+            new UIPropertyMetadata(null));
+
+    private static readonly DependencyProperty SuppressNextLostFocusCommitProperty =
+        DependencyProperty.RegisterAttached(
+            "SuppressNextLostFocusCommit",
+            typeof(bool),
+            typeof(TextBoxBehaviors),
+            new UIPropertyMetadata(false));
+
     private static void OnCommitOnLostFocusCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is TextBox textBox)
         {
-            if (e.OldValue is ICommand)
-            {
-                textBox.LostFocus -= OnTextBoxLostFocus;
-            }
+            textBox.LostFocus -= OnTextBoxLostFocus;
+            textBox.KeyDown -= OnKeyDown;
             if (e.NewValue is ICommand)
             {
                 textBox.LostFocus += OnTextBoxLostFocus;
+                textBox.KeyDown += OnKeyDown;
+            }
+            else if (GetSelectAllOnFocus(textBox))
+            {
+                textBox.KeyDown += OnKeyDown;
             }
         }
     }
@@ -50,10 +77,17 @@ public static class TextBoxBehaviors
     {
         if (sender is TextBox textBox)
         {
-            var cmd = GetCommitOnLostFocusCommand(textBox);
-            if (cmd != null && cmd.CanExecute(null))
+            if ((bool)textBox.GetValue(SuppressNextLostFocusCommitProperty))
             {
-                cmd.Execute(null);
+                textBox.SetValue(SuppressNextLostFocusCommitProperty, false);
+                return;
+            }
+
+            var cmd = GetCommitOnLostFocusCommand(textBox);
+            var param = GetCommitOnLostFocusParameter(textBox);
+            if (cmd != null && cmd.CanExecute(param))
+            {
+                cmd.Execute(param);
             }
         }
     }
@@ -62,17 +96,19 @@ public static class TextBoxBehaviors
     {
         if (d is TextBox textBox)
         {
+            textBox.GotKeyboardFocus -= OnGotKeyboardFocus;
+            textBox.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
+            textBox.KeyDown -= OnKeyDown;
+
             if ((bool)e.NewValue)
             {
                 textBox.GotKeyboardFocus += OnGotKeyboardFocus;
                 textBox.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
                 textBox.KeyDown += OnKeyDown;
             }
-            else
+            else if (GetCommitOnLostFocusCommand(textBox) != null)
             {
-                textBox.GotKeyboardFocus -= OnGotKeyboardFocus;
-                textBox.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
-                textBox.KeyDown -= OnKeyDown;
+                textBox.KeyDown += OnKeyDown;
             }
         }
     }
@@ -81,6 +117,7 @@ public static class TextBoxBehaviors
     {
         if (sender is TextBox textBox)
         {
+            textBox.SetValue(InitialTextSnapshotProperty, textBox.Text);
             textBox.SelectAll();
         }
     }
@@ -100,26 +137,39 @@ public static class TextBoxBehaviors
         {
             if (e.Key == Key.Enter)
             {
-                // Commit binding
+                // Commit binding once (suppress duplicate LostFocus trigger from ClearFocus)
                 var binding = textBox.GetBindingExpression(TextBox.TextProperty);
                 binding?.UpdateSource();
 
                 var cmd = GetCommitOnLostFocusCommand(textBox);
-                if (cmd != null && cmd.CanExecute(null))
+                var param = GetCommitOnLostFocusParameter(textBox);
+                if (cmd != null && cmd.CanExecute(param))
                 {
-                    cmd.Execute(null);
+                    cmd.Execute(param);
                 }
 
-                // Move focus to clear caret and trigger formatting
+                textBox.SetValue(InitialTextSnapshotProperty, textBox.Text);
+                textBox.SetValue(SuppressNextLostFocusCommitProperty, true);
                 Keyboard.ClearFocus();
+                textBox.SetValue(SuppressNextLostFocusCommitProperty, false);
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
             {
-                // Cancel edit - restore original binding value
+                // Cancel edit - restore initial value before focus even under UpdateSourceTrigger=PropertyChanged
                 var binding = textBox.GetBindingExpression(TextBox.TextProperty);
-                binding?.UpdateTarget();
+                if (textBox.GetValue(InitialTextSnapshotProperty) is string snapshot)
+                {
+                    textBox.Text = snapshot;
+                    binding?.UpdateSource();
+                }
+                else
+                {
+                    binding?.UpdateTarget();
+                }
+                textBox.SetValue(SuppressNextLostFocusCommitProperty, true);
                 Keyboard.ClearFocus();
+                textBox.SetValue(SuppressNextLostFocusCommitProperty, false);
                 e.Handled = true;
             }
         }

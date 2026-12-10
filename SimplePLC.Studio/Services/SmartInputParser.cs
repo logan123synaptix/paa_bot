@@ -36,13 +36,6 @@ public static class SmartInputParser
             return true;
         }
 
-        // Nếu người dùng nhập số nguyên khác (ví dụ > 0)
-        if (int.TryParse(clean, out int intVal))
-        {
-            result = intVal != 0 ? 1 : 0;
-            return true;
-        }
-
         return false;
     }
 
@@ -69,7 +62,18 @@ public static class SmartInputParser
             return false;
         }
 
-        return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+        if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+        {
+            return false;
+        }
+
+        if (double.IsNaN(result) || double.IsInfinity(result))
+        {
+            result = 0.0;
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -141,7 +145,12 @@ public static class SmartInputParser
         {
             if (TryParseFlexibleDouble(text, out double realVal))
             {
-                rawValue = BitConverter.SingleToInt32Bits((float)realVal);
+                float floatVal = (float)realVal;
+                if (float.IsNaN(floatVal) || float.IsInfinity(floatVal))
+                {
+                    return false;
+                }
+                rawValue = BitConverter.SingleToInt32Bits(floatVal);
                 formattedDisplay = FormatReal(realVal);
                 return true;
             }
@@ -152,7 +161,7 @@ public static class SmartInputParser
         if (TryParseInt(text, out int intVal))
         {
             rawValue = intVal;
-            formattedDisplay = intVal.ToString();
+            formattedDisplay = intVal.ToString(CultureInfo.InvariantCulture);
             return true;
         }
 

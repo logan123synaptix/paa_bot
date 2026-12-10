@@ -4,10 +4,16 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Ports;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using SimplePLC.Domain.Builders;
 using SimplePLC.Domain.Enums;
+using SimplePLC.Domain.Models;
 using SimplePLC.Infrastructure.Abstractions;
+using SimplePLC.Infrastructure.Devices;
 using SimplePLC.Infrastructure.Simulator;
 using SimplePLC.Infrastructure.Transport;
 using SimplePLC.Protocol.Codec;
@@ -15,6 +21,7 @@ using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Cryptography;
 using SimplePLC.Protocol.Dto;
 using SimplePLC.Protocol.Enums;
+using SimplePLC.Studio.Services;
 using SimplePLC.Studio.ViewModels;
 using Xunit;
 
@@ -2117,6 +2124,565 @@ public class RealCom7Com9HwHiltTests
             var readTypes = await reader.ReadTagDataTypesAsync(1);
             Assert.Equal((byte)3, readTypes[vreg10.Index]);
             Assert.Equal((byte)3, readTypes[vreg11.Index]);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    private static int GetFreeLoopbackPort()
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        return ((IPEndPoint)probe.LocalEndpoint).Port;
+    }
+
+    private static ProductDefinition BuildDtuHiltProduct()
+    {
+        bool built = DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var dtuProduct, out string? buildErr,
+            hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC |
+                                  SPLC_HardwareCapabilities.HTTP_CLIENT |
+                                  SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        Assert.True(built, buildErr);
+        return dtuProduct!;
+    }
+
+    private static async Task<int> ReadRuntimeTagOverWireAsync(ModbusRtuClient client, ushort tagIndex)
+    {
+        ushort addr = ModbusRegisterMap.GetRuntimeTagAddress(tagIndex);
+        var regs = await client.ReadHoldingRegistersAsync(1, addr, 2);
+        return RegisterCodec.DecodeInt32(regs);
+    }
+
+    private static async Task<int> WaitForTagValueOverWireAsync(
+        ModbusRtuClient client,
+        ushort tagIndex,
+        int expectedValue,
+        int timeoutMs = 4000)
+    {
+        var sw = Stopwatch.StartNew();
+        int lastValue = int.MinValue;
+        while (sw.ElapsedMilliseconds < timeoutMs)
+        {
+            lastValue = await ReadRuntimeTagOverWireAsync(client, tagIndex);
+            if (lastValue == expectedValue)
+            {
+                return lastValue;
+            }
+
+            await Task.Delay(25);
+        }
+
+        return lastValue;
+    }
+
+    /// <summary>
+    /// Test 34: Phase 3 E2E COM7-COM9 HTTP_CLIENT Event Trig:
+    /// Wires DI0 -> HTTP_CLIENT.Trig, Done -> DO0=1, Status -> VREG, deploys over COM9->COM7,
+    /// triggers DI0=1, verifies real HTTP POST at 127.0.0.1, and reads DO0==1 &amp; Status==200 over COM9.
+    /// </summary>
+    [Fact]
+    public async Task Section3_Http_EventTrig_OverCom7Com9_FiresLoopbackAndSetsDoAndStatus()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int port = GetFreeLoopbackPort();
+        using var server = new TcpListener(IPAddress.Loopback, port);
+        server.Start();
+
+        string? capturedRequest = null;
+        var serverTask = Task.Run(async () =>
+        {
+            using var tcp = await server.AcceptTcpClientAsync();
+            using var stream = tcp.GetStream();
+            var buf = new byte[4096];
+            int read = await stream.ReadAsync(buf);
+            capturedRequest = Encoding.UTF8.GetString(buf, 0, read);
+            byte[] resp = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK");
+            await stream.WriteAsync(resp);
+            await stream.FlushAsync();
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            using var logicVm = new LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            logicVm.Nodes.Clear();
+            logicVm.Connections.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+            var vreg1 = tagCatalog.AllTags.First(t => t.Name == "VREG1");
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var httpNode = new HttpClientNodeViewModel($"http://127.0.0.1:{port}/ingest", "POST")
+            {
+                TriggerMode = "Event",
+                CustomHeaders = "X-Api-Key: com7-com9",
+                TimeoutSec = 5
+            };
+            var actDone = new ActionNodeViewModel(do0) { ActionParam = 1 };
+            var actStatusObserver = new ActionNodeViewModel(vreg1) { ActionParam = 1 };
+
+            logicVm.Nodes.Add(inDi0);
+            logicVm.Nodes.Add(httpNode);
+            logicVm.Nodes.Add(actDone);
+            logicVm.Nodes.Add(actStatusObserver);
+
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], httpNode.TrigConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.DoneConnector, actDone.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.StatusCodeConnector, actStatusObserver.InputConnectors[0]));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.NotNull(compileRes.Program?.DtuConfig?.HttpStatusTagIndex);
+
+            var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Trigger DI0 = 1 via simulator -> McuSerialHarness steps scan -> fires HTTP POST
+            mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
+
+            await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotNull(capturedRequest);
+            Assert.Contains("POST /ingest HTTP/1.1", capturedRequest);
+            Assert.Contains("X-Api-Key: com7-com9", capturedRequest);
+
+            int do0Val = await WaitForTagValueOverWireAsync(client, (ushort)do0.Index, 1);
+            int statusVal = await WaitForTagValueOverWireAsync(
+                client,
+                compileRes.Program.DtuConfig!.HttpStatusTagIndex!.Value,
+                200);
+
+            Assert.Equal(1, do0Val);
+            Assert.Equal(200, statusVal);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 35: Phase 3 E2E COM7-COM9 HTTP_CLIENT Server 500 Fault Injection:
+    /// 127.0.0.1 responds with HTTP 500; verifies Err->DO1=1 and Status==500 read back over COM9.
+    /// </summary>
+    [Fact]
+    public async Task Section3_Http_Server500_OverCom7Com9_FiresErrorDoAndStatus()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int port = GetFreeLoopbackPort();
+        using var server = new TcpListener(IPAddress.Loopback, port);
+        server.Start();
+
+        var serverTask = Task.Run(async () =>
+        {
+            using var tcp = await server.AcceptTcpClientAsync();
+            using var stream = tcp.GetStream();
+            var buf = new byte[2048];
+            _ = await stream.ReadAsync(buf);
+            byte[] resp = Encoding.ASCII.GetBytes("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(resp);
+            await stream.FlushAsync();
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            using var logicVm = new LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            logicVm.Nodes.Clear();
+            logicVm.Connections.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+            var do1 = tagCatalog.AllTags.First(t => t.Name == "DO1");
+            var vreg1 = tagCatalog.AllTags.First(t => t.Name == "VREG1");
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var httpNode = new HttpClientNodeViewModel($"http://127.0.0.1:{port}/fail", "PUT")
+            {
+                TriggerMode = "Event",
+                TimeoutSec = 5
+            };
+            var actDone = new ActionNodeViewModel(do0) { ActionParam = 1 };
+            var actErr = new ActionNodeViewModel(do1) { ActionParam = 1 };
+            var actStatusObserver = new ActionNodeViewModel(vreg1) { ActionParam = 1 };
+
+            logicVm.Nodes.Add(inDi0);
+            logicVm.Nodes.Add(httpNode);
+            logicVm.Nodes.Add(actDone);
+            logicVm.Nodes.Add(actErr);
+            logicVm.Nodes.Add(actStatusObserver);
+
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], httpNode.TrigConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.DoneConnector, actDone.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.ErrorConnector, actErr.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(httpNode.StatusCodeConnector, actStatusObserver.InputConnectors[0]));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.NotNull(compileRes.Program?.DtuConfig?.HttpStatusTagIndex);
+
+            var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
+
+            await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+            int do1Val = await WaitForTagValueOverWireAsync(client, (ushort)do1.Index, 1);
+            int do0Val = await ReadRuntimeTagOverWireAsync(client, (ushort)do0.Index);
+            int statusVal = await WaitForTagValueOverWireAsync(
+                client,
+                compileRes.Program.DtuConfig!.HttpStatusTagIndex!.Value,
+                500);
+
+            Assert.Equal(1, do1Val);
+            Assert.Equal(0, do0Val);
+            Assert.Equal(500, statusVal);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 36: Phase 3 E2E COM7-COM9 TCP_CLIENT Event Send &amp; Conn:
+    /// Wires DI0 -> TCP_CLIENT.Send, Conn -> DO2=1, Done -> DO0=1, deploys over COM9->COM7,
+    /// verifies OnConnect registration + Send frame at 127.0.0.1 TcpListener, and DO2==1, DO0==1 over COM9.
+    /// </summary>
+    [Fact]
+    public async Task Section4_Tcp_EventSendAndConn_OverCom7Com9_TransmitsFrameAndUpdatesConnAndDo()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int port = GetFreeLoopbackPort();
+        using var server = new TcpListener(IPAddress.Loopback, port);
+        server.Start();
+
+        var receivedFrames = new StringBuilder();
+        var serverTask = Task.Run(async () =>
+        {
+            using var tcp = await server.AcceptTcpClientAsync();
+            using var stream = tcp.GetStream();
+            var buf = new byte[1024];
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < deadline &&
+                   !(receivedFrames.ToString().Contains("REG_GW01\r\n") &&
+                     receivedFrames.ToString().Contains("DATA\r\n")))
+            {
+                if (stream.DataAvailable)
+                {
+                    int n = await stream.ReadAsync(buf);
+                    if (n > 0)
+                    {
+                        receivedFrames.Append(Encoding.UTF8.GetString(buf, 0, n));
+                    }
+                }
+                else
+                {
+                    await Task.Delay(10);
+                }
+            }
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            using var logicVm = new LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            logicVm.Nodes.Clear();
+            logicVm.Connections.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+            var do2 = tagCatalog.AllTags.First(t => t.Name == "DO2");
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var tcpNode = new TcpClientNodeViewModel("127.0.0.1", (ushort)port)
+            {
+                ReconnectDelaySec = 1,
+                HeartbeatIntervalSec = 0,
+                RegistrationType = "OnConnect",
+                RegistrationPayload = "REG_GW01"
+            };
+            var actDone = new ActionNodeViewModel(do0) { ActionParam = 1 };
+            var actConn = new ActionNodeViewModel(do2) { ActionParam = 1 };
+
+            logicVm.Nodes.Add(inDi0);
+            logicVm.Nodes.Add(tcpNode);
+            logicVm.Nodes.Add(actDone);
+            logicVm.Nodes.Add(actConn);
+
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], tcpNode.SendConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(tcpNode.DoneConnector, actDone.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(tcpNode.ConnectedConnector, actConn.InputConnectors[0]));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.NotNull(compileRes.Program?.DtuConfig?.TcpConnectedTagIndex);
+
+            var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Wait for TCP OnConnect & DO2 == 1 over COM9 before triggering Send
+            int do2Val = await WaitForTagValueOverWireAsync(client, (ushort)do2.Index, 1);
+            Assert.Equal(1, do2Val);
+
+            // Trigger DI0 = 1 -> TCP_CLIENT.Send transmits frame
+            mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
+
+            await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+            string wire = receivedFrames.ToString();
+            Assert.Contains("REG_GW01\r\n", wire);
+            Assert.Contains("DATA\r\n", wire);
+
+            int do0Val = await WaitForTagValueOverWireAsync(client, (ushort)do0.Index, 1);
+            int connVal = await ReadRuntimeTagOverWireAsync(client, compileRes.Program.DtuConfig!.TcpConnectedTagIndex!.Value);
+
+            Assert.Equal(1, do0Val);
+            Assert.Equal(1, do2Val);
+            Assert.Equal(1, connVal);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Test 37: Phase 3 E2E COM7-COM9 TCP_CLIENT Connection Refused Fault Injection:
+    /// Targets a closed port on 127.0.0.1; verifies Err->DO1=1 and Conn==0 read back over COM9.
+    /// </summary>
+    [Fact]
+    public async Task Section4_Tcp_ConnectionRefused_OverCom7Com9_FiresErrorDoAndClearsConn()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int closedPort = GetFreeLoopbackPort();
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            using var logicVm = new LogicEditorViewModel(tagCatalog, ruleTableVm, uiDispatcher: act => act())
+            {
+                DebounceDelayMs = 0
+            };
+            logicVm.Nodes.Clear();
+            logicVm.Connections.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var do0 = tagCatalog.AllTags.First(t => t.Name == "DO0");
+            var do1 = tagCatalog.AllTags.First(t => t.Name == "DO1");
+            var do2 = tagCatalog.AllTags.First(t => t.Name == "DO2");
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var tcpNode = new TcpClientNodeViewModel("127.0.0.1", (ushort)closedPort)
+            {
+                ReconnectDelaySec = 5,
+                HeartbeatIntervalSec = 0
+            };
+            var actDone = new ActionNodeViewModel(do0) { ActionParam = 1 };
+            var actErr = new ActionNodeViewModel(do1) { ActionParam = 1 };
+            var actConn = new ActionNodeViewModel(do2) { ActionParam = 1 };
+
+            logicVm.Nodes.Add(inDi0);
+            logicVm.Nodes.Add(tcpNode);
+            logicVm.Nodes.Add(actDone);
+            logicVm.Nodes.Add(actErr);
+            logicVm.Nodes.Add(actConn);
+
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], tcpNode.SendConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(tcpNode.DoneConnector, actDone.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(tcpNode.ErrorConnector, actErr.InputConnectors[0]));
+            logicVm.Connections.Add(new ConnectionViewModel(tcpNode.ConnectedConnector, actConn.InputConnectors[0]));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.NotNull(compileRes.Program?.DtuConfig?.TcpConnectedTagIndex);
+
+            var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            // Windows loopback SYN retry takes ~2s before WSAECONNREFUSED; wait up to 6s over COM9
+            int do1Val = await WaitForTagValueOverWireAsync(client, (ushort)do1.Index, 1, timeoutMs: 6000);
+            int do0Val = await ReadRuntimeTagOverWireAsync(client, (ushort)do0.Index);
+            int do2Val = await ReadRuntimeTagOverWireAsync(client, (ushort)do2.Index);
+            int connVal = await ReadRuntimeTagOverWireAsync(client, compileRes.Program.DtuConfig!.TcpConnectedTagIndex!.Value);
+
+            Assert.Equal(1, do1Val);
+            Assert.Equal(0, do0Val);
+            Assert.Equal(0, do2Val);
+            Assert.Equal(0, connVal);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_OptionA_MultiHttpClient_CompileDeployLoopbackAndUploadF6_SucceedsOverSerialRtu()
+    {
+        if (!IsComPairAvailable()) return;
+
+        int httpPort = GetFreeLoopbackPort();
+        using var listener = new System.Net.HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{httpPort}/");
+        listener.Start();
+
+        var receivedPaths = new List<string>();
+        var serverTask = Task.Run(async () =>
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var ctx = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                receivedPaths.Add(ctx.Request.Url!.AbsolutePath);
+                ctx.Response.StatusCode = 200;
+                ctx.Response.Close();
+            }
+        });
+
+        using var loopback = new LoopbackDtuTransport();
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        mcu.Simulator.DtuTransport = loopback;
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 5000);
+        try
+        {
+            var dtuProduct = BuildDtuHiltProduct();
+            var tagCatalog = new TagCatalogViewModel();
+            var logicVm = new LogicEditorViewModel(tagCatalog);
+            logicVm.Nodes.Clear();
+
+            var di0 = tagCatalog.AllTags.First(t => t.Name == "DI0");
+            var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+
+            var inDi0 = new InputNodeViewModel(di0);
+            var http1 = new HttpClientNodeViewModel($"http://127.0.0.1:{httpPort}/slot1", "POST")
+            {
+                PayloadMode = "JSON"
+            };
+            http1.Fields.Add(new HttpPayloadFieldViewModel { Key = "ch0", Unit = "C", Tag = vreg0 });
+
+            var http2 = new HttpClientNodeViewModel($"http://127.0.0.1:{httpPort}/slot2", "PUT")
+            {
+                PayloadMode = "Custom",
+                CustomTemplate = "{\"v\":{val}}",
+                DataTag = vreg0
+            };
+
+            logicVm.Nodes.Add(inDi0);
+            logicVm.Nodes.Add(http1);
+            logicVm.Nodes.Add(http2);
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], http1.TrigConnector));
+            logicVm.Connections.Add(new ConnectionViewModel(inDi0.OutputConnectors[0], http2.TrigConnector));
+
+            var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+            var compileRes = compiler.Compile(logicVm.Nodes, logicVm.Connections, tagCatalog, dtuProduct);
+            Assert.DoesNotContain(compileRes.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+            Assert.Equal(2, compileRes.Program!.HttpClientConfigs.Count);
+            Assert.Equal((ushort)di0.Index, compileRes.Program.HttpClientConfigs[0].TrigTagIndex);
+            Assert.Equal((ushort)di0.Index, compileRes.Program.HttpClientConfigs[1].TrigTagIndex);
+
+            var ruleDtos = compileRes.Program.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
+            var writer = new RuleTableWriter(client);
+            var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+                .DeployRulesAsync(1, ruleDtos, httpClientConfigs: compileRes.Program.HttpClientConfigs);
+            Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1); // DI0 = 1 -> Trig both HTTP slots
+            await Task.Delay(300);
+            Assert.True(mcu.Simulator.DtuHttpRequestCount >= 2, $"DtuHttpRequestCount={mcu.Simulator.DtuHttpRequestCount}, LastError='{mcu.Simulator.DtuLastError}'");
+            await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Contains("/slot1", receivedPaths);
+            Assert.Contains("/slot2", receivedPaths);
+
+            var reader = new RuleTableReader(client);
+            var full = await reader.ReadFullDeviceConfigurationAsync(1);
+            Assert.Equal(2, full.HttpClientConfigs.Count);
+            Assert.Equal("ch0", full.HttpClientConfigs[0].Fields[0].Key);
+            Assert.Equal("{\"v\":{val}}", full.HttpClientConfigs[1].CustomTemplate);
         }
         finally
         {

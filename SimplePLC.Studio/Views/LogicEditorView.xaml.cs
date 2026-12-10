@@ -739,6 +739,15 @@ public partial class LogicEditorView : UserControl
                     {
                         vm.CompileAndSaveRules(true);
                     }
+
+                    // Đồng bộ quan hệ GroupId nếu người dùng kéo khối đơn/nhóm khối vào trong hoặc ra khỏi một Group đang mở
+                    var movedNodes = vm.SelectedNodes.Count > 1
+                        ? vm.SelectedNodes.ToList()
+                        : new System.Collections.Generic.List<GraphNodeViewModel> { node };
+                    if (movedNodes.All(n => n is not GroupNodeViewModel))
+                    {
+                        vm.SyncMembershipForMovedNodes(movedNodes);
+                    }
                 }
             }
         }

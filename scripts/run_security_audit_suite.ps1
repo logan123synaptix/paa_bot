@@ -65,6 +65,10 @@ $nativeAscii = [System.Text.Encoding]::ASCII.GetString($nativeBytes)
 $leakedSecretInCpp = $nativeAscii.Contains("SPLC-VENDOR-SECRET-KEY-V2-2026!#")
 Report-Check "Domain 3.2: Zero plaintext VENDOR_SECRET in NativeSecurity.dll .rdata" (-not $leakedSecretInCpp)
 
+# 3.2b: Verify NativeSecurity.dll does NOT import BCryptCreateHash (inline SHA-256/HMAC active)
+$usesBCryptHash = $nativeAscii.Contains("BCryptCreateHash")
+Report-Check "Domain 3.2b: NativeSecurity.dll has zero BCryptCreateHash imports (inline HMAC active)" (-not $usesBCryptHash)
+
 # 3.3: Verify Obfuscar hid strings & renamed internal types in SimplePLC.Protocol.dll
 $protoBytes = [System.IO.File]::ReadAllBytes($protoStagingDll)
 $protoUtf16 = [System.Text.Encoding]::Unicode.GetString($protoBytes)

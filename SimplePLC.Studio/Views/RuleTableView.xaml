@@ -234,7 +234,10 @@
                              Command="{Binding SelectSubTabCommand}" CommandParameter="2" Margin="0,0,4,0" />
                 <RadioButton Content="{Binding SubTabFunctionBlocksLabel}" Style="{StaticResource ToolStripTabBtn}"
                              IsChecked="{Binding SelectedSubTabIndex, Converter={StaticResource CompareConverter}, ConverterParameter=3}"
-                             Command="{Binding SelectSubTabCommand}" CommandParameter="3" />
+                             Command="{Binding SelectSubTabCommand}" CommandParameter="3" Margin="0,0,4,0" />
+                <RadioButton Content="{Binding SubTabHttpLabel}" Style="{StaticResource ToolStripTabBtn}"
+                             IsChecked="{Binding SelectedSubTabIndex, Converter={StaticResource CompareConverter}, ConverterParameter=4}"
+                             Command="{Binding SelectSubTabCommand}" CommandParameter="4" />
             </StackPanel>
         </Border>
 
@@ -709,7 +712,7 @@
                                     </StackPanel>
                                     <!-- When HasGuard == False -->
                                     <StackPanel Visibility="{Binding SelectedRule.HasGuard, Converter={StaticResource InverseBoolToVis}}">
-                                        <TextBlock Text="Không có điều kiện phụ" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,2" />
+                                        <TextBlock Text="{Binding [RuleNoGuardHeading], Source={x:Static services:LocalizationService.Instance}}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,2" />
                                         <TextBlock Text="{Binding [RuleFlowNoGuard], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Grid>
@@ -1145,6 +1148,127 @@
                                 <TextBlock Text="{Binding [RuleFbEmptyTitle], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding [RuleFbEmptyDesc], Source={x:Static services:LocalizationService.Instance}}"
+                                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,16" TextWrapping="Wrap" MaxWidth="500" TextAlignment="Center" />
+                                <Button Command="{Binding EditInLogicGraphCommand}" Style="{StaticResource TiaTactileBtnStyle}" Padding="16,6" HorizontalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconIecTriggerPulse}" Stroke="{DynamicResource TextSecondaryBrush}" Width="11" Height="11" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding [RuleBtnViewCanvas], Source={x:Static services:LocalizationService.Instance}}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 2.5 SubTab 4: HTTP Client Services Container -->
+            <Grid Visibility="{Binding SelectedSubTabIndex, Converter={StaticResource CompareToVis}, ConverterParameter=4}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Notice Bar -->
+                <Border Grid.Row="0" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="12,10" Margin="0,0,0,12">
+                    <TextBlock Text="{Binding [RuleHttpNoticeSummary], Source={x:Static services:LocalizationService.Instance}}"
+                               FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Border>
+
+                <!-- HTTP DataGrid & Empty State -->
+                <Border Grid.Row="1" Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="6">
+                    <Grid>
+                        <DataGrid ItemsSource="{Binding HttpServices}" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource BorderLightBrush}" RowHeight="36"
+                                  BorderThickness="0" Background="Transparent" AlternatingRowBackground="{DynamicResource BgSubtleBrush}"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                  HeadersVisibility="Column" RowHeaderWidth="0"
+                                  ColumnHeaderStyle="{StaticResource ModernColumnHeaderStyle}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{Binding [ColHttpId], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding Id}" Width="70"
+                                                    ElementStyle="{StaticResource DgCellIdBadge}" />
+
+                                <DataGridTextColumn Header="{Binding [ColHttpSlot], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding SlotDisplay}" Width="85"
+                                                    ElementStyle="{StaticResource DgCellTextLeft}" />
+
+                                <DataGridTextColumn Header="{Binding [ColHttpMethod], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding Method}" Width="85"
+                                                    ElementStyle="{StaticResource DgCellTextLeft}" />
+
+                                <DataGridTextColumn Header="{Binding [ColHttpUrl], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding Url}" Width="280"
+                                                    ElementStyle="{StaticResource DgCellTextLeft}" />
+
+                                <DataGridTextColumn Header="{Binding [ColHttpTrigger], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding TriggerDisplay}" Width="165"
+                                                    ElementStyle="{StaticResource DgCellTextLeft}" />
+
+                                <DataGridTextColumn Header="{Binding [ColHttpPayload], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding PayloadSummary}" Width="*"
+                                                    ElementStyle="{StaticResource DgCellTextLeft}" />
+
+                                <DataGridTextColumn Header="{Binding [ColHttpTimeout], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding TimeoutDisplay}" Width="75"
+                                                    ElementStyle="{StaticResource DgCellTextLeft}" />
+
+                                <DataGridTextColumn Header="{Binding [ColRuleEnabled], Source={x:Static services:LocalizationService.Instance}}"
+                                                    Binding="{Binding Status}" Width="80"
+                                                    ElementStyle="{StaticResource DgCellStatusActive}" />
+
+                                <!-- Action: Jump to Canvas & Delete -->
+                                <DataGridTemplateColumn Header="{Binding [ColRuleActionNav], Source={x:Static services:LocalizationService.Instance}}"
+                                                        Width="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0">
+                                                <Button Command="{Binding DataContext.EditInLogicGraphCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        Style="{StaticResource TiaTactileBtnStyle}"
+                                                        FontSize="10.5" Padding="6,3" Margin="0,0,6,0"
+                                                        ToolTip="{Binding [RuleBtnViewCanvas], Source={x:Static services:LocalizationService.Instance}}">
+                                                    <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysPencil}" Stroke="{DynamicResource TextSecondaryBrush}" Width="11" Height="11" Margin="0,0,4,0" />
+                                                </Button>
+
+                                                <Button Command="{Binding DataContext.DeleteHttpServiceCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="{Binding [RuleBtnDelete], Source={x:Static services:LocalizationService.Instance}}"
+                                                        Background="{DynamicResource BgSubtleBrush}" Foreground="{DynamicResource DangerBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
+                                                        FontSize="11" FontWeight="SemiBold" Padding="6,3" Cursor="Hand">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                                            <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysTrash}" Stroke="{DynamicResource DangerBrush}" Width="11" Height="11" HorizontalAlignment="Center" />
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource SelectionHoverBrush}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Empty State -->
+                        <Border Background="{DynamicResource BgPanelBrush}" Visibility="{Binding HttpServiceCount, Converter={StaticResource CompareToVis}, ConverterParameter=0}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconIecCommunication}" Stroke="{DynamicResource TextMutedBrush}" Width="40" Height="40" HorizontalAlignment="Center" Margin="0,0,0,12" />
+                                <TextBlock Text="{Binding [RuleHttpEmptyTitle], Source={x:Static services:LocalizationService.Instance}}"
+                                           FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding [RuleHttpEmptyDesc], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,6,0,16" TextWrapping="Wrap" MaxWidth="500" TextAlignment="Center" />
                                 <Button Command="{Binding EditInLogicGraphCommand}" Style="{StaticResource TiaTactileBtnStyle}" Padding="16,6" HorizontalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">

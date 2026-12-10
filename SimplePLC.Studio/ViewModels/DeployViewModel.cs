@@ -1262,6 +1262,20 @@ public partial class DeployViewModel : ObservableObject
                     };
                 }
 
+                var compiledDtu = _logicEditorVM?.CurrentProgram?.DtuConfig;
+                if (compiledDtu != null)
+                {
+                    dtuConfigDto.HttpTrigTagIndex = compiledDtu.HttpTrigTagIndex;
+                    dtuConfigDto.HttpBusyTagIndex = compiledDtu.HttpBusyTagIndex;
+                    dtuConfigDto.HttpDoneTagIndex = compiledDtu.HttpDoneTagIndex;
+                    dtuConfigDto.HttpErrorTagIndex = compiledDtu.HttpErrorTagIndex;
+                    dtuConfigDto.HttpStatusTagIndex = compiledDtu.HttpStatusTagIndex;
+                    dtuConfigDto.TcpSendTagIndex = compiledDtu.TcpSendTagIndex;
+                    dtuConfigDto.TcpConnectedTagIndex = compiledDtu.TcpConnectedTagIndex;
+                    dtuConfigDto.TcpDoneTagIndex = compiledDtu.TcpDoneTagIndex;
+                    dtuConfigDto.TcpErrorTagIndex = compiledDtu.TcpErrorTagIndex;
+                }
+
                 bool isVi = LocalizationService.Instance.IsVietnamese;
                 AppendLog(isVi
                     ? $"[DTU Gateway FBD] Tự động tổng hợp cấu hình từ khối Canvas ({fbdHttpNode?.Title ?? ""} {fbdTcpNode?.Title ?? ""}) -> Nạp xuống MCU."
@@ -1369,7 +1383,8 @@ public partial class DeployViewModel : ObservableObject
                 tlsCertificates: tlsCertificates,
                 slaveId: 1,
                 ct: default,
-                progressLogger: AppendLog).ConfigureAwait(true);
+                progressLogger: AppendLog,
+                httpClientConfigs: _logicEditorVM?.CurrentProgram?.HttpClientConfigs).ConfigureAwait(true);
 
             if (deployResult.IsSuccess)
             {

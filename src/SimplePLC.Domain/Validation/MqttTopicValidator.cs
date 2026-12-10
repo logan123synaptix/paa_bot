@@ -32,8 +32,9 @@ public static class MqttTopicValidator
     /// </summary>
     /// <param name="rawTopic">Chuỗi topic thô người dùng nhập.</param>
     /// <param name="maxLength">Giới hạn độ dài tối đa sau khi làm sạch (mặc định 64 cho PUB, 32 cho SUB).</param>
+    /// <param name="allowWildcards">Cho phép giữ lại wildcard MQTT (<c>+</c>, <c>#</c>) khi chuẩn hóa Subscribe topic.</param>
     /// <returns>Chuỗi topic đã được làm sạch và cắt đúng giới hạn.</returns>
-    public static string Sanitize(string? rawTopic, int maxLength = MaxPubTopicLength)
+    public static string Sanitize(string? rawTopic, int maxLength = MaxPubTopicLength, bool allowWildcards = false)
     {
         if (string.IsNullOrWhiteSpace(rawTopic))
         {
@@ -60,8 +61,15 @@ public static class MqttTopicValidator
             // Thay thế khoảng trắng hoặc ký tự phân cách lạ trong 1 level bằng dấu gạch dưới '_'
             part = Regex.Replace(part, @"\s+", "_");
 
-            // Chỉ giữ lại chữ cái, chữ số, gạch dưới, gạch ngang và dấu ngoặc nhọn nếu là macro {device}
-            part = Regex.Replace(part, @"[^a-zA-Z0-9_\-\{\}]", "");
+            // Chỉ giữ lại chữ cái, chữ số, gạch dưới, gạch ngang và dấu ngoặc nhọn nếu là macro {device} (cộng +, # nếu là Subscribe)
+            if (allowWildcards && (part == "+" || part == "#"))
+            {
+                // Giữ nguyên wildcard level
+            }
+            else
+            {
+                part = Regex.Replace(part, @"[^a-zA-Z0-9_\-\{\}]", "");
+            }
             part = part.ToLowerInvariant();
 
             if (part.Length > 0)

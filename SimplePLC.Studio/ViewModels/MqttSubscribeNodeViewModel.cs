@@ -86,7 +86,7 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
     [RelayCommand]
     public void SanitizeTopic()
     {
-        Topic = MqttTopicValidator.Sanitize(Topic);
+        Topic = MqttTopicValidator.Sanitize(Topic, MqttTopicValidator.MaxSubTopicLength, allowWildcards: true);
     }
 
     // Danh sách chân ngõ ra động (Dynamic Pins)
@@ -142,7 +142,7 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
     public ConnectorViewModel ValidConnector { get; }
     public ConnectorViewModel ErrorConnector { get; }
 
-    public bool HasTopicError => !MqttTopicValidator.Validate(Topic, out _);
+    public bool HasTopicError => !MqttTopicValidator.ValidateSubscribe(Topic, out _);
 
     public string TopicValidationError
     {

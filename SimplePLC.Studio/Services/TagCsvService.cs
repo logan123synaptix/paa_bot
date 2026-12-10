@@ -6,6 +6,9 @@ using SimplePLC.Studio.ViewModels;
 
 namespace SimplePLC.Studio.Services;
 
+/// <summary>
+/// Provides CSV import and export services for PLC tags in SynaptiX IDE.
+/// </summary>
 public static class TagCsvService
 {
     public static void ExportCsv(string filePath, IEnumerable<TagModel> tags)
@@ -16,9 +19,10 @@ public static class TagCsvService
 
         foreach (var tag in tags)
         {
+            string name = EscapeCsvField(tag.Name);
             string alias = EscapeCsvField(tag.Alias);
             string group = EscapeCsvField(tag.Group);
-            sb.AppendLine($"{tag.Index},{tag.Name},{alias},{tag.Kind},{tag.Channel},{group},{tag.Value}");
+            sb.AppendLine($"{tag.Index},{name},{alias},{tag.Kind},{tag.Channel},{group},{tag.Value}");
         }
 
         // Use UTF8 with BOM so Microsoft Excel renders Vietnamese characters correctly
@@ -38,8 +42,9 @@ public static class TagCsvService
             return (0, 0, errors);
         }
 
-        var lines = File.ReadAllLines(filePath, Encoding.UTF8);
-        if (lines.Length <= 1)
+        string content = File.ReadAllText(filePath, Encoding.UTF8);
+        var lines = SplitCsvLogicalLines(content);
+        if (lines.Count <= 1)
         {
             errors.Add("File is empty or only contains headers.");
             return (0, 0, errors);
@@ -61,7 +66,7 @@ public static class TagCsvService
             return (0, 0, errors);
         }
 
-        for (int lineNo = 2; lineNo <= lines.Length; lineNo++)
+        for (int lineNo = 2; lineNo <= lines.Count; lineNo++)
         {
             string line = lines[lineNo - 1].Trim();
             if (string.IsNullOrWhiteSpace(line)) continue;
@@ -74,7 +79,11 @@ public static class TagCsvService
             }
 
             string name = cols[nameCol].Trim();
-            if (string.IsNullOrEmpty(name)) continue;
+            if (string.IsNullOrEmpty(name))
+            {
+                errors.Add($"Line {lineNo}: missing tag name.");
+                continue;
+            }
 
             string alias = (aliasCol >= 0 && aliasCol < cols.Count) ? cols[aliasCol].Trim() : string.Empty;
             string group = (groupCol >= 0 && groupCol < cols.Count) ? cols[groupCol].Trim() : string.Empty;
@@ -86,7 +95,13 @@ public static class TagCsvService
             TagKind kind = TagKind.None;
             if (kindCol >= 0 && kindCol < cols.Count)
             {
-                kind = ParseTagKind(cols[kindCol]);
+                string rawKind = cols[kindCol].Trim();
+                kind = ParseTagKind(rawKind);
+                if (!string.IsNullOrEmpty(rawKind) && kind == TagKind.None)
+                {
+                    errors.Add($"Line {lineNo}: invalid tag kind '{rawKind}'.");
+                    continue;
+                }
             }
 
             // Look for existing tag by Name or by Index
@@ -139,6 +154,51 @@ public static class TagCsvService
     private static int FindColumnIndex(List<string> header, string colName)
     {
         return header.FindIndex(c => string.Equals(c.Trim(), colName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static List<string> SplitCsvLogicalLines(string content)
+    {
+        var result = new List<string>();
+        var current = new StringBuilder();
+        bool inQuotes = false;
+
+        for (int i = 0; i < content.Length; i++)
+        {
+            char c = content[i];
+            if (c == '"')
+            {
+                if (inQuotes && i + 1 < content.Length && content[i + 1] == '"')
+                {
+                    current.Append("\"\"");
+                    i++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                    current.Append(c);
+                }
+            }
+            else if ((c == '\r' || c == '\n') && !inQuotes)
+            {
+                if (c == '\r' && i + 1 < content.Length && content[i + 1] == '\n')
+                {
+                    i++;
+                }
+                result.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        if (current.Length > 0)
+        {
+            result.Add(current.ToString());
+        }
+
+        return result;
     }
 
     private static List<string> ParseCsvLine(string line)

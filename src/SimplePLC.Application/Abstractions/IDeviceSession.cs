@@ -25,6 +25,7 @@ public interface IDeviceSession : IAsyncDisposable
     IDiagnosticGateway Diagnostics { get; }
     IRtcClockClient RtcClock { get; }
     IWifiClient Wifi { get; }
+    ISecurityGateway Security { get; }
 
     bool IsActive { get; }
 }

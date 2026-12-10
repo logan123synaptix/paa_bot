@@ -781,7 +781,7 @@ typedef struct SPLC_PACKED {
 
 
 
-### 3.11. `SPLC_CertChunk_t` (0x0F00..0x0F43, 68 thanh ghi, SPLC-SPEC-MQTT-003)
+### 3.11. `SPLC_CertChunk_t` (0x2E80..0x2EC6, 71 thanh ghi, SPLC-SPEC-MQTT-003)
 
 Cấu trúc khối dữ liệu nạp phân đoạn chứng chỉ bảo mật TLS/SSL (Root CA, Client Cert, Client Key) qua Modbus RTU:
 
@@ -795,7 +795,7 @@ Cấu trúc khối dữ liệu nạp phân đoạn chứng chỉ bảo mật TLS
 
 typedef struct SPLC_PACKED {
 
-    /* --- HEADER (4 thanh ghi = 8 Bytes tại 0x0F00..0x0F03) --- */
+    /* --- HEADER (4 thanh ghi = 8 Bytes tại 0x2E80..0x2E83) --- */
 
     uint8_t  cert_type;        /* 0x00: Loại chứng chỉ (0x01: Root CA, 0x02: Client Cert, 0x03: Client Key) */
 
@@ -811,7 +811,7 @@ typedef struct SPLC_PACKED {
 
 
 
-    /* --- PAYLOAD (60 thanh ghi = 120 Bytes tại 0x0F04..0x0F3F) --- */
+    /* --- PAYLOAD (60 thanh ghi = 120 Bytes tại 0x2E84..0x2EBF) --- */
 
     uint8_t  payload[120];     /* 0x08: Dữ liệu phân mảnh ASCII PEM hoặc nhị phân DER (0x00-padded) */
 
@@ -827,16 +827,16 @@ typedef struct SPLC_PACKED {
 
 #### Thanh ghi điều khiển & bắt tay nạp chứng chỉ:
 
-* `0x0F40` (`CERT_ACK_CHUNK_INDEX`): MCU phản hồi chỉ số `chunk_index` vừa nạp và lưu thành công vào RAM buffer tạm.
+* `0x2EC0` (`CERT_ACK_CHUNK_INDEX`): MCU phản hồi chỉ số `chunk_index` vừa nạp và lưu thành công vào RAM buffer tạm.
 
-* `0x0F41` (`CERT_STATUS_ERROR`): Trạng thái lỗi (0=Ready, 1=Lỗi CRC khối, 2=Tràn bộ nhớ, 3=Lỗi ghi Flash).
+* `0x2EC1` (`CERT_STATUS_ERROR`): Trạng thái lỗi (0=Ready, 1=Lỗi CRC khối, 2=Tràn bộ nhớ, 3=Lỗi ghi Flash).
 
-* `0x0F42` (`CERT_COMMIT_COMMAND`): Ghi `0xA5A5` để MCU đối soát toàn vẹn, ghi vĩnh viễn vào Flash và nạp vào mbedTLS/WolfSSL.
+* `0x2EC2` (`CERT_COMMIT_COMMAND`): Ghi `0xA5A5` để MCU đối soát toàn vẹn, ghi vĩnh viễn vào Flash và nạp vào mbedTLS/WolfSSL.
 
-* `0x0F43` (`CERT_ACTIVE_TYPE_MASK`): Cờ phản ánh chứng chỉ đang hiệu lực (Bit 0: Root CA, Bit 1: Client Cert, Bit 2: Client Key).
-* `0x0F44` (`CERT_CRC16_ROOT_CA`): Mã kiểm tra CRC-16 Modbus của file Root CA đang lưu trong Flash MCU.
-* `0x0F45` (`CERT_CRC16_CLIENT_CERT`): Mã kiểm tra CRC-16 Modbus của file Client Certificate đang lưu trong Flash MCU.
-* `0x0F46` (`CERT_CRC16_CLIENT_KEY`): Mã kiểm tra CRC-16 Modbus của file Client Private Key đang lưu trong Flash MCU.
+* `0x2EC3` (`CERT_ACTIVE_TYPE_MASK`): Cờ phản ánh chứng chỉ đang hiệu lực (Bit 0: Root CA, Bit 1: Client Cert, Bit 2: Client Key).
+* `0x2EC4` (`CERT_CRC16_ROOT_CA`): Mã kiểm tra CRC-16 Modbus của file Root CA đang lưu trong Flash MCU.
+* `0x2EC5` (`CERT_CRC16_CLIENT_CERT`): Mã kiểm tra CRC-16 Modbus của file Client Certificate đang lưu trong Flash MCU.
+* `0x2EC6` (`CERT_CRC16_CLIENT_KEY`): Mã kiểm tra CRC-16 Modbus của file Client Private Key đang lưu trong Flash MCU.
 
 
 
@@ -856,7 +856,7 @@ Host (Studio)                                                      MCU Gateway
 
      │                                                                  │
 
-     │ 2. Gửi Chunk 0: FC16 Write 64 regs vào 0x0F00                   │
+     │ 2. Gửi Chunk 0: FC16 Write 64 regs vào 0x2E80                   │
 
      ├─────────────────────────────────────────────────────────────────>│
 
@@ -864,9 +864,9 @@ Host (Studio)                                                      MCU Gateway
 
      │                                                                  │ Ghi nối tiếp vào Flash/RAM buffer
 
-     │                                                                  │ Set CERT_ACK = 0 (0x0F40)
+     │                                                                  │ Set CERT_ACK = 0 (0x2EC0)
 
-     │ 3. Đọc CERT_ACK (0x0F40)                                         │
+     │ 3. Đọc CERT_ACK (0x2EC0)                                         │
 
      ├─────────────────────────────────────────────────────────────────>│
 
@@ -878,7 +878,7 @@ Host (Studio)                                                      MCU Gateway
 
      │                                                                  │
 
-     │ 4. Ghi COMMIT_COMMAND: FC16 Write 0xA5A5 vào 0x0F42              │
+     │ 4. Ghi COMMIT_COMMAND: FC16 Write 0xA5A5 vào 0x2EC2              │
 
      ├─────────────────────────────────────────────────────────────────>│
 
@@ -886,7 +886,7 @@ Host (Studio)                                                      MCU Gateway
 
      │                                                                  │ Nạp vào mbedTLS context
 
-     │                                                                  │ Set CERT_ACTIVE_MASK (0x0F43)
+     │                                                                  │ Set CERT_ACTIVE_MASK (0x2EC3)
 
      │ 5. Đọc xác nhận hoàn tất                                         │
 
@@ -1499,7 +1499,16 @@ typedef struct SPLC_PACKED {
     uint16_t frame_timeout_delay_ms;          /* +1: Ngắt phân khung UART DMA t3.5 (ms, 5..500 ms, mặc định 20ms) */
     uint16_t max_packet_size;                 /* +2: Kích thước tối đa bộ đệm gói tin (bytes, 512..2048) */
     uint16_t payload_meta;                    /* +3: Low Byte = payload_mode, High Byte = payload_flags */
-    uint16_t reserved[60];                    /* +4..63: Reserved (120 bytes) */
+    uint16_t http_busy_tag;                   /* +4: Chỉ số Tag Busy của HTTP Client (0xFFFF = không dùng) */
+    uint16_t http_done_tag;                   /* +5: Chỉ số Tag Done của HTTP Client (0xFFFF = không dùng) */
+    uint16_t http_error_tag;                  /* +6: Chỉ số Tag Error của HTTP Client (0xFFFF = không dùng) */
+    uint16_t tcp_done_tag;                    /* +7: Chỉ số Tag Done của TCP Client (0xFFFF = không dùng) */
+    uint16_t tcp_error_tag;                   /* +8: Chỉ số Tag Error của TCP Client (0xFFFF = không dùng) */
+    uint16_t http_trig_tag;                   /* +9: Chỉ số Tag kích hoạt Event HTTP Client (0xFFFF = không dùng) */
+    uint16_t http_status_tag;                 /* +10: Chỉ số Tag mã trạng thái HTTP StatusCode (0xFFFF = không dùng) */
+    uint16_t tcp_send_tag;                    /* +11: Chỉ số Tag kích hoạt gửi TCP Client (0xFFFF = không dùng) */
+    uint16_t tcp_connected_tag;               /* +12: Chỉ số Tag trạng thái kết nối TCP Conn (0xFFFF = không dùng) */
+    uint16_t reserved[51];                    /* +13..63: Reserved (102 bytes) */
 } SPLC_DtuRoutingConfig_t;
 ```
 * **Bitmask `routing_control`**:

@@ -156,7 +156,11 @@ typedef struct __attribute__((packed)) {
     uint16_t http_error_tag;    /* Reg +6: Chỉ số Tag xuất xung Error của HTTP Client (0xFFFF = không dùng) */
     uint16_t tcp_done_tag;      /* Reg +7: Chỉ số Tag xuất xung Done của TCP Client (0xFFFF = không dùng) */
     uint16_t tcp_error_tag;     /* Reg +8: Chỉ số Tag xuất xung Error của TCP Client (0xFFFF = không dùng) */
-    uint8_t  reserved[108];     /* Dự phòng mở rộng tương lai (tổng 64 regs = 128 Bytes) */
+    uint16_t http_trig_tag;     /* Reg +9: Chỉ số Tag kích hoạt Event HTTP Client (0xFFFF = không dùng) */
+    uint16_t http_status_tag;   /* Reg +10: Chỉ số Tag mã trạng thái HTTP StatusCode (0xFFFF = không dùng) */
+    uint16_t tcp_send_tag;      /* Reg +11: Chỉ số Tag kích hoạt gửi gói TCP Client (0xFFFF = không dùng) */
+    uint16_t tcp_connected_tag; /* Reg +12: Chỉ số Tag trạng thái kết nối TCP Conn (0xFFFF = không dùng) */
+    uint16_t reserved[51];      /* Reg +13..+63: Dự phòng mở rộng tương lai (tổng 64 regs = 128 Bytes) */
 } splc_dtu_routing_config_t;
 ```
 

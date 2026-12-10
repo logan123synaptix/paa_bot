@@ -320,6 +320,65 @@ public sealed class ModbusTcpClient : IModbusClient
         }
     }
 
+    /// <summary>
+    /// Gửi một khung Modbus TCP MBAP thô (ví dụ gói <c>FC 0x64</c>) và đọc trọn vẹn khung phản hồi MBAP tương ứng.
+    /// </summary>
+    /// <param name="mbapFrame">Khung MBAP hoàn chỉnh (tối thiểu 7 bytes header + PDU).</param>
+    /// <param name="timeoutMs">Thời gian chờ phản hồi tối đa (ms).</param>
+    /// <param name="cancellationToken">Token hủy tác vụ.</param>
+    /// <returns>Khung MBAP phản hồi nguyên vẹn.</returns>
+    public async Task<byte[]> TransceiveRawMbapAsync(
+        ReadOnlyMemory<byte> mbapFrame,
+        int timeoutMs,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConnected();
+        if (mbapFrame.Length < 8)
+        {
+            throw new ArgumentException("MBAP frame must be at least 8 bytes.", nameof(mbapFrame));
+        }
+
+        ushort txId = BinaryPrimitives.ReadUInt16BigEndian(mbapFrame.Span[..2]);
+        int effectiveTimeout = timeoutMs > 0 ? timeoutMs : _timeoutMs;
+
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(effectiveTimeout);
+            var ct = timeoutCts.Token;
+
+            await _stream!.WriteAsync(mbapFrame, ct).ConfigureAwait(false);
+            await _stream.FlushAsync(ct).ConfigureAwait(false);
+
+            byte[] mbapPrefix = new byte[6];
+            await ReadExactAsync(mbapPrefix, ct).ConfigureAwait(false);
+
+            ushort rxTxId = BinaryPrimitives.ReadUInt16BigEndian(mbapPrefix.AsSpan(0, 2));
+            ushort rxProto = BinaryPrimitives.ReadUInt16BigEndian(mbapPrefix.AsSpan(2, 2));
+            ushort rxRemainingLen = BinaryPrimitives.ReadUInt16BigEndian(mbapPrefix.AsSpan(4, 2));
+
+            if (rxTxId != txId)
+            {
+                throw new InvalidDataException($"Modbus TCP transaction ID mismatch: expected {txId}, got {rxTxId}.");
+            }
+
+            if (rxProto != 0x0000 || rxRemainingLen < 2 || rxRemainingLen > 2048)
+            {
+                throw new InvalidDataException($"Invalid Modbus TCP MBAP header (Proto=0x{rxProto:X4}, Len={rxRemainingLen}).");
+            }
+
+            byte[] fullFrame = new byte[6 + rxRemainingLen];
+            mbapPrefix.CopyTo(fullFrame, 0);
+            await ReadExactAsync(fullFrame.AsMemory(6, rxRemainingLen), ct).ConfigureAwait(false);
+            return fullFrame;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     private static void CopyValuesToPayload(byte[] request, ReadOnlyMemory<ushort> values)
     {
         var span = values.Span;
@@ -329,14 +388,17 @@ public sealed class ModbusTcpClient : IModbusClient
         }
     }
 
-    private async Task ReadExactAsync(byte[] buffer, CancellationToken cancellationToken)
+    private Task ReadExactAsync(byte[] buffer, CancellationToken cancellationToken)
+        => ReadExactAsync(buffer.AsMemory(), cancellationToken);
+
+    private async Task ReadExactAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         int bytesReadTotal = 0;
         while (bytesReadTotal < buffer.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
             int read = await _stream!.ReadAsync(
-                buffer.AsMemory(bytesReadTotal, buffer.Length - bytesReadTotal),
+                buffer.Slice(bytesReadTotal, buffer.Length - bytesReadTotal),
                 cancellationToken).ConfigureAwait(false);
 
             if (read == 0)

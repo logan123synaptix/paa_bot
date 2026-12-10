@@ -21,7 +21,10 @@ public enum SecureStatusCode : byte
     BadLength = 0x04,
 
     /// <summary>Cổng giao tiếp đang bị khóa phạt (Penalty Lockout) do thử sai liên tiếp.</summary>
-    LockedOut = 0x05
+    LockedOut = 0x05,
+
+    /// <summary>Tính năng chưa được hỗ trợ trên thiết bị (ví dụ lệnh mật khẩu ở Giai đoạn 1).</summary>
+    NotSupported = 0x06
 }
 
 /// <summary>

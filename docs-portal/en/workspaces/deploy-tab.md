@@ -199,6 +199,7 @@ If a project authored for a full **IIoT Edge Controller** contains `MQTT_PUB` or
 :::
 
 - **Recovering from Mid-Deploy Power Interruption:** If plant power drops during **Step 2 (Phase 1 Staging)** or **Step 3 (Checksum Verification)**, simply restore cabinet power, wait for SynaptiX IDE to transition from `Reconnecting` back to `Connected`, and press `Ctrl+F5` again. The controller boots cleanly on its previous committed Flash image without corruption.
+- **Device Access Password Protection:** To prevent unauthorized logic downloads or readbacks in the field, open **Device → Device Security & Password...** on the main menu bar to **Set / Update Password** or **Clear Password** on a connected controller. Once enabled, connecting (`F4`) to that controller automatically prompts for the device password before unlocking engineering access (see [Device Access Password & Protection](/tools/device-security-password)).
 - **Archiving Deployment Logs for FAT Sign-Off:** Click **Copy Log** in the Deployment Console immediately after commissioning each cabinet and paste the timestamped handshake record into your Factory Acceptance Test checklist.
 
 ---

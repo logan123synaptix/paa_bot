@@ -27,11 +27,4 @@
     <ProjectReference Include="..\..\src\SimplePLC.Application\SimplePLC.Application.csproj" />
   </ItemGroup>
 
-  <ItemGroup Condition="Exists('..\..\native\bin\win-x64\SimplePLC.NativeSecurity.dll')">
-    <Content Include="..\..\native\bin\win-x64\SimplePLC.NativeSecurity.dll">
-      <Link>SimplePLC.NativeSecurity.dll</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-
 </Project>

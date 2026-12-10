@@ -90,8 +90,25 @@ Khi nhấn `F7` (hoặc `Ctrl+F5`), trình biên dịch quét kiểm tra toàn b
 
 ---
 
+## 5. Mã Trạng thái Bảo mật & Mật khẩu Thiết bị (`SecureStatusCode`)
+
+Trên kênh `USB CDC` và `Modbus TCP` (`FC64` / `0x40`), lớp bảo mật STM32 trả về các mã trạng thái `SecureStatusCode` trong quá trình bắt tay ECDH P-256, thiết lập phiên ChaCha20-Poly1305 và cấu hình mật khẩu thiết bị:
+
+| Mã Hex | Tên Enum | Ý nghĩa Kỹ thuật | Cách Khắc phục |
+| :--- | :--- | :--- | :--- |
+| `0x00` | `Ok` | Bắt tay hoặc lệnh bảo mật thành công. | Hoạt động bình thường; phiên mã hóa đã sẵn sàng. |
+| `0x01` | `InvalidToken` | Vendor Token của ứng dụng hoặc mật khẩu mở khóa không hợp lệ. | Kiểm tra lại mật khẩu thiết bị, hoặc sử dụng bản phát hành SynaptiX IDE chính thức. |
+| `0x02` | `CryptoBusy` | Bộ tăng tốc mật mã phần cứng (`PKA`/`HASH`) trên MCU đang bận. | Thử kết nối lại (`F4`) hoặc gửi lại lệnh sau giây lát. |
+| `0x03` | `PasswordRequired` | Bộ điều khiển đã bật mật khẩu bảo vệ; cần xác thực trước khi đọc/ghi logic. | Nhập đúng mật khẩu tại hộp thoại **Bảo mật truy cập thiết bị** khi kết nối (`F4`). |
+| `0x04` | `BadLength` | Độ dài khung tin bảo mật hoặc mật khẩu không hợp lệ / vượt ngưỡng cho phép. | Kiểm tra độ dài mật khẩu hợp lệ hoặc tính toàn vẹn đường truyền. |
+| `0x05` | `LockedOut` | Cổng giao tiếp đang bị khóa phạt tạm thời (chống dò mật khẩu / giả mạo) do thử sai nhiều lần liên tiếp. | Chờ hết thời gian khóa tạm thời trên phần cứng rồi thử lại với mật khẩu chính xác. |
+| `0x06` | `NotSupported` | Firmware hiện tại chưa hỗ trợ lệnh bảo mật (VD: firmware Giai đoạn 1 chưa có lệnh mật khẩu `0x06` hoặc phiên không qua Secure Tunnel). | Nâng cấp firmware bộ điều khiển lên phiên bản hỗ trợ Secure Tunnel v2.0. |
+
+---
+
 ## Tài liệu Liên quan
 
+- [Bảo mật & Mật khẩu Bảo vệ Thiết bị](/vi/tools/device-security-password)
 - [Cấu hình RS-485 & Bản đồ SCADA Slave (`Ctrl+Shift+B`)](/vi/tools/rs485-and-scada-slave)
 - [Bảo mật MQTT TLS & Cấu hình Wi-Fi (`Ctrl+Shift+M` / `W`)](/vi/tools/mqtt-and-wifi-config)
 - [Mô phỏng Ngoại tuyến (`F5`) & Gỡ lỗi Trực tuyến (`F8`)](/vi/tools/simulator-and-live-debug)

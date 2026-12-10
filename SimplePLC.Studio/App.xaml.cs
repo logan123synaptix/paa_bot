@@ -35,10 +35,11 @@ public partial class App : System.Windows.Application
             _isCrashing = true;
             try
             {
-                System.IO.File.WriteAllText("crash.log", ev.Exception.ToString());
+                string crashPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SynaptiX_crash.log");
+                System.IO.File.WriteAllText(crashPath, ev.Exception.ToString());
                 MessageBox.Show(ev.Exception.Message, "SimplePLC Studio Crash");
             }
-            catch { }
+            catch { /* ARCH_ALLOW_SWALLOW: Best-effort crash log during unhandled exception */ }
             ev.Handled = true;
             Shutdown(1);
         };

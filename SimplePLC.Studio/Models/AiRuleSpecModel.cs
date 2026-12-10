@@ -193,6 +193,21 @@ public class AiRuleSpecModel
 
     [JsonPropertyName("in2_const")]
     public bool In2Const { get; set; } = false;
+
+    [JsonPropertyName("url")]
+    public string HttpUrl { get; set; } = string.Empty;
+
+    [JsonPropertyName("method")]
+    public string HttpMethod { get; set; } = "POST";
+
+    [JsonPropertyName("host")]
+    public string TcpHost { get; set; } = string.Empty;
+
+    [JsonPropertyName("tcp_port")]
+    public int TcpPort { get; set; } = 8888;
+
+    [JsonPropertyName("framing")]
+    public string TcpFraming { get; set; } = "CRLF";
 }
 
 /// <summary>

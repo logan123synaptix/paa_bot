@@ -21,7 +21,18 @@ public static class NumericInputHelper
             return false;
         }
 
-        return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+        if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+        {
+            return false;
+        }
+
+        if (!double.IsFinite(result))
+        {
+            result = 0.0;
+            return false;
+        }
+
+        return true;
     }
 
     public static string FormatDouble(double value)

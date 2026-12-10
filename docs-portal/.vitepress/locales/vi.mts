@@ -106,6 +106,7 @@ export const viConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
           { text: 'Mạng Không dây Zigbee Mesh', link: '/vi/tools/zigbee-mesh-config' },
           { text: 'Không gian DTU Gateway Studio', link: '/vi/tools/dtu-gateway-studio' },
           { text: 'Mô phỏng Offline & Gỡ lỗi Trực tuyến', link: '/vi/tools/simulator-and-live-debug' },
+          { text: 'Bảo mật & Mật khẩu Thiết bị', link: '/vi/tools/device-security-password' },
           { text: 'Trợ lý Kỹ thuật SynaptiX AI Copilot', link: '/vi/tools/ai-copilot' },
           { text: 'Kịch bản Tích hợp Thực tế (App Notes)', link: '/vi/tools/application-notes' }
         ]

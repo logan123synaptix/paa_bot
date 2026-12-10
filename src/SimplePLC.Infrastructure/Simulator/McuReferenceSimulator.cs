@@ -62,6 +62,57 @@ public sealed class McuReferenceSimulator
     private ushort _healthFlags = (ushort)SPLC_HealthFlags.NONE;
     private ulong _mathFaultTimestampMs = 0;
 
+    private ulong _dtuHttpElapsedMs = 0;
+    private ulong _dtuTcpHeartbeatElapsedMs = 0;
+    private ulong _dtuTcpReconnectElapsedMs = 0;
+    private bool _dtuTcpConnected = false;
+    private bool _dtuTcpRegisteredOnConnect = false;
+    private bool _dtuHttpManualTriggerPending = false;
+    private bool _dtuTcpManualSendPending = false;
+    private string? _dtuTcpManualPayload = null;
+    private bool _dtuHttpDonePulseActive = false;
+    private bool _dtuTcpDonePulseActive = false;
+    private int _dtuPrevHttpTrigVal = 0;
+    private int _dtuPrevTcpSendVal = 0;
+    private readonly ulong[] _httpSlotElapsedMs = new ulong[ModbusRegisterMap.MqttMaxBlocks];
+    private readonly int[] _httpSlotPrevTrigVal = new int[ModbusRegisterMap.MqttMaxBlocks];
+    private readonly bool[] _httpSlotDonePulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
+
+    /// <summary>
+    /// Trình vận chuyển mạng DTU (mặc định <see cref="SimulatedDtuTransport"/>).
+    /// </summary>
+    public IDtuNetworkTransport DtuTransport { get; set; } = new SimulatedDtuTransport();
+
+    /// <summary>
+    /// Đặc tả nội suy tải trọng và ký tự ngắt khung cho phân hệ DTU trong chế độ mô phỏng.
+    /// </summary>
+    public DtuSimulationPayloadSpec DtuPayloadSpec { get; set; } = new();
+
+    /// <summary>
+    /// Tổng số yêu cầu HTTP đã được DTU thực thi.
+    /// </summary>
+    public uint DtuHttpRequestCount { get; private set; }
+
+    /// <summary>
+    /// Mã trạng thái HTTP gần nhất của DTU.
+    /// </summary>
+    public int DtuHttpLastStatusCode { get; private set; }
+
+    /// <summary>
+    /// Tổng số gói tin TCP đã được DTU truyền đi.
+    /// </summary>
+    public uint DtuTcpSendCount { get; private set; }
+
+    /// <summary>
+    /// Cho biết kết nối TCP Client của DTU đang hoạt động hay không.
+    /// </summary>
+    public bool DtuTcpConnected => _dtuTcpConnected;
+
+    /// <summary>
+    /// Thông báo lỗi DTU gần nhất (nếu có).
+    /// </summary>
+    public string DtuLastError { get; private set; } = string.Empty;
+
     internal SimulatorRegisterMemory Memory => _memory;
 
     public bool IsOnline { get; private set; } = true;
@@ -162,7 +213,9 @@ public sealed class McuReferenceSimulator
                        SPLC_HardwareCapabilities.FLOAT32 |
                        SPLC_HardwareCapabilities.SD_DATALOG |
                        SPLC_HardwareCapabilities.MODBUS_SLAVE |
-                       SPLC_HardwareCapabilities.MATH_ALU;
+                       SPLC_HardwareCapabilities.MATH_ALU |
+                       SPLC_HardwareCapabilities.HTTP_CLIENT |
+                       SPLC_HardwareCapabilities.TRANSPARENT_STREAM;
             Span<ushort> capsRegs = stackalloc ushort[2];
             RegisterCodec.EncodeHardwareCapabilities(caps, capsRegs);
             _memory.InternalWrite(ModbusRegisterMap.HardwareCapabilitiesAddress, capsRegs[0]);
@@ -639,6 +692,9 @@ public sealed class McuReferenceSimulator
         var diagStateForRuleEngine = (SPLC_DiagState)_memory.InternalRead(ModbusRegisterMap.DiagStateAddress);
         if (diagStateForRuleEngine == SPLC_DiagState.DIAG_CONTROL)
             return; // Rule Engine tạm nhường quyền; sẽ tự khôi phục khi Lease hết hạn hoặc EXIT_DIAG.
+
+        // 4.5. Thực thi phân hệ DTU Gateway (HTTP 0x1600, TCP 0x1640, Routing 0x1680)
+        ExecuteDtuStep(deltaMs);
 
         // 5. Thực thi Rule Engine toàn diện (Active Rule Table 0x1000..)
         ushort activeRuleCount = _memory.InternalRead(ModbusRegisterMap.ActiveRuleCountAddress);
@@ -1717,25 +1773,29 @@ public sealed class McuReferenceSimulator
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 1);
 
         ushort activePubCount = 0;
-        // Kiểm tra 8 khối Pub
+        // Kiểm tra 16 Outbound slots (MQTT_PUB BlockKind=0 + HTTP_CLIENT BlockKind=1)
         for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
         {
             ushort blockAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
             ushort control = _memory.InternalRead(blockAddr);
             if ((control & ModbusRegisterMap.MqttControlBitEnabled) != 0)
             {
-                activePubCount++;
-                ushort payloadModeVal = (ushort)((control & ModbusRegisterMap.MqttControlPayloadModeMask) >> ModbusRegisterMap.MqttControlPayloadModeShift);
-                if (payloadModeVal == 2) // Custom
+                int blockKind = MqttTelemetryCodec.ReadOutboundBlockKind(control);
+                if (blockKind == ModbusRegisterMap.OutboundBlockKindMqttPub)
                 {
-                    var templateRegs = _memory.ReadRegisters((ushort)(blockAddr + ModbusRegisterMap.MqttHeaderRegisters), ModbusRegisterMap.MqttTemplateRegisters);
-                    string template = MqttTelemetryCodec.DecodePackedAscii(templateRegs);
-                    var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(template);
-                    if (calc.IsExceeded)
+                    activePubCount++;
+                    ushort payloadModeVal = (ushort)((control & ModbusRegisterMap.MqttControlPayloadModeMask) >> ModbusRegisterMap.MqttControlPayloadModeShift);
+                    if (payloadModeVal == 2) // Custom
                     {
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 4); // SPLC_ERROR_MQTT_TOO_LONG (4)
-                        return;
+                        var templateRegs = _memory.ReadRegisters((ushort)(blockAddr + ModbusRegisterMap.MqttHeaderRegisters), ModbusRegisterMap.MqttTemplateRegisters);
+                        string template = MqttTelemetryCodec.DecodePackedAscii(templateRegs);
+                        var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(template);
+                        if (calc.IsExceeded)
+                        {
+                            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 4); // SPLC_ERROR_MQTT_TOO_LONG (4)
+                            return;
+                        }
                     }
                 }
             }
@@ -1942,6 +2002,7 @@ public sealed class McuReferenceSimulator
         _lastModbusRequestTickMs = 0;
         _hasReceivedFirstModbusRequest = false;
         _isMqttConnected = false;
+        ResetDtuState();
 
         UpdateHealthRegisters();
         UpdateSystemRegisters();
@@ -2523,5 +2584,517 @@ public sealed class McuReferenceSimulator
         }
 
         throw new InvalidOperationException($"Modbus Exception 0x02 (ILLEGAL_DATA_ADDRESS): Coil address range {coilAddress}..{coilAddress + count - 1} is out of bounds.");
+    }
+
+    /// <summary>
+    /// Kích hoạt thủ công một giao dịch HTTP Client ở chu kỳ quét tiếp theo (dùng cho chế độ Event / OnDataReceived).
+    /// </summary>
+    public void TriggerDtuHttp()
+    {
+        _dtuHttpManualTriggerPending = true;
+    }
+
+    /// <summary>
+    /// Kích hoạt thủ công một gói tin gửi qua TCP Client ở chu kỳ quét tiếp theo.
+    /// </summary>
+    /// <param name="payload">Nội dung tùy chọn cần gửi (mặc định gửi chuỗi dữ liệu chuẩn).</param>
+    public void TriggerDtuTcp(string? payload = null)
+    {
+        _dtuTcpManualSendPending = true;
+        _dtuTcpManualPayload = payload;
+    }
+
+    private void ResetDtuState()
+    {
+        _dtuHttpElapsedMs = 0;
+        _dtuTcpHeartbeatElapsedMs = 0;
+        _dtuTcpReconnectElapsedMs = 0;
+        _dtuTcpConnected = false;
+        _dtuTcpRegisteredOnConnect = false;
+        _dtuHttpManualTriggerPending = false;
+        _dtuTcpManualSendPending = false;
+        _dtuTcpManualPayload = null;
+        _dtuHttpDonePulseActive = false;
+        _dtuTcpDonePulseActive = false;
+        _dtuPrevHttpTrigVal = 0;
+        _dtuPrevTcpSendVal = 0;
+        DtuHttpRequestCount = 0;
+        DtuHttpLastStatusCode = 0;
+        DtuTcpSendCount = 0;
+        DtuLastError = string.Empty;
+        DtuTransport.DisconnectTcp();
+    }
+
+    private void ExecuteDtuStep(uint deltaMs)
+    {
+        bool hasOptionAHttpSlots = ExecuteOptionAHttpSlotsStep(deltaMs);
+
+        var routingSpan = _memory.InternalMutableSpan(
+            ModbusRegisterMap.DtuRoutingConfigBaseAddress,
+            ModbusRegisterMap.DtuRoutingConfigRegisters);
+
+        // Zero-allocation fast path when DTU is disabled
+        if ((routingSpan[0] & DtuConfigCodec.RoutingControlBitEnabled) == 0)
+        {
+            return;
+        }
+
+        var dtu = new DtuConfigDto();
+        DtuConfigCodec.DecodeRouting(routingSpan, dtu);
+
+        var httpSpan = _memory.InternalMutableSpan(
+            ModbusRegisterMap.DtuHttpConfigBaseAddress,
+            ModbusRegisterMap.DtuHttpConfigRegisters);
+        dtu.HttpConfig = DtuConfigCodec.DecodeHttp(httpSpan);
+
+        var tcpSpan = _memory.InternalMutableSpan(
+            ModbusRegisterMap.DtuTcpConfigBaseAddress,
+            ModbusRegisterMap.DtuTcpConfigRegisters);
+        dtu.TcpConfig = DtuConfigCodec.DecodeTcp(tcpSpan);
+
+        // Clear 1-scan Done pulses from previous scan
+        if (_dtuHttpDonePulseActive && dtu.HttpDoneTagIndex.HasValue)
+        {
+            WriteTagValue(dtu.HttpDoneTagIndex.Value, 0);
+            _dtuHttpDonePulseActive = false;
+        }
+
+        if (_dtuTcpDonePulseActive && dtu.TcpDoneTagIndex.HasValue)
+        {
+            WriteTagValue(dtu.TcpDoneTagIndex.Value, 0);
+            _dtuTcpDonePulseActive = false;
+        }
+
+        // A. Legacy 0x1600 HTTP Client Execution (skipped when Option A BlockKind=1 slots are active)
+        if (!hasOptionAHttpSlots && (dtu.HttpConfig.Enabled || dtu.UplinkMode == DtuUplinkMode.Http))
+        {
+            bool shouldSendHttp = _dtuHttpManualTriggerPending;
+            _dtuHttpManualTriggerPending = false;
+
+            if (dtu.HttpTrigTagIndex.HasValue)
+            {
+                int trigVal = ReadTagValue(dtu.HttpTrigTagIndex.Value);
+                if (_dtuPrevHttpTrigVal == 0 && trigVal != 0)
+                {
+                    shouldSendHttp = true;
+                }
+                _dtuPrevHttpTrigVal = trigVal;
+            }
+            else
+            {
+                _dtuPrevHttpTrigVal = 0;
+            }
+
+            if (dtu.HttpConfig.TriggerMode == DtuHttpTriggerMode.Periodic && dtu.HttpConfig.PeriodicIntervalSec > 0)
+            {
+                _dtuHttpElapsedMs += deltaMs;
+                ulong intervalMs = (ulong)dtu.HttpConfig.PeriodicIntervalSec * 1000UL;
+                if (_dtuHttpElapsedMs >= intervalMs)
+                {
+                    _dtuHttpElapsedMs %= intervalMs;
+                    shouldSendHttp = true;
+                }
+            }
+
+            if (shouldSendHttp)
+            {
+                if (dtu.HttpBusyTagIndex.HasValue)
+                {
+                    WriteTagValue(dtu.HttpBusyTagIndex.Value, 1);
+                }
+
+                string payload = BuildSimulatedHttpPayload();
+                var resp = DtuTransport.SendHttp(dtu.HttpConfig, payload);
+                DtuHttpRequestCount++;
+                DtuHttpLastStatusCode = resp.StatusCode;
+
+                if (dtu.HttpStatusTagIndex.HasValue)
+                {
+                    WriteTagValue(dtu.HttpStatusTagIndex.Value, resp.StatusCode);
+                }
+
+                if (dtu.HttpBusyTagIndex.HasValue)
+                {
+                    WriteTagValue(dtu.HttpBusyTagIndex.Value, 0);
+                }
+
+                if (resp.IsSuccess)
+                {
+                    DtuLastError = string.Empty;
+                    if (dtu.HttpDoneTagIndex.HasValue)
+                    {
+                        WriteTagValue(dtu.HttpDoneTagIndex.Value, 1);
+                        _dtuHttpDonePulseActive = true;
+                    }
+                    if (dtu.HttpErrorTagIndex.HasValue)
+                    {
+                        WriteTagValue(dtu.HttpErrorTagIndex.Value, 0);
+                    }
+                }
+                else
+                {
+                    DtuLastError = resp.ErrorMessage ?? $"HTTP {resp.StatusCode}";
+                    if (dtu.HttpDoneTagIndex.HasValue)
+                    {
+                        WriteTagValue(dtu.HttpDoneTagIndex.Value, 0);
+                    }
+                    if (dtu.HttpErrorTagIndex.HasValue)
+                    {
+                        WriteTagValue(dtu.HttpErrorTagIndex.Value, 1);
+                    }
+                }
+            }
+        }
+
+        // B. TCP Client Execution
+        if (dtu.TcpConfig.Enabled || dtu.UplinkMode == DtuUplinkMode.TcpClient)
+        {
+            bool tcpSendTagRising = false;
+            if (dtu.TcpSendTagIndex.HasValue)
+            {
+                int sendVal = ReadTagValue(dtu.TcpSendTagIndex.Value);
+                if (_dtuPrevTcpSendVal == 0 && sendVal != 0)
+                {
+                    tcpSendTagRising = true;
+                }
+                _dtuPrevTcpSendVal = sendVal;
+            }
+            else
+            {
+                _dtuPrevTcpSendVal = 0;
+            }
+
+            if (!_dtuTcpConnected)
+            {
+                bool shouldAttemptConnect = _dtuTcpReconnectElapsedMs == 0 ||
+                    _dtuTcpReconnectElapsedMs >= (ulong)Math.Max((ushort)1, dtu.TcpConfig.ReconnectDelaySec) * 1000UL;
+
+                if (!shouldAttemptConnect)
+                {
+                    _dtuTcpReconnectElapsedMs += deltaMs;
+                }
+                else
+                {
+                    _dtuTcpReconnectElapsedMs = deltaMs;
+                    var connRes = DtuTransport.EnsureTcpConnected(dtu.TcpConfig);
+                    if (connRes.IsSuccess)
+                    {
+                        _dtuTcpConnected = true;
+                        _dtuTcpReconnectElapsedMs = 0;
+                        DtuLastError = string.Empty;
+
+                        if (dtu.TcpErrorTagIndex.HasValue)
+                        {
+                            WriteTagValue(dtu.TcpErrorTagIndex.Value, 0);
+                        }
+
+                        if (!_dtuTcpRegisteredOnConnect &&
+                            dtu.TcpConfig.RegistrationType == DtuTcpRegistrationType.OnConnect &&
+                            !string.IsNullOrEmpty(dtu.TcpConfig.RegistrationPayload))
+                        {
+                            var regRes = DtuTransport.SendTcp(dtu.TcpConfig, dtu.TcpConfig.RegistrationPayload + "\r\n");
+                            if (regRes.IsSuccess)
+                            {
+                                _dtuTcpRegisteredOnConnect = true;
+                                DtuTcpSendCount++;
+                            }
+                            else
+                            {
+                                _dtuTcpConnected = false;
+                                DtuLastError = regRes.ErrorMessage ?? "TCP registration failed";
+                                if (dtu.TcpErrorTagIndex.HasValue)
+                                {
+                                    WriteTagValue(dtu.TcpErrorTagIndex.Value, 1);
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        _dtuTcpConnected = false;
+                        DtuLastError = connRes.ErrorMessage ?? "TCP connect failed";
+                        if (dtu.TcpErrorTagIndex.HasValue)
+                        {
+                            WriteTagValue(dtu.TcpErrorTagIndex.Value, 1);
+                        }
+                    }
+                }
+            }
+
+            if (_dtuTcpConnected)
+            {
+                // Manual send trigger or tag-driven rising edge trigger
+                if (_dtuTcpManualSendPending || tcpSendTagRising)
+                {
+                    _dtuTcpManualSendPending = false;
+                    string? manualOverride = _dtuTcpManualPayload;
+                    _dtuTcpManualPayload = null;
+                    string frame = BuildSimulatedTcpFrame(dtu, manualOverride);
+                    SendTcpFrameWithStatus(dtu, frame);
+                }
+
+                // Periodic Heartbeat
+                if (_dtuTcpConnected && dtu.TcpConfig.HeartbeatIntervalSec > 0 && !string.IsNullOrEmpty(dtu.TcpConfig.HeartbeatPayload))
+                {
+                    _dtuTcpHeartbeatElapsedMs += deltaMs;
+                    ulong hbMs = (ulong)dtu.TcpConfig.HeartbeatIntervalSec * 1000UL;
+                    if (_dtuTcpHeartbeatElapsedMs >= hbMs)
+                    {
+                        _dtuTcpHeartbeatElapsedMs %= hbMs;
+                        SendTcpFrameWithStatus(dtu, dtu.TcpConfig.HeartbeatPayload + "\r\n");
+                    }
+                }
+            }
+            else
+            {
+                _dtuTcpManualSendPending = false;
+                _dtuTcpManualPayload = null;
+            }
+
+            if (dtu.TcpConnectedTagIndex.HasValue)
+            {
+                WriteTagValue(dtu.TcpConnectedTagIndex.Value, _dtuTcpConnected ? 1 : 0);
+            }
+        }
+    }
+
+    private bool ExecuteOptionAHttpSlotsStep(uint deltaMs)
+    {
+        bool anyActive = false;
+        bool manualTrig = _dtuHttpManualTriggerPending;
+
+        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        {
+            ushort blockAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
+            ushort control = _memory.InternalRead(blockAddr);
+            if ((control & ModbusRegisterMap.MqttControlBitEnabled) == 0
+                || MqttTelemetryCodec.ReadOutboundBlockKind(control) != ModbusRegisterMap.OutboundBlockKindHttpClient)
+            {
+                _httpSlotPrevTrigVal[i] = 0;
+                _httpSlotElapsedMs[i] = 0;
+                _httpSlotDonePulseActive[i] = false;
+                continue;
+            }
+
+            anyActive = true;
+            var slotSpan = _memory.InternalMutableSpan(blockAddr, ModbusRegisterMap.MqttRegistersPerBlock);
+            var slot = MqttTelemetryCodec.DecodeHttpBlock(slotSpan, (byte)i);
+
+            if (_httpSlotDonePulseActive[i] && slot.DoneTagIndex.HasValue)
+            {
+                WriteTagValue(slot.DoneTagIndex.Value, 0);
+                _httpSlotDonePulseActive[i] = false;
+            }
+
+            bool shouldSend = manualTrig;
+            if (slot.TrigTagIndex.HasValue)
+            {
+                int trigVal = ReadTagValue(slot.TrigTagIndex.Value);
+                if (_httpSlotPrevTrigVal[i] == 0 && trigVal != 0)
+                    shouldSend = true;
+                _httpSlotPrevTrigVal[i] = trigVal;
+            }
+            else
+            {
+                _httpSlotPrevTrigVal[i] = 0;
+            }
+
+            if (slot.TriggerMode == DtuHttpTriggerMode.Periodic && slot.PeriodicIntervalSec > 0)
+            {
+                _httpSlotElapsedMs[i] += deltaMs;
+                ulong intervalMs = (ulong)slot.PeriodicIntervalSec * 1000UL;
+                if (_httpSlotElapsedMs[i] >= intervalMs)
+                {
+                    _httpSlotElapsedMs[i] %= intervalMs;
+                    shouldSend = true;
+                }
+            }
+
+            if (!shouldSend) continue;
+
+            if (slot.BusyTagIndex.HasValue)
+                WriteTagValue(slot.BusyTagIndex.Value, 1);
+
+            string payload = BuildSimulatedHttpSlotPayload(slot);
+            var reqDto = new DtuHttpConfigDto
+            {
+                Enabled = true,
+                Method = slot.Method,
+                Url = slot.Url,
+                CustomHeaders = slot.CustomHeaders,
+                TimeoutSec = slot.TimeoutSec,
+                TriggerMode = slot.TriggerMode,
+                PeriodicIntervalSec = slot.PeriodicIntervalSec
+            };
+
+            var resp = DtuTransport.SendHttp(reqDto, payload);
+            DtuHttpRequestCount++;
+            DtuHttpLastStatusCode = resp.StatusCode;
+
+            if (slot.StatusCodeTagIndex.HasValue)
+                WriteTagValue(slot.StatusCodeTagIndex.Value, resp.StatusCode);
+
+            if (slot.BusyTagIndex.HasValue)
+                WriteTagValue(slot.BusyTagIndex.Value, 0);
+
+            if (resp.IsSuccess)
+            {
+                DtuLastError = string.Empty;
+                if (slot.DoneTagIndex.HasValue)
+                {
+                    WriteTagValue(slot.DoneTagIndex.Value, 1);
+                    _httpSlotDonePulseActive[i] = true;
+                }
+                if (slot.ErrorTagIndex.HasValue)
+                    WriteTagValue(slot.ErrorTagIndex.Value, 0);
+            }
+            else
+            {
+                DtuLastError = resp.ErrorMessage ?? $"HTTP {resp.StatusCode}";
+                if (slot.DoneTagIndex.HasValue)
+                    WriteTagValue(slot.DoneTagIndex.Value, 0);
+                if (slot.ErrorTagIndex.HasValue)
+                    WriteTagValue(slot.ErrorTagIndex.Value, 1);
+            }
+        }
+
+        if (anyActive && manualTrig)
+            _dtuHttpManualTriggerPending = false;
+
+        return anyActive;
+    }
+
+    private string BuildSimulatedHttpSlotPayload(HttpClientSlotConfigDto slot)
+    {
+        if (slot.PayloadMode == DtuPayloadMode.Standard && slot.Fields.Count > 0)
+        {
+            var dict = new Dictionary<string, int>(slot.Fields.Count);
+            foreach (var f in slot.Fields)
+            {
+                if (!string.IsNullOrWhiteSpace(f.Key))
+                    dict[f.Key] = ReadTagValue(f.TagIndex);
+            }
+            return System.Text.Json.JsonSerializer.Serialize(dict);
+        }
+
+        int dataVal = slot.DataTagIndex.HasValue ? ReadTagValue(slot.DataTagIndex.Value) : 0;
+        if (slot.PayloadMode == DtuPayloadMode.Custom && !string.IsNullOrWhiteSpace(slot.CustomTemplate))
+        {
+            return slot.CustomTemplate
+                .Replace("{device}", "SYNX_SIM", StringComparison.Ordinal)
+                .Replace("{ts}", _totalElapsedMs.ToString(), StringComparison.Ordinal)
+                .Replace("{val}", dataVal.ToString(), StringComparison.Ordinal)
+                .Replace("{tag}", $"TAG_{slot.DataTagIndex ?? 0}", StringComparison.Ordinal);
+        }
+
+        if (slot.PayloadMode == DtuPayloadMode.Raw)
+        {
+            return slot.DataTagIndex.HasValue ? dataVal.ToString() : (slot.CustomTemplate ?? string.Empty);
+        }
+
+        return slot.DataTagIndex.HasValue
+            ? $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs},\"val\":{dataVal}}}"
+            : $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs}}}";
+    }
+
+    private string BuildSimulatedHttpPayload()
+    {
+        if (DtuPayloadSpec.HttpFields.Count > 0)
+        {
+            var dict = new Dictionary<string, int>(DtuPayloadSpec.HttpFields.Count);
+            foreach (var f in DtuPayloadSpec.HttpFields)
+            {
+                if (!string.IsNullOrWhiteSpace(f.Key))
+                {
+                    dict[f.Key] = ReadTagValue(f.TagIndex);
+                }
+            }
+            return System.Text.Json.JsonSerializer.Serialize(dict);
+        }
+
+        int dataVal = DtuPayloadSpec.HttpDataTagIndex.HasValue ? ReadTagValue(DtuPayloadSpec.HttpDataTagIndex.Value) : 0;
+        if (!string.IsNullOrWhiteSpace(DtuPayloadSpec.HttpCustomTemplate))
+        {
+            return DtuPayloadSpec.HttpCustomTemplate
+                .Replace("{device}", "SYNX_SIM", StringComparison.Ordinal)
+                .Replace("{ts}", _totalElapsedMs.ToString(), StringComparison.Ordinal)
+                .Replace("{val}", dataVal.ToString(), StringComparison.Ordinal)
+                .Replace("{tag}", $"TAG_{DtuPayloadSpec.HttpDataTagIndex ?? 0}", StringComparison.Ordinal);
+        }
+
+        return DtuPayloadSpec.HttpDataTagIndex.HasValue
+            ? $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs},\"val\":{dataVal}}}"
+            : $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs}}}";
+    }
+
+    private string BuildSimulatedTcpFrame(DtuConfigDto dtu, string? manualOverride)
+    {
+        string delimiter = DtuPayloadSpec.TcpFramingDelimiter switch
+        {
+            "LF" => "\n",
+            "None" => string.Empty,
+            "Custom" => DtuPayloadSpec.TcpCustomDelimiterText ?? ";",
+            _ => "\r\n"
+        };
+
+        string rawBody;
+        if (manualOverride != null)
+        {
+            rawBody = manualOverride;
+        }
+        else if (!string.IsNullOrWhiteSpace(DtuPayloadSpec.TcpCustomTemplate))
+        {
+            int dataVal = DtuPayloadSpec.TcpDataTagIndex.HasValue ? ReadTagValue(DtuPayloadSpec.TcpDataTagIndex.Value) : 0;
+            rawBody = DtuPayloadSpec.TcpCustomTemplate
+                .Replace("{device}", "SYNX_SIM", StringComparison.Ordinal)
+                .Replace("{ts}", _totalElapsedMs.ToString(), StringComparison.Ordinal)
+                .Replace("{val}", dataVal.ToString(), StringComparison.Ordinal)
+                .Replace("{tag}", $"TAG_{DtuPayloadSpec.TcpDataTagIndex ?? 0}", StringComparison.Ordinal);
+        }
+        else if (DtuPayloadSpec.TcpDataTagIndex.HasValue)
+        {
+            rawBody = ReadTagValue(DtuPayloadSpec.TcpDataTagIndex.Value).ToString();
+        }
+        else
+        {
+            rawBody = "DATA";
+        }
+
+        return dtu.TcpConfig.RegistrationType == DtuTcpRegistrationType.PrependToEveryPacket &&
+               !string.IsNullOrEmpty(dtu.TcpConfig.RegistrationPayload)
+            ? dtu.TcpConfig.RegistrationPayload + rawBody + delimiter
+            : rawBody + delimiter;
+    }
+
+    private void SendTcpFrameWithStatus(DtuConfigDto dtu, string frame)
+    {
+        var sendRes = DtuTransport.SendTcp(dtu.TcpConfig, frame);
+        if (sendRes.IsSuccess)
+        {
+            DtuTcpSendCount++;
+            DtuLastError = string.Empty;
+            if (dtu.TcpDoneTagIndex.HasValue)
+            {
+                WriteTagValue(dtu.TcpDoneTagIndex.Value, 1);
+                _dtuTcpDonePulseActive = true;
+            }
+            if (dtu.TcpErrorTagIndex.HasValue)
+            {
+                WriteTagValue(dtu.TcpErrorTagIndex.Value, 0);
+            }
+        }
+        else
+        {
+            _dtuTcpConnected = false;
+            DtuLastError = sendRes.ErrorMessage ?? "TCP send failed";
+            if (dtu.TcpDoneTagIndex.HasValue)
+            {
+                WriteTagValue(dtu.TcpDoneTagIndex.Value, 0);
+            }
+            if (dtu.TcpErrorTagIndex.HasValue)
+            {
+                WriteTagValue(dtu.TcpErrorTagIndex.Value, 1);
+            }
+        }
     }
 }

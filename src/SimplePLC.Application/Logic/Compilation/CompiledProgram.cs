@@ -31,6 +31,8 @@ public sealed class CompiledProgram
     public DtuHttpConfigDto? DtuHttpConfig { get; }
     public DtuTcpConfigDto? DtuTcpConfig { get; }
     public DtuConfigDto? DtuConfig { get; }
+    /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
+    public IReadOnlyList<HttpClientSlotConfigDto> HttpClientConfigs { get; }
 
     public CompiledProgram(
         string programId,
@@ -47,7 +49,8 @@ public sealed class CompiledProgram
         IReadOnlyList<ModbusSlaveMapEntryDto>? modbusSlaveMapConfigs = null,
         DtuHttpConfigDto? dtuHttpConfig = null,
         DtuTcpConfigDto? dtuTcpConfig = null,
-        DtuConfigDto? dtuConfig = null)
+        DtuConfigDto? dtuConfig = null,
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
     {
         ProgramId = programId ?? Guid.NewGuid().ToString("N");
         Rules = rules ?? Array.Empty<Rule>();
@@ -64,6 +67,7 @@ public sealed class CompiledProgram
         DtuHttpConfig = dtuHttpConfig;
         DtuTcpConfig = dtuTcpConfig;
         DtuConfig = dtuConfig;
+        HttpClientConfigs = httpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>();
     }
 
     public RuleTable ToRuleTable()
@@ -270,6 +274,31 @@ public sealed class CompiledProgram
             bw.Write(dw.PulseWidthUs);
             bw.Write(dw.PwmFrequencyHz);
             bw.Write((int)dw.TriggerMode);
+        }
+
+        // 9. HttpClientConfigs (Option A Outbound BlockKind = 1)
+        bw.Write(HttpClientConfigs.Count);
+        foreach (var h in HttpClientConfigs)
+        {
+            bw.Write(h.BlockIndex);
+            bw.Write(h.Enabled);
+            bw.Write((int)h.Method);
+            bw.Write((int)h.TriggerMode);
+            bw.Write((int)h.PayloadMode);
+            bw.Write(h.TimeoutSec);
+            bw.Write(h.PeriodicIntervalSec);
+            bw.Write(h.Url ?? string.Empty);
+            bw.Write(h.CustomHeaders ?? string.Empty);
+            bw.Write(h.CustomTemplate ?? string.Empty);
+            bw.Write(h.DataTagIndex ?? 0xFFFF);
+            bw.Write(h.TrigTagIndex ?? 0xFFFF);
+            bw.Write(h.Fields.Count);
+            foreach (var f in h.Fields)
+            {
+                bw.Write(f.Key ?? string.Empty);
+                bw.Write(f.Unit ?? string.Empty);
+                bw.Write(f.TagIndex);
+            }
         }
 
         bw.Flush();

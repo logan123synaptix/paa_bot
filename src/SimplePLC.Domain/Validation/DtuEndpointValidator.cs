@@ -9,12 +9,12 @@ public static class DtuEndpointValidator
     /// <summary>
     /// Độ dài tối đa của HTTP URL trên đường truyền MCU (64 ký tự ASCII).
     /// </summary>
-    public const int MaxHttpUrlLength = 64;
+    public const int MaxHttpUrlLength = 128;
 
     /// <summary>
     /// Độ dài tối đa của HTTP Custom Headers trên đường truyền MCU (56 ký tự ASCII).
     /// </summary>
-    public const int MaxHttpHeadersLength = 56;
+    public const int MaxHttpHeadersLength = 128;
 
     /// <summary>
     /// Độ dài tối đa của TCP Remote Host trên đường truyền MCU (64 ký tự ASCII).

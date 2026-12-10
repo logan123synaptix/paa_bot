@@ -215,6 +215,24 @@ public sealed class RuleTableReader : IRuleTableReader
 
     public async Task<IReadOnlyList<MqttTelemetryConfigDto>> ReadActiveMqttTelemetryConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
     {
+        var buffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        return DecodeMqttTelemetryConfigs(buffer);
+    }
+
+    /// <summary>
+    /// Reads all active Option A HTTP_CLIENT configurations (<c>BlockKind == 1</c>) from the unified 16-slot Outbound table.
+    /// </summary>
+    /// <param name="slaveId">Target Modbus slave address.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>List of decoded HTTP client slot configurations.</returns>
+    public async Task<IReadOnlyList<HttpClientSlotConfigDto>> ReadActiveHttpClientConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    {
+        var buffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        return DecodeHttpClientConfigs(buffer);
+    }
+
+    private async Task<ushort[]> ReadOutboundTableBufferAsync(byte slaveId, CancellationToken cancellationToken)
+    {
         ushort totalRegs = ModbusRegisterMap.MqttTableTotalLength;
         var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.MqttTelemetryTableBaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
@@ -226,7 +244,7 @@ public sealed class RuleTableReader : IRuleTableReader
             offset += count;
         }
 
-        return DecodeMqttTelemetryConfigs(buffer);
+        return buffer;
     }
 
     private static List<MqttTelemetryConfigDto> DecodeMqttTelemetryConfigs(ushort[] buffer)
@@ -235,10 +253,30 @@ public sealed class RuleTableReader : IRuleTableReader
         for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
         {
             var span = buffer.AsSpan(i * ModbusRegisterMap.MqttRegistersPerBlock, ModbusRegisterMap.MqttRegistersPerBlock);
-            if ((span[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0)
+            if ((span[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0
+                && MqttTelemetryCodec.ReadOutboundBlockKind(span[0]) == ModbusRegisterMap.OutboundBlockKindMqttPub)
             {
                 var config = MqttTelemetryCodec.DecodeBlock(span);
                 if (!string.IsNullOrWhiteSpace(config.Topic))
+                {
+                    list.Add(config);
+                }
+            }
+        }
+        return list;
+    }
+
+    private static List<HttpClientSlotConfigDto> DecodeHttpClientConfigs(ushort[] buffer)
+    {
+        var list = new List<HttpClientSlotConfigDto>();
+        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        {
+            var span = buffer.AsSpan(i * ModbusRegisterMap.MqttRegistersPerBlock, ModbusRegisterMap.MqttRegistersPerBlock);
+            if ((span[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0
+                && MqttTelemetryCodec.ReadOutboundBlockKind(span[0]) == ModbusRegisterMap.OutboundBlockKindHttpClient)
+            {
+                var config = MqttTelemetryCodec.DecodeHttpBlock(span, (byte)i);
+                if (!string.IsNullOrWhiteSpace(config.Url))
                 {
                     list.Add(config);
                 }
@@ -473,7 +511,9 @@ public sealed class RuleTableReader : IRuleTableReader
         var mbReads = await ReadActiveModbusMasterConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var mbWrites = await ReadActiveModbusMasterWriteConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var directWrites = await ReadActiveDirectWriteConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var mqttTelemetries = await ReadActiveMqttTelemetryConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        var outboundBuffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        var mqttTelemetries = DecodeMqttTelemetryConfigs(outboundBuffer);
+        var httpClientConfigs = DecodeHttpClientConfigs(outboundBuffer);
         var mqttSubs = await ReadActiveMqttSubscribeConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var brokerConfig = await ReadActiveMqttBrokerConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var willConfig = await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
@@ -493,6 +533,7 @@ public sealed class RuleTableReader : IRuleTableReader
             ModbusMasterWrites = mbWrites,
             DirectWrites = directWrites,
             MqttTelemetries = mqttTelemetries,
+            HttpClientConfigs = httpClientConfigs,
             MqttSubscriptions = mqttSubs,
             BrokerConfig = brokerConfig,
             MqttWillConfig = willConfig,

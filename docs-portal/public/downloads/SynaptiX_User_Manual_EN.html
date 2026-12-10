@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>SynaptiX IDE V2.15.18 - System User Manual</title>
+  <title>SynaptiX IDE V2.15.21 - System User Manual</title>
   <style>
 
     @page {
@@ -1444,7 +1444,7 @@
 
       <div class="cover-footer">
         <span class="cover-footer-left">SynaptiX &ndash; Industrial IoT</span>
-        <span class="cover-footer-right">Version 2.15.18 LTS &bull; December 2026</span>
+        <span class="cover-footer-right">Version 2.15.21 LTS &bull; December 2026</span>
       </div>
     </div>
     
@@ -1767,58 +1767,64 @@
                   <span class="toc-page">109</span>
                 </div>
                 
+                <div class="toc-item-sub">
+                  <span class="toc-title">8.2 Device Access Password & Protection</span>
+                  <span class="toc-dots"></span>
+                  <span class="toc-page">111</span>
+                </div>
+                
             <div class="toc-item-ch">
               <span class="toc-title">Chapter 9: Real-time Live Watch & SynaptiX AI Copilot</span>
               <span class="toc-dots"></span>
-              <span class="toc-page">112</span>
+              <span class="toc-page">114</span>
             </div>
             
                 <div class="toc-item-sub">
                   <span class="toc-title">9.1 SynaptiX AI Copilot Engineering Assistant</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">112</span>
+                  <span class="toc-page">114</span>
                 </div>
                 
             <div class="toc-item-ch">
               <span class="toc-title">Chapter 10: Real-world Industrial Application Notes</span>
               <span class="toc-dots"></span>
-              <span class="toc-page">115</span>
+              <span class="toc-page">117</span>
             </div>
             
                 <div class="toc-item-sub">
                   <span class="toc-title">10.1 Industrial Integration Notes: Pump Alternation & Water Monitoring</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">115</span>
+                  <span class="toc-page">117</span>
                 </div>
                 
             <div class="toc-item-ch">
               <span class="toc-title">Appendix A: IDE Keyboard Shortcuts & Canvas Hotkeys</span>
               <span class="toc-dots"></span>
-              <span class="toc-page">119</span>
+              <span class="toc-page">121</span>
             </div>
             
                 <div class="toc-item-sub">
                   <span class="toc-title">A.1 Comprehensive Keyboard Shortcut & Mouse Gesture Map</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">119</span>
+                  <span class="toc-page">121</span>
                 </div>
                 
             <div class="toc-item-ch">
               <span class="toc-title">Appendix B: Diagnostic Error Codes & Troubleshooting</span>
               <span class="toc-dots"></span>
-              <span class="toc-page">122</span>
+              <span class="toc-page">124</span>
             </div>
             
                 <div class="toc-item-sub">
                   <span class="toc-title">B.1 System Fault Code Dictionary & Corrective Procedures</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">122</span>
+                  <span class="toc-page">124</span>
                 </div>
                 
                 <div class="toc-item-sub">
                   <span class="toc-title">B.2 Payload Macro Tokens & Memory Capacity Limits</span>
                   <span class="toc-dots"></span>
-                  <span class="toc-page">125</span>
+                  <span class="toc-page">127</span>
                 </div>
                 
           </div>
@@ -2748,9 +2754,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.18.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.21.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.18.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.21.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2780,10 +2786,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.18.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.21.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.18.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.21.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -3775,7 +3781,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 <p>To keep complex industrial plants clean and self-documenting without consuming a single byte of microcontroller rule memory (<strong>0 byte MCU overhead</strong>), SynaptiX IDE provides four Studio-only schematic organization primitives:</p>
 <ul>
 <li><strong>Multi-Flow Tabs (<code>Flows</code>):</strong> Split large plant logic into logical sheets (such as <code>Main Flow</code>, <code>Safety Interlocks</code>, <code>IIoT Telemetry</code>). Switching tabs filters canvas visibility while <code>F7</code> compiles all flows together into one unified, deterministic firmware rule table.</li>
-<li><strong>Collapsible Group Frames (<code>Ctrl+G</code> / <code>C</code>):</strong> Enclose related networks inside a labeled Group Frame. Dragging the frame moves its member nodes together; resizing from any edge or corner adjusts bounds without shifting members; toggling collapse (<code>−</code> / <code>+</code>) hides internal complexity down to a compact header bar.</li>
+<li><strong>Collapsible Group Frames (<code>Ctrl+G</code> / <code>C</code>):</strong> Enclose related networks inside a labeled Group Frame. Dragging the frame moves its member nodes together; resizing from any edge or corner adjusts bounds without shifting members; toggling collapse (<code>−</code> / <code>+</code>) hides internal complexity down to a compact header bar. Right-click context menus provide <strong>Ungroup</strong> (dissolve the frame while keeping nodes), <strong>Remove from Group</strong> (detach selected nodes from a frame), and <strong>Delete Group &amp; Members</strong> (remove the frame together with all member nodes and internal wires), while <strong>Copy / Cut / Paste</strong> preserves both Group Frames and their member circuits.</li>
 <li><strong>Sticky Comment Notes (<code>Comment</code>):</strong> Place free-form, resizable engineering notes directly beside circuits (double-click to edit inline, <code>Ctrl+Enter</code> to commit, <code>Esc</code> to cancel). Comments and Groups are completely ignored by <code>RuleCompiler</code>.</li>
 <li><strong>Custom Network Titles:</strong> Double-click any network head badge (<code>#1</code>, <code>#2</code>) to attach a meaningful circuit title (e.g., <code>#1 · Door Safety</code>) directly alongside the sequential network number.</li>
 </ul>
@@ -4689,6 +4695,7 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <ul>
 <li><strong>Recovering from Mid-Deploy Power Interruption:</strong> If plant power drops during <strong>Step 2 (Phase 1 Staging)</strong> or <strong>Step 3 (Checksum Verification)</strong>, simply restore cabinet power, wait for SynaptiX IDE to transition from <code>Reconnecting</code> back to <code>Connected</code>, and press <code>Ctrl+F5</code> again. The controller boots cleanly on its previous committed Flash image without corruption.</li>
+<li><strong>Device Access Password Protection:</strong> To prevent unauthorized logic downloads or readbacks in the field, open <strong>Device → Device Security &amp; Password...</strong> on the main menu bar to <strong>Set / Update Password</strong> or <strong>Clear Password</strong> on a connected controller. Once enabled, connecting (<code>F4</code>) to that controller automatically prompts for the device password before unlocking engineering access (see <a href="/tools/device-security-password">Device Access Password &amp; Protection</a>).</li>
 <li><strong>Archiving Deployment Logs for FAT Sign-Off:</strong> Click <strong>Copy Log</strong> in the Deployment Console immediately after commissioning each cabinet and paste the timestamped handshake record into your Factory Acceptance Test checklist.</li>
 </ul>
 
@@ -11240,7 +11247,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <h4>1.4 Automated Smart Sync During Deploy (CRC-16 Checksum Verification)</h4>
 <p>To guarantee a unified engineering experience without fragmented menus, SynaptiX IDE <strong>avoids standalone certificate download buttons</strong>. All credential staging is fully automated within the single <strong>Deploy (<code>F5</code>)</strong> workflow:</p>
 <ul>
-<li><strong>Hardware Checksum Verification (<code>0x0F43..0x0F46</code>):</strong> Prior to staging, Studio reads the CRC-16 checksums of the certificates currently stored in the MCU's flash memory.</li>
+<li><strong>Hardware Checksum Verification (<code>0x2EC3..0x2EC6</code>):</strong> Prior to staging, Studio reads the CRC-16 checksums of the certificates currently stored in the MCU's flash memory.</li>
 <li><strong>Deploy Speed Optimization:</strong> If all required certificates on the device match the local project files with 100% integrity, Studio skips chunk transmission entirely. This preserves flash write endurance and ensures routine logic deploys remain blazing fast (&lt;100ms).</li>
 <li><strong>Automated Provisioning:</strong> When certificates are renewed or deployed onto a fresh device, Studio splits them into 128-byte <code>SPLC_CertChunk_t</code> structs (<code>0x2E80</code>), validates chunk ACKs (<code>0x2EC0</code>), and executes an atomic commit (<code>0x2EC2 = 0xA5A5</code>).</li>
 </ul>
@@ -11795,6 +11802,83 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left">Algorithm design, edge-case &amp; negative testing before panel wiring</td>
 <td style="text-align:left">Troubleshooting interlocks, stuck timers &amp; <code>[STALE]</code> fieldbus nodes</td>
 <td style="text-align:left">Loop tuning, analog stability analysis &amp; long-duration burn-in</td>
+</tr>
+</tbody>
+</table>
+
+      </div>
+    </section>
+    
+
+    <section class="section-container" id="sec-8-2">
+      <h2 class="section-title"><span class="sec-num">8.2</span> Device Access Password & Protection</h2>
+      <div class="section-body">
+        <p>SynaptiX IDE allows commissioning engineers and plant administrators to lock a physical <strong>SynaptiX Controller</strong> with a <strong>Device Access Password</strong> so unauthorized personnel cannot overwrite control logic, alter network settings, or read back project configurations from the hardware.</p>
+<div class="callout callout-info"><div class="callout-header"><span class="callout-prefix">[ Scope of Device Password Protection ]</span></div><div class="callout-body">
+<p>The Device Access Password protects <strong>live hardware access</strong> over both <code>USB CDC</code> and <code>Modbus TCP</code> connections. Once enabled on a controller, any workstation attempting to connect (<code>F4</code>) must enter the matching password before engineering operations are unlocked.</p>
+</div></div>
+<h3 class="subsection-title">1. Opening Device Security Settings</h3>
+<ol>
+<li>Connect SynaptiX IDE to your target controller (<code>F4</code>) via <code>USB CDC</code> or <code>Modbus TCP</code>.</li>
+<li>On the top main menu bar, navigate to <strong>Device → Device Security &amp; Password...</strong>.</li>
+<li>Check the status banner at the top of the <strong>SynaptiX Security — Device Password</strong> dialog:
+<ul>
+<li><strong>Green dot (<code>Encrypted connection is active</code>):</strong> The controller session is ready for password configuration.</li>
+<li><strong>Amber dot (<code>Encrypted connection is not active</code>):</strong> Connect to a physical controller with an active secure session before configuring a device password.</li>
+</ul>
+</li>
+</ol>
+<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_device_password_config.png" alt="SynaptiX Security — Device Password Configuration Dialog" /></p>
+<h3 class="subsection-title">2. Setting or Changing a Device Password</h3>
+<p>Use the left panel (<strong>Set or Change Device Password</strong>) to enable protection on an unlocked controller or update an existing password while already authenticated:</p>
+<ol>
+<li>Enter the desired password in <strong>New Password</strong>.</li>
+<li>Re-enter the exact same password in <strong>Confirm Password</strong>.</li>
+<li>Click <strong>Set / Update Password</strong>.</li>
+<li>Confirm the green feedback message (<code>Device password committed to hardware.</code>).</li>
+</ol>
+<div class="callout callout-tip"><div class="callout-header"><span class="callout-prefix">[ Validation Rules ]</span></div><div class="callout-body">
+<ul>
+<li>Both <strong>New Password</strong> and <strong>Confirm Password</strong> must be non-empty and match exactly; otherwise, SynaptiX IDE displays an inline error without modifying the controller.</li>
+</ul>
+</div></div>
+<h3 class="subsection-title">3. Unlocking a Password-Protected Controller (<code>F4</code>)</h3>
+<p>Whenever you connect (<code>F4</code>) to a controller that has an active Device Access Password:</p>
+<ol>
+<li>SynaptiX IDE automatically opens the <strong>SynaptiX Security — Device Access Password</strong> (<strong>Device Access Protection</strong>) prompt.</li>
+<li>Enter the device password and confirm to unlock the session.</li>
+<li>Once verified, all online workflows—including <strong>Atomic Deploy (<code>Ctrl+F5</code>)</strong>, <strong>Upload from Device (<code>F6</code>)</strong>, <strong>Live Watch (<code>Ctrl+7</code>)</strong>, and <strong>Live Debug (<code>F8</code>)</strong>—operate normally for the duration of the connection.</li>
+<li>Clicking <strong>Cancel</strong> aborts the connection cleanly without altering controller state.</li>
+</ol>
+<p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_plc_password_prompt.png" alt="SynaptiX Security — PLC Access Password Prompt" /></p>
+<h3 class="subsection-title">4. Clearing (Removing) a Device Password</h3>
+<p>If a controller is being returned to an open test bench or decommissioned, use the right panel (<strong>Clear Device Password</strong>) while connected:</p>
+<ol>
+<li>Open <strong>Device → Device Security &amp; Password...</strong>.</li>
+<li>Enter the active password in <strong>Current Password</strong>.</li>
+<li>Click <strong>Clear Password</strong>.</li>
+<li>Confirm the green status message (<code>Device password cleared.</code>). Subsequent connections (<code>F4</code>) will no longer prompt for a password.</li>
+</ol>
+<h3 class="subsection-title">5. Lockout &amp; Troubleshooting Reference</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Message / Condition</th>
+<th style="text-align:left">Meaning &amp; Recommended Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Temporary lockout (<code>LockedOut</code>)</strong></td>
+<td style="text-align:left">Repeated failed password attempts trigger a temporary hardware lockout. Wait for the lockout cooldown before retrying with the correct password.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Firmware unsupported (<code>NotSupported</code>)</strong></td>
+<td style="text-align:left">The connected controller is running an older Phase 1 firmware image that does not support device password commands (<code>0x06</code>). Update the controller firmware to use device password protection.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Forgotten device password</strong></td>
+<td style="text-align:left">For plant security, device passwords cannot be retrieved in plain text from the hardware. Always record commissioned passwords in your <strong>FAT / SAT handover documentation</strong>.</td>
 </tr>
 </tbody>
 </table>
@@ -13226,6 +13310,62 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 </ul>
 </li>
 </ol>
+<h3 class="subsection-title">5. Secure Tunnel &amp; Device Password Status Codes (<code>SecureStatusCode</code>)</h3>
+<p>Over <code>USB CDC</code> and <code>Modbus TCP</code> (<code>FC64</code> / <code>0x40</code>), the STM32 security layer returns <code>SecureStatusCode</code> bytes during ECDH P-256 handshake, ChaCha20-Poly1305 session setup, and device password commands:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Hex Code</th>
+<th style="text-align:left">Enum Name</th>
+<th style="text-align:left">Meaning</th>
+<th style="text-align:left">Resolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>0x00</code></td>
+<td style="text-align:left"><code>Ok</code></td>
+<td style="text-align:left">Handshake or security command succeeded.</td>
+<td style="text-align:left">Normal operation; encrypted session is active.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>0x01</code></td>
+<td style="text-align:left"><code>InvalidToken</code></td>
+<td style="text-align:left">App Vendor Token, session token, or unlock password verification failed.</td>
+<td style="text-align:left">Verify the device password, or use an official SynaptiX IDE build with valid native security credentials.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>0x02</code></td>
+<td style="text-align:left"><code>CryptoBusy</code></td>
+<td style="text-align:left">MCU hardware cryptographic accelerator (<code>PKA</code>/<code>HASH</code>) is busy.</td>
+<td style="text-align:left">Retry the connection (<code>F4</code>) or command after a short delay.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>0x03</code></td>
+<td style="text-align:left"><code>PasswordRequired</code></td>
+<td style="text-align:left">Controller has an active Device Access Password; online read/write is locked until authenticated.</td>
+<td style="text-align:left">Enter the device password in the <strong>Device Access Protection</strong> prompt when connecting (<code>F4</code>).</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>0x04</code></td>
+<td style="text-align:left"><code>BadLength</code></td>
+<td style="text-align:left">Security frame or password payload length is invalid or exceeds protocol limits.</td>
+<td style="text-align:left">Re-send with a valid password length or check serial/TCP framing integrity.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>0x05</code></td>
+<td style="text-align:left"><code>LockedOut</code></td>
+<td style="text-align:left">Port is in temporary penalty lockout after repeated failed authentication/password attempts (anti-brute-force / tamper protection).</td>
+<td style="text-align:left">Wait for the hardware lockout cooldown to expire before retrying with the correct password.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>0x06</code></td>
+<td style="text-align:left"><code>NotSupported</code></td>
+<td style="text-align:left">Command is not supported by the current controller firmware (e.g., Phase 1 firmware without device password <code>0x06</code> support, or non-secure transport).</td>
+<td style="text-align:left">Upgrade controller firmware to a release supporting Secure Tunnel v2.0 password commands.</td>
+</tr>
+</tbody>
+</table>
 
       </div>
     </section>

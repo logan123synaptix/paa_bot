@@ -23,7 +23,7 @@ public partial class DtuGatewayConfigDialogView : Window
                 Close();
             }
         };
-        viewModel.RequestClose += () =>
+        Action requestCloseHandler = () =>
         {
             try
             {
@@ -36,6 +36,12 @@ public partial class DtuGatewayConfigDialogView : Window
             {
                 Close();
             }
+        };
+        viewModel.RequestClose += requestCloseHandler;
+        Closed += (_, _) =>
+        {
+            viewModel.RequestClose -= requestCloseHandler;
+            viewModel.RequestCloseDialog = null;
         };
     }
 }

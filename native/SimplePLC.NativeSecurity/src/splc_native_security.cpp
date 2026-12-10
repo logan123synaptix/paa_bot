@@ -37,22 +37,22 @@ struct ObfuscatedKey {
 };
 
 constexpr ObfuscatedKey<32, 0xA7> kEmbeddedVendorSecret(std::array<uint8_t, 32>{
-    0x53, 0x50, 0x4C, 0x43, 0x2D, 0x56, 0x45, 0x4E,
-    0x44, 0x4F, 0x52, 0x2D, 0x53, 0x45, 0x43, 0x52,
-    0x45, 0x54, 0x2D, 0x4B, 0x45, 0x59, 0x2D, 0x56,
-    0x32, 0x2D, 0x32, 0x30, 0x32, 0x36, 0x21, 0x23
+    0xD6, 0xDF, 0x38, 0x24, 0xAB, 0x4D, 0x65, 0x08,
+    0x6D, 0xFA, 0x3D, 0xF5, 0x8B, 0x94, 0xB0, 0x52,
+    0x53, 0x58, 0xC2, 0x67, 0xD9, 0x6C, 0xD8, 0xC7,
+    0xF3, 0xAB, 0xEE, 0xEE, 0x3A, 0x67, 0x23, 0x45
 });
 
 // Factory Root CA Public Key (NIST P-256 X||Y) - scrambled in .rdata
 constexpr ObfuscatedKey<64, 0x5D> kEmbeddedRootCaPubXY(std::array<uint8_t, 64>{
-    0x7A, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-    0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
-    0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
-    0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0, 0x01,
-    0x12, 0x23, 0x34, 0x45, 0x56, 0x67, 0x78, 0x89,
-    0x9A, 0xAB, 0xBC, 0xCD, 0xDE, 0xEF, 0xF1, 0x02,
-    0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98,
-    0xA9, 0xBA, 0xCB, 0xDC, 0xED, 0xFE, 0x0F, 0x1E
+    0x3B, 0x18, 0xA7, 0x01, 0x2F, 0xAF, 0x86, 0xDA,
+    0xB2, 0xFD, 0x27, 0x9D, 0x38, 0x49, 0xDA, 0x25,
+    0x51, 0x91, 0x1E, 0xF4, 0x7D, 0xD6, 0xB5, 0x4A,
+    0x19, 0x03, 0x0A, 0x81, 0x22, 0x35, 0xA4, 0x88,
+    0x2D, 0x43, 0x58, 0xFE, 0x5B, 0x9C, 0x32, 0x95,
+    0x15, 0x75, 0x71, 0x6C, 0xE0, 0x49, 0xFF, 0x3C,
+    0x11, 0xC3, 0x7B, 0x75, 0xE4, 0x4D, 0xF8, 0xD3,
+    0xCC, 0x17, 0xB1, 0x8B, 0xB0, 0xB1, 0xFA, 0x2B
 });
 
 struct SessionContext {
@@ -60,7 +60,8 @@ struct SessionContext {
     BCRYPT_KEY_HANDLE ecdh_key = nullptr;
     uint8_t app_pub_xy[64]{};
     uint8_t app_salt[16]{};
-    uint8_t session_key[32]{};
+    uint8_t tx_key[32]{};
+    uint8_t rx_key[32]{};
     uint32_t session_id = 0;
     uint64_t tx_counter = 0;
     uint64_t expected_rx_counter = 0;
@@ -282,40 +283,150 @@ bool FixedTimeEquals16(const uint8_t a[16], const uint8_t b[16]) {
     return diff == 0;
 }
 
-bool HmacSha256(const uint8_t* key, size_t key_len, const uint8_t* msg, size_t msg_len, uint8_t out32[32]) {
-    BCRYPT_ALG_HANDLE hAlg = nullptr;
-    if (!BCRYPT_SUCCESS(::BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, BCRYPT_ALG_HANDLE_HMAC_FLAG))) {
-        return false;
-    }
-    BCRYPT_HASH_HANDLE hHash = nullptr;
-    bool ok = false;
-    if (BCRYPT_SUCCESS(::BCryptCreateHash(hAlg, &hHash, nullptr, 0, const_cast<PUCHAR>(key), static_cast<ULONG>(key_len), 0))) {
-        if (BCRYPT_SUCCESS(::BCryptHashData(hHash, const_cast<PUCHAR>(msg), static_cast<ULONG>(msg_len), 0)) &&
-            BCRYPT_SUCCESS(::BCryptFinishHash(hHash, out32, 32, 0))) {
-            ok = true;
-        }
-        ::BCryptDestroyHash(hHash);
-    }
-    ::BCryptCloseAlgorithmProvider(hAlg, 0);
-    return ok;
+inline uint32_t Rotr32(uint32_t v, int n) {
+    return (v >> n) | (v << (32 - n));
 }
 
-bool Sha256(const uint8_t* msg, size_t msg_len, uint8_t out32[32]) {
-    BCRYPT_ALG_HANDLE hAlg = nullptr;
-    if (!BCRYPT_SUCCESS(::BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) {
-        return false;
-    }
-    BCRYPT_HASH_HANDLE hHash = nullptr;
-    bool ok = false;
-    if (BCRYPT_SUCCESS(::BCryptCreateHash(hAlg, &hHash, nullptr, 0, nullptr, 0, 0))) {
-        if (BCRYPT_SUCCESS(::BCryptHashData(hHash, const_cast<PUCHAR>(msg), static_cast<ULONG>(msg_len), 0)) &&
-            BCRYPT_SUCCESS(::BCryptFinishHash(hHash, out32, 32, 0))) {
-            ok = true;
+struct Sha256State {
+    uint32_t state[8]{
+        0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+        0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u
+    };
+    uint64_t bit_len = 0;
+    uint8_t buffer[64]{};
+    size_t buf_len = 0;
+
+    void Transform(const uint8_t block[64]) {
+        static constexpr uint32_t k[64]{
+            0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
+            0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
+            0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
+            0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
+            0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+            0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
+            0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
+            0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
+        };
+
+        uint32_t w[64]{};
+        for (int i = 0; i < 16; ++i) {
+            w[i] = (static_cast<uint32_t>(block[i * 4]) << 24) |
+                   (static_cast<uint32_t>(block[i * 4 + 1]) << 16) |
+                   (static_cast<uint32_t>(block[i * 4 + 2]) << 8) |
+                   static_cast<uint32_t>(block[i * 4 + 3]);
         }
-        ::BCryptDestroyHash(hHash);
+        for (int i = 16; i < 64; ++i) {
+            uint32_t s0 = Rotr32(w[i - 15], 7) ^ Rotr32(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            uint32_t s1 = Rotr32(w[i - 2], 17) ^ Rotr32(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+
+        uint32_t a = state[0], b = state[1], c = state[2], d = state[3];
+        uint32_t e = state[4], f = state[5], g = state[6], h = state[7];
+        for (int i = 0; i < 64; ++i) {
+            uint32_t S1 = Rotr32(e, 6) ^ Rotr32(e, 11) ^ Rotr32(e, 25);
+            uint32_t ch = (e & f) ^ ((~e) & g);
+            uint32_t temp1 = h + S1 + ch + k[i] + w[i];
+            uint32_t S0 = Rotr32(a, 2) ^ Rotr32(a, 13) ^ Rotr32(a, 22);
+            uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+            uint32_t temp2 = S0 + maj;
+            h = g; g = f; f = e; e = d + temp1;
+            d = c; c = b; b = a; a = temp1 + temp2;
+        }
+
+        state[0] += a; state[1] += b; state[2] += c; state[3] += d;
+        state[4] += e; state[5] += f; state[6] += g; state[7] += h;
+        ::SecureZeroMemory(w, sizeof(w));
     }
-    ::BCryptCloseAlgorithmProvider(hAlg, 0);
-    return ok;
+
+    void Update(const uint8_t* data, size_t len) {
+        if (len == 0) return;
+        bit_len += static_cast<uint64_t>(len) * 8ULL;
+        size_t off = 0;
+        if (buf_len > 0) {
+            size_t take = (64 - buf_len < len) ? (64 - buf_len) : len;
+            std::memcpy(buffer + buf_len, data, take);
+            buf_len += take;
+            off += take;
+            if (buf_len == 64) {
+                Transform(buffer);
+                buf_len = 0;
+            }
+        }
+        while (off + 64 <= len) {
+            Transform(data + off);
+            off += 64;
+        }
+        if (off < len) {
+            std::memcpy(buffer, data + off, len - off);
+            buf_len = len - off;
+        }
+    }
+
+    void Finish(uint8_t out32[32]) {
+        buffer[buf_len++] = 0x80;
+        if (buf_len > 56) {
+            while (buf_len < 64) buffer[buf_len++] = 0x00;
+            Transform(buffer);
+            buf_len = 0;
+        }
+        while (buf_len < 56) buffer[buf_len++] = 0x00;
+        for (int i = 0; i < 8; ++i) {
+            buffer[56 + i] = static_cast<uint8_t>((bit_len >> (56 - i * 8)) & 0xFF);
+        }
+        Transform(buffer);
+
+        for (int i = 0; i < 8; ++i) {
+            out32[i * 4 + 0] = static_cast<uint8_t>((state[i] >> 24) & 0xFF);
+            out32[i * 4 + 1] = static_cast<uint8_t>((state[i] >> 16) & 0xFF);
+            out32[i * 4 + 2] = static_cast<uint8_t>((state[i] >> 8) & 0xFF);
+            out32[i * 4 + 3] = static_cast<uint8_t>(state[i] & 0xFF);
+        }
+        ::SecureZeroMemory(this, sizeof(Sha256State));
+    }
+};
+
+bool Sha256(const uint8_t* msg, size_t msg_len, uint8_t out32[32]) {
+    if (!msg && msg_len > 0) return false;
+    Sha256State st;
+    st.Update(msg, msg_len);
+    st.Finish(out32);
+    return true;
+}
+
+bool HmacSha256(const uint8_t* key, size_t key_len, const uint8_t* msg, size_t msg_len, uint8_t out32[32]) {
+    if ((!key && key_len > 0) || (!msg && msg_len > 0)) return false;
+
+    uint8_t key_block[64]{};
+    if (key_len > 64) {
+        Sha256(key, key_len, key_block);
+    } else if (key_len > 0) {
+        std::memcpy(key_block, key, key_len);
+    }
+
+    uint8_t k_ipad[64]{};
+    uint8_t k_opad[64]{};
+    for (int i = 0; i < 64; ++i) {
+        k_ipad[i] = static_cast<uint8_t>(key_block[i] ^ 0x36u);
+        k_opad[i] = static_cast<uint8_t>(key_block[i] ^ 0x5cu);
+    }
+
+    uint8_t inner_hash[32]{};
+    Sha256State inner;
+    inner.Update(k_ipad, 64);
+    inner.Update(msg, msg_len);
+    inner.Finish(inner_hash);
+
+    Sha256State outer;
+    outer.Update(k_opad, 64);
+    outer.Update(inner_hash, 32);
+    outer.Finish(out32);
+
+    ::SecureZeroMemory(key_block, sizeof(key_block));
+    ::SecureZeroMemory(k_ipad, sizeof(k_ipad));
+    ::SecureZeroMemory(k_opad, sizeof(k_opad));
+    ::SecureZeroMemory(inner_hash, sizeof(inner_hash));
+    return true;
 }
 
 bool VerifyEcdsaP256(const uint8_t pub_xy[64], const uint8_t* data, size_t data_len, const uint8_t sig_rs[64]) {
@@ -346,7 +457,7 @@ bool VerifyEcdsaP256(const uint8_t pub_xy[64], const uint8_t* data, size_t data_
     return verified;
 }
 
-bool HkdfSha256Derive(const uint8_t ikm[32], const uint8_t salt[32], const uint8_t* info, size_t info_len, uint8_t okm[36]) {
+bool HkdfSha256Derive(const uint8_t ikm[32], const uint8_t salt[32], const uint8_t* info, size_t info_len, uint8_t okm[68]) {
     uint8_t prk[32]{};
     if (!HmacSha256(salt, 32, ikm, 32, prk)) {
         return false;
@@ -367,12 +478,26 @@ bool HkdfSha256Derive(const uint8_t ikm[32], const uint8_t salt[32], const uint8
     t_in[32 + info_len] = 0x02;
     if (!HmacSha256(prk, 32, t_in.data(), 32 + info_len + 1, t2)) {
         ::SecureZeroMemory(prk, sizeof(prk));
+        ::SecureZeroMemory(t1, sizeof(t1));
         return false;
     }
-    std::memcpy(okm + 32, t2, 4);
+    std::memcpy(okm + 32, t2, 32);
+
+    uint8_t t3[32]{};
+    std::memcpy(t_in.data(), t2, 32);
+    std::memcpy(t_in.data() + 32, info, info_len);
+    t_in[32 + info_len] = 0x03;
+    if (!HmacSha256(prk, 32, t_in.data(), 32 + info_len + 1, t3)) {
+        ::SecureZeroMemory(prk, sizeof(prk));
+        ::SecureZeroMemory(t1, sizeof(t1));
+        ::SecureZeroMemory(t2, sizeof(t2));
+        return false;
+    }
+    std::memcpy(okm + 64, t3, 4);
     ::SecureZeroMemory(prk, sizeof(prk));
     ::SecureZeroMemory(t1, sizeof(t1));
     ::SecureZeroMemory(t2, sizeof(t2));
+    ::SecureZeroMemory(t3, sizeof(t3));
     return true;
 }
 
@@ -503,11 +628,13 @@ SPLC_API int32_t __cdecl splc_sec_verify_handshake_resp(
         return SPLC_ERR_BAD_CERT;
     }
 
-    uint8_t challenge_in[160]{};
+    uint8_t challenge_in[162]{};
     std::memcpy(challenge_in + 0, ctx->app_salt, 16);
     std::memcpy(challenge_in + 16, resp148 + 68, 16);
     std::memcpy(challenge_in + 32, resp148 + 4, 64);
     std::memcpy(challenge_in + 96, ctx->app_pub_xy, 64);
+    challenge_in[160] = resp148[2]; // status_code
+    challenge_in[161] = resp148[3]; // version
     if (!VerifyEcdsaP256(cert144 + 16, challenge_in, sizeof(challenge_in), resp148 + 84)) {
         return SPLC_ERR_BAD_SIG;
     }
@@ -544,13 +671,14 @@ SPLC_API int32_t __cdecl splc_sec_verify_handshake_resp(
     uint8_t combined_salt[32]{};
     std::memcpy(combined_salt, ctx->app_salt, 16);
     std::memcpy(combined_salt + 16, resp148 + 68, 16);
-    uint8_t okm[36]{};
+    uint8_t okm[68]{};
     bool hkdf_ok = HkdfSha256Derive(shared, combined_salt, kHkdfInfo, sizeof(kHkdfInfo), okm);
     ::SecureZeroMemory(shared, sizeof(shared));
     if (!hkdf_ok) return SPLC_ERR_CRYPTO_FAIL;
 
-    std::memcpy(ctx->session_key, okm, 32);
-    ctx->session_id = ReadLe32(okm + 32);
+    std::memcpy(ctx->tx_key, okm, 32);
+    std::memcpy(ctx->rx_key, okm + 32, 32);
+    ctx->session_id = ReadLe32(okm + 64);
     ctx->tx_counter = 0;
     ctx->expected_rx_counter = 0;
     ctx->established = true;
@@ -564,7 +692,7 @@ SPLC_API int32_t __cdecl splc_sec_encrypt_frame(
     int32_t plain_len,
     uint8_t* out_frame,
     int32_t* in_out_len) {
-    if (!handle || !plaintext || plain_len <= 0 || plain_len > 1024 || !out_frame || !in_out_len) {
+    if (!handle || !plaintext || plain_len <= 0 || plain_len > 216 || !out_frame || !in_out_len) {
         return SPLC_ERR_INVALID_ARG;
     }
     auto* ctx = static_cast<SessionContext*>(handle);
@@ -583,9 +711,9 @@ SPLC_API int32_t __cdecl splc_sec_encrypt_frame(
     WriteLe32(nonce + 0, ctx->session_id);
     WriteLe64(nonce + 4, ctx->tx_counter);
 
-    ChaCha20Xor(ctx->session_key, 1, nonce, plaintext, out_frame + 16, static_cast<size_t>(plain_len));
+    ChaCha20Xor(ctx->tx_key, 1, nonce, plaintext, out_frame + 16, static_cast<size_t>(plain_len));
     ComputePoly1305AeadTag(
-        ctx->session_key,
+        ctx->tx_key,
         nonce,
         out_frame,
         16,
@@ -612,7 +740,7 @@ SPLC_API int32_t __cdecl splc_sec_decrypt_frame(
     uint32_t sid = ReadLe32(in_frame + 4);
     uint64_t ctr = ReadLe64(in_frame + 8);
 
-    if (sof != kSofSecureData || plen == 0 || in_len != (16 + plen + 16)) return SPLC_ERR_AUTH_FAIL;
+    if (sof != kSofSecureData || plen == 0 || plen > 216 || in_len != (16 + plen + 16)) return SPLC_ERR_AUTH_FAIL;
     if (sid != ctx->session_id || ctr < ctx->expected_rx_counter) return SPLC_ERR_REPLAY;
     if (*in_out_len < plen) return SPLC_ERR_INVALID_ARG;
 
@@ -621,16 +749,31 @@ SPLC_API int32_t __cdecl splc_sec_decrypt_frame(
     WriteLe64(nonce + 4, ctr);
 
     uint8_t expected_tag[16]{};
-    ComputePoly1305AeadTag(ctx->session_key, nonce, in_frame, 16, in_frame + 16, plen, expected_tag);
+    ComputePoly1305AeadTag(ctx->rx_key, nonce, in_frame, 16, in_frame + 16, plen, expected_tag);
     bool tag_ok = FixedTimeEquals16(in_frame + 16 + plen, expected_tag);
     ::SecureZeroMemory(expected_tag, sizeof(expected_tag));
     if (!tag_ok) {
         return SPLC_ERR_AUTH_FAIL;
     }
 
-    ChaCha20Xor(ctx->session_key, 1, nonce, in_frame + 16, out_plain, plen);
+    ChaCha20Xor(ctx->rx_key, 1, nonce, in_frame + 16, out_plain, plen);
     ctx->expected_rx_counter = ctr + 1;
     *in_out_len = plen;
+    return SPLC_ERR_OK;
+}
+
+SPLC_API int32_t __cdecl splc_sec_get_session_info(
+    void* handle,
+    uint32_t* out_session_id,
+    uint64_t* out_tx_counter,
+    uint64_t* out_expected_rx_counter) {
+    if (!handle) return SPLC_ERR_INVALID_ARG;
+    auto* ctx = static_cast<SessionContext*>(handle);
+    if (!ctx->established) return SPLC_ERR_INVALID_ARG;
+
+    if (out_session_id) *out_session_id = ctx->session_id;
+    if (out_tx_counter) *out_tx_counter = ctx->tx_counter;
+    if (out_expected_rx_counter) *out_expected_rx_counter = ctx->expected_rx_counter;
     return SPLC_ERR_OK;
 }
 

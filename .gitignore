@@ -16,6 +16,7 @@ publish/
 
 # Temporary and extraction files
 *.tmp
+*.bak
 *_temp.txt
 *_text.txt
 diag_copy.docx
@@ -58,3 +59,10 @@ installer/dist/
 native/build/
 native/build-win-x64/
 native/bin/
+
+# Distribution packages & local dev keys (never commit private keys)
+dist/
+dev-keys/
+
+# Test results artifacts
+[Tt]est[Rr]esults/

@@ -23,41 +23,41 @@ public sealed class Mqtt8Pub8SubArchitectureAcceptanceTests
     [Fact]
     public void ArchitectureConstants_VerifyCleanHexAlignmentAndCapacity()
     {
-        // 1. Verify 8 Pub blocks at 0x2000 (each 320 regs = 0x140, total 2560 regs = 0xA00)
-        Assert.Equal(8, ModbusRegisterMap.MqttMaxBlocks);
+        // 1. Verify 16 Outbound blocks at 0x2000..0x33FF (each 320 regs = 0x140, total 5120 regs)
+        Assert.Equal(16, ModbusRegisterMap.MqttMaxBlocks);
         Assert.Equal(320, ModbusRegisterMap.MqttRegistersPerBlock);
         Assert.Equal(640, ModbusRegisterMap.MqttBytesPerBlock);
         Assert.Equal(0x2000, ModbusRegisterMap.MqttTelemetryTableBaseAddress);
-        Assert.Equal(2560, ModbusRegisterMap.MqttTableTotalLength);
+        Assert.Equal(5120, ModbusRegisterMap.MqttTableTotalLength);
 
-        // 2. Verify 8 Sub blocks at 0x2A00 (each 128 regs = 0x80, total 1024 regs = 0x400)
+        // 2. Verify 8 Sub blocks at 0x3400..0x37FF (each 128 regs = 0x80, total 1024 regs = 0x400)
         Assert.Equal(8, ModbusRegisterMap.MqttSubscribeMaxBlocks);
         Assert.Equal(128, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
         Assert.Equal(256, ModbusRegisterMap.MqttSubscribeBytesPerBlock);
-        Assert.Equal(0x2A00, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
+        Assert.Equal(0x3400, ModbusRegisterMap.MqttSubscribeTableBaseAddress);
         Assert.Equal(1024, ModbusRegisterMap.MqttSubscribeTableTotalLength);
 
-        // 3. Verify Broker and Will at 0x2E00 and 0x2E60
-        Assert.Equal(0x2E00, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
+        // 3. Verify Broker and Will at 0x3800 and 0x3860
+        Assert.Equal(0x3800, ModbusRegisterMap.MqttBrokerConfigBaseAddress);
         Assert.Equal(96, ModbusRegisterMap.MqttBrokerConfigRegisters);
-        Assert.Equal(0x2E60, ModbusRegisterMap.MqttWillConfigBaseAddress);
+        Assert.Equal(0x3860, ModbusRegisterMap.MqttWillConfigBaseAddress);
         Assert.Equal(32, ModbusRegisterMap.MqttWillConfigRegisters);
-        Assert.Equal(0x2E80, ModbusRegisterMap.MqttCertStagingBaseAddress);
-        Assert.Equal(0x2EC2, ModbusRegisterMap.MqttCertCommitAddress);
+        Assert.Equal(0x3880, ModbusRegisterMap.MqttCertStagingBaseAddress);
+        Assert.Equal(0x38C2, ModbusRegisterMap.MqttCertCommitAddress);
 
-        // 4. Verify Global Commit & Status at 0x2EE0
-        Assert.Equal(0x2EE0, ModbusRegisterMap.MqttGlobalCommitBaseAddress);
+        // 4. Verify Global Commit & Status at 0x38E0
+        Assert.Equal(0x38E0, ModbusRegisterMap.MqttGlobalCommitBaseAddress);
         Assert.Equal(6, ModbusRegisterMap.MqttGlobalCommitRegisters);
-        Assert.Equal(0x2EE0, ModbusRegisterMap.MqttGlobalCommitCmdAddress);
-        Assert.Equal(0x2EE1, ModbusRegisterMap.MqttGlobalCommitStatusAddress);
-        Assert.Equal(0x2EE2, ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress);
+        Assert.Equal(0x38E0, ModbusRegisterMap.MqttGlobalCommitCmdAddress);
+        Assert.Equal(0x38E1, ModbusRegisterMap.MqttGlobalCommitStatusAddress);
+        Assert.Equal(0x38E2, ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress);
     }
 
     [Fact]
     public void Boundary_BlockAddressCalculations_MatchExpectedHexOffsets()
     {
-        // Pub blocks (0..7): each 320 (0x140) registers
-        for (int i = 0; i < 8; i++)
+        // Outbound blocks (0..15): each 320 (0x140) registers
+        for (int i = 0; i < 16; i++)
         {
             ushort expectedAddr = (ushort)(0x2000 + i * 0x140);
             Assert.Equal(expectedAddr, ModbusRegisterMap.GetMqttBlockAddress(i));
@@ -66,19 +66,19 @@ public sealed class Mqtt8Pub8SubArchitectureAcceptanceTests
         // Sub blocks (0..7): each 128 (0x80) registers
         for (int i = 0; i < 8; i++)
         {
-            ushort expectedAddr = (ushort)(0x2A00 + i * 0x80);
+            ushort expectedAddr = (ushort)(0x3400 + i * 0x80);
             Assert.Equal(expectedAddr, ModbusRegisterMap.GetMqttSubscribeBlockAddress(i));
         }
     }
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(8)]
+    [InlineData(16)]
     [InlineData(99)]
     public void FaultInjection_InvalidBlockIndex_ThrowsArgumentOutOfRangeException(int invalidIndex)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => ModbusRegisterMap.GetMqttBlockAddress(invalidIndex));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ModbusRegisterMap.GetMqttSubscribeBlockAddress(invalidIndex));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ModbusRegisterMap.GetMqttSubscribeBlockAddress(invalidIndex >= 8 ? invalidIndex : 8));
     }
 
     [Fact]
@@ -187,17 +187,17 @@ public sealed class Mqtt8Pub8SubArchitectureAcceptanceTests
         // Assert: Nạp thành công tuyệt đối
         Assert.True(deployResult.IsSuccess, $"Deploy failed: {deployResult.ErrorCode} - {deployResult.ErrorMessage}");
 
-        // Kiểm tra log ghi đủ 8 khối Pub (0x2000..0x28C0) và 8 khối Sub (0x2A00..0x2D80)
+        // Kiểm tra log ghi đủ 8 khối Pub (0x2000..0x28C0) và 8 khối Sub (0x3400..0x3780)
         for (int i = 0; i < 8; i++)
         {
             ushort expectedPubAddr = (ushort)(0x2000 + i * 320);
-            ushort expectedSubAddr = (ushort)(0x2A00 + i * 128);
-            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 320 registers to 0x{expectedPubAddr:X04} (Block {i})"));
+            ushort expectedSubAddr = (ushort)(0x3400 + i * 128);
+            Assert.Contains(logs, l => l.Contains($"[MQTT PUB] Writing 320 registers to 0x{expectedPubAddr:X04} (Outbound Slot {i}, BlockKind=0)"));
             Assert.Contains(logs, l => l.Contains($"[MQTT SUB] Writing 128 registers to 0x{expectedSubAddr:X04} (Block {i})"));
         }
 
-        // Kiểm tra log ghi Magic Commit 0xA5A5 tới 0x2EE0
-        Assert.Contains(logs, l => l.Contains("[MQTT COMMIT]") && l.Contains("0x2EE0"));
+        // Kiểm tra log ghi Magic Commit 0xA5A5 tới 0x38E0
+        Assert.Contains(logs, l => l.Contains("[MQTT COMMIT]") && l.Contains("0x38E0"));
 
         // Đọc ngược và đối soát 8 khối Pub từ Simulator
         var readbackPubs = await reader.ReadActiveMqttTelemetryConfigsAsync(slaveId: 1);

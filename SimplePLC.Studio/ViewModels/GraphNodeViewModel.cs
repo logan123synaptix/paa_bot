@@ -2556,8 +2556,8 @@ public partial class CounterNodeViewModel : GraphNodeViewModel, ILiveTagBoundNod
 
     public string CounterModeBadgeText => CounterMode switch
     {
-        "CTD" => "CTD (Đếm lùi)",
-        _ => "CTU (Đếm tiến)"
+        "CTD" => LocalizationService.Tr("BadgeCounterCtd"),
+        _ => LocalizationService.Tr("BadgeCounterCtu")
     };
 
     public string ModeGlyph => CounterMode switch
@@ -2568,13 +2568,13 @@ public partial class CounterNodeViewModel : GraphNodeViewModel, ILiveTagBoundNod
 
     public string PresetText => $"{PresetValue} (PV)";
 
-    public string CvBadgeText => CvTag != null ? CvTag.Name : "(Chưa chọn CV)";
+    public string CvBadgeText => CvTag != null ? CvTag.Name : LocalizationService.Tr("BadgeNoCv");
 
-    public string OutputBadgeText => OutputTag != null ? OutputTag.Name : "(Chưa chọn Q)";
+    public string OutputBadgeText => OutputTag != null ? OutputTag.Name : LocalizationService.Tr("BadgeNoQ");
 
-    public string ResetBadgeText => ResetTag != null && ResetTag.Kind != TagKind.None ? ResetTag.Name : "(Không dùng Reset)";
+    public string ResetBadgeText => ResetTag != null && ResetTag.Kind != TagKind.None ? ResetTag.Name : LocalizationService.Tr("BadgeNoReset");
 
-    public string InputBadgeText => InputTag != null ? InputTag.Name : (CounterMode == "CTD" ? "(Tín hiệu CD)" : "(Tín hiệu CU)");
+    public string InputBadgeText => InputTag != null ? InputTag.Name : (CounterMode == "CTD" ? LocalizationService.Tr("BadgeSignalCd") : LocalizationService.Tr("BadgeSignalCu"));
 
     public string NarrativeText
     {
@@ -2639,6 +2639,7 @@ public partial class CounterNodeViewModel : GraphNodeViewModel, ILiveTagBoundNod
         OnPropertyChanged(nameof(CounterModeBadgeText));
         OnPropertyChanged(nameof(PresetText));
         OnPropertyChanged(nameof(CvBadgeText));
+        OnPropertyChanged(nameof(CounterModeBadgeText));
         OnPropertyChanged(nameof(OutputBadgeText));
         OnPropertyChanged(nameof(ResetBadgeText));
         OnPropertyChanged(nameof(InputBadgeText));

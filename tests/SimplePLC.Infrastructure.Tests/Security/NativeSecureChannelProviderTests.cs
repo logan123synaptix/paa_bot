@@ -1,6 +1,9 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using SimplePLC.Infrastructure.Security;
 using SimplePLC.Infrastructure.Simulator;
 using SimplePLC.Protocol.Constants;
+using SimplePLC.Protocol.Cryptography;
 using SimplePLC.Protocol.Security;
 
 namespace SimplePLC.Infrastructure.Tests.Security;
@@ -77,5 +80,177 @@ public sealed class NativeSecureChannelProviderTests
         Assert.Equal(64, pubXY.Length);
         Assert.Equal(16, salt.Length);
         Assert.Equal(8, req.VendorToken.Length);
+    }
+
+    [Fact]
+    public async Task NativeProvider_InlineSha256AndHkdf_InteroperatesAndRejectsTamperedFrame()
+    {
+        if (!NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            return;
+        }
+
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var server = new McuModbusRtuServer(new McuReferenceSimulator(), slaveId: 1) { SecurityModule = mcuSec };
+
+        using var native = new NativeSecureChannelProvider(flags: 1);
+        using var session = new SecureTunnelSession(native, rootCaPubXY, TestVendorSecret);
+        await using var client = new SecureModbusRtuClient((tx, ct) => server.ProcessFrameAsync(tx, ct), session);
+
+        await client.ConnectAsync();
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.RuleCountStagedAddress, 3);
+
+        // Tamper 1 bit in an encrypted FC 0x64 frame -> C++ FixedTimeEquals16 + Poly1305 rejects
+        byte[] valid = session.EncryptAndWrap(1, new byte[] { 0x01, 0x03, 0x90, 0x02, 0x00, 0x01, 0x08, 0xCA });
+        valid[20] ^= 0x01;
+        ushort crc = Crc16Modbus.Compute(valid.AsSpan(0, valid.Length - 2));
+        BinaryPrimitives.WriteUInt16LittleEndian(valid.AsSpan(valid.Length - 2, 2), crc);
+
+        byte[] dropped = await server.ProcessFrameAsync(valid);
+        Assert.Empty(dropped);
+    }
+
+    [Fact]
+    public async Task NativeProvider_WrongVendorSecret_RejectedByMcuSilentDrop()
+    {
+        if (!NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            return;
+        }
+
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var server = new McuModbusRtuServer(new McuReferenceSimulator(), slaveId: 1) { SecurityModule = mcuSec };
+
+        byte[] wrongSecret = Enumerable.Repeat((byte)0xFE, 32).ToArray();
+        using var native = new NativeSecureChannelProvider(flags: 1);
+        using var session = new SecureTunnelSession(native, rootCaPubXY, wrongSecret);
+        await using var client = new SecureModbusRtuClient((tx, ct) => server.ProcessFrameAsync(tx, ct), session);
+
+        await Assert.ThrowsAsync<CryptographicException>(() => client.ConnectAsync());
+    }
+
+    [Fact]
+    public void NativeProvider_SeparateSessions_GenerateDistinctEphemeralKeysAndSalts()
+    {
+        if (!NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            return;
+        }
+
+        using var native1 = new NativeSecureChannelProvider(flags: 1);
+        using var native2 = new NativeSecureChannelProvider(flags: 1);
+
+        HandshakeRequest req1 = native1.BuildHandshakeRequest(ReadOnlySpan<byte>.Empty, out byte[] pub1, out byte[] salt1);
+        HandshakeRequest req2 = native2.BuildHandshakeRequest(ReadOnlySpan<byte>.Empty, out byte[] pub2, out byte[] salt2);
+
+        Assert.False(pub1.AsSpan().SequenceEqual(pub2));
+        Assert.False(salt1.AsSpan().SequenceEqual(salt2));
+        Assert.False(req1.VendorToken.AsSpan().SequenceEqual(req2.VendorToken));
+    }
+
+    [Fact]
+    public void MaxPayloadSize_MatchesFirmwareWireContract216()
+    {
+        Assert.Equal(216, SecureWireConstants.MaxPayloadSize);
+    }
+
+    [Fact]
+    public async Task NativeProvider_VerifyCertAndTryDecrypt_ReturnsActualSessionIdAndReceivedCounter()
+    {
+        if (!NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            return;
+        }
+
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        using var native = new NativeSecureChannelProvider(flags: 1);
+
+        HandshakeRequest req = native.BuildHandshakeRequest(TestVendorSecret, out byte[] appPubXY, out byte[] appSalt);
+        byte[] certFrame = await mcuSec.ProcessFc64FrameAsync(
+            1, SecureWireConstants.SubFcGetCert, ReadOnlyMemory<byte>.Empty, (_, _) => Task.FromResult(Array.Empty<byte>()));
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(certFrame.AsMemory(), out _, out _, out ReadOnlyMemory<byte> certBytes));
+        DeviceCertificate cert = SecureWireCodec.DecodeDeviceCertificate(certBytes.Span);
+
+        byte[] reqBytes = new byte[SecureWireConstants.HandshakeReqSize];
+        SecureWireCodec.EncodeHandshakeRequest(req, reqBytes);
+        byte[] respFrame = await mcuSec.ProcessFc64FrameAsync(
+            1, SecureWireConstants.SubFcHandshakeReq, reqBytes, (_, _) => Task.FromResult(Array.Empty<byte>()));
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(respFrame.AsMemory(), out _, out _, out ReadOnlyMemory<byte> respBytes));
+        HandshakeResponse resp = SecureWireCodec.DecodeHandshakeResponse(respBytes.Span);
+
+        bool verified = native.VerifyCertAndCompleteHandshake(
+            rootCaPubXY, cert, resp, appSalt, appPubXY, out _, out _, out uint sessionId);
+        Assert.True(verified);
+        Assert.NotEqual(0u, sessionId);
+
+        // Encrypt with native -> MCU decrypts and responds -> native decrypts and reports actual counter
+        byte[] innerReq = { 0x01, 0x03, 0x90, 0x02, 0x00, 0x01 };
+        byte[] encFrame = native.EncryptFrame(ReadOnlySpan<byte>.Empty, sessionId, 0, innerReq);
+        byte[] rtuResp = await mcuSec.ProcessFc64FrameAsync(
+            1,
+            SecureWireConstants.SubFcSecureData,
+            encFrame,
+            (_, _) => Task.FromResult(new byte[] { 0x01, 0x03, 0x02, 0x00, 0x05 }));
+
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(rtuResp.AsMemory(), out _, out _, out ReadOnlyMemory<byte> respEnvelope));
+        // Pass expectedMinCounter = 0; first response has counter 0
+        Assert.True(native.TryDecryptFrame(ReadOnlySpan<byte>.Empty, sessionId, 0, respEnvelope.Span, out ulong rxCounter0, out _));
+        Assert.Equal(0UL, rxCounter0);
+
+        // Second exchange -> response has counter 1; pass expectedMinCounter = 0 to prove receivedCounter is actual counter (1), not expectedMinCounter (0)
+        byte[] encFrame2 = native.EncryptFrame(ReadOnlySpan<byte>.Empty, sessionId, 1, innerReq);
+        byte[] rtuResp2 = await mcuSec.ProcessFc64FrameAsync(
+            1,
+            SecureWireConstants.SubFcSecureData,
+            encFrame2,
+            (_, _) => Task.FromResult(new byte[] { 0x01, 0x03, 0x02, 0x00, 0x06 }));
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(rtuResp2.AsMemory(), out _, out _, out ReadOnlyMemory<byte> respEnvelope2));
+        Assert.True(native.TryDecryptFrame(ReadOnlySpan<byte>.Empty, sessionId, 0, respEnvelope2.Span, out ulong rxCounter1, out _));
+        Assert.Equal(1UL, rxCounter1);
+
+        // Oversized payload (> 216B) must be rejected by native splc_sec_encrypt_frame
+        byte[] oversized = new byte[SecureWireConstants.MaxPayloadSize + 1];
+        Assert.Throws<InvalidOperationException>(() =>
+            native.EncryptFrame(ReadOnlySpan<byte>.Empty, sessionId, 2, oversized));
+    }
+
+    [Fact]
+    public async Task SecureTunnelSession_WithNullVendorSecretAndNativeProvider_SendsZeroByteGetCertAndUsesEmbeddedSecret()
+    {
+        if (!NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            return;
+        }
+
+        (McuSecurityModule mcuSec, _) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        using var native = new NativeSecureChannelProvider(flags: 1);
+        using var session = new SecureTunnelSession(native, rootCaPublicKeyXY: null, vendorSecret: null);
+
+        byte[]? capturedGetCertFrame = null;
+        byte[]? capturedHandshakeFrame = null;
+
+        await Assert.ThrowsAnyAsync<Exception>(() => session.EstablishAsync(1, (tx, _) =>
+        {
+            if (capturedGetCertFrame is null)
+            {
+                capturedGetCertFrame = tx.ToArray();
+                return mcuSec.ProcessFc64FrameAsync(1, SecureWireConstants.SubFcGetCert, ReadOnlyMemory<byte>.Empty, (_, _) => Task.FromResult(Array.Empty<byte>()));
+            }
+
+            capturedHandshakeFrame = tx.ToArray();
+            return Task.FromResult(Array.Empty<byte>());
+        }));
+
+        // GetCert must use 0B payload (total 5B RTU frame) per ICD line 179
+        Assert.NotNull(capturedGetCertFrame);
+        Assert.Equal(5, capturedGetCertFrame!.Length);
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(capturedGetCertFrame.AsMemory(), out byte slaveId, out byte subFc, out ReadOnlyMemory<byte> payload));
+        Assert.Equal((byte)1, slaveId);
+        Assert.Equal(SecureWireConstants.SubFcGetCert, subFc);
+        Assert.True(payload.IsEmpty);
+
+        // HandshakeReq must still be built cleanly using Native DLL's embedded secret (92B payload -> 97B RTU frame)
+        Assert.NotNull(capturedHandshakeFrame);
+        Assert.Equal(SecureWireConstants.HandshakeReqSize + 5, capturedHandshakeFrame!.Length);
     }
 }

@@ -20,14 +20,16 @@ public interface ISecureChannelProvider
 
     /// <summary>
     /// Xác minh chứng chỉ thiết bị bằng Factory Root CA Public Key, kiểm tra chữ ký thử thách của MCU
-    /// và dẫn xuất cặp <c>(SessionKey, SessionId)</c> từ Ephemeral ECDH + HKDF-SHA256.
+    /// và dẫn xuất cặp khóa theo chiều (<c>txKey = K_app_to_mcu</c>, <c>rxKey = K_mcu_to_app</c>, <c>sessionId</c>)
+    /// từ Ephemeral ECDH + HKDF-SHA256.
     /// </summary>
     /// <param name="rootCaPublicKeyXY">Khóa công khai Factory Root CA (64 bytes).</param>
     /// <param name="certificate">Chứng chỉ thiết bị 144 bytes nhận từ <c>SubFC 0x04</c>.</param>
     /// <param name="response">Phản hồi bắt tay 148 bytes nhận từ <c>SubFC 0x02</c>.</param>
     /// <param name="appSalt">Salt đã gửi trong <see cref="HandshakeRequest"/>.</param>
     /// <param name="appPublicKeyXY">Public Key đã gửi trong <see cref="HandshakeRequest"/>.</param>
-    /// <param name="sessionKey">Khóa phiên 32 bytes dẫn xuất được.</param>
+    /// <param name="txKey">Khóa mã hóa chiều App -&gt; MCU (32 bytes).</param>
+    /// <param name="rxKey">Khóa giải mã chiều MCU -&gt; App (32 bytes).</param>
     /// <param name="sessionId">ID phiên 32-bit dẫn xuất được.</param>
     /// <returns><c>true</c> nếu chứng chỉ, chữ ký và khóa phiên hợp lệ.</returns>
     bool VerifyCertAndCompleteHandshake(
@@ -36,7 +38,8 @@ public interface ISecureChannelProvider
         HandshakeResponse response,
         ReadOnlySpan<byte> appSalt,
         ReadOnlySpan<byte> appPublicKeyXY,
-        out byte[] sessionKey,
+        out byte[] txKey,
+        out byte[] rxKey,
         out uint sessionId);
 
     /// <summary>

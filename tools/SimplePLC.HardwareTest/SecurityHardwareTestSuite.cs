@@ -2,7 +2,9 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO.Ports;
 using System.Security.Cryptography;
+using SimplePLC.Application.Models;
 using SimplePLC.Infrastructure.Security;
+using SimplePLC.Infrastructure.Sessions;
 using SimplePLC.Infrastructure.Simulator;
 using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Cryptography;
@@ -69,7 +71,12 @@ internal static class SecurityHardwareTestSuite
         }
 
         Task<byte[]> StudioTransport(ReadOnlyMemory<byte> tx, CancellationToken token)
-            => SendAndReceiveSerialAsync(studioPort, tx.ToArray(), readTimeoutMs: 400, token);
+        {
+            bool isHandshakeReq = tx.Length >= 3 &&
+                                  tx.Span[1] == SecureWireConstants.ModbusFunctionSecure &&
+                                  tx.Span[2] == SecureWireConstants.SubFcHandshakeReq;
+            return SendAndReceiveSerialAsync(studioPort, tx.ToArray(), readTimeoutMs: isHandshakeReq ? 2500 : 450, token);
+        }
 
         // CASE 1: 2-Step PKI Handshake over Physical COM
         await RunCaseAsync("Case 01: 2-Step PKI Handshake (GetCert 144B + ECDH/ECDSA 148B)", async () =>
@@ -264,6 +271,73 @@ internal static class SecurityHardwareTestSuite
             await client.WriteSingleRegisterAsync(slaveId, ModbusRegisterMap.RuleCountStagedAddress, 7, ct);
             ushort[] readBack = await client.ReadHoldingRegistersAsync(slaveId, ModbusRegisterMap.RuleCountStagedAddress, 1, ct);
             AssertTrue(readBack.Length == 1 && readBack[0] == 7, "Native C++ readback mismatch.");
+        });
+
+        // CASE 12: Phase 1 NotSupported (0x06) for SubCmd 0x10..0x12
+        await RunCaseAsync("Case 12: Phase 1 Device Password SubCmd -> 0x06 NotSupported over COM", async () =>
+        {
+            mcuSec.SupportsPlcPasswordCommands = false;
+            try
+            {
+                using var crypto = new ManagedSecureCryptoEngine();
+                var session = new SecureTunnelSession(crypto, rootCaPubXY, VendorSecret);
+                await using var client = new SecureModbusRtuClient(StudioTransport, session, slaveId);
+                await client.ConnectAsync(ct);
+
+                var gateway = new SecurityGateway(client);
+                SecureStatusCode setRes = await gateway.SetPlcPasswordAsync("Phase1Test", ct);
+                SecureStatusCode clearRes = await gateway.ClearPlcPasswordAsync("Phase1Test", ct);
+                AssertTrue(setRes == SecureStatusCode.NotSupported, $"Expected NotSupported, got {setRes}.");
+                AssertTrue(clearRes == SecureStatusCode.NotSupported, $"Expected NotSupported, got {clearRes}.");
+            }
+            finally
+            {
+                mcuSec.SupportsPlcPasswordCommands = true;
+            }
+        });
+
+        // CASE 13: Phase 2 SecurityGateway Set / Unlock / Clear Password over COM
+        await RunCaseAsync("Case 13: Phase 2 SecurityGateway Set -> Reconnect Unlock -> Clear over COM", async () =>
+        {
+            using var crypto = new ManagedSecureCryptoEngine();
+            var session = new SecureTunnelSession(crypto, rootCaPubXY, VendorSecret);
+            await using var client = new SecureModbusRtuClient(StudioTransport, session, slaveId);
+            await client.ConnectAsync(ct);
+
+            var gateway = new SecurityGateway(client);
+            AssertTrue(await client.UnlockPlcAsync("SynaptiX@COM", ct), "Unlock existing password failed.");
+            AssertTrue(await gateway.SetPlcPasswordAsync("NewPass#2026", ct) == SecureStatusCode.Ok, "SetPlcPasswordAsync failed.");
+            AssertTrue(await client.UnlockPlcAsync("NewPass#2026", ct), "Unlock with new password failed.");
+            AssertTrue(await gateway.ClearPlcPasswordAsync("NewPass#2026", ct) == SecureStatusCode.Ok, "ClearPlcPasswordAsync failed.");
+        });
+
+        // CASE 14: Full DeviceConnectionFactory.ConnectAsync over Physical COM7 <-> COM9
+        await RunCaseAsync("Case 14: DeviceConnectionFactory (UsbCdcEndpoint UseSecureTunnel=true) over COM7", async () =>
+        {
+            studioPort.Close();
+            try
+            {
+                var factory = new DeviceConnectionFactory();
+                var endpoint = new UsbCdcEndpoint(
+                    studioPortName,
+                    UseSecureTunnel: true,
+                    RootCaPublicKeyXY: rootCaPubXY,
+                    VendorSecret: VendorSecret);
+
+                DeviceConnectionResult res = await factory.ConnectAsync(endpoint, slaveId, ct);
+                AssertTrue(res.IsSuccess && res.Session is not null, "DeviceConnectionFactory should connect securely over COM7.");
+                await using var devSession = res.Session!;
+                AssertTrue(devSession.Security.IsSecureTunnelActive, "ISecurityGateway should report active Secure Tunnel.");
+                AssertTrue(await devSession.Security.SetPlcPasswordAsync("FactoryCom#1", ct) == SecureStatusCode.Ok, "Set password via IDeviceSession failed.");
+                AssertTrue(await devSession.Security.ClearPlcPasswordAsync("FactoryCom#1", ct) == SecureStatusCode.Ok, "Clear password via IDeviceSession failed.");
+            }
+            finally
+            {
+                if (!studioPort.IsOpen)
+                {
+                    studioPort.Open();
+                }
+            }
         });
 
         mcuLoopCts.Cancel();

@@ -63,7 +63,7 @@
                                        VerticalAlignment="Bottom" Margin="0,0,0,5" />
 
                             <DockPanel Grid.Row="0" Grid.Column="2" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Url.Length, StringFormat='{}{0}/64'}" 
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Url.Length, StringFormat='{}{0}/128'}" 
                                            FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}"
@@ -82,7 +82,7 @@
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
                                      Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuHttpUrlMaxChars}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotUrlMaxChars}" 
                                      ToolTip="{Binding [HttpClientFieldUrlTip], Source={x:Static services:LocalizationService.Instance}}" 
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
                         </Grid>
@@ -101,7 +101,7 @@
 
                             <!-- Row 0: Labels -->
                             <DockPanel Grid.Row="0" Grid.Column="0" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/56'}" 
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/128'}" 
                                            FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}"
@@ -117,12 +117,14 @@
                             <!-- Row 1: Controls -->
                             <TextBox Grid.Row="1" Grid.Column="0" 
                                      Text="{Binding CustomHeaders, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuHttpHeadersMaxChars}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotHeadersMaxChars}" 
                                      ToolTip="{Binding [HttpClientFieldHeadersTip], Source={x:Static services:LocalizationService.Instance}}" 
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding TimeoutSec, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding TimeoutSecText, UpdateSourceTrigger=PropertyChanged}" 
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitTimeoutSecCommand}"
                                      ToolTip="{Binding [HttpClientFieldTimeoutTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
                         </Grid>
@@ -173,7 +175,9 @@
                             <!-- Right Column: When Cyclic show Numeric Interval, when Event show Informative Badge -->
                             <Grid Grid.Row="1" Grid.Column="2">
                                 <TextBox Visibility="{Binding IsPeriodicMode, Converter={StaticResource BoolToVis}}" 
-                                         Text="{Binding PeriodicIntervalSec, UpdateSourceTrigger=PropertyChanged}" 
+                                         Text="{Binding PeriodicIntervalSecText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPeriodicIntervalSecCommand}"
                                          ToolTip="{Binding [HttpClientFieldIntervalTip], Source={x:Static services:LocalizationService.Instance}}"
                                          FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
 

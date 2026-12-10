@@ -13,22 +13,15 @@
     <Product>SynaptiX IDE</Product>
     <Company>SynaptiX Corporation</Company>
     <Description>SynaptiX Industrial Automation Platform</Description>
-    <Version>2.15.18</Version>
-    <AssemblyVersion>2.15.18.0</AssemblyVersion>
-    <FileVersion>2.15.18.0</FileVersion>
+    <Version>2.15.21</Version>
+    <AssemblyVersion>2.15.21.0</AssemblyVersion>
+    <FileVersion>2.15.21.0</FileVersion>
   </PropertyGroup>
 
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\app.png" />
-  </ItemGroup>
-
-  <ItemGroup Condition="Exists('..\native\bin\win-x64\SimplePLC.NativeSecurity.dll')">
-    <Content Include="..\native\bin\win-x64\SimplePLC.NativeSecurity.dll">
-      <Link>SimplePLC.NativeSecurity.dll</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -43,6 +36,10 @@
     <ProjectReference Include="..\src\SimplePLC.Protocol\SimplePLC.Protocol.csproj" />
     <ProjectReference Include="..\src\SimplePLC.Infrastructure\SimplePLC.Infrastructure.csproj" />
     <ProjectReference Include="..\src\SimplePLC.Application\SimplePLC.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SimplePLC.Studio.Tests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -10,25 +10,27 @@ namespace SimplePLC.Infrastructure.Security;
 public sealed class SecureTunnelSession : IDisposable
 {
     private readonly ISecureChannelProvider _crypto;
+    private readonly ISecureWireFramer _framer;
     private readonly byte[] _rootCaPublicKeyXY;
     private readonly byte[] _vendorSecret;
 
     private DeviceCertificate? _cachedCert;
-    private byte[]? _sessionKey;
+    private byte[]? _txKey;
+    private byte[]? _rxKey;
     private uint _sessionId;
     private ulong _txCounter;
     private ulong _expectedRxCounter;
     private bool _disposed;
 
     /// <summary>
-    /// Ngưỡng số gói tin gửi đi trước khi tự động Re-keying (mặc định <c>ulong.MaxValue - 1</c>).
+    /// Ngưỡng số gói tin gửi đi trước khi tự động Re-keying (mặc định <c>1,000,000</c> gói).
     /// </summary>
-    public ulong RekeyThreshold { get; set; } = ulong.MaxValue - 1;
+    public ulong RekeyThreshold { get; set; } = 1_000_000UL;
 
     /// <summary>
     /// Trạng thái phiên đã thiết lập khóa mã hóa hay chưa.
     /// </summary>
-    public bool IsEstablished => _sessionKey is not null;
+    public bool IsEstablished => _txKey is not null && _rxKey is not null;
 
     /// <summary>
     /// Thiết bị có yêu cầu mở khóa bằng mật khẩu PLC hay không.
@@ -50,13 +52,15 @@ public sealed class SecureTunnelSession : IDisposable
     /// </summary>
     public SecureTunnelSession(
         ISecureChannelProvider crypto,
-        byte[] rootCaPublicKeyXY,
-        byte[] vendorSecret)
+        byte[]? rootCaPublicKeyXY,
+        byte[]? vendorSecret,
+        ISecureWireFramer? framer = null)
     {
         ArgumentNullException.ThrowIfNull(crypto);
         _crypto = crypto;
-        _rootCaPublicKeyXY = (byte[])rootCaPublicKeyXY.Clone();
-        _vendorSecret = (byte[])vendorSecret.Clone();
+        _framer = framer ?? RtuSecureWireFramer.Instance;
+        _rootCaPublicKeyXY = rootCaPublicKeyXY is { Length: > 0 } ? (byte[])rootCaPublicKeyXY.Clone() : Array.Empty<byte>();
+        _vendorSecret = vendorSecret is { Length: > 0 } ? (byte[])vendorSecret.Clone() : Array.Empty<byte>();
     }
 
     /// <summary>
@@ -72,13 +76,13 @@ public sealed class SecureTunnelSession : IDisposable
         // Bước 1: Lấy và xác minh DeviceCertificate nếu chưa cache
         if (_cachedCert is null)
         {
-            byte[] getCertReq = SecureWireCodec.WrapModbusFc64RtuFrame(
+            byte[] getCertReq = _framer.Wrap(
                 slaveId,
                 SecureWireConstants.SubFcGetCert,
-                new byte[] { SecureWireConstants.ProtocolVersionV2, 0x00 });
+                ReadOnlySpan<byte>.Empty);
 
             byte[] certRespFrame = await transport(getCertReq, ct).ConfigureAwait(false);
-            if (!SecureWireCodec.TryUnwrapModbusFc64RtuFrame(certRespFrame.AsMemory(), out _, out byte subFc, out ReadOnlyMemory<byte> certBytes) ||
+            if (!_framer.TryUnwrap(certRespFrame.AsMemory(), out _, out byte subFc, out ReadOnlyMemory<byte> certBytes) ||
                 subFc != SecureWireConstants.SubFcGetCert ||
                 certBytes.Length != SecureWireConstants.DeviceCertSize)
             {
@@ -93,10 +97,10 @@ public sealed class SecureTunnelSession : IDisposable
         byte[] reqBytes = new byte[SecureWireConstants.HandshakeReqSize];
         SecureWireCodec.EncodeHandshakeRequest(req, reqBytes);
 
-        byte[] wrappedReq = SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, SecureWireConstants.SubFcHandshakeReq, reqBytes);
+        byte[] wrappedReq = _framer.Wrap(slaveId, SecureWireConstants.SubFcHandshakeReq, reqBytes);
         byte[] wrappedResp = await transport(wrappedReq, ct).ConfigureAwait(false);
 
-        if (!SecureWireCodec.TryUnwrapModbusFc64RtuFrame(wrappedResp.AsMemory(), out _, out byte respSubFc, out ReadOnlyMemory<byte> respBytes) ||
+        if (!_framer.TryUnwrap(wrappedResp.AsMemory(), out _, out byte respSubFc, out ReadOnlyMemory<byte> respBytes) ||
             respSubFc != SecureWireConstants.SubFcHandshakeResp ||
             respBytes.Length != SecureWireConstants.HandshakeRespSize)
         {
@@ -115,7 +119,8 @@ public sealed class SecureTunnelSession : IDisposable
                 resp,
                 appSalt,
                 appPubXY,
-                out byte[] sessionKey,
+                out byte[] txKey,
+                out byte[] rxKey,
                 out uint sessionId))
         {
             _cachedCert = null;
@@ -123,7 +128,8 @@ public sealed class SecureTunnelSession : IDisposable
         }
 
         ZeroizeSessionKeyOnly();
-        _sessionKey = sessionKey;
+        _txKey = txKey;
+        _rxKey = rxKey;
         _sessionId = sessionId;
         _txCounter = 0;
         _expectedRxCounter = 0;
@@ -140,13 +146,13 @@ public sealed class SecureTunnelSession : IDisposable
     /// </summary>
     public byte[] EncryptAndWrap(byte slaveId, ReadOnlySpan<byte> innerPlaintext)
     {
-        if (_sessionKey is null)
+        if (_txKey is null)
         {
             throw new InvalidOperationException("Secure session is not established.");
         }
 
-        byte[] envelope = _crypto.EncryptFrame(_sessionKey, _sessionId, _txCounter++, innerPlaintext);
-        return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, SecureWireConstants.SubFcSecureData, envelope);
+        byte[] envelope = _crypto.EncryptFrame(_txKey, _sessionId, _txCounter++, innerPlaintext);
+        return _framer.Wrap(slaveId, SecureWireConstants.SubFcSecureData, envelope);
     }
 
     /// <summary>
@@ -154,20 +160,26 @@ public sealed class SecureTunnelSession : IDisposable
     /// </summary>
     public byte[] UnwrapAndDecrypt(ReadOnlySpan<byte> rxFrame)
     {
-        if (_sessionKey is null)
+        if (_rxKey is null)
         {
             throw new InvalidOperationException("Secure session is not established.");
         }
 
-        if (!SecureWireCodec.TryUnwrapModbusFc64RtuFrame(rxFrame, out _, out byte subFc, out ReadOnlySpan<byte> envelope) ||
+        if (!_framer.TryUnwrap(rxFrame, out _, out byte subFc, out ReadOnlySpan<byte> envelope) ||
             subFc != SecureWireConstants.SubFcSecureData)
         {
             throw new CryptographicException("Invalid FC 0x64 SecureData response frame.");
         }
 
-        if (!_crypto.TryDecryptFrame(_sessionKey, _sessionId, _expectedRxCounter, envelope, out ulong rxCounter, out byte[] plaintext))
+        if (!_crypto.TryDecryptFrame(_rxKey, _sessionId, _expectedRxCounter, envelope, out ulong rxCounter, out byte[] plaintext))
         {
             throw new CryptographicException("Poly1305 authentication or anti-replay verification failed.");
+        }
+
+        if (rxCounter == ulong.MaxValue)
+        {
+            ZeroizeSessionKeyOnly();
+            throw new CryptographicException("Session RX counter exhausted; rekey required.");
         }
 
         _expectedRxCounter = rxCounter + 1;
@@ -186,10 +198,15 @@ public sealed class SecureTunnelSession : IDisposable
 
     private void ZeroizeSessionKeyOnly()
     {
-        if (_sessionKey is not null)
+        if (_txKey is not null)
         {
-            CryptographicOperations.ZeroMemory(_sessionKey);
-            _sessionKey = null;
+            CryptographicOperations.ZeroMemory(_txKey);
+            _txKey = null;
+        }
+        if (_rxKey is not null)
+        {
+            CryptographicOperations.ZeroMemory(_rxKey);
+            _rxKey = null;
         }
         _sessionId = 0;
         _txCounter = 0;
@@ -202,6 +219,10 @@ public sealed class SecureTunnelSession : IDisposable
         if (_disposed) return;
         Zeroize();
         CryptographicOperations.ZeroMemory(_vendorSecret);
+        if (_crypto is IDisposable disposableCrypto)
+        {
+            disposableCrypto.Dispose();
+        }
         _disposed = true;
     }
 }

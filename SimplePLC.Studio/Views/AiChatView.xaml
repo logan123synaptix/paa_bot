@@ -254,7 +254,7 @@
                     </Button.Template>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysSettings}" Stroke="{DynamicResource BgPanelBrush}" Width="11" Height="11" Margin="0,0,5,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Nhập API Key ngay" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding [AiEnterApiKeyNow], Source={x:Static services:LocalizationService.Instance}}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -300,7 +300,7 @@
                                     <!-- Loading Indicator -->
                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
                                                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="Đang xử lý..." FontSize="10.5" FontStyle="Italic" Foreground="{DynamicResource PrimaryBrush}" />
+                                        <TextBlock Text="{Binding [AiProcessing], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" FontStyle="Italic" Foreground="{DynamicResource PrimaryBrush}" />
                                     </StackPanel>
 
                                     <!-- INLINE PROPOSAL & STATUS CARD -->
@@ -349,7 +349,7 @@
                                                         CommandParameter="{Binding}"
                                                         Background="{DynamicResource SuccessBrush}" Foreground="{DynamicResource BgPanelBrush}" BorderThickness="0"
                                                         Padding="8,3" Margin="0,0,5,0" Cursor="Hand"
-                                                        ToolTip="Áp dụng lên Canvas và sinh Rule">
+                                                        ToolTip="{Binding [AiAcceptTooltip], Source={x:Static services:LocalizationService.Instance}}">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border Background="{TemplateBinding Background}" CornerRadius="2" Padding="{TemplateBinding Padding}">
@@ -364,7 +364,7 @@
                                                         CommandParameter="{Binding}"
                                                         Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
                                                         Padding="7,3" Cursor="Hand"
-                                                        ToolTip="Hủy bỏ bản vẽ nháp">
+                                                        ToolTip="{Binding [AiRejectTooltip], Source={x:Static services:LocalizationService.Instance}}">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="2" Padding="{TemplateBinding Padding}">
@@ -418,7 +418,7 @@
                                                     CommandParameter="{Binding DisplayContent}"
                                                     Background="{DynamicResource BgWindowBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
                                                     Padding="6,2" Cursor="Hand"
-                                                    ToolTip="Sao chép nội dung gợi ý vào Clipboard">
+                                                    ToolTip="{Binding [AiCopyTooltip], Source={x:Static services:LocalizationService.Instance}}">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="Button">
                                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="2" Padding="{TemplateBinding Padding}">

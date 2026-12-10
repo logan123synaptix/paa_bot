@@ -6,6 +6,9 @@ using Xunit;
 
 namespace SimplePLC.Studio.Tests;
 
+/// <summary>
+/// Kiểm thử chẩn đoán lỗi biên dịch tại chỗ (In-Place Diagnostics) trên các khối đồ thị Logic.
+/// </summary>
 public class InPlaceDiagnosticsTests
 {
     [Fact]
@@ -130,7 +133,7 @@ public class InPlaceDiagnosticsTests
 
         Assert.Equal(CompileState.Invalid, vm.CompileState);
         Assert.True(counterNode.HasError, "Partially wired counter must have HasError = true on explicit compile");
-        Assert.Contains(vm.Diagnostics, d => d.Message.Contains("ngõ ra Q") || d.Message.Contains("output Q"));
+        Assert.Contains(vm.Diagnostics, d => d.FieldName == "Q" || d.Message.Contains("chân Q") || d.Message.Contains("pin Q"));
         Assert.DoesNotContain(vm.Diagnostics, d => d.Message.Contains("not found"));
     }
 }

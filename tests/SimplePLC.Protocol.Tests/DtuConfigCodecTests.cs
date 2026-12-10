@@ -213,4 +213,59 @@ public sealed class DtuConfigCodecTests
         Assert.Equal(hb16, decoded.HeartbeatPayload);
         Assert.Equal(reg32, decoded.RegistrationPayload);
     }
+
+    [Fact]
+    public void DtuRoutingConfig_HttpAndTcpTagIndices_RoundtripAndUnusedDefaults()
+    {
+        var original = new DtuConfigDto
+        {
+            Enabled = true,
+            PortIndex = 1,
+            SerialMode = DtuSerialMode.Transference,
+            UplinkMode = DtuUplinkMode.Http,
+            HttpBusyTagIndex = 20,
+            HttpDoneTagIndex = 21,
+            HttpErrorTagIndex = 22,
+            TcpDoneTagIndex = 23,
+            TcpErrorTagIndex = 24,
+            HttpTrigTagIndex = 10,
+            HttpStatusTagIndex = 30,
+            TcpSendTagIndex = 11,
+            TcpConnectedTagIndex = 25
+        };
+
+        var registers = new ushort[ModbusRegisterMap.DtuRoutingConfigRegisters];
+        DtuConfigCodec.EncodeRouting(original, registers);
+
+        Assert.Equal(10, registers[ModbusRegisterMap.DtuRoutingHttpTrigTagOffset]);
+        Assert.Equal(30, registers[ModbusRegisterMap.DtuRoutingHttpStatusTagOffset]);
+        Assert.Equal(11, registers[ModbusRegisterMap.DtuRoutingTcpSendTagOffset]);
+        Assert.Equal(25, registers[ModbusRegisterMap.DtuRoutingTcpConnectedTagOffset]);
+
+        var decoded = new DtuConfigDto();
+        DtuConfigCodec.DecodeRouting(registers, decoded);
+
+        Assert.Equal((ushort)10, decoded.HttpTrigTagIndex);
+        Assert.Equal((ushort)30, decoded.HttpStatusTagIndex);
+        Assert.Equal((ushort)11, decoded.TcpSendTagIndex);
+        Assert.Equal((ushort)25, decoded.TcpConnectedTagIndex);
+
+        // Verify null -> 0xFFFF -> null
+        var emptyConfig = new DtuConfigDto { Enabled = true };
+        Array.Clear(registers, 0, registers.Length);
+        DtuConfigCodec.EncodeRouting(emptyConfig, registers);
+
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, registers[ModbusRegisterMap.DtuRoutingHttpTrigTagOffset]);
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, registers[ModbusRegisterMap.DtuRoutingHttpStatusTagOffset]);
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, registers[ModbusRegisterMap.DtuRoutingTcpSendTagOffset]);
+        Assert.Equal(ModbusRegisterMap.TagIndexNone, registers[ModbusRegisterMap.DtuRoutingTcpConnectedTagOffset]);
+
+        var decodedEmpty = new DtuConfigDto();
+        DtuConfigCodec.DecodeRouting(registers, decodedEmpty);
+
+        Assert.Null(decodedEmpty.HttpTrigTagIndex);
+        Assert.Null(decodedEmpty.HttpStatusTagIndex);
+        Assert.Null(decodedEmpty.TcpSendTagIndex);
+        Assert.Null(decodedEmpty.TcpConnectedTagIndex);
+    }
 }

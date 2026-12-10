@@ -30,5 +30,6 @@
 
 ## 2. Firmware C Headers & Wire Testing
 
-- **C Binary Structs & Packing Contract:** [`98-splc_secure_wire.h`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/98-splc_secure_wire.h)
+- **Security & Wire C Binary Structs:** [`98-splc_secure_wire.h`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/98-splc_secure_wire.h)
+- **DTU Routing (`0x1600..0x16BF`) C Structs:** [`99-splc_dtu_wire.h`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/99-splc_dtu_wire.h)
 - **Golden Test Vectors:** [`99-GOLDEN_VECTORS_V2_0.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/99-GOLDEN_VECTORS_V2_0.md)

@@ -53,23 +53,87 @@ public static class CommunicationMacroLowering
                 () => cfg.ErrorTagIndex, v => cfg.ErrorTagIndex = v, "MQTT_SUB", usedTags, candidateRules, diagnostics);
         }
 
+        for (int i = 0; i < httpNodes.Count; i++)
+        {
+            var httpNode = httpNodes[i];
+            var httpSlot = i < peripheralResult.HttpClientConfigs.Count ? peripheralResult.HttpClientConfigs[i] : null;
+            if (httpSlot == null) continue;
+
+            if (!httpSlot.TrigTagIndex.HasValue && httpNode.HttpClientData?.TrigTagIndex != null)
+                httpSlot.TrigTagIndex = httpNode.HttpClientData.TrigTagIndex;
+
+            LowerDtuTriggerPin(graph, product, nodeMap, httpNode, new[] { "Trig", "EN" },
+                () => httpSlot.TrigTagIndex,
+                v =>
+                {
+                    httpSlot.TrigTagIndex = v;
+                    if (httpNode.HttpClientData != null) httpNode.HttpClientData.TrigTagIndex = v;
+                },
+                "HTTP", usedTags, candidateRules, diagnostics);
+
+            LowerStatusOutputPin(graph, product, nodeMap, httpNode, new[] { "Busy" }, TriggerKind.OnRise,
+                () => httpSlot.BusyTagIndex, v => httpSlot.BusyTagIndex = v, "HTTP", usedTags, candidateRules, diagnostics);
+            LowerStatusOutputPin(graph, product, nodeMap, httpNode, new[] { "Done" }, TriggerKind.OnRise,
+                () => httpSlot.DoneTagIndex, v => httpSlot.DoneTagIndex = v, "HTTP", usedTags, candidateRules, diagnostics);
+            LowerStatusOutputPin(graph, product, nodeMap, httpNode, new[] { "Err", "Error" }, TriggerKind.OnRise,
+                () => httpSlot.ErrorTagIndex, v => httpSlot.ErrorTagIndex = v, "HTTP", usedTags, candidateRules, diagnostics);
+
+            if (!httpSlot.StatusCodeTagIndex.HasValue && httpNode.HttpClientData?.StatusCodeTagIndex != null)
+                httpSlot.StatusCodeTagIndex = httpNode.HttpClientData.StatusCodeTagIndex;
+
+            LowerStatusOutputPin(graph, product, nodeMap, httpNode, new[] { "Status" }, TriggerKind.OnChange,
+                () => httpSlot.StatusCodeTagIndex,
+                v =>
+                {
+                    httpSlot.StatusCodeTagIndex = v;
+                    if (httpNode.HttpClientData != null) httpNode.HttpClientData.StatusCodeTagIndex = v;
+                },
+                "HTTP", usedTags, candidateRules, diagnostics, useVirtualRegister: true);
+        }
+
         if (peripheralResult.DtuConfig != null)
         {
             var dtu = peripheralResult.DtuConfig;
-            var firstHttp = httpNodes.FirstOrDefault();
-            if (firstHttp != null)
+            var firstSlot = peripheralResult.HttpClientConfigs.FirstOrDefault();
+            if (firstSlot != null)
             {
-                LowerStatusOutputPin(graph, product, nodeMap, firstHttp, new[] { "Busy" }, TriggerKind.OnRise,
-                    () => dtu.HttpBusyTagIndex, v => dtu.HttpBusyTagIndex = v, "HTTP", usedTags, candidateRules, diagnostics);
-                LowerStatusOutputPin(graph, product, nodeMap, firstHttp, new[] { "Done" }, TriggerKind.OnRise,
-                    () => dtu.HttpDoneTagIndex, v => dtu.HttpDoneTagIndex = v, "HTTP", usedTags, candidateRules, diagnostics);
-                LowerStatusOutputPin(graph, product, nodeMap, firstHttp, new[] { "Err", "Error" }, TriggerKind.OnRise,
-                    () => dtu.HttpErrorTagIndex, v => dtu.HttpErrorTagIndex = v, "HTTP", usedTags, candidateRules, diagnostics);
+                dtu.HttpTrigTagIndex = firstSlot.TrigTagIndex;
+                dtu.HttpBusyTagIndex = firstSlot.BusyTagIndex;
+                dtu.HttpDoneTagIndex = firstSlot.DoneTagIndex;
+                dtu.HttpErrorTagIndex = firstSlot.ErrorTagIndex;
+                dtu.HttpStatusTagIndex = firstSlot.StatusCodeTagIndex;
             }
 
             var firstTcp = tcpNodes.FirstOrDefault();
             if (firstTcp != null)
             {
+                if (!dtu.TcpSendTagIndex.HasValue && firstTcp.TcpClientData?.SendTagIndex != null)
+                {
+                    dtu.TcpSendTagIndex = firstTcp.TcpClientData.SendTagIndex;
+                }
+
+                LowerDtuTriggerPin(graph, product, nodeMap, firstTcp, new[] { "Send" },
+                    () => dtu.TcpSendTagIndex,
+                    v =>
+                    {
+                        dtu.TcpSendTagIndex = v;
+                        if (firstTcp.TcpClientData != null) firstTcp.TcpClientData.SendTagIndex = v;
+                    },
+                    "TCP", usedTags, candidateRules, diagnostics);
+
+                if (!dtu.TcpConnectedTagIndex.HasValue && firstTcp.TcpClientData?.ConnectedTagIndex != null)
+                {
+                    dtu.TcpConnectedTagIndex = firstTcp.TcpClientData.ConnectedTagIndex;
+                }
+
+                LowerStatusOutputPin(graph, product, nodeMap, firstTcp, new[] { "Conn", "Connected" }, TriggerKind.OnRise,
+                    () => dtu.TcpConnectedTagIndex,
+                    v =>
+                    {
+                        dtu.TcpConnectedTagIndex = v;
+                        if (firstTcp.TcpClientData != null) firstTcp.TcpClientData.ConnectedTagIndex = v;
+                    },
+                    "TCP", usedTags, candidateRules, diagnostics);
                 LowerStatusOutputPin(graph, product, nodeMap, firstTcp, new[] { "Done" }, TriggerKind.OnRise,
                     () => dtu.TcpDoneTagIndex, v => dtu.TcpDoneTagIndex = v, "TCP", usedTags, candidateRules, diagnostics);
                 LowerStatusOutputPin(graph, product, nodeMap, firstTcp, new[] { "Err", "Error" }, TriggerKind.OnRise,
@@ -153,6 +217,79 @@ public static class CommunicationMacroLowering
         }
     }
 
+    private static void LowerDtuTriggerPin(
+        LogicGraph graph,
+        ProductDefinition product,
+        IReadOnlyDictionary<string, LogicNode> nodeMap,
+        LogicNode targetNode,
+        string[] portNames,
+        Func<ushort?> getTagIndex,
+        Action<ushort> setTagIndex,
+        string macroType,
+        HashSet<ushort> usedTags,
+        List<CandidateRule> candidateRules,
+        List<CompileDiagnostic> diagnostics)
+    {
+        if (getTagIndex().HasValue)
+        {
+            return;
+        }
+
+        var trigEdge = graph.GetIncomingEdges(targetNode.Id)
+            .FirstOrDefault(e => portNames.Any(p => string.Equals(e.TargetPort, p, StringComparison.OrdinalIgnoreCase)));
+
+        if (trigEdge == null || !nodeMap.TryGetValue(trigEdge.SourceNodeId, out var directSource))
+        {
+            return;
+        }
+
+        if (directSource.Kind == LogicNodeKind.Input && directSource.InputData != null)
+        {
+            setTagIndex(directSource.InputData.TagIndex);
+            return;
+        }
+
+        if (directSource.Kind is not (LogicNodeKind.Trigger or LogicNodeKind.Guard or LogicNodeKind.Comparator))
+        {
+            return;
+        }
+
+        if (!ActionPathTracer.TryTraceConditionChain(
+                graph, product, nodeMap, targetNode, directSource, diagnostics,
+                out var triggerModel, out var guardModel))
+        {
+            return;
+        }
+
+        var scratchVflag = CompilationHelpers.AllocateScratchVflag(product, usedTags);
+        if (scratchVflag == null)
+        {
+            diagnostics.Add(new CompileDiagnostic(
+                RuleCompiler.ErrCapacityExceeded,
+                DiagnosticSeverity.Error,
+                $"No free Virtual Flag (VFLAG) available to lower '{portNames[0]}' trigger chain for {macroType} '{CompilationHelpers.GetNodeLabel(targetNode, macroType)}'.",
+                NodeId: targetNode.Id));
+            return;
+        }
+
+        setTagIndex(scratchVflag.TagIndex);
+
+        string labelPrefix = CompilationHelpers.GetNodeLabel(targetNode, macroType);
+        string portUpper = portNames[0].ToUpperInvariant();
+        string macroId = $"{targetNode.Id}_{portUpper}";
+
+        // Rule 0: Auto-reset VFLAG = 0 (ordered BEFORE Set rule so Set pulse survives to end of Rule Engine scan)
+        var resetTrigger = new TriggerModel(scratchVflag, TriggerKind.OnRise);
+        var resetAction = new ActionModel(scratchVflag, ActionKind.SetTag, 0);
+        var resetOrigin = new GeneratedRuleOrigin(targetNode.Id, macroId, macroType, 0, $"{labelPrefix} ({portNames[0]} Reset)");
+        candidateRules.Add(new CandidateRule(targetNode, resetTrigger, resetAction, GuardModel.Empty, $"{labelPrefix}_{portUpper}_RESET", resetOrigin));
+
+        // Rule 1: Condition -> Set VFLAG = 1
+        var setAction = new ActionModel(scratchVflag, ActionKind.SetTag, 1);
+        var setOrigin = new GeneratedRuleOrigin(targetNode.Id, macroId, macroType, 1, $"{labelPrefix} ({portNames[0]} Set)");
+        candidateRules.Add(new CandidateRule(targetNode, triggerModel!, setAction, guardModel!, $"{labelPrefix}_{portUpper}_SET", setOrigin));
+    }
+
     private static void LowerStatusOutputPin(
         LogicGraph graph,
         ProductDefinition product,
@@ -165,7 +302,8 @@ public static class CommunicationMacroLowering
         string macroType,
         HashSet<ushort> usedTags,
         List<CandidateRule> candidateRules,
-        List<CompileDiagnostic> diagnostics)
+        List<CompileDiagnostic> diagnostics,
+        bool useVirtualRegister = false)
     {
         var outEdges = graph.GetOutgoingEdges(sourceNode.Id)
             .Where(e => portNames.Any(p => string.Equals(e.SourcePort, p, StringComparison.OrdinalIgnoreCase)))
@@ -185,13 +323,16 @@ public static class CommunicationMacroLowering
 
         if (statusTag == null)
         {
-            statusTag = CompilationHelpers.AllocateScratchVflag(product, usedTags);
+            statusTag = useVirtualRegister
+                ? CompilationHelpers.AllocateScratchVreg(product, usedTags)
+                : CompilationHelpers.AllocateScratchVflag(product, usedTags);
             if (statusTag == null)
             {
+                string kindName = useVirtualRegister ? "Virtual Register (VREG)" : "Virtual Flag (VFLAG)";
                 diagnostics.Add(new CompileDiagnostic(
                     RuleCompiler.ErrCapacityExceeded,
                     DiagnosticSeverity.Error,
-                    $"No free Virtual Flag (VFLAG) available for '{portNames[0]}' output on '{CompilationHelpers.GetNodeLabel(sourceNode, macroType)}'.",
+                    $"No free {kindName} available for '{portNames[0]}' output on '{CompilationHelpers.GetNodeLabel(sourceNode, macroType)}'.",
                     NodeId: sourceNode.Id));
                 return;
             }
@@ -379,9 +520,13 @@ public static class CommunicationMacroLowering
         if (peripheralResult.DtuConfig != null)
         {
             var d = peripheralResult.DtuConfig;
+            if (d.HttpTrigTagIndex.HasValue) used.Add(d.HttpTrigTagIndex.Value);
             if (d.HttpBusyTagIndex.HasValue) used.Add(d.HttpBusyTagIndex.Value);
             if (d.HttpDoneTagIndex.HasValue) used.Add(d.HttpDoneTagIndex.Value);
             if (d.HttpErrorTagIndex.HasValue) used.Add(d.HttpErrorTagIndex.Value);
+            if (d.HttpStatusTagIndex.HasValue) used.Add(d.HttpStatusTagIndex.Value);
+            if (d.TcpSendTagIndex.HasValue) used.Add(d.TcpSendTagIndex.Value);
+            if (d.TcpConnectedTagIndex.HasValue) used.Add(d.TcpConnectedTagIndex.Value);
             if (d.TcpDoneTagIndex.HasValue) used.Add(d.TcpDoneTagIndex.Value);
             if (d.TcpErrorTagIndex.HasValue) used.Add(d.TcpErrorTagIndex.Value);
         }

@@ -89,7 +89,8 @@ public sealed class RuleTableWriter : IRuleTableWriter
         MqttWillConfigDto? mqttWillConfig = null,
         MqttTlsCertificatesDto? tlsCertificates = null,
         CancellationToken cancellationToken = default,
-        Action<string>? progressLogger = null)
+        Action<string>? progressLogger = null,
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
     {
         // 0. Nạp bảng kiểu dữ liệu Tag Catalog (0x0080..0x00BF, 64 thanh ghi = 128 bytes)
         if (tagDataTypes != null && tagDataTypes.Count > 0)
@@ -168,7 +169,8 @@ public sealed class RuleTableWriter : IRuleTableWriter
         SPLC_HardwareCapabilities caps = SPLC_HardwareCapabilities.NONE;
         Exception? capsReadException = null;
 
-        if (hasMqttWork || hasModbusWork || hasDtuWork || mqttConfigs != null || brokerConfig != null || mqttSubConfigs != null)
+        bool hasHttpSlotWork = httpClientConfigs != null && httpClientConfigs.Count > 0;
+        if (hasMqttWork || hasModbusWork || hasDtuWork || hasHttpSlotWork || mqttConfigs != null || brokerConfig != null || mqttSubConfigs != null)
         {
             try
             {
@@ -358,29 +360,49 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3.1 Nạp cấu hình MQTT Telemetry blocks (0x2000) nếu thiết bị hỗ trợ PUB (SPLC-SPEC-MQTT-001)
-        if (isMqttPubSupported && mqttConfigs != null)
+        // 3.1 Nạp cấu hình 16 Outbound Communication slots (0x2000..0x33FF): MQTT_PUB (BlockKind=0) + HTTP_CLIENT (BlockKind=1)
+        bool isHttpSupported = (caps & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
+        bool hasOutboundWrite = (isMqttPubSupported && mqttConfigs != null) || (isHttpSupported && httpClientConfigs != null && httpClientConfigs.Count > 0);
+        if (hasOutboundWrite)
         {
-            int blockCount = Math.Min(mqttConfigs.Count, ModbusRegisterMap.MqttMaxBlocks);
-            for (int i = 0; i < blockCount; i++)
+            int pubCount = (isMqttPubSupported && mqttConfigs != null)
+                ? Math.Min(mqttConfigs.Count, ModbusRegisterMap.MqttMaxBlocks)
+                : 0;
+            int httpCount = (isHttpSupported && httpClientConfigs != null)
+                ? Math.Min(httpClientConfigs.Count, ModbusRegisterMap.MqttMaxBlocks - pubCount)
+                : 0;
+
+            int slotIdx = 0;
+            for (int i = 0; i < pubCount; i++, slotIdx++)
             {
                 var blockRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
-                MqttTelemetryCodec.EncodeBlock(mqttConfigs[i], blockRegs);
+                MqttTelemetryCodec.EncodeBlock(mqttConfigs![i], blockRegs);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
-                progressLogger?.Invoke($"[MQTT PUB] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Block {i})...");
-                var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                    blockStartAddr,
-                    blockRegs.AsMemory());
-
+                ushort blockStartAddr = ModbusRegisterMap.GetMqttBlockAddress(slotIdx);
+                progressLogger?.Invoke($"[MQTT PUB] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Outbound Slot {slotIdx}, BlockKind=0)...");
+                var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(blockStartAddr, blockRegs.AsMemory());
                 foreach (var (chunkAddress, chunkMemory) in chunks)
                 {
                     await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
                 }
             }
 
-            // Vô hiệu hóa (disable) các khối MQTT PUB cũ không còn nằm trong cấu hình triển khai
-            for (int j = blockCount; j < ModbusRegisterMap.MqttMaxBlocks; j++)
+            for (int i = 0; i < httpCount; i++, slotIdx++)
+            {
+                var blockRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+                MqttTelemetryCodec.EncodeHttpBlock(httpClientConfigs![i], blockRegs);
+
+                ushort blockStartAddr = ModbusRegisterMap.GetMqttBlockAddress(slotIdx);
+                progressLogger?.Invoke($"[HTTP CLIENT] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Outbound Slot {slotIdx}, BlockKind=1)...");
+                var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(blockStartAddr, blockRegs.AsMemory());
+                foreach (var (chunkAddress, chunkMemory) in chunks)
+                {
+                    await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            // Vô hiệu hóa (disable) các slot Outbound cũ không còn nằm trong cấu hình triển khai
+            for (int j = slotIdx; j < ModbusRegisterMap.MqttMaxBlocks; j++)
             {
                 ushort staleBlockAddr = ModbusRegisterMap.GetMqttBlockAddress(j);
                 await _client.WriteSingleRegisterAsync(slaveId, staleBlockAddr, 0, cancellationToken).ConfigureAwait(false);
@@ -595,8 +617,9 @@ public sealed class RuleTableWriter : IRuleTableWriter
                                  (isMqttSubSupported && mqttSubConfigs != null) ||
                                  brokerConfig != null ||
                                  (effectiveWill != null && effectiveWill.Enabled);
+        bool hasHttpOutboundDeployment = isHttpSupported && httpClientConfigs != null && httpClientConfigs.Count > 0;
 
-        if (hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported))
+        if ((hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported)) || hasHttpOutboundDeployment)
         {
             progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{ModbusRegisterMap.MqttGlobalCommitCmdAddress:X04}...");
             await _client.WriteSingleRegisterAsync(
@@ -636,7 +659,15 @@ public sealed class RuleTableWriter : IRuleTableWriter
             progressLogger?.Invoke($"[MQTT COMMIT OK] Global MQTT configuration committed successfully (Status={commitStatus}).");
         }
 
-        // 4.6 Nạp cấu hình DTU Gateway (0x1600 - 0x16BF) nếu có (SPLC-SPEC-DTU-001)
+        // 5. Tiến hành Staging và Commit Rule Table trước khi kích hoạt DTU Routing (0x1680)
+        // để đảm bảo Rule Engine đã sẵn sàng bắt cạnh lên (ON_RISE) của các cờ trạng thái TCP/HTTP ngay từ chu kỳ quét đầu tiên.
+        var ruleResult = await DeployRulesAsync(slaveId, rules, cancellationToken).ConfigureAwait(false);
+        if (!ruleResult.IsSuccess)
+        {
+            return ruleResult;
+        }
+
+        // 6. Nạp cấu hình DTU Gateway (0x1600 - 0x16BF) nếu có (SPLC-SPEC-DTU-001)
         if (dtuConfig != null && dtuConfig.Enabled)
         {
             bool isDtuSupported = (caps & (SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM)) != 0;
@@ -690,8 +721,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 5. Tiến hành Staging và Commit Rule Table
-        return await DeployRulesAsync(slaveId, rules, cancellationToken).ConfigureAwait(false);
+        return ruleResult;
     }
 
     public async Task<RuleDeployResult> DeployRulesAsync(

@@ -90,8 +90,25 @@ Pressing `F7` (or `Ctrl+F5`) runs static graph verification before generating by
 
 ---
 
+## 5. Secure Tunnel & Device Password Status Codes (`SecureStatusCode`)
+
+Over `USB CDC` and `Modbus TCP` (`FC64` / `0x40`), the STM32 security layer returns `SecureStatusCode` bytes during ECDH P-256 handshake, ChaCha20-Poly1305 session setup, and device password commands:
+
+| Hex Code | Enum Name | Meaning | Resolution |
+| :--- | :--- | :--- | :--- |
+| `0x00` | `Ok` | Handshake or security command succeeded. | Normal operation; encrypted session is active. |
+| `0x01` | `InvalidToken` | App Vendor Token, session token, or unlock password verification failed. | Verify the device password, or use an official SynaptiX IDE build with valid native security credentials. |
+| `0x02` | `CryptoBusy` | MCU hardware cryptographic accelerator (`PKA`/`HASH`) is busy. | Retry the connection (`F4`) or command after a short delay. |
+| `0x03` | `PasswordRequired` | Controller has an active Device Access Password; online read/write is locked until authenticated. | Enter the device password in the **Device Access Protection** prompt when connecting (`F4`). |
+| `0x04` | `BadLength` | Security frame or password payload length is invalid or exceeds protocol limits. | Re-send with a valid password length or check serial/TCP framing integrity. |
+| `0x05` | `LockedOut` | Port is in temporary penalty lockout after repeated failed authentication/password attempts (anti-brute-force / tamper protection). | Wait for the hardware lockout cooldown to expire before retrying with the correct password. |
+| `0x06` | `NotSupported` | Command is not supported by the current controller firmware (e.g., Phase 1 firmware without device password `0x06` support, or non-secure transport). | Upgrade controller firmware to a release supporting Secure Tunnel v2.0 password commands. |
+
+---
+
 ## Related Documentation
 
+- [Device Access Password & Protection](/tools/device-security-password)
 - [RS-485 Config & SCADA Slave Map (`Ctrl+Shift+B`)](/tools/rs485-and-scada-slave)
 - [MQTT TLS & Wi-Fi Provisioning (`Ctrl+Shift+M` / `W`)](/tools/mqtt-and-wifi-config)
 - [Simulator (`F5`) & Online Live Debug (`F8`)](/tools/simulator-and-live-debug)

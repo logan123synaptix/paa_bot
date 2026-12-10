@@ -15,6 +15,7 @@ public static class ChaCha20Poly1305Rfc8439
 
     /// <summary>
     /// Mã hóa và tạo thẻ xác thực Poly1305 theo chuẩn RFC 8439 Mục 2.8.
+    /// Ưu tiên dùng API chuẩn hệ điều hành (<see cref="ChaCha20Poly1305"/>) khi hỗ trợ; tự động fallback sang thuần .NET trên Windows 10 cũ.
     /// </summary>
     public static void Encrypt(
         ReadOnlySpan<byte> key32,
@@ -29,6 +30,27 @@ public static class ChaCha20Poly1305Rfc8439
         if (ciphertext.Length < plaintext.Length) throw new ArgumentException("Ciphertext buffer too small.", nameof(ciphertext));
         if (tag16.Length < 16) throw new ArgumentException("Tag buffer must be 16 bytes.", nameof(tag16));
 
+        if (System.Security.Cryptography.ChaCha20Poly1305.IsSupported)
+        {
+            using var aead = new System.Security.Cryptography.ChaCha20Poly1305(key32);
+            aead.Encrypt(nonce12, plaintext, ciphertext[..plaintext.Length], tag16[..16], aad);
+            return;
+        }
+
+        EncryptFallback(key32, nonce12, plaintext, ciphertext, tag16, aad);
+    }
+
+    /// <summary>
+    /// Nhánh mã hóa thuần .NET (dùng làm fallback khi hệ điều hành không hỗ trợ <see cref="ChaCha20Poly1305"/>).
+    /// </summary>
+    public static void EncryptFallback(
+        ReadOnlySpan<byte> key32,
+        ReadOnlySpan<byte> nonce12,
+        ReadOnlySpan<byte> plaintext,
+        Span<byte> ciphertext,
+        Span<byte> tag16,
+        ReadOnlySpan<byte> aad = default)
+    {
         Span<byte> otk = stackalloc byte[64];
         ChaCha20Block(key32, 0, nonce12, otk);
 
@@ -42,6 +64,39 @@ public static class ChaCha20Poly1305Rfc8439
     /// Xác thực thẻ Poly1305 (constant-time) và giải mã theo chuẩn RFC 8439 Mục 2.8.
     /// </summary>
     public static bool TryDecrypt(
+        ReadOnlySpan<byte> key32,
+        ReadOnlySpan<byte> nonce12,
+        ReadOnlySpan<byte> ciphertext,
+        ReadOnlySpan<byte> tag16,
+        Span<byte> plaintext,
+        ReadOnlySpan<byte> aad = default)
+    {
+        if (key32.Length != 32 || nonce12.Length != 12 || tag16.Length != 16 || plaintext.Length < ciphertext.Length)
+        {
+            return false;
+        }
+
+        if (System.Security.Cryptography.ChaCha20Poly1305.IsSupported)
+        {
+            try
+            {
+                using var aead = new System.Security.Cryptography.ChaCha20Poly1305(key32);
+                aead.Decrypt(nonce12, ciphertext, tag16, plaintext[..ciphertext.Length], aad);
+                return true;
+            }
+            catch (AuthenticationTagMismatchException)
+            {
+                return false;
+            }
+        }
+
+        return TryDecryptFallback(key32, nonce12, ciphertext, tag16, plaintext, aad);
+    }
+
+    /// <summary>
+    /// Nhánh giải mã thuần .NET (dùng làm fallback khi hệ điều hành không hỗ trợ <see cref="ChaCha20Poly1305"/>).
+    /// </summary>
+    public static bool TryDecryptFallback(
         ReadOnlySpan<byte> key32,
         ReadOnlySpan<byte> nonce12,
         ReadOnlySpan<byte> ciphertext,

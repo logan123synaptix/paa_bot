@@ -267,10 +267,49 @@ public partial class LogicEditorViewModel
                 TagModel? qTag = null;
                 if (timer.RuleRef > 0 && timer.RuleRef <= ruleList.Count)
                 {
-                    var refRule = ruleList[timer.RuleRef - 1];
+                    int refIdx = timer.RuleRef - 1;
+                    var refRule = ruleList[refIdx];
                     inTag = refRule.TriggerTag;
                     qTag = refRule.ActionTag;
                     consumedRuleIds.Add(refRule.Id);
+
+                    // Với TP Timer, rule tại RuleRef thường là _TP_EXPIRE (TriggerTag == qTag); tìm rule _TP_START liền trước để lấy inTag gốc
+                    if (timer.Mode == SPLC_TimerMode.TP &&
+                        inTag != null && qTag != null &&
+                        inTag.Kind == qTag.Kind && inTag.Index == qTag.Index)
+                    {
+                        for (int k = refIdx - 1; k >= 0; k--)
+                        {
+                            var prev = ruleList[k];
+                            if (prev.ActionTag != null &&
+                                prev.ActionTag.Kind == qTag.Kind &&
+                                prev.ActionTag.Index == qTag.Index &&
+                                prev.TriggerTag != null &&
+                                !(prev.TriggerTag.Kind == qTag.Kind && prev.TriggerTag.Index == qTag.Index))
+                            {
+                                inTag = prev.TriggerTag;
+                                consumedRuleIds.Add(prev.Id);
+                                break;
+                            }
+                        }
+                    }
+
+                    // Tiêu thụ các rule hạ tầng anh em (_TON_OFF, _CYCLE_*) có cùng qTag hoặc inTag liền kề
+                    if (qTag != null && inTag != null)
+                    {
+                        foreach (var sibling in ruleList)
+                        {
+                            if (sibling.ActionTag != null &&
+                                sibling.ActionTag.Kind == qTag.Kind &&
+                                sibling.ActionTag.Index == qTag.Index &&
+                                sibling.TriggerTag != null &&
+                                sibling.TriggerTag.Kind == inTag.Kind &&
+                                sibling.TriggerTag.Index == inTag.Index)
+                            {
+                                consumedRuleIds.Add(sibling.Id);
+                            }
+                        }
+                    }
                 }
 
                 var timerNode = new TimerNodeViewModel(
@@ -282,6 +321,17 @@ public partial class LogicEditorViewModel
                     Location = new Point(80, currentY)
                 };
                 Nodes.Add(timerNode);
+
+                if (qTag != null)
+                {
+                    var timerActionNode = new ActionNodeViewModel(qTag)
+                    {
+                        Location = new Point(340, currentY)
+                    };
+                    Nodes.Add(timerActionNode);
+                    Connect(timerNode.OutputConnectors[0], timerActionNode.InputConnectors[0]);
+                }
+
                 currentY += 220;
             }
         }
@@ -309,11 +359,62 @@ public partial class LogicEditorViewModel
             }
         }
 
-        // 5.3. Dựng lại khối DTU HTTP Client & TCP Client từ DtuConfig nếu thiết bị đang bật DTU
+        // 5.3. Dựng lại các khối HTTP Client từ Option A Outbound Slots (BlockKind = 1)
+        if (config.HttpClientConfigs != null && config.HttpClientConfigs.Count > 0)
+        {
+            foreach (var h in config.HttpClientConfigs)
+            {
+                var dataTag = h.DataTagIndex.HasValue
+                    ? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == h.DataTagIndex.Value)
+                    : null;
+
+                string payloadMode = h.PayloadMode switch
+                {
+                    DtuPayloadMode.Raw => "Raw",
+                    DtuPayloadMode.Custom => "Custom",
+                    _ => "JSON"
+                };
+
+                var httpNode = new HttpClientNodeViewModel(
+                    string.IsNullOrWhiteSpace(h.Url) ? "http://api.myserver.com/telemetry" : h.Url,
+                    h.Method == DtuHttpMethod.Put ? "PUT" : "POST")
+                {
+                    CustomHeaders = h.CustomHeaders ?? string.Empty,
+                    TimeoutSec = h.TimeoutSec > 0 ? h.TimeoutSec : (ushort)10,
+                    PeriodicIntervalSec = h.PeriodicIntervalSec > 0 ? h.PeriodicIntervalSec : (ushort)5,
+                    TriggerMode = h.TriggerMode == DtuHttpTriggerMode.Periodic ? "Periodic" : "OnDataReceived",
+                    PayloadMode = payloadMode,
+                    CustomTemplate = h.CustomTemplate ?? string.Empty,
+                    DataTag = dataTag,
+                    Location = new Point(560, currentY)
+                };
+
+                if (h.Fields != null)
+                {
+                    foreach (var f in h.Fields)
+                    {
+                        var tag = TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == f.TagIndex);
+                        httpNode.Fields.Add(new HttpPayloadFieldViewModel
+                        {
+                            Key = f.Key ?? string.Empty,
+                            Unit = f.Unit ?? string.Empty,
+                            Tag = tag
+                        });
+                    }
+                }
+
+                Nodes.Add(httpNode);
+                currentY += 220;
+            }
+        }
+
+        // 5.4. Dựng lại khối DTU HTTP Client (fallback legacy 0x1600) & TCP Client từ DtuConfig nếu thiết bị đang bật DTU
         if (config.DtuConfig != null && config.DtuConfig.Enabled)
         {
             var dtu = config.DtuConfig;
-            if (dtu.HttpConfig != null && (dtu.UplinkMode == DtuUplinkMode.Http || dtu.HttpConfig.Enabled))
+            if ((config.HttpClientConfigs == null || config.HttpClientConfigs.Count == 0)
+                && dtu.HttpConfig != null
+                && (dtu.UplinkMode == DtuUplinkMode.Http || dtu.HttpConfig.Enabled))
             {
                 var h = dtu.HttpConfig;
                 var httpNode = new HttpClientNodeViewModel(

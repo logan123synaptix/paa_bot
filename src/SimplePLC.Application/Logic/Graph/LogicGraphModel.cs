@@ -325,6 +325,7 @@ public sealed class HttpClientNodeData
     public ushort PeriodicIntervalSec { get; set; } = 5;
     public string PayloadMode { get; set; } = "Custom";
     public string CustomTemplate { get; set; } = string.Empty;
+    public List<SimplePLC.Protocol.Dto.MqttPayloadFieldDto> Fields { get; set; } = new();
 }
 
 /// <summary>
@@ -346,6 +347,9 @@ public sealed class TcpClientNodeData
     public string RegistrationType { get; set; } = "None";
     public string RegistrationPayload { get; set; } = string.Empty;
     public string PayloadMode { get; set; } = "Raw";
+    public string CustomTemplate { get; set; } = "{val}";
+    public string FramingDelimiter { get; set; } = "CRLF";
+    public string CustomDelimiterText { get; set; } = ";";
 }
 
 /// <summary>

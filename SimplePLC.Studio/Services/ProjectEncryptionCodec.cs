@@ -8,7 +8,7 @@ namespace SimplePLC.Studio.Services;
 /// Bộ mã hóa/giải mã tệp dự án <c>.synx</c> bằng AES-256-GCM và PBKDF2-HMAC-SHA256
 /// theo đặc tả <c>SPLC-SPEC-APP-SECURITY-001</c> Mục 4.3 (Header 64 bytes <c>"SPLCENC1"</c>).
 /// </summary>
-public static class ProjectEncryptionCodec
+internal static class ProjectEncryptionCodec
 {
     private const int HeaderSize = 64;
     private const ushort FormatVersion = 0x0001;
@@ -84,7 +84,7 @@ public static class ProjectEncryptionCodec
         ushort version = BinaryPrimitives.ReadUInt16LittleEndian(header[8..10]);
         ushort kdf = BinaryPrimitives.ReadUInt16LittleEndian(header[10..12]);
         int iterations = BinaryPrimitives.ReadInt32LittleEndian(header[12..16]);
-        if (version != FormatVersion || kdf != KdfPbkdf2Sha256 || iterations < 10_000)
+        if (version != FormatVersion || kdf != KdfPbkdf2Sha256 || iterations < 10_000 || iterations > 2_000_000)
         {
             throw new InvalidDataException("Unsupported encrypted project format or KDF parameters.");
         }

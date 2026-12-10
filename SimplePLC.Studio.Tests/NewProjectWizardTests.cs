@@ -359,8 +359,8 @@ public class NewProjectWizardTests : IAsyncLifetime
         Assert.True(mainVM.DtuGatewayStudioVM.HasWifiCapability);
         Assert.True(mainVM.DtuGatewayStudioVM.HasMqttCapability);
         Assert.True(mainVM.DtuGatewayStudioVM.HasRs485Capability);
-        Assert.False(mainVM.DtuGatewayStudioVM.HasHttpCapability);
-        Assert.False(mainVM.DtuGatewayStudioVM.HasTcpSocketCapability);
+        Assert.True(mainVM.DtuGatewayStudioVM.HasHttpCapability);
+        Assert.True(mainVM.DtuGatewayStudioVM.HasTcpSocketCapability);
     }
 
     [Fact]
@@ -497,6 +497,7 @@ public class NewProjectWizardTests : IAsyncLifetime
         public SimplePLC.Application.Abstractions.IDiagnosticGateway Diagnostics => new SimplePLC.Infrastructure.Devices.DiagnosticGateway(AppServices.Instance.ModbusClient);
         public SimplePLC.Application.Abstractions.IRtcClockClient RtcClock => new SimplePLC.Infrastructure.Devices.RtcClockClient(AppServices.Instance.ModbusClient);
         public SimplePLC.Application.Abstractions.IWifiClient Wifi => new SimplePLC.Infrastructure.Devices.WifiClient(AppServices.Instance.ModbusClient);
+        public SimplePLC.Application.Abstractions.ISecurityGateway Security => new SimplePLC.Infrastructure.Security.SecurityGateway(AppServices.Instance.ModbusClient);
         public bool IsActive => true;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

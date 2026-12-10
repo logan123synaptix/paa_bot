@@ -32,7 +32,9 @@ public sealed record UsbCdcEndpoint(
 public sealed record SimulatorEndpoint(
     SPLC_HardwareCapabilities? InitialCapabilities = null,
     ushort? DeviceClass = null,
-    ushort? DeviceVariant = null) : DeviceEndpoint
+    ushort? DeviceVariant = null,
+    bool UseSecureTunnel = false,
+    string? PlcPassword = null) : DeviceEndpoint
 {
     public override string DisplayName => "SIMULATOR (VIRTUAL)";
 
@@ -42,7 +44,14 @@ public sealed record SimulatorEndpoint(
 /// <summary>
 /// Kết nối tới vi điều khiển PLC qua mạng Modbus TCP (Ethernet / Wi-Fi).
 /// </summary>
-public sealed record TcpEndpoint(string Host, int Port = 502, int TimeoutMs = 3000) : DeviceEndpoint
+public sealed record TcpEndpoint(
+    string Host,
+    int Port = 502,
+    int TimeoutMs = 3000,
+    bool UseSecureTunnel = false,
+    byte[]? RootCaPublicKeyXY = null,
+    byte[]? VendorSecret = null,
+    string? PlcPassword = null) : DeviceEndpoint
 {
     public override string DisplayName => $"Modbus TCP ({Host}:{Port})";
 

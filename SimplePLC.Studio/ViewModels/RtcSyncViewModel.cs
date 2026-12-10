@@ -306,4 +306,12 @@ public partial class RtcSyncViewModel : ObservableObject
         _previewTimer.Stop();
         RequestClose?.Invoke(false);
     }
+
+    /// <summary>
+    /// Dừng đồng hồ cập nhật preview khi cửa sổ bị đóng (bao gồm nút X hoặc Alt+F4).
+    /// </summary>
+    public void StopPreviewTimer()
+    {
+        _previewTimer.Stop();
+    }
 }

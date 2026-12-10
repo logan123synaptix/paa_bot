@@ -220,4 +220,17 @@ public static class CompilationHelpers
         }
         return tag;
     }
+
+    /// <summary>
+    /// Cấp phát một Virtual Register (VREG) chưa bị chiếm dụng trong danh sách tag đang dùng.
+    /// </summary>
+    public static TagDefinition? AllocateScratchVreg(ProductDefinition product, HashSet<ushort> usedTags)
+    {
+        var tag = product.Tags.FirstOrDefault(t => t.Kind == TagKind.VirtualRegister && !usedTags.Contains(t.TagIndex));
+        if (tag != null)
+        {
+            usedTags.Add(tag.TagIndex);
+        }
+        return tag;
+    }
 }

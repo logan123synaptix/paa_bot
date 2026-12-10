@@ -345,15 +345,9 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
     {
         try
         {
-            X509Certificate2 cert;
-            if (File.Exists(filePath))
-            {
-                cert = new X509Certificate2(filePath);
-            }
-            else
-            {
-                cert = X509Certificate2.CreateFromPem(pemContent);
-            }
+            using X509Certificate2 cert = File.Exists(filePath)
+                ? new X509Certificate2(filePath)
+                : X509Certificate2.CreateFromPem(pemContent);
 
             CaCertPath = filePath;
             CaCertPem = pemContent;
@@ -417,7 +411,7 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
                 // PKCS#12 bundle
                 ClientCertPath = filePath;
                 ClientCertPem = string.Empty;
-                var cert = new X509Certificate2(filePath, ClientKeyPassword, X509KeyStorageFlags.EphemeralKeySet);
+                using var cert = new X509Certificate2(filePath, ClientKeyPassword, X509KeyStorageFlags.EphemeralKeySet);
                 ClientCertSubject = cert.Subject;
                 ClientCertIssuer = cert.Issuer;
                 ClientCertExpiry = cert.NotAfter.ToString("yyyy-MM-dd HH:mm:ss");
@@ -445,15 +439,9 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
     {
         try
         {
-            X509Certificate2 cert;
-            if (File.Exists(filePath))
-            {
-                cert = new X509Certificate2(filePath);
-            }
-            else
-            {
-                cert = X509Certificate2.CreateFromPem(pemContent);
-            }
+            using X509Certificate2 cert = File.Exists(filePath)
+                ? new X509Certificate2(filePath)
+                : X509Certificate2.CreateFromPem(pemContent);
 
             ClientCertPath = filePath;
             ClientCertPem = pemContent;
@@ -570,6 +558,30 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
         return null;
     }
 
+    private X509Certificate2? TryLoadCaCertificate()
+    {
+        if (!HasCaCert) return null;
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(CaCertPem))
+            {
+                return X509Certificate2.CreateFromPem(CaCertPem);
+            }
+
+            if (!string.IsNullOrWhiteSpace(CaCertPath) && File.Exists(CaCertPath))
+            {
+                return new X509Certificate2(CaCertPath);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[MqttBrokerConfigViewModel] Failed to load CA certificate: {ex.Message}");
+        }
+
+        return null;
+    }
+
     [RelayCommand(CanExecute = nameof(CanTestConnection))]
     private async Task TestConnectionAsync()
     {
@@ -618,18 +630,46 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
                             return true;
                         }
 
-                        // Nếu có tệp CA riêng, kiểm tra khớp Fingerprint
-                        if (HasCaCert && !string.IsNullOrWhiteSpace(CaCertSha256) && certificate != null)
+                        // Nếu có tệp CA riêng, kiểm tra thời hạn, chuỗi X509Chain và khớp Fingerprint
+                        if (HasCaCert && certificate != null)
                         {
-                            byte[] serverHash = certificate.GetCertHash(HashAlgorithmName.SHA256);
-                            string serverSha = BitConverter.ToString(serverHash).Replace("-", ":");
-                            if (serverSha.Equals(CaCertSha256, StringComparison.OrdinalIgnoreCase))
+                            if (!IgnoreHostname && (sslPolicyErrors & SslPolicyErrors.RemoteCertificateNameMismatch) != 0)
                             {
-                                return true;
+                                return false;
+                            }
+
+                            using var serverCert = new X509Certificate2(certificate);
+                            DateTime nowUtc = DateTime.UtcNow;
+                            if (nowUtc < serverCert.NotBefore.ToUniversalTime() || nowUtc > serverCert.NotAfter.ToUniversalTime())
+                            {
+                                return false;
+                            }
+
+                            using X509Certificate2? caCert = TryLoadCaCertificate();
+                            if (caCert != null)
+                            {
+                                using var customChain = new X509Chain();
+                                customChain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                                customChain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+                                customChain.ChainPolicy.CustomTrustStore.Add(caCert);
+                                if (customChain.Build(serverCert))
+                                {
+                                    return true;
+                                }
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(CaCertSha256))
+                            {
+                                byte[] serverHash = serverCert.GetCertHash(HashAlgorithmName.SHA256);
+                                string serverSha = BitConverter.ToString(serverHash).Replace("-", ":");
+                                if (serverSha.Equals(CaCertSha256, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    return true;
+                                }
                             }
                         }
 
-                        return sslPolicyErrors == SslPolicyErrors.None;
+                        return false;
                     });
 
                 var targetHost = !string.IsNullOrWhiteSpace(SniHostname) ? SniHostname.Trim() : Host.Trim();
@@ -647,15 +687,11 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
                     EnabledSslProtocols = sslProtocols
                 };
 
-                X509Certificate2? clientCert = null;
-                if (UseMtls)
+                using X509Certificate2? clientCert = UseMtls ? CreateClientCertificate() : null;
+                if (clientCert != null)
                 {
-                    clientCert = CreateClientCertificate();
-                    if (clientCert != null)
-                    {
-                        sslOptions.ClientCertificates = new X509CertificateCollection { clientCert };
-                        sslOptions.LocalCertificateSelectionCallback = (s, t, localCerts, remoteCert, issuers) => clientCert;
-                    }
+                    sslOptions.ClientCertificates = new X509CertificateCollection { clientCert };
+                    sslOptions.LocalCertificateSelectionCallback = (s, t, localCerts, remoteCert, issuers) => clientCert;
                 }
 
                 await sslStream.AuthenticateAsClientAsync(sslOptions, cts.Token);

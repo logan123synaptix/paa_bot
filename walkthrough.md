@@ -2890,3 +2890,38 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - Biên dịch lại hoàn chỉnh:
   - `SynaptiX_User_Manual_VI.pdf`: **135 trang | 7.93 MB**.
   - `SynaptiX_User_Manual_EN.pdf`: **130 trang | 7.78 MB**.
+
+---
+
+## 58. Đồng Bộ Hóa Tài Liệu `6f09953` & Thay Đổi Mở Rộng (Security Gateway, Factory Provisioning, Group Operations & Live Watch Concurrency)
+
+### 58.1. Cập Nhật Tài Liệu Nền Tảng & Firmware (`docs/`)
+- **[`02-CONTRACT_CHANGELOG.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/02-platform/02-CONTRACT_CHANGELOG.md):** Bổ sung **`[2.16.6 / Studio v2.15.18+]`** ghi nhận inline SHA-256/HMAC trong C++20 (`6f09953`), `ISecurityGateway` / `SecurityGateway` / `ISecureWireFramer` / `AppSecurityKeys`, `PlcSecurityConfigDialog` (`Device → PLC Security`), `MainViewModel` (`PLC_PASSWORD_REQUIRED` retry), bộ công cụ nạp xưởng (`SimplePLC.Provisioning.Core`, `SimplePLC.FactoryTool`, `SimplePLC.ProvisioningCli`), `99-splc_dtu_wire.h`, thao tác Group (`RemoveSelectedFromGroup`, `DeleteSelectedGroupWithMembers`, `GraphClipboardData.Groups`), `LiveWatchViewModel` (`AllowConcurrentExecutions = true`) và `RtcSyncDialogView.xaml`. Đồng thời hiệu chỉnh tham chiếu số hiệu `09-SPLC_SPEC_APP_SECURITY...` và `15-SPLC_SPEC_SECURITY_001...`.
+- **[`docs/03-firmware/README.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/README.md):** Bổ sung liên kết tệp header C [`99-splc_dtu_wire.h`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/99-splc_dtu_wire.h).
+
+### 58.2. Cập Nhật Web Wiki (`docs-portal/` EN & VI) & Sổ Tay PDF
+- **`tools/device-security-password.md` (EN & VI):** Tạo trang hướng dẫn chuyên biệt cho người dùng cuối về **Bảo mật & Mật khẩu Bảo vệ Thiết bị** (`Device → Device Security & Password...`), hướng dẫn đặt/đổi mật khẩu, mở khóa khi kết nối `F4`, gỡ mật khẩu và bảng xử lý `LockedOut` / `NotSupported` (đã đăng ký vào `en.mts`, `vi.mts`, và Mục `8.2` của `build_user_manual_print.py`).
+- **`workspaces/logic-graph-tab.md` (EN & VI):** Bổ sung chi tiết các lệnh ngữ cảnh **Remove from Group (`Tách khỏi nhóm`)**, **Delete Group & Members (`Xóa Group & thành viên`)** và khả năng **Copy / Cut / Paste** bảo toàn nguyên vẹn Group Frame cùng các khối/dây thành viên.
+- **`workspaces/deploy-tab.md` (EN & VI):** Bổ sung hướng dẫn nhanh và liên kết tới trang **Bảo mật & Mật khẩu Bảo vệ Thiết bị** (`tools/device-security-password`).
+- Biên dịch lại hoàn chỉnh:
+  - `SynaptiX_User_Manual_VI.pdf`: **136 trang | 7.97 MB**.
+  - `SynaptiX_User_Manual_EN.pdf`: **130 trang | 7.82 MB**.
+- `validate-docs.ps1`: **[PASS] All documentation, ICD specifications, and web wiki portal checks passed with 0 violations.** (`95` tệp Markdown, `15` ICD).
+
+---
+
+## 59. Phát Hành Phiên Bản v2.15.21 (DTU Routing +9..+12, Unified 16-Slot Outbound Comm, Rule-Commit-Before-DTU & `NumericTextCommitHelper`)
+
+### 59.1. Phạm Vi Kỹ Thuật & Tài Liệu Hợp Đồng (`2.16.7 / v2.15.21`)
+- **Mở rộng DTU Routing (`0x1680..0x16BF`) & Communication Capacity Policy:**
+  - Bổ sung 4 thanh ghi chỉ số tag `+9..+12` (`HttpTrigTagIndex`, `HttpStatusTagIndex`, `TcpSendTagIndex`, `TcpConnectedTagIndex`) trong `DtuConfigCodec`, `12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md`, `99-splc_dtu_wire.h` và hạ cấp `CommunicationMacroLowering`.
+  - Đề xuất kiến trúc [`16-SPLC_RFC_UNIFIED_16_SLOT_COMM_AND_DTU_V3.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_RFC_UNIFIED_16_SLOT_COMM_AND_DTU_V3.md), `CommunicationCapacityPolicy`, `HttpClientSlotConfigDto` và `OutboundSlotCodecTests`.
+- **An Toàn Thứ Tự Nạp & Mô Phỏng Wi-Fi HTTP/TCP Loopback:**
+  - Chuẩn hóa thứ tự **Rule-Commit-Before-DTU** trong `RuleTableWriter` giúp không bỏ lỡ xung cạnh lên `Conn`/`Err`.
+  - Kích hoạt `HTTP_CLIENT | TRANSPARENT_STREAM` trên các preset Wi-Fi (`HardwareDevicePreset`), bổ sung `DtuNetworkTransport`, E2E Simulator (`DtuHttpTcpSimulatorE2ETests`, `HttpTcpEndToEndFlowTests`) và HILT COM7/COM9 (`RealCom7Com9HwHiltTests`).
+  - Chuẩn hóa cam kết nhập liệu số `NumericTextCommitHelper` (`NumericTextCommitHelperTests`), `HttpClientConfigControl.xaml` & `TcpClientConfigControl.xaml`.
+
+### 59.2. Kiểm Định Trước Phát Hành v2.15.21
+- `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`, `TcpClientConfigControl.xaml`, `RuleTableView.xaml`).
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 55 files.

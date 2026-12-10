@@ -1,4 +1,4 @@
-using SimplePLC.Application.Enums;
+﻿using SimplePLC.Application.Enums;
 using SimplePLC.Domain.Enums;
 using SimplePLC.Studio.Models;
 using SimplePLC.Studio.Services;
@@ -7,6 +7,9 @@ using Xunit;
 
 namespace SimplePLC.Studio.Tests;
 
+/// <summary>
+/// Unit tests for <see cref="SmartInputParser"/> verifying type-safe parsing and normalization of industrial inputs.
+/// </summary>
 public class SmartInputParserTests
 {
     [Theory]
@@ -42,7 +45,10 @@ public class SmartInputParserTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("abc")]
-    [InlineData("invalid")]
+    [InlineData("invalid")]
+    [InlineData("42")]
+    [InlineData("-1")]
+    [InlineData("2")]
     public void TryParseBool_InvalidInputs_ReturnsFalse(string? input)
     {
         bool success = SmartInputParser.TryParseBool(input, out _);
@@ -209,4 +215,30 @@ public class SmartInputParserTests
         Assert.Equal(0, tag.Value);
         Assert.Equal("0", inputNode.ValueBadgeText);
     }
-}
+
+    [Theory]
+    [InlineData("25.5")]
+    [InlineData("25,5")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("abc")]
+    public void TryParseInt_InvalidOrFractionalInputs_ReturnsFalse(string input)
+    {
+        bool success = SmartInputParser.TryParseInt(input, out _);
+        Assert.False(success);
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("1e39")]
+    [InlineData("-1e39")]
+    [InlineData("1e309")]
+    public void TryParse_Float32NonFiniteOrOverflow_ReturnsFalse(string input)
+    {
+        bool success = SmartInputParser.TryParse(input, TagDataType.Float32, isDigital: false, out _, out _);
+        Assert.False(success);
+    }
+}

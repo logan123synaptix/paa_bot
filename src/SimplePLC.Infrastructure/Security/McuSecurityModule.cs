@@ -25,14 +25,20 @@ public sealed class McuSecurityModule : IDisposable
     private readonly Queue<DateTimeOffset> _failedAttempts = new();
     private DateTimeOffset? _lockoutUntil;
 
-    private byte[]? _sessionKey;
+    private byte[]? _rxKey; // K_app_to_mcu
+    private byte[]? _txKey; // K_mcu_to_app
     private uint _sessionId;
     private ulong _txCounter;
     private ulong _expectedRxCounter;
+
+    private byte[]? _pendingRxKey;
+    private byte[]? _pendingTxKey;
+    private uint _pendingSessionId;
     private byte[] _lastMcuSalt = Array.Empty<byte>();
 
     private byte[]? _passwordSalt;
     private byte[]? _passwordHash;
+    private int _failedPasswordAttempts;
     private bool _isUnlocked;
     private bool _disposed;
 
@@ -42,9 +48,14 @@ public sealed class McuSecurityModule : IDisposable
     public bool StrictSecurityEnforced { get; set; }
 
     /// <summary>
+    /// Nếu <c>false</c> (Giai đoạn 1 STM32H523), các lệnh <c>SubCmd 0x10..0x12</c> trả <c>0x06 (NotSupported)</c>.
+    /// </summary>
+    public bool SupportsPlcPasswordCommands { get; set; } = true;
+
+    /// <summary>
     /// Cho biết MCU hiện có đang trong trạng thái có phiên Secure Tunnel hoạt động hay không.
     /// </summary>
-    public bool HasActiveSession => _sessionKey is not null;
+    public bool HasActiveSession => _rxKey is not null && _txKey is not null;
 
     /// <summary>
     /// Cho biết MCU có đang khóa bởi mật khẩu PLC hay không.
@@ -116,7 +127,7 @@ public sealed class McuSecurityModule : IDisposable
         ArgumentException.ThrowIfNullOrEmpty(password);
         byte[] salt = new byte[SecureWireConstants.SaltSize];
         RandomNumberGenerator.Fill(salt);
-        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 10_000, HashAlgorithmName.SHA256, 32);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 1000, HashAlgorithmName.SHA256, 32);
 
         _passwordSalt = salt;
         _passwordHash = hash;
@@ -128,16 +139,37 @@ public sealed class McuSecurityModule : IDisposable
     /// </summary>
     public void ZeroizeSession()
     {
-        if (_sessionKey is not null)
+        if (_rxKey is not null)
         {
-            CryptographicOperations.ZeroMemory(_sessionKey);
-            _sessionKey = null;
+            CryptographicOperations.ZeroMemory(_rxKey);
+            _rxKey = null;
+        }
+        if (_txKey is not null)
+        {
+            CryptographicOperations.ZeroMemory(_txKey);
+            _txKey = null;
         }
 
         _sessionId = 0;
         _txCounter = 0;
         _expectedRxCounter = 0;
+        ZeroizePendingSession();
         _isUnlocked = false;
+    }
+
+    private void ZeroizePendingSession()
+    {
+        if (_pendingRxKey is not null)
+        {
+            CryptographicOperations.ZeroMemory(_pendingRxKey);
+            _pendingRxKey = null;
+        }
+        if (_pendingTxKey is not null)
+        {
+            CryptographicOperations.ZeroMemory(_pendingTxKey);
+            _pendingTxKey = null;
+        }
+        _pendingSessionId = 0;
     }
 
     /// <summary>
@@ -203,7 +235,7 @@ public sealed class McuSecurityModule : IDisposable
         }
 
         _failedAttempts.Clear();
-        ZeroizeSession();
+        ZeroizePendingSession();
 
         using var mcuEcdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         byte[] mcuPubXY = ManagedSecureCryptoEngine.ExportPublicKeyXY(mcuEcdh.ExportParameters(false));
@@ -214,30 +246,55 @@ public sealed class McuSecurityModule : IDisposable
         byte[] sharedSecret = ManagedSecureCryptoEngine.DeriveEcdhSharedSecret(mcuEcdh, req.AppPublicKeyXY);
         try
         {
-            ManagedSecureCryptoEngine.DeriveSessionKeys(sharedSecret, req.AppSalt, mcuSalt, out byte[] sessionKey, out uint sessionId);
-            _sessionKey = sessionKey;
-            _sessionId = sessionId;
+            ManagedSecureCryptoEngine.DeriveSessionKeys(
+                sharedSecret,
+                req.AppSalt,
+                mcuSalt,
+                out byte[] appToMcuKey,
+                out byte[] mcuToAppKey,
+                out uint sessionId);
+
+            if (_rxKey is null || _txKey is null)
+            {
+                // Chưa có phiên active -> kích hoạt ngay
+                _rxKey = appToMcuKey;
+                _txKey = mcuToAppKey;
+                _sessionId = sessionId;
+                _txCounter = 0;
+                _expectedRxCounter = 0;
+                _isUnlocked = false;
+            }
+            else
+            {
+                // M1: Đang có phiên active -> giữ nguyên phiên cũ, chỉ promote khi phiên mới gửi gói SubFC 0x03 hợp lệ
+                _pendingRxKey = appToMcuKey;
+                _pendingTxKey = mcuToAppKey;
+                _pendingSessionId = sessionId;
+            }
         }
         finally
         {
             CryptographicOperations.ZeroMemory(sharedSecret);
         }
 
+        SecureStatusCode status = _passwordHash is not null
+            ? SecureStatusCode.PasswordRequired
+            : SecureStatusCode.Ok;
+        const byte protocolVersion = 0x20;
+
         byte[] challengeInput = ManagedSecureCryptoEngine.BuildChallengeInput(
             req.AppSalt,
             mcuSalt,
             mcuPubXY,
-            req.AppPublicKeyXY);
+            req.AppPublicKeyXY,
+            (byte)status,
+            protocolVersion);
         byte[] challengeSig = ManagedSecureCryptoEngine.SignDataP256(
             _devicePrivateKeyD,
             _deviceCertificate.DevicePublicKeyXY,
             challengeInput);
 
-        SecureStatusCode status = _passwordHash is not null
-            ? SecureStatusCode.PasswordRequired
-            : SecureStatusCode.Ok;
-
-        var resp = new HandshakeResponse(status, 0x20, mcuPubXY, mcuSalt, challengeSig);
+        var resp = new HandshakeResponse(status, protocolVersion, mcuPubXY, mcuSalt, challengeSig);
         Span<byte> respBytes = stackalloc byte[SecureWireConstants.HandshakeRespSize];
         SecureWireCodec.EncodeHandshakeResponse(resp, respBytes);
         return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, SecureWireConstants.SubFcHandshakeResp, respBytes);
@@ -249,20 +306,50 @@ public sealed class McuSecurityModule : IDisposable
         Func<ReadOnlyMemory<byte>, CancellationToken, Task<byte[]>> innerModbusDispatcher,
         CancellationToken ct)
     {
-        if (_sessionKey is null)
+        if (_rxKey is null || _txKey is null)
         {
             return Array.Empty<byte>();
         }
 
-        if (!_crypto.TryDecryptFrame(
-                _sessionKey,
-                _sessionId,
-                _expectedRxCounter,
-                encryptedEnvelope.Span,
-                out ulong rxCounter,
-                out byte[] innerPlaintext))
+        ulong rxCounter = 0;
+        byte[] innerPlaintext = Array.Empty<byte>();
+        bool activeOk = _crypto.TryDecryptFrame(
+            _rxKey,
+            _sessionId,
+            _expectedRxCounter,
+            encryptedEnvelope.Span,
+            out rxCounter,
+            out innerPlaintext);
+
+        if (!activeOk)
         {
-            return Array.Empty<byte>(); // Silent Drop on bad Poly1305 tag or Replay
+            if (_pendingRxKey is not null &&
+                _pendingTxKey is not null &&
+                _crypto.TryDecryptFrame(
+                    _pendingRxKey,
+                    _pendingSessionId,
+                    0,
+                    encryptedEnvelope.Span,
+                    out rxCounter,
+                    out innerPlaintext))
+            {
+                // Promote phiên pending thành active sau khi xác thực Poly1305 thành công
+                CryptographicOperations.ZeroMemory(_rxKey);
+                CryptographicOperations.ZeroMemory(_txKey);
+                _rxKey = _pendingRxKey;
+                _txKey = _pendingTxKey;
+                _sessionId = _pendingSessionId;
+                _txCounter = 0;
+                _expectedRxCounter = 0;
+                _isUnlocked = false;
+                _pendingRxKey = null;
+                _pendingTxKey = null;
+                _pendingSessionId = 0;
+            }
+            else
+            {
+                return Array.Empty<byte>(); // Silent Drop on bad Poly1305 tag or Replay
+            }
         }
 
         _expectedRxCounter = rxCounter + 1;
@@ -286,7 +373,7 @@ public sealed class McuSecurityModule : IDisposable
             return Array.Empty<byte>();
         }
 
-        byte[] encryptedResp = _crypto.EncryptFrame(_sessionKey, _sessionId, _txCounter++, innerResponse);
+        byte[] encryptedResp = _crypto.EncryptFrame(_txKey, _sessionId, _txCounter++, innerResponse);
         return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, SecureWireConstants.SubFcSecureData, encryptedResp);
     }
 
@@ -297,7 +384,60 @@ public sealed class McuSecurityModule : IDisposable
             return BuildInnerException(slaveId, SecureWireConstants.ModbusFunctionSecure, 0x03);
         }
 
+        if (!SupportsPlcPasswordCommands &&
+            (subCmd == SecureWireConstants.SubCmdAuthUnlock ||
+             subCmd == SecureWireConstants.SubCmdAuthSetPwd ||
+             subCmd == SecureWireConstants.SubCmdAuthClearPwd))
+        {
+            return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.NotSupported });
+        }
+
         if (subCmd == SecureWireConstants.SubCmdAuthUnlock)
+        {
+            if (_passwordSalt is null || _passwordHash is null)
+            {
+                _isUnlocked = true;
+                _failedPasswordAttempts = 0;
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.Ok });
+            }
+
+            if (_failedPasswordAttempts >= 5)
+            {
+                _lockoutUntil = _timeProvider.GetUtcNow() + LockoutDuration;
+                _failedPasswordAttempts = 0;
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.LockedOut });
+            }
+
+            if (VerifyPlcPassword(payload))
+            {
+                _isUnlocked = true;
+                _failedPasswordAttempts = 0;
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.Ok });
+            }
+
+            _failedPasswordAttempts++;
+            return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.InvalidToken });
+        }
+
+        if (subCmd == SecureWireConstants.SubCmdAuthSetPwd)
+        {
+            if (IsPasswordLocked)
+            {
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.PasswordRequired });
+            }
+            if (payload.Length != SecureWireConstants.SaltSize + 32)
+            {
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.BadLength });
+            }
+
+            _passwordSalt = payload[..SecureWireConstants.SaltSize].ToArray();
+            _passwordHash = payload.Slice(SecureWireConstants.SaltSize, 32).ToArray();
+            _failedPasswordAttempts = 0;
+            _isUnlocked = true;
+            return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.Ok });
+        }
+
+        if (subCmd == SecureWireConstants.SubCmdAuthClearPwd)
         {
             if (_passwordSalt is null || _passwordHash is null)
             {
@@ -305,21 +445,52 @@ public sealed class McuSecurityModule : IDisposable
                 return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.Ok });
             }
 
-            string candidate = System.Text.Encoding.UTF8.GetString(payload);
-            byte[] candidateHash = Rfc2898DeriveBytes.Pbkdf2(candidate, _passwordSalt, 10_000, HashAlgorithmName.SHA256, 32);
-            bool match = CryptographicOperations.FixedTimeEquals(candidateHash, _passwordHash);
-            CryptographicOperations.ZeroMemory(candidateHash);
-
-            if (match)
+            if (_failedPasswordAttempts >= 5)
             {
-                _isUnlocked = true;
-                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.Ok });
+                _lockoutUntil = _timeProvider.GetUtcNow() + LockoutDuration;
+                _failedPasswordAttempts = 0;
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.LockedOut });
             }
 
-            return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.InvalidToken });
+            if (payload.Length == 0)
+            {
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.BadLength });
+            }
+
+            if (!VerifyPlcPassword(payload))
+            {
+                _failedPasswordAttempts++;
+                return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.InvalidToken });
+            }
+
+            CryptographicOperations.ZeroMemory(_passwordHash);
+            _passwordSalt = null;
+            _passwordHash = null;
+            _failedPasswordAttempts = 0;
+            _isUnlocked = true;
+            return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, subCmd, new[] { (byte)SecureStatusCode.Ok });
         }
 
         return BuildInnerException(slaveId, SecureWireConstants.ModbusFunctionSecure, 0x01);
+    }
+
+    private bool VerifyPlcPassword(ReadOnlySpan<byte> utf8Password)
+    {
+        if (_passwordSalt is null || _passwordHash is null)
+        {
+            return false;
+        }
+
+        string candidate = System.Text.Encoding.UTF8.GetString(utf8Password);
+        byte[] candidateHash = Rfc2898DeriveBytes.Pbkdf2(candidate, _passwordSalt, 1000, HashAlgorithmName.SHA256, 32);
+        try
+        {
+            return CryptographicOperations.FixedTimeEquals(candidateHash, _passwordHash);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(candidateHash);
+        }
     }
 
     private static byte[] BuildInnerException(byte slaveId, byte functionCode, byte exceptionCode)

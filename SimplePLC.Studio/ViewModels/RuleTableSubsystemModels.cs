@@ -98,3 +98,39 @@ public partial class FunctionBlockItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActive = true;
 }
+
+/// <summary>
+/// Represents an Option A HTTP Client service entry in the CONTROL LOGIC RULES HTTP Client sub-tab.
+/// </summary>
+public partial class HttpServiceItemViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private string _id = string.Empty;
+
+    [ObservableProperty]
+    private string _slotDisplay = string.Empty;
+
+    [ObservableProperty]
+    private int _blockIndex;
+
+    [ObservableProperty]
+    private string _method = "POST";
+
+    [ObservableProperty]
+    private string _url = string.Empty;
+
+    [ObservableProperty]
+    private string _triggerDisplay = string.Empty;
+
+    [ObservableProperty]
+    private string _payloadSummary = string.Empty;
+
+    [ObservableProperty]
+    private string _timeoutDisplay = string.Empty;
+
+    [ObservableProperty]
+    private string _status = "Active";
+
+    [ObservableProperty]
+    private bool _isActive = true;
+}

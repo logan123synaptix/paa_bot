@@ -50,6 +50,11 @@ SPLC_API int32_t __cdecl splc_sec_decrypt_frame(
     int32_t in_len,
     uint8_t* out_plain,
     int32_t* in_out_len);
+SPLC_API int32_t __cdecl splc_sec_get_session_info(
+    void* handle,
+    uint32_t* out_session_id,
+    uint64_t* out_tx_counter,
+    uint64_t* out_expected_rx_counter);
 SPLC_API int32_t __cdecl splc_sec_destroy_session(void* handle);
 
 #ifdef __cplusplus

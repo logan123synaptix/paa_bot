@@ -146,7 +146,9 @@ public sealed class HardwareDevicePreset
                                    SPLC_HardwareCapabilities.MQTT_PUB |
                                    SPLC_HardwareCapabilities.MQTT_SUB |
                                    SPLC_HardwareCapabilities.FLOAT32 |
-                                   SPLC_HardwareCapabilities.MATH_ALU
+                                   SPLC_HardwareCapabilities.MATH_ALU |
+                                   SPLC_HardwareCapabilities.HTTP_CLIENT |
+                                   SPLC_HardwareCapabilities.TRANSPARENT_STREAM
         },
 
         // 5. REMOTE_IO - Wireless Zigbee I/O 4DI / 4DO
@@ -200,7 +202,9 @@ public sealed class HardwareDevicePreset
                                    SPLC_HardwareCapabilities.MQTT_PUB |
                                    SPLC_HardwareCapabilities.MQTT_SUB |
                                    SPLC_HardwareCapabilities.FLOAT32 |
-                                   SPLC_HardwareCapabilities.MATH_ALU
+                                   SPLC_HardwareCapabilities.MATH_ALU |
+                                   SPLC_HardwareCapabilities.HTTP_CLIENT |
+                                   SPLC_HardwareCapabilities.TRANSPARENT_STREAM
         },
 
         // 7. GATEWAY - RS485 / Ethernet / Wi-Fi

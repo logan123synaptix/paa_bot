@@ -230,11 +230,11 @@
                                                          services:TextBoxBehaviors.SelectAllOnFocus="True" />
 
                                                 <!-- Mode ComboBox (Tag vs Constant) -->
-                                                <ComboBox Grid.Column="4" SelectedIndex="{Binding IsConstant, Converter={x:Null}}" 
+                                                <ComboBox Grid.Column="4"
                                                           IsEnabled="{Binding IsWiredFromCanvas, Converter={StaticResource InverseBool}}"
                                                           Height="28" VerticalContentAlignment="Center" FontSize="11">
                                                     <ComboBoxItem Content="{Binding [MathConfigModeTag], Source={x:Static services:LocalizationService.Instance}}" 
-                                                                  IsSelected="{Binding IsConstant, Converter={StaticResource InverseBoolToVis}, Mode=OneTime}" />
+                                                                  IsSelected="{Binding IsConstant, Converter={StaticResource InverseBool}, Mode=OneWay}" />
                                                     <ComboBoxItem Content="{Binding [MathConfigModeConst], Source={x:Static services:LocalizationService.Instance}}" 
                                                                   IsSelected="{Binding IsConstant, Mode=TwoWay}" />
                                                 </ComboBox>
@@ -256,7 +256,8 @@
                                                          IsEnabled="{Binding IsWiredFromCanvas, Converter={StaticResource InverseBool}}"
                                                          FontFamily="Consolas" FontSize="11.5" Padding="6,2" Height="28" 
                                                          VerticalContentAlignment="Center" TextAlignment="Right"
-                                                         services:TextBoxBehaviors.SelectAllOnFocus="True">
+                                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitConstantValueCommand}">
                                                     <TextBox.InputBindings>
                                                         <KeyBinding Key="Enter" Command="{Binding CommitConstantValueCommand}" />
                                                     </TextBox.InputBindings>

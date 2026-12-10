@@ -50,14 +50,18 @@ public sealed class NativeSecureChannelProvider : ISecureChannelProvider, IDispo
     }
 
     /// <summary>
-    /// Tạo <see cref="ISecureChannelProvider"/> tối ưu: ưu tiên Native C++20 DLL nếu có,
-    /// tự động fallback sang <see cref="ManagedSecureCryptoEngine"/> trong môi trường dev chưa build C++.
+    /// Tạo <see cref="ISecureChannelProvider"/>: ở bản Release (<c>#if !DEBUG</c>) bắt buộc dùng
+    /// Native C++20 DLL (không fallback sang C#); ở bản Debug cho phép fallback sang <see cref="ManagedSecureCryptoEngine"/>.
     /// </summary>
     public static ISecureChannelProvider CreateBestAvailable(uint nativeFlags = 0)
     {
+#if !DEBUG
+        return new NativeSecureChannelProvider(nativeFlags);
+#else
         return IsNativeLibraryAvailable()
             ? new NativeSecureChannelProvider(nativeFlags)
             : new ManagedSecureCryptoEngine();
+#endif
     }
 
     /// <summary>
@@ -121,11 +125,13 @@ public sealed class NativeSecureChannelProvider : ISecureChannelProvider, IDispo
         HandshakeResponse response,
         ReadOnlySpan<byte> appSalt,
         ReadOnlySpan<byte> appPublicKeyXY,
-        out byte[] sessionKey,
+        out byte[] txKey,
+        out byte[] rxKey,
         out uint sessionId)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        sessionKey = Array.Empty<byte>();
+        txKey = Array.Empty<byte>();
+        rxKey = Array.Empty<byte>();
         sessionId = 0;
 
         if (!rootCaPublicKeyXY.IsEmpty && rootCaPublicKeyXY.Length != SecureWireConstants.PubKeyXYSize)
@@ -148,7 +154,18 @@ public sealed class NativeSecureChannelProvider : ISecureChannelProvider, IDispo
             respBytes.Length,
             out _);
 
-        return rc == 0;
+        if (rc != 0)
+        {
+            return false;
+        }
+
+        if (NativeGetSessionInfo(_sessionHandle, out sessionId, out _, out _) != 0)
+        {
+            sessionId = 0;
+            return false;
+        }
+
+        return true;
     }
 
     /// <inheritdoc />
@@ -186,7 +203,7 @@ public sealed class NativeSecureChannelProvider : ISecureChannelProvider, IDispo
         out byte[] plaintext)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        receivedCounter = expectedMinCounter;
+        receivedCounter = 0;
         int outLen = frame.Length;
         byte[] buffer = new byte[outLen];
         int rc = NativeDecryptFrame(
@@ -202,6 +219,14 @@ public sealed class NativeSecureChannelProvider : ISecureChannelProvider, IDispo
             return false;
         }
 
+        if (NativeGetSessionInfo(_sessionHandle, out _, out _, out ulong expectedRxCounter) != 0 ||
+            expectedRxCounter == 0)
+        {
+            plaintext = Array.Empty<byte>();
+            return false;
+        }
+
+        receivedCounter = expectedRxCounter - 1;
         plaintext = buffer[..outLen];
         return true;
     }
@@ -256,6 +281,13 @@ public sealed class NativeSecureChannelProvider : ISecureChannelProvider, IDispo
         int inLen,
         [Out] byte[] outPlain,
         ref int inOutLen);
+
+    [DllImport(NativeDllName, EntryPoint = "splc_sec_get_session_info", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int NativeGetSessionInfo(
+        IntPtr handle,
+        out uint outSessionId,
+        out ulong outTxCounter,
+        out ulong outExpectedRxCounter);
 
     [DllImport(NativeDllName, EntryPoint = "splc_sec_destroy_session", CallingConvention = CallingConvention.Cdecl)]
     private static extern int NativeDestroySession(IntPtr handle);

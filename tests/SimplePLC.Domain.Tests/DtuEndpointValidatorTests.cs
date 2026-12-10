@@ -31,24 +31,24 @@ public class DtuEndpointValidatorTests
     }
 
     [Fact]
-    public void ValidateHttpUrl_Over64Chars_ReturnsFalse()
+    public void ValidateHttpUrl_Over128Chars_ReturnsFalse()
     {
-        string url65 = "https://example.com/" + new string('a', 45);
-        Assert.Equal(65, url65.Length);
+        string url129 = "https://example.com/" + new string('a', 109);
+        Assert.Equal(129, url129.Length);
 
-        Assert.False(DtuEndpointValidator.ValidateHttpUrl(url65, out string err));
-        Assert.Contains("64", err);
+        Assert.False(DtuEndpointValidator.ValidateHttpUrl(url129, out string err));
+        Assert.Contains("128", err);
     }
 
     [Fact]
-    public void ValidateHttpHeaders_Boundary56And57_ValidatesCorrectly()
+    public void ValidateHttpHeaders_Boundary128And129_ValidatesCorrectly()
     {
-        string headers56 = new string('H', 56);
-        string headers57 = new string('H', 57);
+        string headers128 = new string('H', 128);
+        string headers129 = new string('H', 129);
 
-        Assert.True(DtuEndpointValidator.ValidateHttpHeaders(headers56, out _));
-        Assert.False(DtuEndpointValidator.ValidateHttpHeaders(headers57, out string err));
-        Assert.Contains("56", err);
+        Assert.True(DtuEndpointValidator.ValidateHttpHeaders(headers128, out _));
+        Assert.False(DtuEndpointValidator.ValidateHttpHeaders(headers129, out string err));
+        Assert.Contains("128", err);
     }
 
     [Fact]

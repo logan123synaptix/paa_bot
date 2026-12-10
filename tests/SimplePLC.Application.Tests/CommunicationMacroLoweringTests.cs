@@ -246,4 +246,194 @@ public class CommunicationMacroLoweringTests
         Assert.False(result.IsSuccess);
         Assert.Contains(result.Diagnostics, d => d.Code == RuleCompiler.ErrCapacityExceeded);
     }
+
+    [Fact]
+    public void HttpClient_DirectInputToTrig_BindsHttpTrigTagIndexWithZeroExtraRules()
+    {
+        var di0 = _product.FindTagByName("DI0")!;
+
+        var graph = new LogicGraph();
+        graph.Nodes.Add(LogicNode.CreateInput("IN_DI0", di0.TagIndex));
+        graph.Nodes.Add(new LogicNode
+        {
+            Id = "HTTP1",
+            Kind = LogicNodeKind.HttpClient,
+            Label = "HTTP1",
+            HttpClientData = new HttpClientNodeData { Url = "https://example.com/api" }
+        });
+        graph.Edges.Add(new LogicEdge("IN_DI0", "HTTP1", "Out", "Trig"));
+
+        var result = _compiler.Compile(graph, _product);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.NotNull(result.Program?.DtuConfig);
+        Assert.Equal(di0.TagIndex, result.Program!.DtuConfig!.HttpTrigTagIndex);
+        Assert.Empty(result.Program.Rules);
+    }
+
+    [Fact]
+    public void HttpClient_TriggerAndGuardToTrig_AllocatesVflagAndEmitsResetBeforeSetRules()
+    {
+        var di0 = _product.FindTagByName("DI0")!;
+        var vflag3 = _product.FindTagByName("VFLAG3")!;
+
+        var graph = new LogicGraph();
+        graph.Nodes.Add(LogicNode.CreateInput("IN_DI0", di0.TagIndex));
+        graph.Nodes.Add(LogicNode.CreateTrigger("TRG1", TriggerKind.OnRise));
+        graph.Nodes.Add(LogicNode.CreateGuard("GRD1", vflag3.TagIndex, negated: true));
+        graph.Nodes.Add(new LogicNode
+        {
+            Id = "HTTP1",
+            Kind = LogicNodeKind.HttpClient,
+            Label = "HTTP1",
+            HttpClientData = new HttpClientNodeData { Url = "https://example.com/api" }
+        });
+
+        graph.Edges.Add(new LogicEdge("IN_DI0", "TRG1"));
+        graph.Edges.Add(new LogicEdge("TRG1", "GRD1"));
+        graph.Edges.Add(new LogicEdge("GRD1", "HTTP1", "Out", "Trig"));
+
+        var result = _compiler.Compile(graph, _product);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var dtu = result.Program!.DtuConfig!;
+        Assert.NotNull(dtu.HttpTrigTagIndex);
+        Assert.NotEqual(di0.TagIndex, dtu.HttpTrigTagIndex!.Value);
+        Assert.NotEqual(vflag3.TagIndex, dtu.HttpTrigTagIndex!.Value);
+
+        ushort trigVflag = dtu.HttpTrigTagIndex.Value;
+        var rules = result.Program.Rules.ToList();
+        Assert.Equal(2, rules.Count);
+
+        Assert.Equal(trigVflag, rules[0].Trigger.Tag.TagIndex);
+        Assert.Equal(ActionKind.SetTag, rules[0].Action.Type);
+        Assert.Equal(0, rules[0].Action.Parameter);
+
+        Assert.Equal(di0.TagIndex, rules[1].Trigger.Tag.TagIndex);
+        Assert.Equal(TriggerKind.OnRise, rules[1].Trigger.Type);
+        Assert.True(rules[1].Guard.HasGuard);
+        Assert.Equal(vflag3.TagIndex, rules[1].Guard.Tag!.TagIndex);
+        Assert.True(rules[1].Guard.Negated);
+        Assert.Equal(trigVflag, rules[1].Action.TargetTag.TagIndex);
+        Assert.Equal(1, rules[1].Action.Parameter);
+    }
+
+    [Fact]
+    public void HttpClient_StatusOutputToAction_BindsHttpStatusTagIndexAsVregAndEmitsOnChangeRule()
+    {
+        var do0 = _product.FindTagByName("DO0")!;
+
+        var graph = new LogicGraph();
+        graph.Nodes.Add(new LogicNode
+        {
+            Id = "HTTP1",
+            Kind = LogicNodeKind.HttpClient,
+            Label = "HTTP1",
+            HttpClientData = new HttpClientNodeData { Url = "https://example.com/api" }
+        });
+        graph.Nodes.Add(LogicNode.CreateAction("ACT_STATUS", do0.TagIndex, ActionKind.SetTag, 1));
+        graph.Edges.Add(new LogicEdge("HTTP1", "ACT_STATUS", "Status", "In"));
+
+        var result = _compiler.Compile(graph, _product);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var dtu = result.Program!.DtuConfig!;
+        Assert.NotNull(dtu.HttpStatusTagIndex);
+
+        var statusTag = _product.FindTagByIndex(dtu.HttpStatusTagIndex!.Value);
+        Assert.NotNull(statusTag);
+        Assert.Equal(TagKind.VirtualRegister, statusTag!.Kind);
+
+        var rule = Assert.Single(result.Program.Rules);
+        Assert.Equal(dtu.HttpStatusTagIndex.Value, rule.Trigger.Tag.TagIndex);
+        Assert.Equal(TriggerKind.OnChange, rule.Trigger.Type);
+        Assert.Equal(do0.TagIndex, rule.Action.TargetTag.TagIndex);
+    }
+
+    [Fact]
+    public void TcpClient_DirectInputToSend_BindsTcpSendTagIndexWithZeroExtraRules()
+    {
+        var di1 = _product.FindTagByName("DI1")!;
+
+        var graph = new LogicGraph();
+        graph.Nodes.Add(LogicNode.CreateInput("IN_DI1", di1.TagIndex));
+        graph.Nodes.Add(new LogicNode
+        {
+            Id = "TCP1",
+            Kind = LogicNodeKind.TcpClient,
+            Label = "TCP1",
+            TcpClientData = new TcpClientNodeData { RemoteHost = "10.0.0.1", RemotePort = 9000 }
+        });
+        graph.Edges.Add(new LogicEdge("IN_DI1", "TCP1", "Out", "Send"));
+
+        var result = _compiler.Compile(graph, _product);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.NotNull(result.Program?.DtuConfig);
+        Assert.Equal(di1.TagIndex, result.Program!.DtuConfig!.TcpSendTagIndex);
+        Assert.Empty(result.Program.Rules);
+    }
+
+    [Fact]
+    public void TcpClient_TriggerToSend_AllocatesVflagAndEmitsResetBeforeSetRules()
+    {
+        var di1 = _product.FindTagByName("DI1")!;
+
+        var graph = new LogicGraph();
+        graph.Nodes.Add(LogicNode.CreateInput("IN_DI1", di1.TagIndex));
+        graph.Nodes.Add(LogicNode.CreateTrigger("TRG1", TriggerKind.OnRise));
+        graph.Nodes.Add(new LogicNode
+        {
+            Id = "TCP1",
+            Kind = LogicNodeKind.TcpClient,
+            Label = "TCP1",
+            TcpClientData = new TcpClientNodeData { RemoteHost = "10.0.0.1", RemotePort = 9000 }
+        });
+
+        graph.Edges.Add(new LogicEdge("IN_DI1", "TRG1"));
+        graph.Edges.Add(new LogicEdge("TRG1", "TCP1", "Out", "Send"));
+
+        var result = _compiler.Compile(graph, _product);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var dtu = result.Program!.DtuConfig!;
+        Assert.NotNull(dtu.TcpSendTagIndex);
+
+        ushort sendVflag = dtu.TcpSendTagIndex!.Value;
+        var rules = result.Program.Rules.ToList();
+        Assert.Equal(2, rules.Count);
+        Assert.Equal(sendVflag, rules[0].Trigger.Tag.TagIndex);
+        Assert.Equal(0, rules[0].Action.Parameter);
+        Assert.Equal(di1.TagIndex, rules[1].Trigger.Tag.TagIndex);
+        Assert.Equal(sendVflag, rules[1].Action.TargetTag.TagIndex);
+        Assert.Equal(1, rules[1].Action.Parameter);
+    }
+
+    [Fact]
+    public void TcpClient_ConnOutputToAction_BindsTcpConnectedTagIndexAndEmitsOnRiseRule()
+    {
+        var do0 = _product.FindTagByName("DO0")!;
+
+        var graph = new LogicGraph();
+        graph.Nodes.Add(new LogicNode
+        {
+            Id = "TCP1",
+            Kind = LogicNodeKind.TcpClient,
+            Label = "TCP1",
+            TcpClientData = new TcpClientNodeData { RemoteHost = "10.0.0.1", RemotePort = 9000 }
+        });
+        graph.Nodes.Add(LogicNode.CreateAction("ACT_CONN", do0.TagIndex, ActionKind.SetTag, 1));
+        graph.Edges.Add(new LogicEdge("TCP1", "ACT_CONN", "Conn", "In"));
+
+        var result = _compiler.Compile(graph, _product);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var dtu = result.Program!.DtuConfig!;
+        Assert.NotNull(dtu.TcpConnectedTagIndex);
+
+        var rule = Assert.Single(result.Program.Rules);
+        Assert.Equal(dtu.TcpConnectedTagIndex!.Value, rule.Trigger.Tag.TagIndex);
+        Assert.Equal(TriggerKind.OnRise, rule.Trigger.Type);
+        Assert.Equal(do0.TagIndex, rule.Action.TargetTag.TagIndex);
+    }
 }

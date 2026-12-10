@@ -49,8 +49,14 @@ public static class RuleBinaryEncoder
         }
         else
         {
-            BinaryPrimitives.WriteInt32BigEndian(destination.Slice(0, 4), (int)Math.Round(rule.ThresholdLo));
-            BinaryPrimitives.WriteInt32BigEndian(destination.Slice(4, 4), (int)Math.Round(rule.ThresholdHi));
+            int lo = double.IsFinite(rule.ThresholdLo)
+                ? (int)Math.Clamp(Math.Round(rule.ThresholdLo), int.MinValue, int.MaxValue)
+                : 0;
+            int hi = double.IsFinite(rule.ThresholdHi)
+                ? (int)Math.Clamp(Math.Round(rule.ThresholdHi), int.MinValue, int.MaxValue)
+                : 0;
+            BinaryPrimitives.WriteInt32BigEndian(destination.Slice(0, 4), lo);
+            BinaryPrimitives.WriteInt32BigEndian(destination.Slice(4, 4), hi);
         }
 
         // 08-11: for_ms (uint32_t, BE)

@@ -69,7 +69,8 @@ public interface IRuleTableWriter
         MqttWillConfigDto? mqttWillConfig = null,
         MqttTlsCertificatesDto? tlsCertificates = null,
         CancellationToken cancellationToken = default,
-        Action<string>? progressLogger = null);
+        Action<string>? progressLogger = null,
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null);
 }
 
 /// <summary>

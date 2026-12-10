@@ -36,7 +36,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
     private static GraphClipboardData? _inMemoryClipboard;
     private int _pasteCount = 1;
-    public bool CanPaste => _inMemoryClipboard != null && _inMemoryClipboard.Nodes.Count > 0;
+    public bool CanPaste => _inMemoryClipboard != null &&
+                            (_inMemoryClipboard.Nodes.Count > 0 || (_inMemoryClipboard.Groups?.Count ?? 0) > 0);
     public bool HasSelection => SelectedNodes.Count > 0 || SelectedNode != null || Nodes.Any(n => n.IsSelected) || Connections.Any(c => c.IsSelected);
 
     [ObservableProperty]
@@ -906,6 +907,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     act.TargetTag.PropertyChanged -= OnTagPropertyChanged;
                     act.TargetTag.PropertyChanged += OnTagPropertyChanged;
                 }
+                SyncTimersConnectedToAction(act);
+                SyncCountersConnectedToAction(act);
                 OnPropertyChanged(nameof(SelectedInputTag));
                 OnPropertyChanged(nameof(SelectedInputTagOption));
                 OnPropertyChanged(nameof(NarrativePreview));
@@ -1619,6 +1622,17 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             TagCatalog.TagsSynchronized += OnTagCatalogSynchronized;
         }
         _ruleTable = ruleTable;
+        if (_ruleTable != null)
+        {
+            var weakSelf = new WeakReference<LogicEditorViewModel>(this);
+            _ruleTable.OnDeleteHttpServiceRequested += svc =>
+            {
+                if (weakSelf.TryGetTarget(out var self))
+                {
+                    self.HandleDeleteHttpServiceRequested(svc);
+                }
+            };
+        }
         _navigateToTab = navigateToTab;
         _compiler = compiler ?? new RuleCompiler();
         _stateStore = stateStore ?? AppServices.Instance.StateStore;
@@ -1986,6 +2000,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, DateTime> _liveTimerStartTimes = new();
     private readonly Dictionary<string, bool> _liveTimerPrevIn = new();
     private readonly Dictionary<string, int> _liveTriggerPrevIn = new();
+    private readonly Dictionary<string, bool> _liveHttpPrevTrig = new();
+    private readonly Dictionary<string, bool> _liveTcpPrevSend = new();
     private readonly Dictionary<string, DateTime> _liveTriggerPulseTimes = new();
 
     public IReadOnlyDictionary<ushort, List<ILiveTagBoundNode>> TagToNodesIndex => _tagToNodesIndex;
@@ -2798,6 +2814,131 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 if (outConn.IsActive != trigActive) outConn.IsActive = trigActive;
             }
         }
+
+        EvaluateHttpAndTcpSimVisuals();
+    }
+
+    private bool IsIncomingCommWireActive(ConnectionViewModel? conn)
+    {
+        if (conn == null) return false;
+        if (conn.Source?.Node is InputNodeViewModel inp && inp.Tag != null)
+        {
+            var liveTag = TagCatalog.AllTags.FirstOrDefault(t => t.Index == inp.Tag.Index);
+            bool active = (liveTag?.Value ?? inp.Tag.Value) != 0;
+            if (conn.IsActive != active) conn.IsActive = active;
+            inp.IsSimActive = active;
+            return active;
+        }
+        return conn.IsActive;
+    }
+
+    private void EvaluateHttpAndTcpSimVisuals()
+    {
+        // 14. HTTP Client Nodes: Cập nhật Trig, trạng thái Busy/Done/Err và truyền xuống downstream
+        foreach (var httpNode in Nodes.OfType<HttpClientNodeViewModel>())
+        {
+            var trigConn = Connections.FirstOrDefault(c => c.Target?.Node == httpNode &&
+                (c.Target == httpNode.TrigConnector || string.Equals(c.Target.Title, "Trig", StringComparison.OrdinalIgnoreCase) || string.Equals(c.Target.Title, "EN", StringComparison.OrdinalIgnoreCase)));
+            bool trigActive = IsIncomingCommWireActive(trigConn);
+            bool isActive = httpNode.IsPeriodicMode ? (trigConn == null || trigActive) : trigActive;
+
+            bool hasConfigErr = httpNode.HasUrlError || httpNode.HasHeadersError;
+            if (httpNode.IsSimActive != (isActive && !hasConfigErr)) httpNode.IsSimActive = isActive && !hasConfigErr;
+
+            _liveHttpPrevTrig.TryGetValue(httpNode.Id, out bool prevTrig);
+            bool risingEdge = isActive && !prevTrig;
+            _liveHttpPrevTrig[httpNode.Id] = isActive;
+
+            if (hasConfigErr)
+            {
+                httpNode.IsBusyActive = false;
+                httpNode.IsDoneActive = false;
+                httpNode.IsErrorActive = true;
+                httpNode.LastStatusCode = 0;
+                httpNode.LastErrorMessage = !string.IsNullOrEmpty(httpNode.UrlValidationError)
+                    ? httpNode.UrlValidationError
+                    : httpNode.HeadersValidationError;
+            }
+            else if (isActive)
+            {
+                httpNode.IsBusyActive = false;
+                httpNode.IsErrorActive = false;
+                httpNode.LastErrorMessage = string.Empty;
+                httpNode.IsDoneActive = true;
+                httpNode.LastStatusCode = 200;
+                if (risingEdge)
+                {
+                    httpNode.RequestCount++;
+                }
+            }
+            else
+            {
+                httpNode.IsBusyActive = false;
+                httpNode.IsDoneActive = false;
+                httpNode.IsErrorActive = false;
+                httpNode.LastErrorMessage = string.Empty;
+            }
+
+            PropagateSimPinState(httpNode, httpNode.BusyConnector, "Busy", httpNode.IsBusyActive);
+            PropagateSimPinState(httpNode, httpNode.DoneConnector, "Done", httpNode.IsDoneActive);
+            PropagateSimPinState(httpNode, httpNode.ErrorConnector, "Err", httpNode.IsErrorActive);
+        }
+
+        // 15. TCP Client Nodes: Cập nhật Send, trạng thái Conn/Done/Err và truyền xuống downstream
+        foreach (var tcpNode in Nodes.OfType<TcpClientNodeViewModel>())
+        {
+            var sendConn = Connections.FirstOrDefault(c => c.Target?.Node == tcpNode &&
+                (c.Target == tcpNode.SendConnector || string.Equals(c.Target.Title, "Send", StringComparison.OrdinalIgnoreCase) || string.Equals(c.Target.Title, "Trig", StringComparison.OrdinalIgnoreCase)));
+            bool sendActive = IsIncomingCommWireActive(sendConn);
+
+            bool hasConfigErr = tcpNode.HasHostError || tcpNode.HasHeartbeatError || tcpNode.HasRegistrationError;
+            _liveTcpPrevSend.TryGetValue(tcpNode.Id, out bool prevSend);
+            bool risingSend = sendActive && !prevSend;
+            _liveTcpPrevSend[tcpNode.Id] = sendActive;
+
+            if (hasConfigErr)
+            {
+                tcpNode.IsSimActive = false;
+                tcpNode.IsConnectedActive = false;
+                tcpNode.IsDoneActive = false;
+                tcpNode.IsErrorActive = true;
+                tcpNode.LastErrorMessage = !string.IsNullOrEmpty(tcpNode.HostValidationError)
+                    ? tcpNode.HostValidationError
+                    : (!string.IsNullOrEmpty(tcpNode.HeartbeatValidationError)
+                        ? tcpNode.HeartbeatValidationError
+                        : tcpNode.RegistrationValidationError);
+            }
+            else
+            {
+                tcpNode.IsSimActive = true;
+                tcpNode.IsConnectedActive = true;
+                tcpNode.IsErrorActive = false;
+                tcpNode.LastErrorMessage = string.Empty;
+                tcpNode.IsDoneActive = sendActive;
+                if (risingSend)
+                {
+                    tcpNode.SendCount++;
+                }
+            }
+
+            PropagateSimPinState(tcpNode, tcpNode.ConnectedConnector, "Conn", tcpNode.IsConnectedActive);
+            PropagateSimPinState(tcpNode, tcpNode.DoneConnector, "Done", tcpNode.IsDoneActive);
+            PropagateSimPinState(tcpNode, tcpNode.ErrorConnector, "Err", tcpNode.IsErrorActive);
+        }
+    }
+
+    private void PropagateSimPinState(GraphNodeViewModel sourceNode, ConnectorViewModel? connector, string portName, bool active)
+    {
+        foreach (var outConn in Connections.Where(c => c.Source?.Node == sourceNode &&
+            (c.Source == connector || string.Equals(c.Source?.Title, portName, StringComparison.OrdinalIgnoreCase))))
+        {
+            if (outConn.IsActive != active) outConn.IsActive = active;
+            if (outConn.Target?.Node is ActionNodeViewModel act)
+            {
+                if (act.IsSimActive != active) act.IsSimActive = active;
+                if (act.IsSimFired != active) act.IsSimFired = active;
+            }
+        }
     }
 
     private void OnNodeSelectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -3435,13 +3576,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             if (source.Node is CounterNodeViewModel counterNodeFrom)
             {
-                if (counterNodeFrom.OutputTag == null)
-                    counterNodeFrom.OutputTag = actNode.TargetTag;
+                SyncCounterOutputTagFromConnections(counterNodeFrom);
             }
             else if (source.Node is TimerNodeViewModel timerNodeFrom)
             {
-                if (timerNodeFrom.OutputTag == null)
-                    timerNodeFrom.OutputTag = actNode.TargetTag;
+                SyncTimerOutputTagFromConnections(timerNodeFrom);
             }
             else if (source.Node is ScaleNodeViewModel scaleNodeFrom)
             {
@@ -3835,13 +3974,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
             if (conn.Source?.Node is CounterNodeViewModel cntSource)
             {
-                var remainingConn = Connections.FirstOrDefault(c => c.Source?.Node == cntSource && c.Target?.Node is ActionNodeViewModel);
-                cntSource.OutputTag = (remainingConn?.Target?.Node as ActionNodeViewModel)?.TargetTag;
+                SyncCounterOutputTagFromConnections(cntSource);
             }
             else if (conn.Source?.Node is TimerNodeViewModel tmSource)
             {
-                var remainingConn = Connections.FirstOrDefault(c => c.Source?.Node == tmSource && c.Target?.Node is ActionNodeViewModel);
-                tmSource.OutputTag = (remainingConn?.Target?.Node as ActionNodeViewModel)?.TargetTag;
+                SyncTimerOutputTagFromConnections(tmSource);
             }
             else if (conn.Source?.Node is ScaleNodeViewModel sclSource)
             {
@@ -3879,6 +4016,49 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             conn.IsSelected = false;
         }
         OnPropertyChanged(nameof(HasSelection));
+    }
+
+    private TagModel? ResolvePrimaryWiredActionTag(GraphNodeViewModel sourceNode)
+    {
+        var wiredActions = Connections
+            .Where(c => c.Source?.Node == sourceNode && c.Target?.Node is ActionNodeViewModel)
+            .Select(c => (ActionNodeViewModel)c.Target!.Node!)
+            .Where(a => a.TargetTag != null && a.TargetTag.Kind != TagKind.None)
+            .ToList();
+
+        var primaryAction = wiredActions.FirstOrDefault(a =>
+            (Domain.Enums.ActionKind)a.ActionType != Domain.Enums.ActionKind.SetTag || a.ActionParam != 0)
+            ?? wiredActions.FirstOrDefault();
+
+        return primaryAction?.TargetTag;
+    }
+
+    private void SyncTimerOutputTagFromConnections(TimerNodeViewModel timerNode)
+        => timerNode.OutputTag = ResolvePrimaryWiredActionTag(timerNode);
+
+    private void SyncCounterOutputTagFromConnections(CounterNodeViewModel counterNode)
+        => counterNode.OutputTag = ResolvePrimaryWiredActionTag(counterNode);
+
+    private void SyncTimersConnectedToAction(ActionNodeViewModel actionNode)
+    {
+        foreach (var timerNode in Connections
+                     .Where(c => c.Target?.Node == actionNode && c.Source?.Node is TimerNodeViewModel)
+                     .Select(c => (TimerNodeViewModel)c.Source!.Node!)
+                     .Distinct())
+        {
+            SyncTimerOutputTagFromConnections(timerNode);
+        }
+    }
+
+    private void SyncCountersConnectedToAction(ActionNodeViewModel actionNode)
+    {
+        foreach (var counterNode in Connections
+                     .Where(c => c.Target?.Node == actionNode && c.Source?.Node is CounterNodeViewModel)
+                     .Select(c => (CounterNodeViewModel)c.Source!.Node!)
+                     .Distinct())
+        {
+            SyncCounterOutputTagFromConnections(counterNode);
+        }
     }
 
     public void DeselectAllNodes()
@@ -4880,6 +5060,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             pNode.MqttTopic = sub.Topic;
             pNode.MqttQos = sub.Qos;
             pNode.MqttSubQueueMode = sub.QueueMode.ToString();
+            pNode.MqttSubQueueCapacity = sub.QueueCapacity;
             pNode.MqttSubIgnoreRetained = sub.IgnoreRetained;
             pNode.MqttSubFailSafeAction = sub.FailSafeAction.ToString();
             pNode.MqttSubTimeoutMs = sub.FailSafeTimeoutMs;
@@ -5189,6 +5370,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             var sub = new MqttSubscribeNodeViewModel(string.IsNullOrWhiteSpace(pNode.MqttTopic) ? "spx/station/+/cmd" : pNode.MqttTopic)
             {
                 Qos = pNode.MqttQos,
+                QueueCapacity = pNode.MqttSubQueueCapacity > 0 ? pNode.MqttSubQueueCapacity : (byte)16,
                 IgnoreRetained = pNode.MqttSubIgnoreRetained,
                 FailSafeTimeoutMs = pNode.MqttSubTimeoutMs
             };
@@ -5435,8 +5617,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 string.IsNullOrWhiteSpace(pNode.TcpRemoteHost) ? "192.168.1.100" : pNode.TcpRemoteHost,
                 pNode.TcpRemotePort == 0 ? (ushort)8888 : pNode.TcpRemotePort)
             {
-                ReconnectDelaySec = pNode.TcpReconnectDelaySec == 0 ? (ushort)5 : pNode.TcpReconnectDelaySec,
-                HeartbeatIntervalSec = pNode.TcpHeartbeatIntervalSec == 0 ? (ushort)30 : pNode.TcpHeartbeatIntervalSec,
+                ReconnectDelaySec = pNode.TcpReconnectDelaySec,
+                HeartbeatIntervalSec = pNode.TcpHeartbeatIntervalSec,
                 HeartbeatPayload = pNode.TcpHeartbeatPayload ?? string.Empty,
                 RegistrationType = string.IsNullOrWhiteSpace(pNode.TcpRegistrationType) ? "None" : pNode.TcpRegistrationType,
                 RegistrationPayload = pNode.TcpRegistrationPayload ?? string.Empty,
@@ -6081,6 +6263,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 MqttPayloadMode = string.IsNullOrWhiteSpace(dn.MqttPayloadMode) ? "JSON" : dn.MqttPayloadMode,
                 MqttQos = dn.MqttQos,
                 MqttRetain = dn.MqttRetain,
+                HttpUrl = dn.HttpUrl,
+                HttpMethod = string.IsNullOrWhiteSpace(dn.HttpMethod) ? "POST" : dn.HttpMethod,
+                HttpTriggerMode = string.IsNullOrWhiteSpace(dn.HttpTriggerMode) ? "Event" : dn.HttpTriggerMode,
+                HttpPayloadMode = string.IsNullOrWhiteSpace(dn.HttpPayloadMode) ? "JSON" : dn.HttpPayloadMode,
+                TcpRemoteHost = dn.TcpRemoteHost,
+                TcpRemotePort = (ushort)(dn.TcpRemotePort > 0 && dn.TcpRemotePort <= 65535 ? dn.TcpRemotePort : 8888),
+                TcpFramingDelimiter = string.IsNullOrWhiteSpace(dn.TcpFramingDelimiter) ? "CRLF" : dn.TcpFramingDelimiter,
+                TcpPayloadMode = string.IsNullOrWhiteSpace(dn.TcpPayloadMode) ? "Raw" : dn.TcpPayloadMode,
                 ModbusPortIndex = (byte)dn.ModbusPortIndex,
                 ModbusSlaveId = dn.ModbusSlaveId > 0 ? (byte)dn.ModbusSlaveId : (byte)1,
                 ModbusStartAddress = (ushort)dn.ModbusAddress,
@@ -6345,24 +6535,63 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void Copy()
     {
-        var targets = Nodes.Where(n => n.IsSelected).ToList();
-        if (targets.Count == 0 && SelectedNode != null)
+        var selected = Nodes.Where(n => n.IsSelected).ToList();
+        if (selected.Count == 0 && SelectedNode != null)
         {
-            targets.Add(SelectedNode);
+            selected.Add(SelectedNode);
         }
-        if (targets.Count == 0) return;
+        if (selected.Count == 0) return;
 
-        var nodesData = new List<ProjectNodeData>();
-        foreach (var node in targets)
+        var selectedGroups = selected.OfType<GroupNodeViewModel>().ToList();
+        var selectedGroupIds = selectedGroups.Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Gom toàn bộ khối thành viên của các Group được chọn (kể cả khi đang ẩn do IsCollapsed = true)
+        var targetMembers = new List<GraphNodeViewModel>();
+        var seenNodeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var node in selected)
         {
-            nodesData.Add(ExportSingleNodeData(node));
+            if (node is not GroupNodeViewModel && seenNodeIds.Add(node.Id))
+            {
+                targetMembers.Add(node);
+            }
         }
+
+        if (selectedGroupIds.Count > 0)
+        {
+            foreach (var node in Nodes)
+            {
+                if (node is not GroupNodeViewModel &&
+                    !string.IsNullOrEmpty(node.GroupId) &&
+                    selectedGroupIds.Contains(node.GroupId) &&
+                    seenNodeIds.Add(node.Id))
+                {
+                    targetMembers.Add(node);
+                }
+            }
+        }
+
+        var groupsData = selectedGroups.Select(g => new ProjectGroupData
+        {
+            Id = g.Id,
+            FlowId = string.IsNullOrWhiteSpace(g.FlowId) ? "flow_main" : g.FlowId,
+            Title = g.GroupTitle,
+            Description = g.Description,
+            LocationX = g.Location.X,
+            LocationY = g.Location.Y,
+            Width = g.Width,
+            Height = g.Height,
+            IsCollapsed = g.IsCollapsed,
+            AccentKey = g.AccentKey
+        }).ToList();
+
+        var nodesData = targetMembers.Select(ExportSingleNodeData).ToList();
 
         var connsData = new List<ProjectConnectionData>();
         foreach (var conn in Connections)
         {
             if (conn.Source.Node != null && conn.Target.Node != null &&
-                targets.Contains(conn.Source.Node) && targets.Contains(conn.Target.Node))
+                seenNodeIds.Contains(conn.Source.Node.Id) && seenNodeIds.Contains(conn.Target.Node.Id))
             {
                 int srcIdx = conn.Source.Node.OutputConnectors.IndexOf(conn.Source);
                 int tgtIdx = conn.Target.Node.InputConnectors.IndexOf(conn.Target);
@@ -6378,7 +6607,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
         }
 
-        _inMemoryClipboard = new GraphClipboardData(nodesData, connsData);
+        _inMemoryClipboard = new GraphClipboardData(nodesData, connsData, groupsData);
         _pasteCount = 1;
 
         try
@@ -6389,7 +6618,10 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 System.Windows.Clipboard.SetText(json);
             }
         }
-        catch { }
+        catch (Exception)
+        {
+            // System clipboard may be locked by another process; in-memory clipboard remains authoritative.
+        }
 
         OnPropertyChanged(nameof(CanPaste));
     }
@@ -6397,8 +6629,23 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void Cut()
     {
+        var selected = Nodes.Where(n => n.IsSelected).ToList();
+        if (selected.Count == 0 && SelectedNode != null)
+        {
+            selected.Add(SelectedNode);
+        }
+
         Copy();
-        DeleteSelectedNode();
+
+        var selectedGroups = selected.OfType<GroupNodeViewModel>().ToList();
+        if (selectedGroups.Count > 0)
+        {
+            DeleteNodesAndGroupsWithMembers(selected);
+        }
+        else
+        {
+            DeleteSelectedNode();
+        }
     }
 
     [RelayCommand]
@@ -6406,7 +6653,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         GraphClipboardData? clip = _inMemoryClipboard;
 
-        if (clip == null || clip.Nodes.Count == 0)
+        if (clip == null || (clip.Nodes.Count == 0 && (clip.Groups?.Count ?? 0) == 0))
         {
             try
             {
@@ -6419,10 +6666,13 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     }
                 }
             }
-            catch { }
+            catch (Exception)
+            {
+                // Ignore malformed or non-graph clipboard text.
+            }
         }
 
-        if (clip == null || clip.Nodes.Count == 0) return;
+        if (clip == null || (clip.Nodes.Count == 0 && (clip.Groups?.Count ?? 0) == 0)) return;
 
         RecordSnapshot("Paste");
 
@@ -6430,6 +6680,36 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
         double offset = 30.0 * _pasteCount;
         _pasteCount++;
+
+        var groupIdMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var newGroups = new List<GroupNodeViewModel>();
+
+        if (clip.Groups != null)
+        {
+            foreach (var pg in clip.Groups)
+            {
+                string newGroupId = Guid.NewGuid().ToString();
+                groupIdMap[pg.Id] = newGroupId;
+
+                var group = new GroupNodeViewModel(OnGroupCollapseChanged)
+                {
+                    Id = newGroupId,
+                    FlowId = ActiveFlowId,
+                    GroupTitle = string.IsNullOrWhiteSpace(pg.Title) ? LocalizationService.Tr("DefaultGroupTitle") : pg.Title,
+                    Description = pg.Description ?? string.Empty,
+                    Location = new Point(pg.LocationX + offset, pg.LocationY + offset),
+                    Width = pg.Width > 100 ? pg.Width : 420,
+                    Height = pg.Height > 60 ? pg.Height : 220,
+                    IsCollapsed = pg.IsCollapsed,
+                    AccentKey = string.IsNullOrWhiteSpace(pg.AccentKey) ? "PrimaryBrush" : pg.AccentKey
+                };
+
+                HookGroupNode(group);
+                Nodes.Insert(0, group);
+                group.IsSelected = true;
+                newGroups.Add(group);
+            }
+        }
 
         var idMap = new Dictionary<string, string>();
         var newNodes = new List<GraphNodeViewModel>();
@@ -6443,7 +6723,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             var copyPNode = pNode.Clone();
             copyPNode.Id = newId;
             copyPNode.FlowId = ActiveFlowId;
-            copyPNode.GroupId = null;
+            copyPNode.GroupId = (!string.IsNullOrEmpty(pNode.GroupId) && groupIdMap.TryGetValue(pNode.GroupId, out var mappedGroupId))
+                ? mappedGroupId
+                : null;
             copyPNode.LocationX = pNode.LocationX + offset;
             copyPNode.LocationY = pNode.LocationY + offset;
 
@@ -6482,7 +6764,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
         }
 
-        SelectedNode = newNodes.LastOrDefault();
+        SelectedNode = newNodes.LastOrDefault() ?? (GraphNodeViewModel?)newGroups.LastOrDefault();
         RefreshCanvasVisibility();
         NotifyGraphModified();
         OnPropertyChanged(nameof(HasSelection));
@@ -6518,6 +6800,61 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void ApplyNodeDiagnostics(IReadOnlyList<Diagnostic>? diagnostics)
+    {
+        if (diagnostics == null || diagnostics.Count == 0) return;
+
+        foreach (var diag in diagnostics)
+        {
+            if (string.IsNullOrEmpty(diag.NodeId)) continue;
+            var targetNode = Nodes.FirstOrDefault(n => n.Id == diag.NodeId);
+            if (targetNode == null) continue;
+
+            if (diag.Severity == DiagnosticSeverity.Error)
+            {
+                targetNode.HasError = true;
+                targetNode.ErrorMessage = diag.Message;
+                targetNode.ErrorField = diag.FieldName ?? string.Empty;
+            }
+            else if (diag.Severity == DiagnosticSeverity.Warning && !targetNode.HasError)
+            {
+                targetNode.HasWarning = true;
+                targetNode.ErrorMessage = diag.Message;
+                targetNode.ErrorField = diag.FieldName ?? string.Empty;
+            }
+
+            if (!string.IsNullOrEmpty(diag.FieldName))
+            {
+                var targetConnector = targetNode.InputConnectors.FirstOrDefault(c =>
+                    string.Equals(c.Title, diag.FieldName, StringComparison.OrdinalIgnoreCase))
+                    ?? targetNode.OutputConnectors.FirstOrDefault(c =>
+                    string.Equals(c.Title, diag.FieldName, StringComparison.OrdinalIgnoreCase));
+
+                if (targetConnector != null)
+                {
+                    targetConnector.HasError = true;
+                    targetConnector.ErrorMessage = diag.Message;
+                }
+            }
+        }
+    }
+
+    private void HandleDeleteHttpServiceRequested(HttpServiceItemViewModel svc)
+    {
+        var httpNodes = Nodes.OfType<HttpClientNodeViewModel>().ToList();
+        if (svc.BlockIndex >= 0 && svc.BlockIndex < httpNodes.Count)
+        {
+            var target = httpNodes[svc.BlockIndex];
+            var attached = Connections.Where(c => c.Source?.Node == target || c.Target?.Node == target).ToList();
+            foreach (var conn in attached)
+            {
+                Connections.Remove(conn);
+            }
+            Nodes.Remove(target);
+            CompileNow();
+        }
+    }
+
     public void CompileNow()
     {
         _compileDebounceCts?.Cancel();
@@ -6648,6 +6985,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         {
             UpdateNetworkNumbersOnNodes();
 
+            int dtuFallbackCount = (result.Program?.HttpClientConfigs.Count ?? 0) == 0 && result.Program?.DtuConfig != null ? 1 : 0;
             int totalDeployable = result.Rules.Count + 
                 (result.Program?.FunctionBlockTimers.Count ?? 0) + 
                 (result.Program?.FunctionBlockCounters.Count ?? 0) + 
@@ -6655,7 +6993,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 (result.Program?.MqttSubscriptionConfigs.Count ?? 0) +
                 (result.Program?.ModbusMasterConfigs.Count ?? 0) +
                 (result.Program?.ModbusMasterWriteConfigs.Count ?? 0) +
-                (result.Program?.DirectWriteConfigs.Count ?? 0);
+                (result.Program?.DirectWriteConfigs.Count ?? 0) +
+                (result.Program?.HttpClientConfigs.Count ?? 0) +
+                dtuFallbackCount;
 
             // Trong chế độ tự động đồng bộ khi vẽ (Authoring / Editing mode theo chuẩn TIA Portal / CODESYS):
             // Nếu toàn bộ mạch đã hoàn chỉnh và hợp lệ: tự động cập nhật Program để sẵn sàng
@@ -6678,6 +7018,32 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 }
                 IsSaved = true;
                 UpdateCompileStatusMessage(result, totalDeployable);
+                if (result.Program != null)
+                {
+                    _ruleTable?.UpdateSubsystemsFromProgram(result.Program);
+                }
+                return;
+            }
+
+            var hardErrors = result.Diagnostics?
+                .Where(d => d.Severity == DiagnosticSeverity.Error && d.IsHardAuthoringError)
+                .ToList();
+
+            if (hardErrors != null && hardErrors.Count > 0)
+            {
+                Diagnostics = result.Diagnostics!;
+                OnPropertyChanged(nameof(Diagnostics));
+                ApplyNodeDiagnostics(result.Diagnostics);
+                UpdateConnectionVisualMetadata();
+
+                CompileState = CompileState.Invalid;
+                CurrentProgram = null;
+                ValidRuleCount = 0;
+                IsSaved = false;
+                SaveStatusMessage = string.Format(LocalizationService.Tr("EditorStatusErrors"), hardErrors.Count);
+                SaveStatusTooltip = hardErrors[0].Message;
+                SaveStatusDetail = hardErrors[0].Message;
+                _ruleTable?.ClearSubsystems();
                 return;
             }
 
@@ -6701,47 +7067,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         Diagnostics = result.Diagnostics;
         OnPropertyChanged(nameof(Diagnostics));
 
-        // Phân phối trạng thái lỗi chẩn đoán trực tiếp vào từng Node & Connector (In-Place Diagnostics)
-        if (result.Diagnostics != null && result.Diagnostics.Count > 0)
-        {
-            foreach (var diag in result.Diagnostics)
-            {
-                if (!string.IsNullOrEmpty(diag.NodeId))
-                {
-                    var targetNode = Nodes.FirstOrDefault(n => n.Id == diag.NodeId);
-                    if (targetNode != null)
-                    {
-                        if (diag.Severity == DiagnosticSeverity.Error)
-                        {
-                            targetNode.HasError = true;
-                            targetNode.ErrorMessage = diag.Message;
-                            targetNode.ErrorField = diag.FieldName ?? string.Empty;
-                        }
-                        else if (diag.Severity == DiagnosticSeverity.Warning && !targetNode.HasError)
-                        {
-                            targetNode.HasWarning = true;
-                            targetNode.ErrorMessage = diag.Message;
-                            targetNode.ErrorField = diag.FieldName ?? string.Empty;
-                        }
-
-                        // Nếu lỗi chỉ rõ cổng (Pin), đánh dấu lỗi trên Connector tương ứng
-                        if (!string.IsNullOrEmpty(diag.FieldName))
-                        {
-                            var targetConnector = targetNode.InputConnectors.FirstOrDefault(c =>
-                                string.Equals(c.Title, diag.FieldName, StringComparison.OrdinalIgnoreCase))
-                                ?? targetNode.OutputConnectors.FirstOrDefault(c =>
-                                string.Equals(c.Title, diag.FieldName, StringComparison.OrdinalIgnoreCase));
-
-                            if (targetConnector != null)
-                            {
-                                targetConnector.HasError = true;
-                                targetConnector.ErrorMessage = diag.Message;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        ApplyNodeDiagnostics(result.Diagnostics);
 
         UpdateConnectionVisualMetadata();
 
@@ -6753,11 +7079,14 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             ValidRuleCount = 0;
             IsSaved = false;
             SaveStatusMessage = string.Format(LocalizationService.Tr("EditorStatusErrors"), errCount);
-            SaveStatusTooltip = SaveStatusMessage;
-            SaveStatusDetail = string.Empty;
+            var firstErr = result.Diagnostics?.FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error)?.Message ?? string.Empty;
+            SaveStatusTooltip = string.IsNullOrEmpty(firstErr) ? SaveStatusMessage : firstErr;
+            SaveStatusDetail = firstErr;
+            _ruleTable?.ClearSubsystems();
             return;
         }
 
+        int dtuFallbackExplicit = (result.Program?.HttpClientConfigs.Count ?? 0) == 0 && result.Program?.DtuConfig != null ? 1 : 0;
         int totalDeployableExplicit = result.Rules.Count + 
             (result.Program?.FunctionBlockTimers.Count ?? 0) + 
             (result.Program?.FunctionBlockCounters.Count ?? 0) + 
@@ -6765,7 +7094,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             (result.Program?.MqttSubscriptionConfigs.Count ?? 0) +
             (result.Program?.ModbusMasterConfigs.Count ?? 0) +
             (result.Program?.ModbusMasterWriteConfigs.Count ?? 0) +
-            (result.Program?.DirectWriteConfigs.Count ?? 0);
+            (result.Program?.DirectWriteConfigs.Count ?? 0) +
+            (result.Program?.HttpClientConfigs.Count ?? 0) +
+            dtuFallbackExplicit;
 
         if (totalDeployableExplicit == 0)
         {
@@ -7444,6 +7775,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         ApplyPropagationStage4(snapshot);
         ApplyTimerSimVisuals(snapshot);
         ApplyCounterSimVisuals(snapshot);
+        EvaluateHttpAndTcpSimVisuals();
     }
 
     public async Task AnimateScanPropagationAsync(RuntimeSnapshot snapshot, int stageDelayMs = 200)
@@ -7749,6 +8081,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
         ApplyTimerSimVisuals(snapshot);
         ApplyCounterSimVisuals(snapshot);
+        EvaluateHttpAndTcpSimVisuals();
     }
 
     private void ApplyTimerSimVisuals(RuntimeSnapshot snapshot)
@@ -7950,6 +8283,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         _liveTimerStartTimes.Clear();
         _liveTimerPrevIn.Clear();
         _liveTriggerPrevIn.Clear();
+        _liveHttpPrevTrig.Clear();
+        _liveTcpPrevSend.Clear();
         _liveTriggerPulseTimes.Clear();
 
         foreach (var conn in Connections)
@@ -8026,6 +8361,23 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 mbw.IsDoneActive = false;
                 mbw.IsBusyActive = false;
                 mbw.IsErrorActive = false;
+            }
+            else if (node is HttpClientNodeViewModel http)
+            {
+                http.IsBusyActive = false;
+                http.IsDoneActive = false;
+                http.IsErrorActive = false;
+                http.LastStatusCode = 0;
+                http.RequestCount = 0;
+                http.LastErrorMessage = string.Empty;
+            }
+            else if (node is TcpClientNodeViewModel tcp)
+            {
+                tcp.IsConnectedActive = false;
+                tcp.IsDoneActive = false;
+                tcp.IsErrorActive = false;
+                tcp.SendCount = 0;
+                tcp.LastErrorMessage = string.Empty;
             }
         }
     }

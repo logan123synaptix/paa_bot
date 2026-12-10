@@ -593,6 +593,10 @@ public partial class MathConfigDialogViewModel : ObservableObject
         for (int i = 0; i < Pins.Count; i++)
         {
             var src = Pins[i];
+            if (src.IsConstant)
+            {
+                src.CommitConstantValue();
+            }
             var dest = Node.Pins[i];
 
             dest.Label = src.Name;

@@ -9,6 +9,7 @@ using SimplePLC.Infrastructure.Security;
 using SimplePLC.Infrastructure.Simulator;
 using SimplePLC.Infrastructure.Transport;
 using SimplePLC.Infrastructure.Validators;
+using SimplePLC.Protocol.Security;
 
 namespace SimplePLC.Infrastructure.Sessions;
 
@@ -21,6 +22,22 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
 {
     private readonly IDeviceCompatibilityValidator _validator;
     private readonly Func<UsbCdcOptions, IUsbCdcTransport>? _transportFactory;
+    private readonly object _simSecurityLock = new();
+    private (McuSecurityModule Module, byte[] RootCaPubXY, byte[] VendorSecret)? _simSecurityState;
+
+    private (McuSecurityModule Module, byte[] RootCaPubXY, byte[] VendorSecret) GetOrCreateSimulatorSecurityState()
+    {
+        lock (_simSecurityLock)
+        {
+            if (_simSecurityState is null)
+            {
+                byte[] simVendorSecret = Enumerable.Range(0x41, 32).Select(i => (byte)i).ToArray();
+                (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(simVendorSecret);
+                _simSecurityState = (mcuSec, rootCaPubXY, simVendorSecret);
+            }
+            return _simSecurityState.Value;
+        }
+    }
 
     public DeviceConnectionFactory(
         IDeviceCompatibilityValidator? validator = null,
@@ -28,6 +45,29 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
     {
         _validator = validator ?? new StandardDeviceCompatibilityValidator();
         _transportFactory = transportFactory;
+    }
+
+    private static (ISecureChannelProvider? Provider, string? ErrorMessage) CreateSecureChannelProviderOrError(
+        byte[]? rootCaPublicKeyXY,
+        byte[]? vendorSecret)
+    {
+        if (rootCaPublicKeyXY is null)
+        {
+            return (null, "Secure Tunnel requires RootCaPublicKeyXY.");
+        }
+
+        var cryptoProvider = NativeSecureChannelProvider.CreateBestAvailable();
+        if (cryptoProvider is not NativeSecureChannelProvider && vendorSecret is null)
+        {
+            if (cryptoProvider is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+
+            return (null, "Secure Tunnel requires VendorSecret when NativeSecurity library is unavailable.");
+        }
+
+        return (cryptoProvider, null);
     }
 
     public async Task<DeviceConnectionResult> ConnectAsync(
@@ -38,7 +78,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         ArgumentNullException.ThrowIfNull(endpoint);
 
         using var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        handshakeCts.CancelAfter(TimeSpan.FromSeconds(3));
+        handshakeCts.CancelAfter(TimeSpan.FromSeconds(5));
         var ct = handshakeCts.Token;
 
         IUsbCdcTransport? transport = null;
@@ -55,17 +95,21 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
 
                 if (usbCdc.UseSecureTunnel)
                 {
-                    if (usbCdc.RootCaPublicKeyXY is null || usbCdc.VendorSecret is null)
+                    (ISecureChannelProvider? cryptoProvider, string? providerError) =
+                        CreateSecureChannelProviderOrError(usbCdc.RootCaPublicKeyXY, usbCdc.VendorSecret);
+                    if (cryptoProvider is null)
                     {
-                        return DeviceConnectionResult.Failed("Secure Tunnel requires RootCaPublicKeyXY and VendorSecret.");
+                        await CloseTransportOrClientAsync(transport, client).ConfigureAwait(false);
+                        return DeviceConnectionResult.Failed(providerError!);
                     }
 
-                    var cryptoProvider = NativeSecureChannelProvider.CreateBestAvailable();
                     var secureSession = new SecureTunnelSession(cryptoProvider, usbCdc.RootCaPublicKeyXY, usbCdc.VendorSecret);
                     var secureClient = new SecureModbusRtuClient(
                         (tx, token) => TransceiveUsbCdcAsync(realTransport, tx, token),
                         secureSession,
-                        slaveId);
+                        slaveId,
+                        ownedTransport: realTransport);
+                    client = secureClient;
 
                     await secureClient.ConnectAsync(ct).ConfigureAwait(false);
                     if (secureSession.IsPasswordRequired)
@@ -73,12 +117,12 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
                         if (string.IsNullOrEmpty(usbCdc.PlcPassword) ||
                             !await secureClient.UnlockPlcAsync(usbCdc.PlcPassword, ct).ConfigureAwait(false))
                         {
-                            await secureClient.DisposeAsync().ConfigureAwait(false);
+                            await CloseTransportOrClientAsync(transport, secureClient).ConfigureAwait(false);
+                            client = null;
+                            transport = null;
                             return DeviceConnectionResult.Failed("PLC_PASSWORD_REQUIRED");
                         }
                     }
-
-                    client = secureClient;
                 }
                 else
                 {
@@ -89,7 +133,54 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
             {
                 var tcpClient = new ModbusTcpClient(tcpEp.Host, tcpEp.Port, tcpEp.TimeoutMs);
                 await tcpClient.ConnectAsync(ct).ConfigureAwait(false);
-                client = tcpClient;
+
+                if (tcpEp.UseSecureTunnel)
+                {
+                    (ISecureChannelProvider? cryptoProvider, string? providerError) =
+                        CreateSecureChannelProviderOrError(tcpEp.RootCaPublicKeyXY, tcpEp.VendorSecret);
+                    if (cryptoProvider is null)
+                    {
+                        await tcpClient.DisposeAsync().ConfigureAwait(false);
+                        return DeviceConnectionResult.Failed(providerError!);
+                    }
+
+                    var secureSession = new SecureTunnelSession(
+                        cryptoProvider,
+                        tcpEp.RootCaPublicKeyXY,
+                        tcpEp.VendorSecret,
+                        new TcpMbapSecureWireFramer());
+
+                    var secureClient = new SecureModbusRtuClient(
+                        (tx, token) => TransceiveModbusTcpAsync(tcpClient, tx, token),
+                        secureSession,
+                        slaveId,
+                        ownedTransport: tcpClient);
+
+                    try
+                    {
+                        await secureClient.ConnectAsync(ct).ConfigureAwait(false);
+                        if (secureSession.IsPasswordRequired)
+                        {
+                            if (string.IsNullOrEmpty(tcpEp.PlcPassword) ||
+                                !await secureClient.UnlockPlcAsync(tcpEp.PlcPassword, ct).ConfigureAwait(false))
+                            {
+                                await secureClient.DisposeAsync().ConfigureAwait(false);
+                                return DeviceConnectionResult.Failed("PLC_PASSWORD_REQUIRED");
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        await secureClient.DisposeAsync().ConfigureAwait(false);
+                        throw;
+                    }
+
+                    client = secureClient;
+                }
+                else
+                {
+                    client = tcpClient;
+                }
             }
             else if (endpoint is SimulatorEndpoint simEp)
             {
@@ -104,7 +195,39 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
                 {
                     sim.SetDeviceIdentity((SPLC_DeviceClass)simEp.DeviceClass.Value, simEp.DeviceVariant.Value);
                 }
-                client = new FakeModbusClient(sim, isConnected: true);
+
+                if (simEp.UseSecureTunnel)
+                {
+                    (McuSecurityModule mcuSec, byte[] rootCaPubXY, byte[] simVendorSecret) = GetOrCreateSimulatorSecurityState();
+                    var rtuServer = new McuModbusRtuServer(sim, slaveId)
+                    {
+                        SecurityModule = mcuSec
+                    };
+
+                    var cryptoProvider = NativeSecureChannelProvider.CreateBestAvailable();
+                    var secureSession = new SecureTunnelSession(cryptoProvider, rootCaPubXY, simVendorSecret);
+                    var secureClient = new SecureModbusRtuClient(
+                        (tx, token) => rtuServer.ProcessFrameAsync(tx, token),
+                        secureSession,
+                        slaveId);
+                    client = secureClient;
+
+                    await secureClient.ConnectAsync(ct).ConfigureAwait(false);
+                    if (secureSession.IsPasswordRequired)
+                    {
+                        if (string.IsNullOrEmpty(simEp.PlcPassword) ||
+                            !await secureClient.UnlockPlcAsync(simEp.PlcPassword, ct).ConfigureAwait(false))
+                        {
+                            await secureClient.DisposeAsync().ConfigureAwait(false);
+                            client = null;
+                            return DeviceConnectionResult.Failed("PLC_PASSWORD_REQUIRED");
+                        }
+                    }
+                }
+                else
+                {
+                    client = new FakeModbusClient(sim, isConnected: true);
+                }
             }
             else
             {
@@ -119,15 +242,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
             var compatibility = _validator.Validate(descriptor);
             if (!compatibility.IsCompatible)
             {
-                if (transport != null)
-                {
-                    await transport.CloseAsync(CancellationToken.None).ConfigureAwait(false);
-                    await transport.DisposeAsync().ConfigureAwait(false);
-                }
-                else if (client != null)
-                {
-                    await client.DisposeAsync().ConfigureAwait(false);
-                }
+                await CloseTransportOrClientAsync(transport, client).ConfigureAwait(false);
                 return DeviceConnectionResult.Incompatible(compatibility);
             }
 
@@ -147,15 +262,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
             // 4. Thẩm định Wire Profile V1 và dựng ProductDefinition tại runtime
             if (!DeviceProfileMapper.TryBuildProductDefinition(descriptor, resourceInfo, out var product, out var profileError, capabilities, rs485PortCount))
             {
-                if (transport != null)
-                {
-                    await transport.CloseAsync(CancellationToken.None).ConfigureAwait(false);
-                    await transport.DisposeAsync().ConfigureAwait(false);
-                }
-                else if (client != null)
-                {
-                    await client.DisposeAsync().ConfigureAwait(false);
-                }
+                await CloseTransportOrClientAsync(transport, client).ConfigureAwait(false);
                 return DeviceConnectionResult.Incompatible(
                     CompatibilityResult.Incompatible(CompatibilityStatus.UnsupportedDeviceVariant, profileError ?? "Invalid device profile."));
             }
@@ -184,15 +291,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         }
         catch (OperationCanceledException)
         {
-            if (transport != null)
-            {
-                try { await transport.CloseAsync(CancellationToken.None).ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
-                try { await transport.DisposeAsync().ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
-            }
-            else if (client != null)
-            {
-                try { await client.DisposeAsync().ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
-            }
+            await CloseTransportOrClientAsync(transport, client).ConfigureAwait(false);
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;
@@ -201,16 +300,21 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         }
         catch (Exception ex)
         {
-            if (transport != null)
-            {
-                try { await transport.CloseAsync(CancellationToken.None).ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
-                try { await transport.DisposeAsync().ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
-            }
-            else if (client != null)
-            {
-                try { await client.DisposeAsync().ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
-            }
+            await CloseTransportOrClientAsync(transport, client).ConfigureAwait(false);
             return DeviceConnectionResult.Failed(ex.Message);
+        }
+    }
+
+    private static async Task CloseTransportOrClientAsync(IUsbCdcTransport? transport, IModbusClient? client)
+    {
+        if (client is not null)
+        {
+            try { await client.DisposeAsync().ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
+        }
+        if (transport is not null)
+        {
+            try { await transport.CloseAsync(CancellationToken.None).ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
+            try { await transport.DisposeAsync().ConfigureAwait(false); } catch { /* ARCH_ALLOW_SWALLOW: Teardown cleanup */ }
         }
     }
 
@@ -224,8 +328,12 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
 
         byte[] rxBuffer = new byte[512];
         int totalRead = 0;
+        bool isHandshakeReq = txFrame.Length >= 3 &&
+                              txFrame.Span[1] == Protocol.Security.SecureWireConstants.ModbusFunctionSecure &&
+                              txFrame.Span[2] == Protocol.Security.SecureWireConstants.SubFcHandshakeReq;
+        int timeoutMs = isHandshakeReq ? 2500 : 450;
         using var readTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        readTimeoutCts.CancelAfter(TimeSpan.FromMilliseconds(450));
+        readTimeoutCts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs));
 
         try
         {
@@ -251,5 +359,17 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         }
 
         return rxBuffer[..totalRead];
+    }
+
+    private static Task<byte[]> TransceiveModbusTcpAsync(
+        ModbusTcpClient tcpClient,
+        ReadOnlyMemory<byte> mbapFrame,
+        CancellationToken ct)
+    {
+        bool isHandshakeReq = mbapFrame.Length >= 9 &&
+                              mbapFrame.Span[7] == Protocol.Security.SecureWireConstants.ModbusFunctionSecure &&
+                              mbapFrame.Span[8] == Protocol.Security.SecureWireConstants.SubFcHandshakeReq;
+        int timeoutMs = isHandshakeReq ? 2500 : 450;
+        return tcpClient.TransceiveRawMbapAsync(mbapFrame, timeoutMs, ct);
     }
 }

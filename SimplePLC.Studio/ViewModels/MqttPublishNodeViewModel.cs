@@ -78,7 +78,9 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
 
     public int CustomTemplateLength => CustomTemplate?.Length ?? 0;
     public int CustomTemplateWorstCaseLength => SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate).WorstCaseLength;
-    public string CustomTemplateCounterText => $"{CustomTemplateLength} ký tự (Tối đa: {CustomTemplateWorstCaseLength}/512 B)";
+    public string CustomTemplateCounterText => Services.LocalizationService.Instance.IsVietnamese
+        ? $"{CustomTemplateLength} ký tự (Tối đa: {CustomTemplateWorstCaseLength}/512 B)"
+        : $"{CustomTemplateLength} chars (Max: {CustomTemplateWorstCaseLength}/512 B)";
     public bool IsCustomTemplateExceeded => CustomTemplateLength > 512 || CustomTemplateWorstCaseLength > 512;
 
     public bool HasCustomTemplateError => IsCustomTemplateExceeded || !string.IsNullOrEmpty(CustomTemplateValidationError);
@@ -87,11 +89,16 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     {
         get
         {
+            bool vi = Services.LocalizationService.Instance.IsVietnamese;
             if (CustomTemplateLength > 512)
-                return "Bản mẫu JSON vượt quá giới hạn 512 ký tự (256 registers) của firmware MCU.";
+                return vi
+                    ? "Bản mẫu JSON vượt quá giới hạn 512 ký tự (256 registers) của firmware MCU."
+                    : "JSON template exceeds the 512-character (256 registers) MCU firmware limit.";
             var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate);
             if (calc.IsExceeded)
-                return $"Độ dài dự phòng xấu nhất của bản mẫu ({calc.WorstCaseLength} bytes) vượt quá dung lượng đệm 512 bytes của MCU.";
+                return vi
+                    ? $"Độ dài dự phòng xấu nhất của bản mẫu ({calc.WorstCaseLength} bytes) vượt quá dung lượng đệm 512 bytes của MCU."
+                    : $"Worst-case template length ({calc.WorstCaseLength} bytes) exceeds the 512-byte MCU buffer.";
             if (string.IsNullOrWhiteSpace(CustomTemplate))
                 return string.Empty;
 
@@ -106,7 +113,9 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
                 if (System.Text.RegularExpressions.Regex.IsMatch(token, @"^tag[1-8]$"))
                     continue;
 
-                return $"Token '{{{token}}}' không được firmware MCU hỗ trợ. Hỗ trợ: {{val1}}..{{val8}}, {{val1:N}}, {{tag1}}..{{tag8}}, {{vals}}, {{ts}}, {{device}}.";
+                return vi
+                    ? $"Token '{{{token}}}' không được firmware MCU hỗ trợ. Hỗ trợ: {{val1}}..{{val8}}, {{val1:N}}, {{tag1}}..{{tag8}}, {{vals}}, {{ts}}, {{device}}."
+                    : $"Token '{{{token}}}' is not supported by MCU firmware. Supported: {{val1}}..{{val8}}, {{val1:N}}, {{tag1}}..{{tag8}}, {{vals}}, {{ts}}, {{device}}.";
             }
             return string.Empty;
         }

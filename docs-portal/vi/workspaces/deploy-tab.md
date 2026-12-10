@@ -199,6 +199,7 @@ Nếu một dự án được thiết kế trên cấu hình **IIoT Edge Control
 :::
 
 - **Khôi phục Nhanh Sau Sự cố Mất điện Giữa Chừng:** Nếu nguồn điện nhà xưởng bị cúp đúng lúc đang chạy **Bước 2 (Truyền Vùng đệm Pha 1)** hoặc **Bước 3 (Kiểm tra Checksum)**, bạn chỉ cần cấp điện trở lại, chờ SynaptiX IDE tự động chuyển từ `Reconnecting` sang `Connected` rồi nhấn lại `Ctrl+F5`. Thiết bị luôn khởi động an toàn trên bản cấu hình hợp lệ liền trước mà không bao giờ bị treo lỗi bộ nhớ.
+- **Bảo vệ Thiết bị bằng Mật khẩu Truy cập:** Để ngăn chặn việc nạp đè hoặc đọc ngược chương trình trái phép tại hiện trường, hãy vào menu **Thiết bị (Device) → Bảo mật & Mật khẩu thiết bị...** để đặt/đổi mật khẩu (**Set / Update Password**) hoặc gỡ mật khẩu (**Clear Password**) cho bộ điều khiển đang kết nối. Khi thiết bị đã đặt mật khẩu, mọi phiên kết nối (`F4`) sẽ tự động hiển thị hộp thoại xác thực mật khẩu trước khi mở khóa thao tác kỹ thuật (xem chi tiết tại [Bảo mật & Mật khẩu Bảo vệ Thiết bị](/vi/tools/device-security-password)).
 - **Lưu trữ Nhật ký Nạp cho Biên bản Nghiệm thu (FAT/SAT):** Nhấn nút **Copy Log** ngay sau khi hoàn tất nạp cho từng tủ điều khiển để dán bản ghi thời gian và mã phiên bản vào biên bản nghiệm thu bàn giao khách hàng.
 
 ---

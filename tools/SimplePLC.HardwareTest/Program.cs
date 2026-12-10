@@ -18,6 +18,8 @@ internal class Program
         string studioPort = "COM10";
         int baudRate = 115200;
         byte slaveId = 1;
+        bool enableSecure = false;
+        bool enablePhase2Pwd = false;
         string mode = "full"; // "full", "server", "diag", "menu"
 
         for (int i = 0; i < args.Length; i++)
@@ -44,6 +46,14 @@ internal class Program
             else if (a == "--server-only" || a == "--server" || a == "-srv")
             {
                 mode = "server";
+            }
+            else if (a == "--secure")
+            {
+                enableSecure = true;
+            }
+            else if (a == "--phase2" || a == "--pwd")
+            {
+                enablePhase2Pwd = true;
             }
             else if (a == "--diag" || a == "--diag-scenarios" || a == "-d")
             {
@@ -111,7 +121,7 @@ internal class Program
 
         if (mode == "server")
         {
-            return await RunServerOnlyAsync(mcuPort, baudRate, slaveId, cts.Token);
+            return await RunServerOnlyAsync(mcuPort, baudRate, slaveId, enableSecure, enablePhase2Pwd, cts.Token);
         }
         else if (mode == "diag")
         {
@@ -138,7 +148,7 @@ internal class Program
     // =========================================================================
     // CHẾ ĐỘ 1: MCU SERVER DAEMON TRÊN COM5 (CHO STUDIO KẾT NỐI TRỰC TIẾP COM10)
     // =========================================================================
-    private static async Task<int> RunServerOnlyAsync(string mcuPort, int baudRate, byte slaveId, CancellationToken ct)
+    private static async Task<int> RunServerOnlyAsync(string mcuPort, int baudRate, byte slaveId, bool enableSecure, bool enablePhase2Pwd, CancellationToken ct)
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
         Console.WriteLine("================================================================================");
@@ -176,6 +186,13 @@ internal class Program
 
         var simulator = new McuReferenceSimulator(wireProfile: 2);
         var mcuServer = new McuModbusRtuServer(simulator, slaveId);
+        if (enableSecure)
+        {
+            mcuServer.SecurityModule = CreateProvisionedSecurityModuleFromDistKeys(enablePhase2Pwd);
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine($"-> Secure Tunnel v2.0 (FC 0x64): ĐÃ BẬT (khớp khóa với SynaptixIDE & FactoryTool Keys/ | Phase 2 Password: {(enablePhase2Pwd ? "BẬT" : "TẮT")}).");
+            Console.ResetColor();
+        }
 
         long rxFrames = 0;
         long txFrames = 0;
@@ -242,6 +259,65 @@ internal class Program
         }
 
         return 0;
+    }
+
+    private static SimplePLC.Infrastructure.Security.McuSecurityModule CreateProvisionedSecurityModuleFromDistKeys(bool supportsPlcPassword = false)
+    {
+        string pemPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "dist", "SynaptixFactoryTool", "Keys", "dev_root_ca_priv.pem");
+        string devKeysCsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "dist", "SynaptixFactoryTool", "Keys", "DevKeys.cs");
+
+        pemPath = Path.GetFullPath(pemPath);
+        devKeysCsPath = Path.GetFullPath(devKeysCsPath);
+
+        byte[] vendorSecret = { 0xD6, 0xDF, 0x38, 0x24, 0xAB, 0x4D, 0x65, 0x08, 0x6D, 0xFA, 0x3D, 0xF5, 0x8B, 0x94, 0xB0, 0x52, 0x53, 0x58, 0xC2, 0x67, 0xD9, 0x6C, 0xD8, 0xC7, 0xF3, 0xAB, 0xEE, 0xEE, 0x3A, 0x67, 0x23, 0x45 };
+        if (File.Exists(devKeysCsPath))
+        {
+            string cs = File.ReadAllText(devKeysCsPath);
+            int idx = cs.IndexOf("VendorSecret", StringComparison.Ordinal);
+            int open = idx >= 0 ? cs.IndexOf('{', idx) : -1;
+            int close = open >= 0 ? cs.IndexOf('}', open) : -1;
+            if (open >= 0 && close > open)
+            {
+                var parsed = new List<byte>(32);
+                foreach (string tok in cs.Substring(open + 1, close - open - 1).Split(','))
+                {
+                    string t = tok.Trim();
+                    if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
+                        byte.TryParse(t.AsSpan(2), System.Globalization.NumberStyles.HexNumber, null, out byte b))
+                    {
+                        parsed.Add(b);
+                    }
+                }
+                if (parsed.Count == 32) vendorSecret = parsed.ToArray();
+            }
+        }
+
+        if (!File.Exists(pemPath))
+        {
+            throw new FileNotFoundException($"Không tìm thấy Root CA PEM tại '{pemPath}'. Hãy chạy publish-tool.ps1 trước.");
+        }
+
+        using var rootCa = System.Security.Cryptography.ECDsa.Create();
+        rootCa.ImportFromPem(File.ReadAllText(pemPath));
+        var caParams = rootCa.ExportParameters(true);
+        byte[] rootCaPubXY = SimplePLC.Protocol.Security.ManagedSecureCryptoEngine.ExportPublicKeyXY(caParams);
+
+        using var devKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var devParams = devKey.ExportParameters(true);
+        byte[] devPubXY = SimplePLC.Protocol.Security.ManagedSecureCryptoEngine.ExportPublicKeyXY(devParams);
+
+        byte[] uid = { 0x53, 0x50, 0x4C, 0x43, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07 };
+        var unsignedCert = new SimplePLC.Protocol.Security.DeviceCertificate(uid, 0x0200, 0x0101, devPubXY, new byte[64]);
+        byte[] certBuf = new byte[SimplePLC.Protocol.Security.SecureWireConstants.DeviceCertSize];
+        SimplePLC.Protocol.Security.SecureWireCodec.EncodeDeviceCertificate(unsignedCert, certBuf);
+        byte[] caSig = SimplePLC.Protocol.Security.ManagedSecureCryptoEngine.SignDataP256(caParams.D!, rootCaPubXY, certBuf[..80]);
+        var signedCert = unsignedCert with { FactoryCaSignatureRS = caSig };
+
+        return new SimplePLC.Infrastructure.Security.McuSecurityModule(signedCert, devParams.D!, vendorSecret)
+        {
+            StrictSecurityEnforced = true,
+            SupportsPlcPasswordCommands = supportsPlcPassword
+        };
     }
 
     // =========================================================================

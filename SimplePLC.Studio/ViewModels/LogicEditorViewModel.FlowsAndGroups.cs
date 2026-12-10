@@ -316,6 +316,237 @@ public partial class LogicEditorViewModel
         RefreshCanvasVisibility();
     }
 
+    /// <summary>
+    /// Xóa hoàn toàn một Group Frame cùng toàn bộ khối thành viên và dây nối bên trong.
+    /// </summary>
+    /// <param name="group">Group Frame cần xóa.</param>
+    [RelayCommand]
+    public void DeleteGroupWithMembers(GroupNodeViewModel? group)
+    {
+        if (group == null || !Nodes.Contains(group))
+            return;
+
+        DeleteNodesAndGroupsWithMembers(new GraphNodeViewModel[] { group });
+    }
+
+    /// <summary>
+    /// Xóa toàn bộ các Group Frame đang chọn cùng thành viên bên trong.
+    /// </summary>
+    [RelayCommand]
+    public void DeleteSelectedGroupWithMembers()
+    {
+        var selectedGroups = Nodes
+            .OfType<GroupNodeViewModel>()
+            .Where(g => g.IsSelected)
+            .Cast<GraphNodeViewModel>()
+            .ToList();
+
+        if (selectedGroups.Count == 0 && SelectedNode is GroupNodeViewModel selGroup)
+        {
+            selectedGroups.Add(selGroup);
+        }
+
+        if (selectedGroups.Count == 0)
+            return;
+
+        DeleteNodesAndGroupsWithMembers(selectedGroups);
+    }
+
+    /// <summary>
+    /// Xóa tập các khối/Group được chọn và toàn bộ thành viên thuộc các Group đó cùng dây nối liên quan (phục vụ Cut và DeleteGroupWithMembers).
+    /// </summary>
+    /// <param name="initialSelection">Danh sách khối/Group ban đầu.</param>
+    internal void DeleteNodesAndGroupsWithMembers(IEnumerable<GraphNodeViewModel> initialSelection)
+    {
+        var nodesToDelete = initialSelection.Distinct().ToList();
+        var groupIds = nodesToDelete
+            .OfType<GroupNodeViewModel>()
+            .Select(g => g.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (groupIds.Count > 0)
+        {
+            foreach (var node in Nodes)
+            {
+                if (node is not GroupNodeViewModel &&
+                    !string.IsNullOrEmpty(node.GroupId) &&
+                    groupIds.Contains(node.GroupId) &&
+                    !nodesToDelete.Contains(node))
+                {
+                    nodesToDelete.Add(node);
+                }
+            }
+        }
+
+        if (nodesToDelete.Count == 0)
+            return;
+
+        RecordSnapshot("Delete Group With Members");
+
+        var toRemoveConns = Connections
+            .Where(c => nodesToDelete.Contains(c.Source.Node) || nodesToDelete.Contains(c.Target.Node))
+            .ToList();
+
+        foreach (var conn in toRemoveConns)
+        {
+            Connections.Remove(conn);
+        }
+
+        foreach (var conn in toRemoveConns)
+        {
+            if (!nodesToDelete.Contains(conn.Source.Node))
+            {
+                conn.Source.IsConnected = Connections.Any(c => c.Source == conn.Source || c.Target == conn.Source);
+            }
+            if (!nodesToDelete.Contains(conn.Target.Node))
+            {
+                conn.Target.IsConnected = Connections.Any(c => c.Source == conn.Target || c.Target == conn.Target);
+            }
+        }
+
+        _isSyncingSelection = true;
+        try
+        {
+            foreach (var node in nodesToDelete)
+            {
+                if (node is GroupNodeViewModel deletedGroup)
+                {
+                    UnhookGroupNode(deletedGroup);
+                }
+                node.PropertyChanged -= OnNodeSelectionPropertyChanged;
+                node.IsSelected = false;
+                SelectedNodes.Remove(node);
+                Nodes.Remove(node);
+            }
+
+            SelectedNode = SelectedNodes.LastOrDefault() ?? Nodes.LastOrDefault();
+        }
+        finally
+        {
+            _isSyncingSelection = false;
+        }
+
+        RefreshCanvasVisibility();
+        CompileAndSaveRules(true);
+        OnPropertyChanged(nameof(HasSelection));
+    }
+
+    /// <summary>
+    /// Tách các khối đang chọn ra khỏi Group cha hiện tại mà vẫn giữ nguyên Group Frame.
+    /// </summary>
+    [RelayCommand]
+    public void RemoveSelectedFromGroup()
+    {
+        var targets = Nodes
+            .Where(n => n.IsSelected && n is not GroupNodeViewModel && !string.IsNullOrEmpty(n.GroupId))
+            .ToList();
+
+        if (targets.Count == 0 && SelectedNode != null && SelectedNode is not GroupNodeViewModel && !string.IsNullOrEmpty(SelectedNode.GroupId))
+        {
+            targets.Add(SelectedNode);
+        }
+
+        if (targets.Count == 0)
+            return;
+
+        RecordSnapshot("Remove From Group");
+        foreach (var node in targets)
+        {
+            node.GroupId = null;
+        }
+        RefreshCanvasVisibility();
+    }
+
+    /// <summary>
+    /// Tự động mở rộng khung Group để ôm trọn toàn bộ khối thành viên bên trong sau khi dịch chuyển hoặc căn chỉnh.
+    /// </summary>
+    /// <param name="group">Group Frame cần tính lại kích thước bao.</param>
+    public void FitGroupToMembers(GroupNodeViewModel? group)
+    {
+        if (group == null)
+            return;
+
+        var members = Nodes
+            .Where(n => n is not GroupNodeViewModel && string.Equals(n.GroupId, group.Id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (members.Count == 0)
+            return;
+
+        double minX = members.Min(n => n.Location.X);
+        double minY = members.Min(n => n.Location.Y);
+        double maxX = members.Max(n => n.Location.X + (n is CommentNodeViewModel c ? c.Width : 185.0));
+        double maxY = members.Max(n => n.Location.Y + (n is CommentNodeViewModel c2 ? c2.Height : 96.0));
+
+        const double padLeft = 24.0;
+        const double padTop = 48.0;
+        const double padRight = 24.0;
+        const double padBottom = 24.0;
+
+        double reqLeft = Math.Min(group.Location.X, minX - padLeft);
+        double reqTop = Math.Min(group.Location.Y, minY - padTop);
+        double reqRight = Math.Max(group.Location.X + group.Width, maxX + padRight);
+        double reqBottom = Math.Max(group.Location.Y + group.Height, maxY + padBottom);
+
+        group.SuppressMemberMoveOnLocationChange = true;
+        try
+        {
+            group.Location = new Point(reqLeft, reqTop);
+            group.Width = Math.Max(320.0, reqRight - reqLeft);
+            group.Height = Math.Max(140.0, reqBottom - reqTop);
+            _groupLastLocations[group.Id] = group.Location;
+        }
+        finally
+        {
+            group.SuppressMemberMoveOnLocationChange = false;
+        }
+    }
+
+    /// <summary>
+    /// Đồng bộ quan hệ GroupId khi người dùng kéo thả các khối trên Canvas (tự gắn khi thả vào trong Group đang mở, tự tách khi kéo ra ngoài).
+    /// </summary>
+    /// <param name="movedNodes">Danh sách các khối vừa kết thúc kéo thả.</param>
+    public void SyncMembershipForMovedNodes(IEnumerable<GraphNodeViewModel> movedNodes)
+    {
+        if (movedNodes == null)
+            return;
+
+        var activeGroups = Nodes
+            .OfType<GroupNodeViewModel>()
+            .Where(g => !g.IsGhost && !g.IsCollapsed && string.Equals(g.FlowId, ActiveFlowId, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        bool changed = false;
+        foreach (var node in movedNodes)
+        {
+            if (node is GroupNodeViewModel || node.IsGhost)
+                continue;
+
+            double nodeW = node is CommentNodeViewModel c ? c.Width : 185.0;
+            double nodeH = node is CommentNodeViewModel c2 ? c2.Height : 96.0;
+            double centerX = node.Location.X + (nodeW * 0.5);
+            double centerY = node.Location.Y + (nodeH * 0.5);
+
+            var containingGroup = activeGroups.FirstOrDefault(g =>
+                centerX >= g.Location.X &&
+                centerX <= g.Location.X + g.Width &&
+                centerY >= g.Location.Y &&
+                centerY <= g.Location.Y + g.Height);
+
+            string? targetGroupId = containingGroup?.Id;
+            if (!string.Equals(node.GroupId, targetGroupId, StringComparison.OrdinalIgnoreCase))
+            {
+                node.GroupId = targetGroupId;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            RefreshCanvasVisibility();
+        }
+    }
+
     private void OnGroupCollapseChanged(GroupNodeViewModel group)
     {
         RefreshCanvasVisibility();

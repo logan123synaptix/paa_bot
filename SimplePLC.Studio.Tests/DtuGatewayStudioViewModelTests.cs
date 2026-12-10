@@ -1038,7 +1038,7 @@ public sealed class DtuGatewayStudioViewModelTests
     }
 
     [Fact]
-    public void HardwareCapabilities_WhenDataloggerPresetActive_DisablesHttpAndTcpSocket()
+    public void HardwareCapabilities_WhenDataloggerPresetActive_EnablesWifiHttpAndTcpSocket()
     {
         var metadata = new ProjectMetadata
         {
@@ -1046,8 +1046,8 @@ public sealed class DtuGatewayStudioViewModelTests
         };
         var vm = new DtuGatewayStudioViewModel(metadata);
 
-        Assert.False(vm.HasHttpCapability);
-        Assert.False(vm.HasTcpSocketCapability);
+        Assert.True(vm.HasHttpCapability);
+        Assert.True(vm.HasTcpSocketCapability);
         Assert.True(vm.HasSdDatalogCapability);
     }
 

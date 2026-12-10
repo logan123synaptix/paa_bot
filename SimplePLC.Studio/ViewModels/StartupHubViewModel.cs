@@ -33,7 +33,13 @@ public partial class StartupHubViewModel : ObservableObject
     public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchText))]
     private string _searchText = string.Empty;
+
+    /// <summary>
+    /// Cho biết ô tìm kiếm hiện có đang chứa ký tự hay không.
+    /// </summary>
+    public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
 
     public ObservableCollection<RecentProjectItemViewModel> RecentProjects { get; } = new();
 

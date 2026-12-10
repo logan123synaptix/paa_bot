@@ -1122,7 +1122,7 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
                 if (hasTargetTag)
                 {
                     item.DataType = ch.DataType;
-                    item.TargetTagAlias = item.TargetTag?.Alias ?? item.Description;
+                    item.TargetTagAlias = !string.IsNullOrWhiteSpace(item.TargetTag?.Alias) ? item.TargetTag.Alias : item.Description;
                 }
                 else
                 {
@@ -1935,6 +1935,7 @@ public partial class ModbusPortConfigViewModel : ObservableObject, IDisposable
         {
             ModbusAddress = e.ModbusAddress,
             TargetTagIndex = e.TargetTagIndex,
+            TargetTagName = e.TargetTagName,
             AccessRight = e.AccessRight,
             DataType = e.DataType,
             PortMask = e.PortMask,

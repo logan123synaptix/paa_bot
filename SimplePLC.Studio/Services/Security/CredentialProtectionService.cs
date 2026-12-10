@@ -7,7 +7,7 @@ namespace SimplePLC.Studio.Services.Security;
 /// <summary>
 /// Dịch vụ mã hóa và bảo vệ bí mật cục bộ trên Windows bằng DPAPI kết hợp muối ứng dụng (Application Entropy).
 /// </summary>
-public sealed class CredentialProtectionService : ICredentialProtectionService
+internal sealed class CredentialProtectionService : ICredentialProtectionService
 {
     private static readonly Lazy<CredentialProtectionService> _lazy = new(() => new CredentialProtectionService());
 
@@ -36,6 +36,7 @@ public sealed class CredentialProtectionService : ICredentialProtectionService
     /// </summary>
     /// <param name="plainText">Chuỗi văn bản thuần cần mã hóa.</param>
     /// <returns>Chuỗi phong bì mã hóa dạng 'enc:dpapi:v1:...', hoặc giữ nguyên nếu chuỗi null/rỗng.</returns>
+    /// <exception cref="CryptographicException">Ném ra khi DPAPI không thể mã hóa bí mật (fail-closed).</exception>
     public string Protect(string? plainText)
     {
         if (string.IsNullOrEmpty(plainText))
@@ -55,10 +56,15 @@ public sealed class CredentialProtectionService : ICredentialProtectionService
 
             return V1Prefix + Convert.ToBase64String(cipherBytes);
         }
+        catch (CryptographicException ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SECURITY ERROR] DPAPI Protect failed: {ex.Message}");
+            throw;
+        }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[SECURITY ERROR] DPAPI Protect failed: {ex.Message}");
-            return plainText; // Fallback an toàn không làm crash ứng dụng
+            throw new CryptographicException("Failed to protect credential using DPAPI.", ex);
         }
     }
 

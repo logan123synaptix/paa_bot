@@ -106,6 +106,7 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
           { text: 'Industrial Zigbee Mesh', link: '/tools/zigbee-mesh-config' },
           { text: 'DTU Gateway Studio', link: '/tools/dtu-gateway-studio' },
           { text: 'Simulator & Online Live Debug', link: '/tools/simulator-and-live-debug' },
+          { text: 'Device Access Password', link: '/tools/device-security-password' },
           { text: 'SynaptiX AI Copilot', link: '/tools/ai-copilot' },
           { text: 'Integration Application Notes', link: '/tools/application-notes' }
         ]

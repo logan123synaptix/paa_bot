@@ -31,12 +31,60 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     private ushort _remotePort = 8888;
 
     [ObservableProperty]
+    private string _remotePortText = "8888";
+
+    [ObservableProperty]
     private ushort _reconnectDelaySec = 5;
+
+    [ObservableProperty]
+    private string _reconnectDelaySecText = "5";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryHeartbeatText))]
     [NotifyPropertyChangedFor(nameof(IsHeartbeatEnabled))]
     private ushort _heartbeatIntervalSec = 30;
+
+    [ObservableProperty]
+    private string _heartbeatIntervalSecText = "30";
+
+    partial void OnReconnectDelaySecChanged(ushort value)
+    {
+        string text = value.ToString();
+        if (ReconnectDelaySecText != text) ReconnectDelaySecText = text;
+    }
+
+    /// <summary>
+    /// Chuẩn hóa và cam kết giá trị RemotePort (1..65535) khi rời ô hoặc nhấn Enter.
+    /// </summary>
+    [RelayCommand]
+    public void CommitRemotePort()
+    {
+        Services.NumericTextCommitHelper.CommitBoundedUShort(RemotePortText, RemotePort, 1, ushort.MaxValue, out ushort committed, out string normalized);
+        RemotePort = committed;
+        RemotePortText = normalized;
+    }
+
+    /// <summary>
+    /// Chuẩn hóa và cam kết giá trị ReconnectDelaySec (0..65535s) khi rời ô hoặc nhấn Enter.
+    /// </summary>
+    [RelayCommand]
+    public void CommitReconnectDelaySec()
+    {
+        Services.NumericTextCommitHelper.CommitBoundedUShort(ReconnectDelaySecText, ReconnectDelaySec, 0, ushort.MaxValue, out ushort committed, out string normalized);
+        ReconnectDelaySec = committed;
+        ReconnectDelaySecText = normalized;
+    }
+
+    /// <summary>
+    /// Chuẩn hóa và cam kết giá trị HeartbeatIntervalSec (0..65535s) khi rời ô hoặc nhấn Enter.
+    /// </summary>
+    [RelayCommand]
+    public void CommitHeartbeatIntervalSec()
+    {
+        Services.NumericTextCommitHelper.CommitBoundedUShort(HeartbeatIntervalSecText, HeartbeatIntervalSec, 0, ushort.MaxValue, out ushort committed, out string normalized);
+        HeartbeatIntervalSec = committed;
+        HeartbeatIntervalSecText = normalized;
+    }
 
     /// <summary>
     /// Chỉ báo chu kỳ Heartbeat có đang được kích hoạt (> 0s) hay không.
@@ -65,6 +113,7 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsCustomMode))]
     [NotifyPropertyChangedFor(nameof(IsJsonMode))]
     [NotifyPropertyChangedFor(nameof(HasJsonError))]
+    [NotifyPropertyChangedFor(nameof(ShowJsonValidBadge))]
     private string _payloadMode = "Raw";
 
     /// <summary>
@@ -84,7 +133,13 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasJsonError))]
+    [NotifyPropertyChangedFor(nameof(ShowJsonValidBadge))]
     private bool _isJsonValid = true;
+
+    /// <summary>
+    /// Cờ báo hiệu hiển thị huy hiệu VALID JSON (chỉ áp dụng ở Custom/JSON mode).
+    /// </summary>
+    public bool ShowJsonValidBadge => IsJsonMode && IsJsonValid;
 
     /// <summary>
     /// Cờ báo hiệu template JSON có lỗi cú pháp hay không (chỉ áp dụng ở JSON mode).
@@ -248,8 +303,18 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     }
 
     partial void OnRemoteHostChanged(string value) => UpdateStreamPreview();
-    partial void OnRemotePortChanged(ushort value) => UpdateStreamPreview();
-    partial void OnHeartbeatIntervalSecChanged(ushort value) => UpdateStreamPreview();
+    partial void OnRemotePortChanged(ushort value)
+    {
+        string text = value.ToString();
+        if (RemotePortText != text) RemotePortText = text;
+        UpdateStreamPreview();
+    }
+    partial void OnHeartbeatIntervalSecChanged(ushort value)
+    {
+        string text = value.ToString();
+        if (HeartbeatIntervalSecText != text) HeartbeatIntervalSecText = text;
+        UpdateStreamPreview();
+    }
     partial void OnHeartbeatPayloadChanged(string value) => UpdateStreamPreview();
     partial void OnRegistrationTypeChanged(string value) => UpdateStreamPreview();
     partial void OnRegistrationPayloadChanged(string value) => UpdateStreamPreview();
@@ -370,6 +435,9 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     /// </summary>
     public void Apply()
     {
+        CommitRemotePort();
+        CommitReconnectDelaySec();
+        CommitHeartbeatIntervalSec();
         Node.RemoteHost = RemoteHost;
         Node.RemotePort = RemotePort;
         Node.ReconnectDelaySec = ReconnectDelaySec;

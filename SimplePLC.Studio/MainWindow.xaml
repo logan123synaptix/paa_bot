@@ -244,6 +244,7 @@
                 <MenuItem Header="{Binding Loc[MenuModbusPortConfig]}" Command="{Binding OpenModbusPortConfigCommand}" InputGestureText="Ctrl+Shift+B" IsEnabled="{Binding IsRs485Supported}" ToolTip="{Binding ModbusPortMenuToolTip}" ToolTipService.ShowOnDisabled="True" />
                 <Separator />
                 <MenuItem Header="{Binding Loc[BtnSyncMcuClock]}" Command="{Binding SyncMcuClockCommand}" IsEnabled="{Binding IsRtcClockSupported}" ToolTip="{Binding RtcClockMenuToolTip}" ToolTipService.ShowOnDisabled="True" />
+                <MenuItem Header="{Binding PlcSecurityMenuHeader}" Command="{Binding OpenPlcSecurityCommand}" />
                 <Separator />
                 <MenuItem Header="{Binding Loc[MenuRebootDevice]}" Command="{Binding RebootDeviceCommand}" />
                 <MenuItem Header="{Binding Loc[MenuFactoryResetDevice]}" Command="{Binding FactoryResetDeviceCommand}" Foreground="{DynamicResource DangerBrush}" />
@@ -1066,7 +1067,7 @@
                     <Button Command="{Binding CheckUpdatesCommand}"
                             Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
                             Padding="6,2" Margin="0,0,6,0" VerticalAlignment="Center" Cursor="Hand"
-                            ToolTip="Đã có phiên bản mới của SynaptiX IDE! Nhấp để xem và cập nhật.">
+                            ToolTip="{Binding Loc[MainWindowUpdateTooltip]}">
                         <Button.Style>
                             <Style TargetType="Button">
                                 <Setter Property="Visibility" Value="Collapsed" />

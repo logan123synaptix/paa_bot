@@ -22,13 +22,17 @@ public partial class RuleTableViewModel : ObservableObject
     public ObservableCollection<ModbusCommandItemViewModel> ModbusCommands { get; } = new();
     public ObservableCollection<MqttServiceItemViewModel> MqttServices { get; } = new();
     public ObservableCollection<FunctionBlockItemViewModel> FunctionBlocks { get; } = new();
+    /// <summary>Option A HTTP Client service entries synchronized from the compiled program or device upload.</summary>
+    public ObservableCollection<HttpServiceItemViewModel> HttpServices { get; } = new();
 
     [ObservableProperty]
-    private int _selectedSubTabIndex = 0; // 0: Rules, 1: Modbus, 2: MQTT, 3: Function Blocks
+    private int _selectedSubTabIndex = 0; // 0: Rules, 1: Modbus, 2: MQTT, 3: Function Blocks, 4: HTTP Client
 
     public int ModbusCommandCount => ModbusCommands.Count;
     public int MqttServiceCount => MqttServices.Count;
     public int FunctionBlockCount => FunctionBlocks.Count;
+    /// <summary>Total number of active HTTP Client entries displayed in the HTTP Client sub-tab.</summary>
+    public int HttpServiceCount => HttpServices.Count;
 
     [RelayCommand]
     public void SelectSubTab(object? param)
@@ -138,6 +142,8 @@ public partial class RuleTableViewModel : ObservableObject
     public Action<ModbusCommandItemViewModel>? OnDeleteModbusCommandRequested { get; set; }
     public Action<MqttServiceItemViewModel>? OnDeleteMqttServiceRequested { get; set; }
     public Action<FunctionBlockItemViewModel>? OnDeleteFunctionBlockRequested { get; set; }
+    /// <summary>Raised when the user deletes an HTTP Client row from the Rule Table view.</summary>
+    public Action<HttpServiceItemViewModel>? OnDeleteHttpServiceRequested { get; set; }
 
     [RelayCommand]
     public void OpenModbusPortSettings()
@@ -155,6 +161,8 @@ public partial class RuleTableViewModel : ObservableObject
     public string SubTabModbusLabel => $"{LocalizationService.Tr("RuleSubTabModbus")} ({ModbusCommandCount})";
     public string SubTabMqttLabel => $"{LocalizationService.Tr("RuleSubTabMqtt")} ({MqttServiceCount})";
     public string SubTabFunctionBlocksLabel => $"{LocalizationService.Tr("RuleSubTabFunctionBlocks")} ({FunctionBlockCount})";
+    /// <summary>Localized header label with live count for the HTTP Client sub-tab.</summary>
+    public string SubTabHttpLabel => $"{LocalizationService.Tr("RuleSubTabHttp")} ({HttpServiceCount})";
 
     [RelayCommand]
     public async Task UploadFromDeviceAsync()
@@ -226,6 +234,20 @@ public partial class RuleTableViewModel : ObservableObject
         OnPropertyChanged(nameof(FunctionBlockCount));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
         OnDeleteFunctionBlockRequested?.Invoke(fb);
+    }
+
+    /// <summary>
+    /// Removes an HTTP Client service row and notifies the Logic Canvas to delete the corresponding block.
+    /// </summary>
+    /// <param name="svc">HTTP service row to remove.</param>
+    [RelayCommand]
+    public void DeleteHttpService(HttpServiceItemViewModel? svc)
+    {
+        if (svc == null) return;
+        HttpServices.Remove(svc);
+        OnPropertyChanged(nameof(HttpServiceCount));
+        OnPropertyChanged(nameof(SubTabHttpLabel));
+        OnDeleteHttpServiceRequested?.Invoke(svc);
     }
 
     [RelayCommand]
@@ -312,6 +334,7 @@ public partial class RuleTableViewModel : ObservableObject
         OnPropertyChanged(nameof(SubTabModbusLabel));
         OnPropertyChanged(nameof(SubTabMqttLabel));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
+        OnPropertyChanged(nameof(SubTabHttpLabel));
     }
 
     [RelayCommand]
@@ -360,7 +383,11 @@ public partial class RuleTableViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                ToastNotificationService.Instance.ShowError($"Export failed: {ex.Message}", "SynaptiX IDE");
+                ToastNotificationService.Instance.ShowError(
+                    LocalizationService.Instance.IsVietnamese
+                        ? $"Xuất tệp thất bại: {ex.Message}"
+                        : $"Export failed: {ex.Message}",
+                    "SynaptiX IDE");
             }
         }
     }
@@ -960,12 +987,36 @@ public partial class RuleTableViewModel : ObservableObject
             }
         }
 
+        PopulateHttpServices(fullConfig.HttpClientConfigs, fullConfig.DtuConfig);
+
         OnPropertyChanged(nameof(ModbusCommandCount));
         OnPropertyChanged(nameof(MqttServiceCount));
         OnPropertyChanged(nameof(FunctionBlockCount));
+        OnPropertyChanged(nameof(HttpServiceCount));
         OnPropertyChanged(nameof(SubTabModbusLabel));
         OnPropertyChanged(nameof(SubTabMqttLabel));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
+        OnPropertyChanged(nameof(SubTabHttpLabel));
+    }
+
+    /// <summary>
+    /// Clears all subsystem tables when the Logic Canvas enters an invalid state so stale rows are not shown.
+    /// </summary>
+    public void ClearSubsystems()
+    {
+        ModbusCommands.Clear();
+        MqttServices.Clear();
+        FunctionBlocks.Clear();
+        HttpServices.Clear();
+
+        OnPropertyChanged(nameof(ModbusCommandCount));
+        OnPropertyChanged(nameof(MqttServiceCount));
+        OnPropertyChanged(nameof(FunctionBlockCount));
+        OnPropertyChanged(nameof(HttpServiceCount));
+        OnPropertyChanged(nameof(SubTabModbusLabel));
+        OnPropertyChanged(nameof(SubTabMqttLabel));
+        OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
+        OnPropertyChanged(nameof(SubTabHttpLabel));
     }
 
     /// <summary>
@@ -1130,11 +1181,77 @@ public partial class RuleTableViewModel : ObservableObject
             }
         }
 
+        PopulateHttpServices(program.HttpClientConfigs, program.DtuConfig);
+
         OnPropertyChanged(nameof(ModbusCommandCount));
         OnPropertyChanged(nameof(MqttServiceCount));
         OnPropertyChanged(nameof(FunctionBlockCount));
+        OnPropertyChanged(nameof(HttpServiceCount));
         OnPropertyChanged(nameof(SubTabModbusLabel));
         OnPropertyChanged(nameof(SubTabMqttLabel));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
+        OnPropertyChanged(nameof(SubTabHttpLabel));
+    }
+
+    private void PopulateHttpServices(IReadOnlyList<HttpClientSlotConfigDto>? httpSlots, DtuConfigDto? legacyDtu)
+    {
+        HttpServices.Clear();
+        bool isVi = LocalizationService.Instance.IsVietnamese;
+
+        if (httpSlots != null && httpSlots.Count > 0)
+        {
+            for (int i = 0; i < httpSlots.Count; i++)
+            {
+                var h = httpSlots[i];
+                string triggerText = h.TriggerMode == DtuHttpTriggerMode.Periodic
+                    ? (isVi ? $"Chu kỳ ({h.PeriodicIntervalSec}s)" : $"Periodic ({h.PeriodicIntervalSec}s)")
+                    : (isVi ? "Sự kiện (Trig / Đổi giá trị)" : "Event (Trig / Change)");
+
+                string payloadText = h.PayloadMode switch
+                {
+                    DtuPayloadMode.Raw => isVi ? "Văn bản thô (Raw)" : "Raw Text",
+                    DtuPayloadMode.Custom => isVi ? "Mẫu JSON tùy chỉnh" : "Custom Template",
+                    _ => isVi ? $"JSON ({h.Fields.Count} trường)" : $"JSON ({h.Fields.Count} fields)"
+                };
+
+                HttpServices.Add(new HttpServiceItemViewModel
+                {
+                    Id = $"HTTP{i + 1}",
+                    SlotDisplay = $"Slot #{h.BlockIndex}",
+                    BlockIndex = i,
+                    Method = h.Method == DtuHttpMethod.Put ? "PUT" : "POST",
+                    Url = h.Url ?? string.Empty,
+                    TriggerDisplay = triggerText,
+                    PayloadSummary = payloadText,
+                    TimeoutDisplay = $"{h.TimeoutSec}s",
+                    Status = h.Enabled ? "Active" : "Disabled",
+                    IsActive = h.Enabled
+                });
+            }
+            return;
+        }
+
+        if (legacyDtu != null && legacyDtu.Enabled && legacyDtu.HttpConfig != null &&
+            (legacyDtu.UplinkMode == DtuUplinkMode.Http || legacyDtu.HttpConfig.Enabled))
+        {
+            var h = legacyDtu.HttpConfig;
+            string triggerText = h.TriggerMode == DtuHttpTriggerMode.Periodic
+                ? (isVi ? $"Chu kỳ ({h.PeriodicIntervalSec}s)" : $"Periodic ({h.PeriodicIntervalSec}s)")
+                : (isVi ? "Sự kiện (Trig / Đổi giá trị)" : "Event (Trig / Change)");
+
+            HttpServices.Add(new HttpServiceItemViewModel
+            {
+                Id = "HTTP1",
+                SlotDisplay = "DTU 0x1600",
+                BlockIndex = 0,
+                Method = h.Method == DtuHttpMethod.Put ? "PUT" : "POST",
+                Url = h.Url ?? string.Empty,
+                TriggerDisplay = triggerText,
+                PayloadSummary = legacyDtu.PayloadMode == DtuPayloadMode.Raw ? "Raw Text" : "Custom Template",
+                TimeoutDisplay = $"{h.TimeoutSec}s",
+                Status = "Active",
+                IsActive = true
+            });
+        }
     }
 }

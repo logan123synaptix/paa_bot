@@ -21,6 +21,7 @@ internal class Program
         ushort wireProfile = 2;
         bool hasCustomProfile = false;
         bool autoSignals = false;
+        bool dtuLoopback = false;
         string capsProfile = "remote-io";
         ushort rs485PortCount = 2;
 
@@ -76,6 +77,10 @@ internal class Program
             {
                 autoSignals = true;
             }
+            else if (args[i] == "--dtu-loopback")
+            {
+                dtuLoopback = true;
+            }
             else if (args[i] == "--help" || args[i] == "-h")
             {
                 PrintHelp();
@@ -128,6 +133,13 @@ internal class Program
 
         var simulator = new McuReferenceSimulator(wireProfile);
 
+        using var loopbackTransport = dtuLoopback ? new LoopbackDtuTransport() : null;
+        if (loopbackTransport != null)
+        {
+            simulator.DtuTransport = loopbackTransport;
+            Console.WriteLine("DTU Transport: LoopbackDtuTransport (127.0.0.1)");
+        }
+
         if (isWifi)
         {
             simulator.SetDeviceIdentity(SPLC_DeviceClass.REMOTE_IO, (ushort)SPLC_RemoteIoVariant.VARIANT_RIO_440_WF);
@@ -139,7 +151,9 @@ internal class Program
                            SPLC_HardwareCapabilities.MODBUS_SLAVE |
                            SPLC_HardwareCapabilities.MODBUS_TCP |
                            SPLC_HardwareCapabilities.MQTT_PUB |
-                           SPLC_HardwareCapabilities.MQTT_SUB;
+                           SPLC_HardwareCapabilities.MQTT_SUB |
+                           SPLC_HardwareCapabilities.HTTP_CLIENT |
+                           SPLC_HardwareCapabilities.TRANSPARENT_STREAM;
             simulator.SetHardwareCapabilities(wifiCaps);
         }
         else if (isDtu)
@@ -168,6 +182,8 @@ internal class Program
                               SPLC_HardwareCapabilities.WIFI |
                               SPLC_HardwareCapabilities.MQTT_PUB |
                               SPLC_HardwareCapabilities.MQTT_SUB |
+                              SPLC_HardwareCapabilities.HTTP_CLIENT |
+                              SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
                               SPLC_HardwareCapabilities.MODBUS_MASTER |
                               SPLC_HardwareCapabilities.MODBUS_SLAVE;
             simulator.SetHardwareCapabilities(gatewayCaps);
@@ -618,6 +634,7 @@ internal class Program
         Console.WriteLine("  --baud,  -b <BAUD>   Baud rate (default: 115200)");
         Console.WriteLine("  --slave, -s <ID>     Modbus Slave ID (default: 1)");
         Console.WriteLine("  --rs485-ports, -rs <N> Physical RS-485 port count: 0, 1, 2, 4 (default: 2)");
+        Console.WriteLine("  --dtu-loopback       Attach real LoopbackDtuTransport (127.0.0.1) to DTU");
         Console.WriteLine("  --help,  -h          Show this help message");
     }
 }

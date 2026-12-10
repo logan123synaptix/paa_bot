@@ -281,6 +281,110 @@ public static class SecureWireCodec
         return true;
     }
 
+    /// <summary>
+    /// Đóng gói payload vào khung Modbus TCP MBAP FC <c>0x64</c>:
+    /// <c>[TxId 2B BE][ProtoId 0x0000 2B][Len 2B BE][UnitId 1B][0x64][SubFC][Payload]</c>.
+    /// </summary>
+    /// <param name="transactionId">Mã giao dịch MBAP (Big-Endian).</param>
+    /// <param name="unitId">Địa chỉ logic PLC (1..247).</param>
+    /// <param name="subFunction">Mã hàm phụ (<c>0x01..0x04</c>).</param>
+    /// <param name="payload">Dữ liệu bên trong.</param>
+    /// <returns>Khung Modbus TCP hoàn chỉnh (không kèm CRC-16).</returns>
+    /// <summary>
+    /// Đóng gói một gói tin Secure Wire vào khung Modbus TCP MBAP FC 0x64 (không có CRC16 cuối khung).
+    /// </summary>
+    /// <param name="transactionId">Mã giao dịch MBAP 16-bit.</param>
+    /// <param name="unitId">Unit Identifier (Slave ID).</param>
+    /// <param name="subFunction">Mã lệnh con (<c>0x01..0x03</c>).</param>
+    /// <param name="payload">Nội dung gói tin bảo mật.</param>
+    /// <param name="enforceTcp260Limit">Khi <c>true</c> (mặc định), kiểm tra tổng khung không vượt quá 260 bytes.</param>
+    /// <returns>Mảng byte khung Modbus TCP MBAP hoàn chỉnh.</returns>
+    public static byte[] WrapModbusFc64TcpFrame(
+        ushort transactionId,
+        byte unitId,
+        byte subFunction,
+        ReadOnlySpan<byte> payload,
+        bool enforceTcp260Limit = true)
+    {
+        int totalLength = 9 + payload.Length; // MBAP(7) + FC(1) + SubFC(1) + Payload
+        if (enforceTcp260Limit && totalLength > SecureWireConstants.MaxModbusTcpAduSize)
+        {
+            throw new ArgumentException(
+                $"Khung Modbus TCP FC 0x64 ({totalLength} bytes) vượt quá giới hạn {SecureWireConstants.MaxModbusTcpAduSize} bytes của firmware non_os.",
+                nameof(payload));
+        }
+
+        var frame = new byte[totalLength];
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(0, 2), transactionId);
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(2, 2), 0x0000);
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(4, 2), checked((ushort)(3 + payload.Length)));
+        frame[6] = unitId;
+        frame[7] = SecureWireConstants.ModbusFunctionSecure;
+        frame[8] = subFunction;
+        payload.CopyTo(frame.AsSpan(9));
+        return frame;
+    }
+
+    /// <summary>
+    /// Kiểm tra MBAP Header và tách phần payload bên trong khung Modbus TCP FC <c>0x64</c>.
+    /// </summary>
+    /// <param name="frame">Khung Modbus TCP nhận được.</param>
+    /// <param name="transactionId">Mã giao dịch MBAP trích xuất.</param>
+    /// <param name="unitId">Unit ID trích xuất.</param>
+    /// <param name="subFunction">Mã hàm phụ trích xuất.</param>
+    /// <param name="payload">Vùng dữ liệu bên trong.</param>
+    /// <returns><c>true</c> nếu khung hợp lệ về độ dài, Protocol ID, MBAP Length và FC 0x64.</returns>
+    public static bool TryUnwrapModbusFc64TcpFrame(
+        ReadOnlySpan<byte> frame,
+        out ushort transactionId,
+        out byte unitId,
+        out byte subFunction,
+        out ReadOnlySpan<byte> payload)
+    {
+        transactionId = 0;
+        unitId = 0;
+        subFunction = 0;
+        payload = ReadOnlySpan<byte>.Empty;
+
+        if (frame.Length < 9)
+        {
+            return false;
+        }
+
+        ushort protoId = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(2, 2));
+        ushort mbapLen = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(4, 2));
+        if (protoId != 0x0000 || mbapLen < 3 || frame.Length != 6 + mbapLen || frame[7] != SecureWireConstants.ModbusFunctionSecure)
+        {
+            return false;
+        }
+
+        transactionId = BinaryPrimitives.ReadUInt16BigEndian(frame[..2]);
+        unitId = frame[6];
+        subFunction = frame[8];
+        payload = frame[9..];
+        return true;
+    }
+
+    /// <summary>
+    /// Phiên bản dùng <see cref="ReadOnlyMemory{T}"/> của <see cref="TryUnwrapModbusFc64TcpFrame(ReadOnlySpan{byte}, out ushort, out byte, out byte, out ReadOnlySpan{byte})"/>.
+    /// </summary>
+    public static bool TryUnwrapModbusFc64TcpFrame(
+        ReadOnlyMemory<byte> frame,
+        out ushort transactionId,
+        out byte unitId,
+        out byte subFunction,
+        out ReadOnlyMemory<byte> payload)
+    {
+        if (!TryUnwrapModbusFc64TcpFrame(frame.Span, out transactionId, out unitId, out subFunction, out _))
+        {
+            payload = ReadOnlyMemory<byte>.Empty;
+            return false;
+        }
+
+        payload = frame[9..];
+        return true;
+    }
+
     private static void ValidateLength(byte[]? data, int expected, string paramName)
     {
         if (data is null || data.Length != expected)

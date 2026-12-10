@@ -47,7 +47,7 @@ Cấu hình kích hoạt TLS/mTLS được điều khiển trực tiếp qua cá
 #pragma pack(push, 1)
 
 typedef struct SPLC_PACKED {
-    /* --- HEADER: 8 Bytes = 4 Thanh Ghi Modbus (0x2E80..0x2D83) --- */
+    /* --- HEADER: 8 Bytes = 4 Thanh Ghi Modbus (0x2E80..0x2E83) --- */
     uint8_t  cert_type;        /* 0x01: Root CA, 0x02: Client Cert, 0x03: Client Key */
     uint8_t  chunk_index;      /* Chỉ số khối: 0, 1, 2, ... (total_chunks - 1) */
     uint8_t  total_chunks;     /* Tổng số khối cần nạp (1 <= N <= 32) */
@@ -55,7 +55,7 @@ typedef struct SPLC_PACKED {
     uint16_t total_cert_size;  /* Tổng kích thước toàn bộ tệp Certificate (bytes) */
     uint16_t chunk_crc16;      /* Checksum CRC-16 (Modbus polynomial 0xA001) của payload khối */
 
-    /* --- PAYLOAD: 120 Bytes = 60 Thanh Ghi Modbus (0x2D84..0x2EBF) --- */
+    /* --- PAYLOAD: 120 Bytes = 60 Thanh Ghi Modbus (0x2E84..0x2EBF) --- */
     uint8_t  payload[120];     /* Dữ liệu byte chuỗi ASCII PEM hoặc nhị phân DER */
 } SPLC_CertChunk_t;
 

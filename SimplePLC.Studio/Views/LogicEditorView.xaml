@@ -1187,6 +1187,10 @@
                                                   InputGestureText="C / Ctrl+G" />
                                         <MenuItem Header="{Binding [MenuUngroupSelected], Source={x:Static services:LocalizationService.Instance}}"
                                                   Command="{Binding UngroupSelectedNodesCommand}" />
+                                        <MenuItem Header="{Binding [MenuRemoveFromGroup], Source={x:Static services:LocalizationService.Instance}}"
+                                                  Command="{Binding RemoveSelectedFromGroupCommand}" />
+                                        <MenuItem Header="{Binding [MenuDeleteGroupWithMembers], Source={x:Static services:LocalizationService.Instance}}"
+                                                  Command="{Binding DeleteSelectedGroupWithMembersCommand}" />
                                         <MenuItem Header="{Binding [MenuMoveToFlow], Source={x:Static services:LocalizationService.Instance}}"
                                                   ItemsSource="{Binding Flows}">
                                             <MenuItem.ItemContainerStyle>
@@ -1336,19 +1340,19 @@
                         <Border Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="2" Padding="6,2" Margin="0,0,12,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse Width="6" Height="6" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                <TextBlock Text="An toàn: 0 xung đột ghi" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding [AiProposalSafeBadge], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
 
                         <!-- Accept Button -->
                         <Button Command="{Binding AcceptAiProposalCommand}" Background="{DynamicResource SuccessBrush}" Foreground="{DynamicResource BgPanelBrush}"
                                 Padding="12,4" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,6,0" Cursor="Hand"
-                                Content="Chấp nhận (Accept)" />
+                                Content="{Binding [AiProposalAcceptBtn], Source={x:Static services:LocalizationService.Instance}}" />
 
                         <!-- Reject Button -->
                         <Button Command="{Binding RejectAiProposalCommand}" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
                                 Padding="10,4" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Cursor="Hand"
-                                Content="Hủy bỏ (Reject)" />
+                                Content="{Binding [AiProposalRejectBtn], Source={x:Static services:LocalizationService.Instance}}" />
                     </StackPanel>
                 </Border>
 
@@ -2012,7 +2016,7 @@
                                                          </TextBlock.Style>
                                                      </TextBlock>
                                                  </DockPanel>
-                                                 <TextBlock Text="{Binding SelectedScanItem.ActionDetails}" FontSize="10" FontFamily="Segoe UI" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                                 <TextBlock Text="{Binding SelectedScanItem.OutputDelta}" FontSize="10" FontFamily="Segoe UI" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                                  <TextBlock FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource WarningBrush}" Margin="0,2,0,0">
                                                      <Run Text="{Binding [SimDetailDwell], Source={x:Static services:LocalizationService.Instance}, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding SelectedScanItem.DwellStatus, Mode=OneWay}" />
                                                  </TextBlock>
@@ -2342,7 +2346,7 @@
                         <StackPanel Visibility="{Binding SelectedTriggerNode.IsIntervalTrigger, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                             <TextBlock Text="{Binding [InspectorIntervalMs], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
                             <TextBox Text="{Binding SelectedTriggerNode.ForMs, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,0,0,6" />
-                            <TextBlock Text="Bộ phát nhịp sự kiện lặp lại tự động theo chu kỳ mỗi N mili-giây (ms)." FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding [InspectorPeriodicDesc], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <!-- THỜI GIAN LỌC TÍN HIỆU / DWELL TIME (CHỈ HIỂN THỊ KHI LÀ ON_RISE, ON_FALL, ON_CHANGE) -->
@@ -2435,12 +2439,18 @@
 
                         <!-- NGƯỠNG SO SÁNH (THRESHOLD LO) -->
                         <TextBlock Text="{Binding [InspectorThresholdLo], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                        <TextBox Text="{Binding SelectedComparatorNode.ThresholdLoText, UpdateSourceTrigger=PropertyChanged}" services:TextBoxBehaviors.SelectAllOnFocus="True" Padding="6,4" Margin="0,0,0,10" />
+                        <TextBox Text="{Binding SelectedComparatorNode.ThresholdLoText, UpdateSourceTrigger=PropertyChanged}"
+                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedComparatorNode.CommitThresholdLoCommand}"
+                                 Padding="6,4" Margin="0,0,0,10" />
 
                         <!-- NGƯỠNG TRÊN (THRESHOLD HI - KHI LÀ DẢI BETWEEN) -->
                         <StackPanel Visibility="{Binding SelectedComparatorNode.IsRangeCompare, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding [InspectorThresholdHi], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                            <TextBox Text="{Binding SelectedComparatorNode.ThresholdHiText, UpdateSourceTrigger=PropertyChanged}" services:TextBoxBehaviors.SelectAllOnFocus="True" Padding="6,4" Margin="0,0,0,10" />
+                            <TextBox Text="{Binding SelectedComparatorNode.ThresholdHiText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedComparatorNode.CommitThresholdHiCommand}"
+                                     Padding="6,4" Margin="0,0,0,10" />
                         </StackPanel>
                     </StackPanel>
 
@@ -2739,6 +2749,7 @@
                                     <TextBox Grid.Column="0" 
                                              Text="{Binding SelectedActionNode.ActionParamText, UpdateSourceTrigger=PropertyChanged}" 
                                              services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedActionNode.CommitActionParamCommand}"
                                              BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" 
                                              Padding="10,0" FontSize="12" FontWeight="SemiBold"
                                              FontFamily="Consolas, Segoe UI Mono, monospace" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -2849,12 +2860,20 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <!-- Output Tag Q (DO or VFLAG) -->
+                        <!-- Output Q (Read-only summary from wired Action blocks) -->
                         <TextBlock Text="{Binding [InspectorOutputTag], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                        <ComboBox ItemsSource="{Binding TagCatalog.OutputDigitalTags}"
-                                  SelectedItem="{Binding SelectedTimerNode.OutputTag}"
-                                  DisplayMemberPath="DisplayName"
-                                  Margin="0,0,0,4" />
+                        <Border Background="{DynamicResource BgSubtleBrush}"
+                                BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,6"
+                                Margin="0,0,0,4">
+                            <TextBlock Text="{Binding SelectedTimerNode.OutputBadgeText}"
+                                       FontFamily="Consolas"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Border>
                         <TextBlock Text="{Binding [InspectorOutputTagHint], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" LineHeight="14" Margin="0,0,0,10" />
                     </StackPanel>
 
@@ -2886,12 +2905,20 @@
                         <TextBlock Text="{Binding [InspectorPresetValue], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
                         <TextBox Text="{Binding SelectedCounterNode.PresetValue, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,0,0,10" />
 
-                        <!-- Output Tag Q (DO or VFLAG) -->
+                        <!-- Output Q (Read-only summary from wired Action blocks) -->
                         <TextBlock Text="{Binding [InspectorOutputTag], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                        <ComboBox ItemsSource="{Binding TagCatalog.OutputDigitalTags}"
-                                  SelectedItem="{Binding SelectedCounterNode.OutputTag}"
-                                  DisplayMemberPath="DisplayName"
-                                  Margin="0,0,0,4" />
+                        <Border Background="{DynamicResource BgSubtleBrush}"
+                                BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,6"
+                                Margin="0,0,0,4">
+                            <TextBlock Text="{Binding SelectedCounterNode.OutputBadgeText}"
+                                       FontFamily="Consolas"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Border>
                         <TextBlock Text="{Binding [InspectorCounterOutputTagHint], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" LineHeight="14" Margin="0,0,0,10" />
 
                         <!-- Storage Register CV (Advanced Collapsible) -->
@@ -3751,6 +3778,7 @@
                                     <TextBox Grid.Column="0" 
                                              Text="{Binding SelectedInputNode.TagValueText, UpdateSourceTrigger=PropertyChanged}" 
                                              services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedInputNode.CommitTagValueCommand}"
                                              BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" 
                                              Padding="10,0" FontSize="12" FontWeight="SemiBold"
                                              FontFamily="Consolas, Segoe UI Mono, monospace" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -3796,7 +3824,7 @@
                                                     CommandParameter="{Binding}"
                                                     Background="Transparent" BorderThickness="0" Padding="4,3" Margin="0,2,0,0"
                                                     HorizontalContentAlignment="Stretch" Cursor="Hand"
-                                                    ToolTip="Nhấp đúp để định vị và căn giữa khối lỗi trên sơ đồ">
+                                                    ToolTip="{Binding [DiagJumpToNodeTooltip], Source={x:Static services:LocalizationService.Instance}}">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="Button">
                                                         <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="3" Padding="{TemplateBinding Padding}">

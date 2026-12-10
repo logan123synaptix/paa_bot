@@ -100,20 +100,20 @@ public sealed class IdeHardwareClosureTests
     {
         var (_, editor) = CreateEditor();
 
-        // 1. HTTP URL > 64 chars
+        // 1. HTTP URL > 128 chars
         var http = new HttpClientNodeViewModel
         {
-            Url = "http://example.com/" + new string('a', ModbusRegisterMap.DtuHttpUrlMaxChars)
+            Url = "http://example.com/" + new string('a', ModbusRegisterMap.HttpSlotUrlMaxChars)
         };
         editor.Nodes.Add(http);
         editor.CompileNow();
         Assert.True(http.HasError);
 
-        // 2. HTTP CustomHeaders > 56 chars
+        // 2. HTTP CustomHeaders > 128 chars
         editor.Nodes.Clear();
         var httpHdr = new HttpClientNodeViewModel
         {
-            CustomHeaders = new string('h', ModbusRegisterMap.DtuHttpHeadersMaxChars + 1)
+            CustomHeaders = new string('h', ModbusRegisterMap.HttpSlotHeadersMaxChars + 1)
         };
         editor.Nodes.Add(httpHdr);
         editor.CompileNow();

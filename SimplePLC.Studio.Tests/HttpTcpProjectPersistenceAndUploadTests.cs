@@ -255,7 +255,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             var invalidHttpNode = new HttpClientNodeViewModel
             {
-                Url = "https://example.com/" + new string('a', 50) // 70 chars > 64
+                Url = "https://example.com/" + new string('a', 115) // 135 chars > 128
             };
             logicEditor.Nodes.Add(invalidHttpNode);
             logicEditor.CompileNow();
@@ -278,7 +278,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             // Assert
             Assert.Equal(DeployState.Failed, deployVm.DeployState);
-            Assert.Contains("64", deployVm.PreflightSummary);
+            Assert.Contains("128", deployVm.PreflightSummary);
         }
         finally
         {
@@ -315,7 +315,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
             logicEditor.Nodes.Add(new HttpClientNodeViewModel
             {
                 Url = "https://api.example.com/ingest",
-                CustomHeaders = "Authorization: Bearer " + new string('x', 40) // 62 chars > 56
+                CustomHeaders = "Authorization: Bearer " + new string('x', 112) // 134 chars > 128
             });
             logicEditor.CompileNow();
 
@@ -336,7 +336,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             Assert.Equal(DeployState.Failed, deployVm.DeployState);
             Assert.Contains("[DTU HTTP]", deployVm.PreflightSummary);
-            Assert.Contains("56", deployVm.PreflightSummary);
+            Assert.Contains("128", deployVm.PreflightSummary);
         }
         finally
         {
@@ -488,6 +488,261 @@ public class HttpTcpProjectPersistenceAndUploadTests
             Assert.Equal(hb16, readDtu.TcpConfig.HeartbeatPayload);
             Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readDtu.TcpConfig.RegistrationType);
             Assert.Equal(reg32, readDtu.TcpConfig.RegistrationPayload);
+        }
+        finally
+        {
+            AppServices.Instance.CurrentProduct = prevProduct;
+        }
+    }
+
+    [Fact]
+    public async Task OptionA_MultiHttp_CompileDeployAndUploadF6_ReconstructsFieldsCustomTemplateAnd128CharLimits()
+    {
+        var fakeClient = new FakeModbusClient();
+        fakeClient.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
+        AppServices.Instance.SetModbusClient(fakeClient);
+        var prevProduct = AppServices.Instance.CurrentProduct;
+
+        try
+        {
+            bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+                (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+                new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+                out var dtuProduct, out string? buildErr,
+                hardwareCapabilities: SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            Assert.True(built, buildErr);
+            AppServices.Instance.CurrentProduct = dtuProduct!;
+
+            var tagCatalog = new TagCatalogViewModel();
+            var logicEditor = new LogicEditorViewModel(tagCatalog);
+            logicEditor.Nodes.Clear();
+
+            var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+            string url120 = "https://api.plant-edge.io/v2/ingest/line1/telemetry?" + new string('q', 71);
+            string hdr110 = "Authorization: Bearer " + new string('k', 88);
+
+            var http1 = new HttpClientNodeViewModel(url120, "POST")
+            {
+                CustomHeaders = hdr110,
+                PayloadMode = "JSON",
+                TriggerMode = "Periodic",
+                PeriodicIntervalSec = 10
+            };
+            http1.Fields.Add(new HttpPayloadFieldViewModel { Key = "temp_c", Unit = "C", Tag = vreg0 });
+
+            var http2 = new HttpClientNodeViewModel("https://webhook.site/backup-hook", "PUT")
+            {
+                CustomHeaders = "X-Api-Key: secret-123",
+                PayloadMode = "Custom",
+                CustomTemplate = "{\"val\":{val}}",
+                DataTag = vreg0
+            };
+
+            logicEditor.Nodes.Add(http1);
+            logicEditor.Nodes.Add(http2);
+            logicEditor.CompileNow();
+            Assert.Equal(CompileState.Valid, logicEditor.CompileState);
+            Assert.Equal(2, logicEditor.CurrentProgram!.HttpClientConfigs.Count);
+
+            var metadata = new ProjectMetadata
+            {
+                DeviceClass = (ushort)SPLC_DeviceClass.DTU,
+                HardwareCapabilities = (uint)(SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM),
+                DtuConfig = new DtuConfigModel { Enabled = true, UplinkMode = "Http" }
+            };
+
+            var deployVm = new DeployViewModel(
+                new DeployRulesUseCase(new RuleTableWriter(fakeClient)),
+                new RuleTableViewModel(tagCatalog),
+                logicEditor,
+                null,
+                () => metadata)
+            { StepDelayMs = 0 };
+
+            await deployVm.StartDeployAsync();
+            Assert.Equal(DeployState.Success, deployVm.DeployState);
+
+            // Upload F6 -> Reconstruct into fresh LogicEditorViewModel
+            var reader = new RuleTableReader(fakeClient);
+            var fullConfig = await reader.ReadFullDeviceConfigurationAsync(1);
+            Assert.Equal(2, fullConfig.HttpClientConfigs.Count);
+            var uploadedEditor = new LogicEditorViewModel(tagCatalog);
+            uploadedEditor.ReconstructFullGraphFromDevice(fullConfig, Array.Empty<RuleItemModel>());
+
+            var uploadedHttps = uploadedEditor.Nodes.OfType<HttpClientNodeViewModel>().ToList();
+            Assert.Equal(2, uploadedHttps.Count);
+            Assert.Equal(url120, uploadedHttps[0].Url);
+            Assert.Equal(hdr110, uploadedHttps[0].CustomHeaders);
+            Assert.Single(uploadedHttps[0].Fields);
+            Assert.Equal("temp_c", uploadedHttps[0].Fields[0].Key);
+            Assert.Equal("https://webhook.site/backup-hook", uploadedHttps[1].Url);
+            Assert.Equal("{\"val\":{val}}", uploadedHttps[1].CustomTemplate);
+            Assert.Equal(vreg0.Index, uploadedHttps[1].DataTag?.Index);
+        }
+        finally
+        {
+            AppServices.Instance.CurrentProduct = prevProduct;
+        }
+    }
+
+    [Fact]
+    public void OptionA_SharedOutboundCapacity_Exceeding16Blocks_EmitsCompileError()
+    {
+        bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var dtuProduct, out _,
+            hardwareCapabilities: SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT);
+        Assert.True(built);
+
+        var tagCatalog = new TagCatalogViewModel();
+        var nodes = new List<GraphNodeViewModel>();
+        for (int i = 0; i < 10; i++)
+            nodes.Add(new MqttPublishNodeViewModel(null, $"plant/p{i}"));
+        for (int i = 0; i < 7; i++)
+            nodes.Add(new HttpClientNodeViewModel($"https://api.example.com/h{i}", "POST"));
+
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        var result = compiler.Compile(nodes, Array.Empty<ConnectionViewModel>(), tagCatalog, dtuProduct!);
+
+        Assert.Contains(result.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error && d.Message.Contains("16"));
+    }
+
+    [Fact]
+    public async Task RuleTableViewModel_SyncFromProgramAndDeviceUpload_PopulatesHttpServicesTabAndFixesDeployableCount()
+    {
+        var fakeClient = new FakeModbusClient();
+        fakeClient.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
+        AppServices.Instance.SetModbusClient(fakeClient);
+        var prevProduct = AppServices.Instance.CurrentProduct;
+
+        try
+        {
+            bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+                (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+                new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+                out var dtuProduct, out string? buildErr,
+                hardwareCapabilities: SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            Assert.True(built, buildErr);
+            AppServices.Instance.CurrentProduct = dtuProduct!;
+
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            var logicEditor = new LogicEditorViewModel(tagCatalog, ruleTableVm);
+            logicEditor.Nodes.Clear();
+
+            for (int i = 0; i < 16; i++)
+            {
+                logicEditor.Nodes.Add(new HttpClientNodeViewModel($"https://api.example.com/slot/{i}", i % 2 == 0 ? "POST" : "PUT")
+                {
+                    TriggerMode = "Periodic",
+                    PeriodicIntervalSec = (ushort)(5 + i)
+                });
+            }
+
+            logicEditor.CompileNow();
+
+            Assert.Equal(CompileState.Valid, logicEditor.CompileState);
+            Assert.Equal(16, logicEditor.ValidRuleCount);
+            Assert.Equal(16, ruleTableVm.HttpServiceCount);
+            Assert.Equal("HTTP1", ruleTableVm.HttpServices[0].Id);
+            Assert.Equal("Slot #0", ruleTableVm.HttpServices[0].SlotDisplay);
+            Assert.Equal("HTTP16", ruleTableVm.HttpServices[15].Id);
+            Assert.Equal("Slot #15", ruleTableVm.HttpServices[15].SlotDisplay);
+
+            var metadata = new ProjectMetadata
+            {
+                DeviceClass = (ushort)SPLC_DeviceClass.DTU,
+                HardwareCapabilities = (uint)(SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM),
+                DtuConfig = new DtuConfigModel { Enabled = true, UplinkMode = "Http" }
+            };
+
+            var deployVm = new DeployViewModel(
+                new DeployRulesUseCase(new RuleTableWriter(fakeClient)),
+                ruleTableVm,
+                logicEditor,
+                null,
+                () => metadata)
+            { StepDelayMs = 0 };
+
+            await deployVm.StartDeployAsync();
+            Assert.Equal(DeployState.Success, deployVm.DeployState);
+
+            var reader = new RuleTableReader(fakeClient);
+            var fullConfig = await reader.ReadFullDeviceConfigurationAsync(1);
+            ruleTableVm.UpdateSubsystemsFromDevice(fullConfig);
+            Assert.Equal(16, ruleTableVm.HttpServiceCount);
+
+            ruleTableVm.DeleteHttpServiceCommand.Execute(ruleTableVm.HttpServices[0]);
+            Assert.Equal(15, logicEditor.Nodes.OfType<HttpClientNodeViewModel>().Count());
+            Assert.Equal(15, ruleTableVm.HttpServiceCount);
+        }
+        finally
+        {
+            AppServices.Instance.CurrentProduct = prevProduct;
+        }
+    }
+
+    [Fact]
+    public void AutoSyncCompile_Exceeding16HttpBlocks_ReportsInvalidStateHighlightsOverflowNodesAndClearsRuleTable()
+    {
+        var prevProduct = AppServices.Instance.CurrentProduct;
+        try
+        {
+            bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+                (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
+                new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+                out var dtuProduct, out string? buildErr,
+                hardwareCapabilities: SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            Assert.True(built, buildErr);
+            AppServices.Instance.CurrentProduct = dtuProduct!;
+
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTableVm = new RuleTableViewModel(tagCatalog);
+            var logicEditor = new LogicEditorViewModel(tagCatalog, ruleTableVm);
+            logicEditor.Nodes.Clear();
+
+            var httpNodes = new List<HttpClientNodeViewModel>();
+            for (int i = 0; i < 20; i++)
+            {
+                var node = new HttpClientNodeViewModel($"https://api.example.com/slot/{i}", "POST");
+                httpNodes.Add(node);
+                logicEditor.Nodes.Add(node);
+            }
+
+            // Simulate auto-sync authoring compile when dragging blocks onto Canvas
+            logicEditor.CompileAndSaveRules(isAutoSync: true);
+
+            Assert.Equal(CompileState.Invalid, logicEditor.CompileState);
+            Assert.Contains(logicEditor.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error && d.Message.Contains("16"));
+            Assert.Equal(0, ruleTableVm.HttpServiceCount);
+
+            for (int i = 0; i < 16; i++)
+                Assert.False(httpNodes[i].HasError);
+            for (int i = 16; i < 20; i++)
+                Assert.True(httpNodes[i].HasError);
+
+            // Remove the 4 overflow blocks and re-run auto-sync -> recovers cleanly to Valid with 16 rows
+            for (int i = 16; i < 20; i++)
+                logicEditor.Nodes.Remove(httpNodes[i]);
+
+            logicEditor.CompileAndSaveRules(isAutoSync: true);
+
+            Assert.Equal(CompileState.Valid, logicEditor.CompileState);
+            Assert.Equal(16, logicEditor.ValidRuleCount);
+            Assert.Equal(16, ruleTableVm.HttpServiceCount);
+            for (int i = 0; i < 16; i++)
+                Assert.False(httpNodes[i].HasError);
         }
         finally
         {

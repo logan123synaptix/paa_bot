@@ -54,6 +54,29 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(SummaryTimeoutText))]
     private ushort _timeoutSec = 10;
 
+    [ObservableProperty]
+    private string _timeoutSecText = "10";
+
+    partial void OnTimeoutSecChanged(ushort value)
+    {
+        string text = value.ToString();
+        if (TimeoutSecText != text)
+        {
+            TimeoutSecText = text;
+        }
+    }
+
+    /// <summary>
+    /// Chuẩn hóa và cam kết giá trị TimeoutSec (1..30s) khi rời ô hoặc nhấn Enter.
+    /// </summary>
+    [RelayCommand]
+    public void CommitTimeoutSec()
+    {
+        Services.NumericTextCommitHelper.CommitBoundedUShort(TimeoutSecText, TimeoutSec, 1, 30, out ushort committed, out string normalized);
+        TimeoutSec = committed;
+        TimeoutSecText = normalized;
+    }
+
     /// <summary>
     /// Chế độ kích hoạt gửi bản tin: Event (theo chân Trig FBD) hoặc Cyclic (định kỳ theo chu kỳ timer).
     /// </summary>
@@ -79,6 +102,29 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryTriggerText))]
     private ushort _periodicIntervalSec = 30;
+
+    [ObservableProperty]
+    private string _periodicIntervalSecText = "30";
+
+    partial void OnPeriodicIntervalSecChanged(ushort value)
+    {
+        string text = value.ToString();
+        if (PeriodicIntervalSecText != text)
+        {
+            PeriodicIntervalSecText = text;
+        }
+    }
+
+    /// <summary>
+    /// Chuẩn hóa và cam kết giá trị PeriodicIntervalSec (1..65535s) khi rời ô hoặc nhấn Enter.
+    /// </summary>
+    [RelayCommand]
+    public void CommitPeriodicIntervalSec()
+    {
+        Services.NumericTextCommitHelper.CommitBoundedUShort(PeriodicIntervalSecText, PeriodicIntervalSec, 1, ushort.MaxValue, out ushort committed, out string normalized);
+        PeriodicIntervalSec = committed;
+        PeriodicIntervalSecText = normalized;
+    }
 
     /// <summary>
     /// Định dạng tải trọng: JSON (Field Builder), Custom (Mẫu tự do), Raw (Dữ liệu thô).
@@ -416,6 +462,8 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
     /// </summary>
     public void Apply()
     {
+        CommitTimeoutSec();
+        CommitPeriodicIntervalSec();
         Node.Method = Method;
         Node.Url = Url;
         Node.CustomHeaders = CustomHeaders;

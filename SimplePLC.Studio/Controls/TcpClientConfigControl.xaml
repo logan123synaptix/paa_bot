@@ -89,12 +89,16 @@
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding RemotePort, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding RemotePortText, UpdateSourceTrigger=PropertyChanged}" 
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitRemotePortCommand}"
                                      ToolTip="{Binding [TcpClientFieldPortTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
 
                             <TextBox Grid.Row="1" Grid.Column="4" 
-                                     Text="{Binding ReconnectDelaySec, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding ReconnectDelaySecText, UpdateSourceTrigger=PropertyChanged}" 
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitReconnectDelaySecCommand}"
                                      ToolTip="{Binding [TcpClientFieldReconnectTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
                         </Grid>
@@ -302,7 +306,9 @@
 
                             <!-- Row 1: Controls -->
                             <TextBox Grid.Row="1" Grid.Column="0" 
-                                     Text="{Binding HeartbeatIntervalSec, UpdateSourceTrigger=PropertyChanged}" 
+                                     Text="{Binding HeartbeatIntervalSecText, UpdateSourceTrigger=PropertyChanged}" 
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitHeartbeatIntervalSecCommand}"
                                      ToolTip="{Binding [TcpClientFieldHeartbeatSecTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
 
@@ -335,7 +341,7 @@
                     <!-- Badges on Right -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- JSON Valid Badge (Custom mode) -->
-                        <Border Visibility="{Binding IsJsonValid, Converter={StaticResource BoolToVis}}" 
+                        <Border Visibility="{Binding ShowJsonValidBadge, Converter={StaticResource BoolToVis}}" 
                                 Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,6,0">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysCheck}" Stroke="{DynamicResource SuccessBrush}" Width="11" Height="11" Margin="0,0,4,0" VerticalAlignment="Center" />

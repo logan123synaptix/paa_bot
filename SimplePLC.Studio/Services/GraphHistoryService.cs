@@ -19,11 +19,12 @@ public record GraphSnapshot(
     string? ActiveFlowId = null);
 
 /// <summary>
-/// Dữ liệu clipboard nội bộ khi Copy/Cut/Paste các khối trên Logic Canvas.
+/// Dữ liệu clipboard nội bộ khi Copy/Cut/Paste các khối (bao gồm Group Frame và thành viên) trên Logic Canvas.
 /// </summary>
 public record GraphClipboardData(
     List<ProjectNodeData> Nodes,
-    List<ProjectConnectionData> Connections);
+    List<ProjectConnectionData> Connections,
+    List<ProjectGroupData>? Groups = null);
 
 /// <summary>
 /// Dịch vụ quản lý ngăn xếp lịch sử Undo/Redo cho Logic Canvas.

@@ -7,7 +7,7 @@ using SimplePLC.Studio.Services;
 
 namespace SimplePLC.Studio.ViewModels;
 
-public partial class SimulatorViewModel : ObservableObject
+public partial class SimulatorViewModel : ObservableObject, IDisposable
 {
     private readonly TagCatalogViewModel _tagCatalog;
     private readonly RuleTableViewModel _ruleTable;
@@ -18,6 +18,10 @@ public partial class SimulatorViewModel : ObservableObject
 
     public TagCatalogViewModel TagCatalog => _tagCatalog;
     public RuleTableViewModel RuleTable => _ruleTable;
+
+    public TagModel? Counter0Tag => _tagCatalog.AllTags.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.Counter && t.Channel == 1);
+    public TagModel? Counter1Tag => _tagCatalog.AllTags.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.Counter && t.Channel == 2);
+    public TagModel? Counter2Tag => _tagCatalog.AllTags.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.Counter && t.Channel == 3);
 
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private string _simClock = "08:30";
@@ -235,5 +239,18 @@ public partial class SimulatorViewModel : ObservableObject
         // VirtualRegisterRetain giữ nguyên (by design — mô phỏng bộ nhớ non-volatile)
         RunScan();
         AddEvent("Đã reset runtime simulator.");
+    }
+
+    /// <summary>
+    /// Dừng đồng hồ quét mô phỏng và gỡ bỏ các sự kiện đã đăng ký để tránh rò rỉ bộ nhớ.
+    /// </summary>
+    public void Dispose()
+    {
+        _scanTimer.Stop();
+        _scanTimer.Tick -= OnScanCycle;
+        if (_logicEditor != null)
+        {
+            _logicEditor.PropertyChanged -= OnLogicEditorPropertyChanged;
+        }
     }
 }

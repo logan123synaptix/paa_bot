@@ -42,14 +42,17 @@ public static class SecureWireConstants
     /// <summary>Magic Start-of-Frame cho Secure Data Frame ('S', 'X' Little-Endian).</summary>
     public const ushort SofSecureData = 0x5853;
 
-    /// <summary>Kích thước tối đa payload trên USB-CDC / Modbus TCP (bytes).</summary>
-    public const int MaxPayloadSize = 1024;
+    /// <summary>Kích thước tối đa payload trên USB-CDC / Modbus TCP / Modbus RTU (bytes, đồng bộ SPLC_MAX_PAYLOAD_SIZE = 216).</summary>
+    public const int MaxPayloadSize = 216;
 
     /// <summary>Kích thước tối đa ciphertext trên bus Modbus RTU RS-485 để tổng ADU &lt;= 256B.</summary>
     public const int MaxRtuPayloadSize = 216;
 
     /// <summary>Kích thước tối đa một khung Modbus RTU ADU chuẩn (bytes).</summary>
     public const int MaxModbusRtuAduSize = 256;
+
+    /// <summary>Kích thước tối đa một khung Modbus TCP MBAP ADU trên firmware non_os (bytes).</summary>
+    public const int MaxModbusTcpAduSize = 260;
 
     /// <summary>Kích thước thẻ xác thực Poly1305 MAC (bytes).</summary>
     public const int AuthTagSize = 16;

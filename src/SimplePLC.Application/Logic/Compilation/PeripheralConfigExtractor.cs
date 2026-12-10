@@ -16,6 +16,8 @@ public sealed class PeripheralExtractionResult
     public List<ModbusMasterReadConfigDto> ModbusReadConfigs { get; } = new();
     public List<ModbusMasterWriteConfigDto> ModbusWriteConfigs { get; } = new();
     public List<DirectWriteConfigDto> DirectWriteConfigs { get; } = new();
+    /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
+    public List<HttpClientSlotConfigDto> HttpClientConfigs { get; } = new();
     public DtuHttpConfigDto? DtuHttpConfig { get; set; }
     public DtuTcpConfigDto? DtuTcpConfig { get; set; }
     public DtuConfigDto? DtuConfig { get; set; }
@@ -45,6 +47,8 @@ public static class PeripheralConfigExtractor
         var directWriteNodes = graph.Nodes.Where(n => n.Kind == LogicNodeKind.DirectWrite).ToList();
         var httpNodes = graph.Nodes.Where(n => n.Kind == LogicNodeKind.HttpClient).ToList();
         var tcpNodes = graph.Nodes.Where(n => n.Kind == LogicNodeKind.TcpClient).ToList();
+
+        CommunicationCapacityPolicy.Validate(mqttNodes.Count, httpNodes.Count, mqttSubNodes.Count, result.Diagnostics);
 
         // Safety Gate: Modbus Master nodes cannot target a port configured as Modbus Slave
         if (modbusPorts != null)
@@ -391,6 +395,43 @@ public static class PeripheralConfigExtractor
                 PortIndex = 0,
                 SerialMode = DtuSerialMode.Transference
             };
+
+            for (int i = 0; i < httpNodes.Count; i++)
+            {
+                var hNode = httpNodes[i];
+                var hData = hNode.HttpClientData ?? new HttpClientNodeData();
+                var payloadMode = hData.PayloadMode?.ToUpperInvariant() switch
+                {
+                    "RAW" => DtuPayloadMode.Raw,
+                    "CUSTOM" => DtuPayloadMode.Custom,
+                    _ => DtuPayloadMode.Standard
+                };
+
+                var slotCfg = new HttpClientSlotConfigDto
+                {
+                    BlockIndex = (byte)Math.Min(mqttNodes.Count + i, ModbusRegisterMap.MqttMaxBlocks - 1),
+                    Enabled = true,
+                    Method = string.Equals(hData.Method, "PUT", StringComparison.OrdinalIgnoreCase) ? DtuHttpMethod.Put : DtuHttpMethod.Post,
+                    TriggerMode = string.Equals(hData.TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase) ? DtuHttpTriggerMode.Periodic : DtuHttpTriggerMode.OnDataReceived,
+                    PayloadMode = payloadMode,
+                    TimeoutSec = hData.TimeoutSec,
+                    PeriodicIntervalSec = hData.PeriodicIntervalSec,
+                    Url = hData.Url ?? string.Empty,
+                    CustomHeaders = hData.CustomHeaders ?? string.Empty,
+                    CustomTemplate = hData.CustomTemplate ?? string.Empty,
+                    DataTagIndex = hData.DataInTagIndex,
+                    TrigTagIndex = hData.TrigTagIndex,
+                    BusyTagIndex = hData.BusyTagIndex,
+                    DoneTagIndex = hData.DoneTagIndex,
+                    ErrorTagIndex = hData.ErrorTagIndex,
+                    StatusCodeTagIndex = hData.StatusCodeTagIndex,
+                    Fields = hData.Fields
+                        .Take(ModbusRegisterMap.HttpSlotMaxFields)
+                        .Select(f => new HttpClientFieldSlotDto(f.Key ?? string.Empty, f.Unit ?? string.Empty, f.TagIndex))
+                        .ToList()
+                };
+                result.HttpClientConfigs.Add(slotCfg);
+            }
 
             var firstHttp = httpNodes.FirstOrDefault();
             if (firstHttp?.HttpClientData != null)

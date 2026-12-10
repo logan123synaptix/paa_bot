@@ -675,6 +675,7 @@ public partial class MainViewModel : ObservableObject
             }
             catch { }
             IsConnected = false;
+            AppServices.Instance.MonitorService.HealthUpdated -= OnRuntimeHealthUpdated;
             ConnectionState = ConnectionState.Disconnected;
             FirmwareInfo = Loc.IsVietnamese ? "Chưa có thiết bị" : "No device";
             if (LogicEditorVM.IsLiveDebugActive)
@@ -703,7 +704,16 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
             int port = TcpPort > 0 && TcpPort <= 65535 ? TcpPort : 502;
-            endpoint = new TcpEndpoint(TcpHost.Trim(), port);
+            endpoint = new TcpEndpoint(
+                TcpHost.Trim(),
+                port,
+                UseSecureTunnel: true,
+                RootCaPublicKeyXY: AppSecurityKeys.RootCaPublicKeyXY,
+#if DEBUG
+                VendorSecret: AppSecurityKeys.VendorSecret);
+#else
+                VendorSecret: null);
+#endif
         }
         else
         {
@@ -724,14 +734,26 @@ public partial class MainViewModel : ObservableObject
                 ? new SimulatorEndpoint(
                     AppServices.Instance.CurrentProduct?.HardwareCapabilities,
                     AppServices.Instance.CurrentProduct?.DeviceClass,
-                    AppServices.Instance.CurrentProduct?.ProductVariant)
-                : new UsbCdcEndpoint(SelectedPort);
+                    AppServices.Instance.CurrentProduct?.ProductVariant,
+                    UseSecureTunnel: true)
+                : new UsbCdcEndpoint(
+                    SelectedPort,
+                    UseSecureTunnel: true,
+                    RootCaPublicKeyXY: AppSecurityKeys.RootCaPublicKeyXY,
+#if DEBUG
+                    VendorSecret: AppSecurityKeys.VendorSecret);
+#else
+                    VendorSecret: null);
+#endif
         }
 
-        using var connectCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
         {
-            bool success = await lifecycle.ConnectAsync(endpoint, ct: connectCts.Token);
+            var (success, cancelledByUser, _) = await ConnectWithPasswordPromptAsync(lifecycle, endpoint);
+            if (cancelledByUser)
+            {
+                return;
+            }
 
             if (success)
             {
@@ -773,7 +795,8 @@ public partial class MainViewModel : ObservableObject
                 DtuGatewayStudioVM?.UpdateHardwareConnectionState(true, SelectedPort, DeviceProductBadgeText);
                 NotifyHardwareCapabilities();
 
-                // Subscribe health updates từ monitor
+                // Subscribe health updates từ monitor (gỡ handler cũ trước để tránh nhân bản qua nhiều lần reconnect)
+                AppServices.Instance.MonitorService.HealthUpdated -= OnRuntimeHealthUpdated;
                 AppServices.Instance.MonitorService.HealthUpdated += OnRuntimeHealthUpdated;
             }
             else
@@ -800,6 +823,10 @@ public partial class MainViewModel : ObservableObject
                     else if (failureDetail.Contains("timeout", StringComparison.OrdinalIgnoreCase) || failureDetail.Contains("timed out", StringComparison.OrdinalIgnoreCase))
                     {
                         cleanDetail = "Hết thời gian chờ phản hồi từ thiết bị.";
+                    }
+                    else if (string.Equals(failureDetail, "PLC_PASSWORD_REQUIRED", StringComparison.OrdinalIgnoreCase))
+                    {
+                        cleanDetail = "Mật khẩu thiết bị không đúng hoặc đã vượt quá số lần thử cho phép.";
                     }
                     else if (failureDetail.Contains("not found", StringComparison.OrdinalIgnoreCase) || failureDetail.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
                     {
@@ -854,9 +881,11 @@ public partial class MainViewModel : ObservableObject
                             ConnectionFailureReason.DeviceNotFound =>
                                 $"Device not found at {SelectedPort}.",
                             _ =>
-                                string.IsNullOrWhiteSpace(failureDetail)
-                                    ? $"Cannot connect to {SelectedPort}."
-                                    : $"Connection error at {SelectedPort}: {failureDetail}"
+                                string.Equals(failureDetail, "PLC_PASSWORD_REQUIRED", StringComparison.OrdinalIgnoreCase)
+                                    ? "Incorrect device password or maximum retry attempts exceeded."
+                                    : string.IsNullOrWhiteSpace(failureDetail)
+                                        ? $"Cannot connect to {SelectedPort}."
+                                        : $"Connection error at {SelectedPort}: {failureDetail}"
                         };
                     }
                 }
@@ -940,14 +969,7 @@ public partial class MainViewModel : ObservableObject
                 CurrentProjectMetadata.PhysicalRs485PortCount = session.Product.PhysicalRs485PortCount;
             }
 
-            if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
-            {
-                dispatcher.Invoke(Sync);
-            }
-            else
-            {
-                Sync();
-            }
+            RunSafeOnUi(Sync);
         }
     }
 
@@ -964,22 +986,48 @@ public partial class MainViewModel : ObservableObject
 
     private void OnRuntimeHealthUpdated(SimplePLC.Application.Models.DeviceHealthInfo health)
     {
-        _lastHealthInfo = health;
-        bool isVi = Loc.IsVietnamese;
-        DiagnosticsSummary = isVi
-            ? $"CPU: {health.CpuLoadPercent}% · RAM: {health.RamUsagePercent}% · Chu kỳ: {health.ScanTimeMs} ms"
-            : $"CPU: {health.CpuLoadPercent}% · RAM: {health.RamUsagePercent}% · Cycle: {health.ScanTimeMs} ms";
+        RunSafeOnUi(() =>
+        {
+            _lastHealthInfo = health;
+            bool isVi = Loc.IsVietnamese;
+            DiagnosticsSummary = isVi
+                ? $"CPU: {health.CpuLoadPercent}% · RAM: {health.RamUsagePercent}% · Chu kỳ: {health.ScanTimeMs} ms"
+                : $"CPU: {health.CpuLoadPercent}% · RAM: {health.RamUsagePercent}% · Cycle: {health.ScanTimeMs} ms";
+        });
     }
 
     private void OnRuntimeRtcUpdated(SimplePLC.Protocol.Dto.RtcClockDto rtc)
     {
-        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        RunSafeOnUi(() => UpdateRtcState(rtc));
+    }
+
+    private static void RunSafeOnUi(Action action)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null)
         {
-            dispatcher.Invoke(() => UpdateRtcState(rtc));
+            action();
+            return;
         }
-        else
+
+        if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
         {
-            UpdateRtcState(rtc);
+            return;
+        }
+
+        if (dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        try
+        {
+            dispatcher.Invoke(action);
+        }
+        catch (Exception)
+        {
+            // ARCH_ALLOW_SWALLOW: Dispatcher may shut down concurrently during application exit.
         }
     }
 
@@ -1117,14 +1165,7 @@ public partial class MainViewModel : ObservableObject
             NotifyAllDeviceCommands();
         }
 
-        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
-        {
-            dispatcher.Invoke(ApplyUpdate);
-        }
-        else
-        {
-            ApplyUpdate();
-        }
+        RunSafeOnUi(ApplyUpdate);
     }
 
     partial void OnSelectedPortChanged(string value)
@@ -1574,9 +1615,170 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private string? _currentProjectPassword;
+
+    /// <summary>
+    /// Delegate tùy chọn cho phép tiêm hộp thoại nhập mật khẩu khi kiểm thử tự động.
+    /// </summary>
+    public Func<string, string?>? PasswordPrompter { get; set; }
+
+    /// <summary>
+    /// Delegate tùy chọn cho phép tiêm hộp thoại nhập lại mật khẩu kèm thông báo lỗi khi kiểm thử tự động.
+    /// </summary>
+    public Func<string, string?, string?>? PasswordRetryPrompter { get; set; }
+
+    /// <summary>
+    /// Thực hiện kết nối thiết bị và tự động hiển thị hộp thoại nhập mật khẩu (tối đa <paramref name="maxAttempts"/> lần)
+    /// khi thiết bị trả về <c>PLC_PASSWORD_REQUIRED</c>.
+    /// </summary>
+    /// <param name="lifecycle">Trình quản lý vòng đời kết nối thiết bị.</param>
+    /// <param name="initialEndpoint">Endpoint kết nối ban đầu.</param>
+    /// <param name="maxAttempts">Số lần thử nhập mật khẩu tối đa trong một lượt kết nối.</param>
+    /// <param name="ct">Token hủy tác vụ.</param>
+    /// <returns>Bộ trạng thái (Thành công, Người dùng đã hủy, Endpoint sau cùng).</returns>
+    public async Task<(bool Success, bool CancelledByUser, DeviceEndpoint FinalEndpoint)> ConnectWithPasswordPromptAsync(
+        SimplePLC.Application.Abstractions.IDeviceLifecycleManager lifecycle,
+        DeviceEndpoint initialEndpoint,
+        int maxAttempts = 5,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(lifecycle);
+        ArgumentNullException.ThrowIfNull(initialEndpoint);
+
+        DeviceEndpoint currentEndpoint = initialEndpoint;
+        using var initialCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        initialCts.CancelAfter(TimeSpan.FromSeconds(5));
+
+        bool success = await lifecycle.ConnectAsync(currentEndpoint, ct: initialCts.Token).ConfigureAwait(false);
+        if (success)
+        {
+            return (true, false, currentEndpoint);
+        }
+
+        int attemptLimit = Math.Max(1, maxAttempts);
+        for (int attempt = 0; attempt < attemptLimit; attempt++)
+        {
+            if (!string.Equals(lifecycle.LastMessage, "PLC_PASSWORD_REQUIRED", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, false, currentEndpoint);
+            }
+
+            string? errorHint = attempt == 0
+                ? null
+                : (Loc.IsVietnamese
+                    ? $"Mật khẩu thiết bị không đúng (lần {attempt}/{attemptLimit}). Vui lòng thử lại."
+                    : $"Incorrect device password (attempt {attempt}/{attemptLimit}). Please try again.");
+
+            DeviceEndpoint? unlockedEndpoint = PromptPasswordForEndpointIfNeeded(currentEndpoint, errorHint);
+            if (unlockedEndpoint is null)
+            {
+                return (false, true, currentEndpoint);
+            }
+
+            currentEndpoint = unlockedEndpoint;
+            using var retryCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            retryCts.CancelAfter(TimeSpan.FromSeconds(5));
+            success = await lifecycle.ConnectAsync(currentEndpoint, ct: retryCts.Token).ConfigureAwait(false);
+            if (success)
+            {
+                return (true, false, currentEndpoint);
+            }
+        }
+
+        return (false, false, currentEndpoint);
+    }
+
+    /// <summary>
+    /// Mở hộp thoại hỏi mật khẩu thiết bị PLC khi thiết bị trả về <c>PLC_PASSWORD_REQUIRED</c> và gắn vào endpoint mới.
+    /// </summary>
+    /// <param name="endpoint">Endpoint kết nối ban đầu.</param>
+    /// <param name="initialError">Thông báo lỗi từ lần thử sai trước đó (nếu có).</param>
+    /// <returns>Endpoint đã gắn mật khẩu, hoặc <c>null</c> nếu người dùng hủy.</returns>
+    public DeviceEndpoint? PromptPasswordForEndpointIfNeeded(DeviceEndpoint endpoint, string? initialError = null)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        string prompt = Loc.IsVietnamese
+            ? "Thiết bị PLC đang được bảo vệ bằng mật khẩu. Vui lòng nhập mật khẩu để mở khóa kết nối:"
+            : "This PLC device is password-protected. Please enter the password to unlock the connection:";
+
+        string? password = PromptPassword(prompt, initialError);
+        if (string.IsNullOrEmpty(password))
+        {
+            return null;
+        }
+
+        return endpoint switch
+        {
+            UsbCdcEndpoint usb => usb with { PlcPassword = password },
+            TcpEndpoint tcp => tcp with { PlcPassword = password },
+            SimulatorEndpoint sim => sim with { PlcPassword = password },
+            _ => endpoint
+        };
+    }
+
+    private string? PromptPassword(string promptMessage, string? initialError = null)
+    {
+        if (PasswordRetryPrompter != null)
+        {
+            return PasswordRetryPrompter(promptMessage, initialError);
+        }
+
+        if (PasswordPrompter != null)
+        {
+            return PasswordPrompter(promptMessage);
+        }
+
+        string? entered = null;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher != null)
+        {
+            dispatcher.Invoke(() =>
+            {
+                var dlg = new Views.PlcPasswordDialog(promptMessage, initialError, Loc.IsVietnamese)
+                {
+                    Owner = System.Windows.Application.Current?.MainWindow
+                };
+                if (dlg.ShowDialog() == true)
+                {
+                    entered = dlg.EnteredPassword;
+                }
+            });
+        }
+        return entered;
+    }
+
+    /// <summary>
+    /// Tiêu đề menu quản lý mật khẩu thiết bị.
+    /// </summary>
+    public string PlcSecurityMenuHeader => Loc.IsVietnamese
+        ? "Bảo mật & Mật khẩu thiết bị..."
+        : "Device Security & Password...";
+
+    [RelayCommand]
+    private void OpenPlcSecurity()
+    {
+        var session = AppServices.Instance.SessionManager.CurrentSession;
+        if (session is null || !session.IsActive)
+        {
+            ShowNotification(
+                Loc.IsVietnamese ? "Vui lòng kết nối thiết bị trước khi cấu hình mật khẩu." : "Please connect to a device before configuring security.",
+                Loc.IsVietnamese ? "Chưa kết nối thiết bị" : "Device Not Connected",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+
+        var dialog = new Views.PlcSecurityConfigDialog(session, Loc.IsVietnamese)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow
+        };
+        dialog.ShowDialog();
+    }
+
     private void UpdateLanguageTexts()
     {
         bool isVi = Loc.IsVietnamese;
+        OnPropertyChanged(nameof(PlcSecurityMenuHeader));
         UpdateConnectionStatus();
         UpdateDeviceProductInfo(_lastDescriptor, _lastResourceInfo);
         SyncPortOptions();
@@ -1765,7 +1967,7 @@ public partial class MainViewModel : ObservableObject
                 WatchlistTagIndices = LiveWatchVM.GetWatchlistIndices()
             };
 
-            ProjectFileService.SaveProject(filePath, project, allowEmptyOverwrite);
+            ProjectFileService.SaveProject(filePath, project, allowEmptyOverwrite, password: _currentProjectPassword);
 
             CurrentProjectPath = filePath;
             CurrentProjectName = CurrentProjectMetadata.ProjectName;
@@ -1810,6 +2012,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (PromptSaveIfDirty() == false) return;
 
+        _currentProjectPassword = null;
         var wizardVm = new NewProjectViewModel();
 
         bool shouldApply = false;
@@ -2074,7 +2277,26 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            var project = ProjectFileService.LoadProject(filePath);
+            ProjectModel project;
+            try
+            {
+                project = ProjectFileService.LoadProject(filePath);
+                _currentProjectPassword = null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                string prompt = Loc.IsVietnamese
+                    ? "Tệp dự án .synx này đã được mã hóa. Vui lòng nhập mật khẩu để mở:"
+                    : "This .synx project file is encrypted. Please enter the password to open it:";
+                string? pwd = PromptPassword(prompt);
+                if (string.IsNullOrEmpty(pwd))
+                {
+                    return;
+                }
+
+                project = ProjectFileService.LoadProject(filePath, pwd);
+                _currentProjectPassword = pwd;
+            }
 
             CurrentProjectMetadata = project.Metadata ?? new ProjectMetadata();
 
@@ -3057,7 +3279,11 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ShowNotification(ex.Message, "Docs Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            ShowNotification(
+                ex.Message,
+                Loc.IsVietnamese ? "Lỗi tài liệu" : "Docs Error",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
         }
     }
 
@@ -3238,7 +3464,9 @@ public partial class MainViewModel : ObservableObject
             ? (Loc.IsVietnamese ? "\n⚠ Cảnh báo: Đồng hồ vừa bị gián đoạn nguồn nuôi!" : "\n⚠ Warning: Clock was halted due to power interruption!")
             : string.Empty;
 
-        RtcStatusTooltip = $"{hwText}\nTrạng thái: {syncText}{warningText}\nGiờ thiết bị: {rtc.LocalDateTime:HH:mm:ss dd/MM/yyyy}";
+        RtcStatusTooltip = Loc.IsVietnamese
+            ? $"{hwText}\nTrạng thái: {syncText}{warningText}\nGiờ thiết bị: {rtc.LocalDateTime:HH:mm:ss dd/MM/yyyy}"
+            : $"{hwText}\nStatus: {syncText}{warningText}\nDevice Time: {rtc.LocalDateTime:HH:mm:ss dd/MM/yyyy}";
     }
 
     private async Task AutoSyncMcuClockAsync()

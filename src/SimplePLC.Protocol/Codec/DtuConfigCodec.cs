@@ -166,6 +166,10 @@ public static class DtuConfigCodec
         destination[ModbusRegisterMap.DtuRoutingHttpErrorTagOffset] = config.HttpErrorTagIndex ?? ModbusRegisterMap.TagIndexNone;
         destination[ModbusRegisterMap.DtuRoutingTcpDoneTagOffset] = config.TcpDoneTagIndex ?? ModbusRegisterMap.TagIndexNone;
         destination[ModbusRegisterMap.DtuRoutingTcpErrorTagOffset] = config.TcpErrorTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingHttpTrigTagOffset] = config.HttpTrigTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingHttpStatusTagOffset] = config.HttpStatusTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingTcpSendTagOffset] = config.TcpSendTagIndex ?? ModbusRegisterMap.TagIndexNone;
+        destination[ModbusRegisterMap.DtuRoutingTcpConnectedTagOffset] = config.TcpConnectedTagIndex ?? ModbusRegisterMap.TagIndexNone;
     }
 
     public static void DecodeRouting(ReadOnlySpan<ushort> source, DtuConfigDto target)
@@ -197,11 +201,19 @@ public static class DtuConfigCodec
         ushort httpErr = source[ModbusRegisterMap.DtuRoutingHttpErrorTagOffset];
         ushort tcpDone = source[ModbusRegisterMap.DtuRoutingTcpDoneTagOffset];
         ushort tcpErr = source[ModbusRegisterMap.DtuRoutingTcpErrorTagOffset];
+        ushort httpTrig = source[ModbusRegisterMap.DtuRoutingHttpTrigTagOffset];
+        ushort httpStatus = source[ModbusRegisterMap.DtuRoutingHttpStatusTagOffset];
+        ushort tcpSend = source[ModbusRegisterMap.DtuRoutingTcpSendTagOffset];
+        ushort tcpConn = source[ModbusRegisterMap.DtuRoutingTcpConnectedTagOffset];
 
-        target.HttpBusyTagIndex = httpBusy != 0xFFFF ? httpBusy : null;
-        target.HttpDoneTagIndex = httpDone != 0xFFFF ? httpDone : null;
-        target.HttpErrorTagIndex = httpErr != 0xFFFF ? httpErr : null;
-        target.TcpDoneTagIndex = tcpDone != 0xFFFF ? tcpDone : null;
-        target.TcpErrorTagIndex = tcpErr != 0xFFFF ? tcpErr : null;
+        target.HttpBusyTagIndex = httpBusy != ModbusRegisterMap.TagIndexNone ? httpBusy : null;
+        target.HttpDoneTagIndex = httpDone != ModbusRegisterMap.TagIndexNone ? httpDone : null;
+        target.HttpErrorTagIndex = httpErr != ModbusRegisterMap.TagIndexNone ? httpErr : null;
+        target.TcpDoneTagIndex = tcpDone != ModbusRegisterMap.TagIndexNone ? tcpDone : null;
+        target.TcpErrorTagIndex = tcpErr != ModbusRegisterMap.TagIndexNone ? tcpErr : null;
+        target.HttpTrigTagIndex = httpTrig != ModbusRegisterMap.TagIndexNone ? httpTrig : null;
+        target.HttpStatusTagIndex = httpStatus != ModbusRegisterMap.TagIndexNone ? httpStatus : null;
+        target.TcpSendTagIndex = tcpSend != ModbusRegisterMap.TagIndexNone ? tcpSend : null;
+        target.TcpConnectedTagIndex = tcpConn != ModbusRegisterMap.TagIndexNone ? tcpConn : null;
     }
 }

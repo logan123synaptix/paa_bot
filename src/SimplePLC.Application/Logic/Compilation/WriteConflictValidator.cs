@@ -106,16 +106,16 @@ public static class WriteConflictValidator
                         }
                     }
 
-                    // 3. Nhóm MQTT Publish Trigger Lowering (MQTT_PUB):
-                    //    - Cặp quy tắc Reset (Set 0) và Set (Set 1) trên cùng một VFLAG trung gian cho chân EN/Trig.
-                    bool isWellFormedMqttPubEn =
-                        macroType is "MQTT_PUB" &&
+                    // 3. Nhóm Communication Trigger Lowering (MQTT_PUB, HTTP, TCP):
+                    //    - Cặp quy tắc Reset (Set 0) và Set (Set 1) trên cùng một VFLAG trung gian cho chân EN/Trig/Send.
+                    bool isWellFormedCommTrigger =
+                        macroType is "MQTT_PUB" or "HTTP" or "TCP" &&
                         writers.Count == 2 &&
                         writers.All(w => w.Action.Type == ActionKind.SetTag) &&
                         writers.Any(w => w.Action.Parameter != 0) &&
                         writers.Any(w => w.Action.Parameter == 0);
 
-                    if (isWellFormedMqttPubEn)
+                    if (isWellFormedCommTrigger)
                     {
                         continue;
                     }

@@ -16,6 +16,12 @@ public partial class RtcSyncDialogView : Window
             Close();
         };
 
+        Closed += (_, _) =>
+        {
+            viewModel.StopPreviewTimer();
+            viewModel.RequestClose = null;
+        };
+
         Loaded += async (s, e) =>
         {
             await viewModel.InitializeAsync();

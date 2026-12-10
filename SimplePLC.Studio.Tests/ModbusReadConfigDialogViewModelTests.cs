@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using SimplePLC.Protocol.Enums;
+using SimplePLC.Studio.Services;
 using SimplePLC.Studio.ViewModels;
 using Xunit;
 
@@ -10,8 +11,17 @@ namespace SimplePLC.Studio.Tests;
 /// Unit tests cho <see cref="ModbusReadConfigDialogViewModel"/> kiểm thử cấu hình kênh đọc Modbus Master,
 /// tính toán số thanh ghi, lọc Tag theo loại dữ liệu và chuyển đổi ngôn ngữ.
 /// </summary>
-public class ModbusReadConfigDialogViewModelTests
+public class ModbusReadConfigDialogViewModelTests : IDisposable
 {
+    public ModbusReadConfigDialogViewModelTests()
+    {
+        TagWriteOwnershipService.Instance.Reset();
+    }
+
+    public void Dispose()
+    {
+        TagWriteOwnershipService.Instance.Reset();
+    }
     [Fact]
     public void Constructor_InitializesValuesFromNode_AndComputesInitialRegCount()
     {

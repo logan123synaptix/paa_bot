@@ -18,7 +18,8 @@ public partial class NewProjectDialogView : Window
     {
         if (!ViewModel.Validate(out string error))
         {
-            MessageBox.Show(this, error, "Validation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            string title = Services.LocalizationService.Instance.IsVietnamese ? "Lỗi kiểm tra dữ liệu" : "Validation Error";
+            MessageBox.Show(this, error, title, MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

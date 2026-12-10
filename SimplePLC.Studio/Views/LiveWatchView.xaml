@@ -104,7 +104,7 @@
                              BorderThickness="0" Background="Transparent" VerticalAlignment="Center" FontSize="12"
                              ToolTip="{Binding [LiveWatchSearchPrompt], Source={x:Static services:LocalizationService.Instance}}" />
                     <Button Grid.Column="2" Background="Transparent" BorderThickness="0"
-                            Padding="3,0" Cursor="Hand" Command="{Binding ClearSearchCommand}" ToolTip="Xóa tìm kiếm">
+                            Padding="3,0" Cursor="Hand" Command="{Binding ClearSearchCommand}" ToolTip="{Binding [LiveWatchClearSearchTooltip], Source={x:Static services:LocalizationService.Instance}}">
                         <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysClear}" Stroke="{DynamicResource TextMutedBrush}" Width="9" Height="9" />
                         <Button.Style>
                             <Style TargetType="Button">
@@ -401,7 +401,7 @@
                         <DataGridTemplateColumn Width="38" CanUserResize="False"
                                                 HeaderStyle="{StaticResource CenteredColumnHeaderStyle}">
                             <DataGridTemplateColumn.Header>
-                                <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysStar}" Stroke="{DynamicResource WarningBrush}" Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Ghim / Watchlist" />
+                                <Path Style="{StaticResource IecStatusIconStyle}" Data="{StaticResource IconSysStar}" Stroke="{DynamicResource WarningBrush}" Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="{Binding [LiveWatchPinWatchlistTooltip], Source={x:Static services:LocalizationService.Instance}}" />
                             </DataGridTemplateColumn.Header>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -732,6 +732,8 @@
 
                                             <TextBox Text="{Binding ManualInputValue, UpdateSourceTrigger=PropertyChanged}"
                                                      services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding DataContext.NormalizeManualInputCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                     services:TextBoxBehaviors.CommitOnLostFocusParameter="{Binding}"
                                                      Width="65" Height="24" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"
                                                      Padding="4,0" Margin="0,0,4,0"
                                                      IsEnabled="{Binding DataContext.IsManualModeActive, RelativeSource={RelativeSource AncestorType=DataGrid}}" />

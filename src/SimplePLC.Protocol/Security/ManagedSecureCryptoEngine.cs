@@ -45,11 +45,13 @@ public sealed class ManagedSecureCryptoEngine : ISecureChannelProvider, IDisposa
         HandshakeResponse response,
         ReadOnlySpan<byte> appSalt,
         ReadOnlySpan<byte> appPublicKeyXY,
-        out byte[] sessionKey,
+        out byte[] txKey,
+        out byte[] rxKey,
         out uint sessionId)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        sessionKey = Array.Empty<byte>();
+        txKey = Array.Empty<byte>();
+        rxKey = Array.Empty<byte>();
         sessionId = 0;
 
         if (_ephemeralEcdh is null)
@@ -63,23 +65,25 @@ public sealed class ManagedSecureCryptoEngine : ISecureChannelProvider, IDisposa
             return false;
         }
 
-        // 2. Xác minh chữ ký Challenge bằng DevicePublicKeyXY trong chứng chỉ
+        // 2. Xác minh chữ ký Challenge (162B gồm status_code và mcu_hw_revision) bằng DevicePublicKeyXY trong chứng chỉ
         byte[] challengeDigestInput = BuildChallengeInput(
             appSalt,
             response.McuSalt,
             response.McuPublicKeyXY,
-            appPublicKeyXY);
+            appPublicKeyXY,
+            (byte)response.StatusCode,
+            response.McuHwRevision);
 
         if (!VerifySignatureP256(certificate.DevicePublicKeyXY, challengeDigestInput, response.McuChallengeSignatureRS))
         {
             return false;
         }
 
-        // 3. Tính Shared Secret bằng Ephemeral ECDH P-256 và dẫn xuất khóa bằng HKDF-SHA256
+        // 3. Tính Shared Secret bằng Ephemeral ECDH P-256 và dẫn xuất 2 khóa 2 chiều bằng HKDF-SHA256
         byte[] sharedSecret = DeriveEcdhSharedSecret(_ephemeralEcdh, response.McuPublicKeyXY);
         try
         {
-            DeriveSessionKeys(sharedSecret, appSalt, response.McuSalt, out sessionKey, out sessionId);
+            DeriveSessionKeys(sharedSecret, appSalt, response.McuSalt, out txKey, out rxKey, out sessionId);
             return true;
         }
         finally
@@ -203,20 +207,21 @@ public sealed class ManagedSecureCryptoEngine : ISecureChannelProvider, IDisposa
     }
 
     /// <summary>
-    /// Dẫn xuất <c>SessionKey (32B)</c> và <c>SessionId (4B)</c> theo HKDF-SHA256 (RFC 5869).
+    /// Dẫn xuất <c>K_app_to_mcu (32B)</c>, <c>K_mcu_to_app (32B)</c> và <c>SessionId (4B)</c> theo HKDF-SHA256 (RFC 5869, 68 bytes OKM).
     /// </summary>
     public static void DeriveSessionKeys(
         ReadOnlySpan<byte> sharedSecret,
         ReadOnlySpan<byte> appSalt,
         ReadOnlySpan<byte> mcuSalt,
-        out byte[] sessionKey,
+        out byte[] appToMcuKey,
+        out byte[] mcuToAppKey,
         out uint sessionId)
     {
         Span<byte> salt = stackalloc byte[SecureWireConstants.SaltSize * 2];
         appSalt.CopyTo(salt[..SecureWireConstants.SaltSize]);
         mcuSalt.CopyTo(salt[SecureWireConstants.SaltSize..]);
 
-        Span<byte> okm = stackalloc byte[SecureWireConstants.SessionKeySize + 4];
+        Span<byte> okm = stackalloc byte[SecureWireConstants.SessionKeySize * 2 + 4];
         HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             sharedSecret,
@@ -224,25 +229,31 @@ public sealed class ManagedSecureCryptoEngine : ISecureChannelProvider, IDisposa
             salt,
             SecureWireConstants.HkdfInfo);
 
-        sessionKey = okm[..SecureWireConstants.SessionKeySize].ToArray();
-        sessionId = BinaryPrimitives.ReadUInt32LittleEndian(okm[SecureWireConstants.SessionKeySize..]);
+        appToMcuKey = okm[..SecureWireConstants.SessionKeySize].ToArray();
+        mcuToAppKey = okm.Slice(SecureWireConstants.SessionKeySize, SecureWireConstants.SessionKeySize).ToArray();
+        sessionId = BinaryPrimitives.ReadUInt32LittleEndian(okm[(SecureWireConstants.SessionKeySize * 2)..]);
         CryptographicOperations.ZeroMemory(okm);
     }
 
     /// <summary>
-    /// Tạo dữ liệu đầu vào cho chữ ký Challenge ECDSA: <c>app_salt || mcu_salt || mcu_pubkey_xy || app_pubkey_xy</c>.
+    /// Tạo dữ liệu đầu vào 162 bytes cho chữ ký Challenge ECDSA:
+    /// <c>app_salt(16) || mcu_salt(16) || mcu_pubkey_xy(64) || app_pubkey_xy(64) || status_code(1) || version(1)</c>.
     /// </summary>
     public static byte[] BuildChallengeInput(
         ReadOnlySpan<byte> appSalt,
         ReadOnlySpan<byte> mcuSalt,
         ReadOnlySpan<byte> mcuPublicKeyXY,
-        ReadOnlySpan<byte> appPublicKeyXY)
+        ReadOnlySpan<byte> appPublicKeyXY,
+        byte statusCode,
+        byte version)
     {
-        var data = new byte[SecureWireConstants.SaltSize * 2 + SecureWireConstants.PubKeyXYSize * 2];
+        var data = new byte[SecureWireConstants.SaltSize * 2 + SecureWireConstants.PubKeyXYSize * 2 + 2];
         appSalt.CopyTo(data.AsSpan(0, 16));
         mcuSalt.CopyTo(data.AsSpan(16, 16));
         mcuPublicKeyXY.CopyTo(data.AsSpan(32, 64));
         appPublicKeyXY.CopyTo(data.AsSpan(96, 64));
+        data[160] = statusCode;
+        data[161] = version;
         return data;
     }
 

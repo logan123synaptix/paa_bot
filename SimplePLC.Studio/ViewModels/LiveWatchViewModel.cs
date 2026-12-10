@@ -973,37 +973,33 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
 
     private static void RunOnUi(Action action)
-
     {
-
-        var app = System.Windows.Application.Current;
-
-        if (app != null && app.Dispatcher != null && app.Dispatcher.Thread.IsAlive && !app.Dispatcher.HasShutdownStarted && !app.Dispatcher.CheckAccess())
-
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null)
         {
-
-            try
-
-            {
-
-                app.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.DataBind, action);
-
-                return;
-
-            }
-
-            catch
-
-            {
-
-                // Fallback to direct execution
-
-            }
-
+            action();
+            return;
         }
 
-        action();
+        if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        {
+            return;
+        }
 
+        if (dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        try
+        {
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.DataBind, action);
+        }
+        catch (Exception)
+        {
+            // ARCH_ALLOW_SWALLOW: Dispatcher may shut down concurrently during application exit.
+        }
     }
 
 
@@ -1090,6 +1086,8 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
                 {
 
+                    if (tag is null) continue;
+
                     tag.IsForced = false;
 
                     tag.ForcedValue = null;
@@ -1142,7 +1140,7 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
 
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
 
     public async Task ForceTagZeroAsync(WatchTagItemModel? tag)
 
@@ -1176,7 +1174,7 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
 
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
 
     public async Task ForceTagOneAsync(WatchTagItemModel? tag)
 
@@ -1210,7 +1208,7 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
 
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
 
     public async Task ForceTagBooleanAsync(object? parameter)
 
@@ -1280,7 +1278,7 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
 
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
 
     public async Task ForceTagValueAsync(WatchTagItemModel? tag)
 
@@ -1350,7 +1348,30 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
 
 
+    /// <summary>
+    /// Chuẩn hóa hoặc tự động hoàn tác giá trị nhập tay trên LiveWatch khi mất tiêu điểm hoặc nhấn Enter.
+    /// </summary>
     [RelayCommand]
+    public void NormalizeManualInput(WatchTagItemModel? tag)
+    {
+        if (tag == null) return;
+        bool isDigital = tag.Kind is TagKind.DiscreteInput or TagKind.DiscreteOutput or TagKind.VirtualFlag or TagKind.ModbusCoil
+                         || tag.DataType == SimplePLC.Domain.Enums.TagDataType.Boolean;
+        if (SmartInputParser.TryParse(tag.ManualInputValue, tag.DataType, isDigital, out _, out string formattedDisplay))
+        {
+            tag.ManualInputValue = formattedDisplay;
+        }
+        else
+        {
+            tag.ManualInputValue = isDigital
+                ? SmartInputParser.FormatBool(tag.RawValue)
+                : (tag.DataType == SimplePLC.Domain.Enums.TagDataType.Float32
+                    ? SmartInputParser.FormatReal(BitConverter.Int32BitsToSingle(tag.RawValue))
+                    : tag.RawValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
 
     public async Task ReleaseTagAsync(WatchTagItemModel? tag)
 
@@ -1498,13 +1519,15 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
     {
 
-        if (_hasExplicitController) return;
+        if (_hasExplicitController || _isDisposed) return;
 
 
 
         RunOnUi(() =>
 
         {
+
+            if (_isDisposed) return;
 
             if (session != null)
 
@@ -1531,6 +1554,8 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
                 foreach (var tag in AllTags)
 
                 {
+
+                    if (tag is null) continue;
 
                     tag.IsForced = false;
 
@@ -1627,6 +1652,8 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
                 foreach (var tag in AllTags)
 
                 {
+
+                    if (tag is null) continue;
 
                     tag.IsForced = false;
 

@@ -88,4 +88,24 @@ public sealed class DtuConfigDto
     /// Chỉ số Tag xuất xung Error của TCP Client (DtuRouting Offset +8, 0xFFFF = không dùng).
     /// </summary>
     public ushort? TcpErrorTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag kích hoạt gửi HTTP Request (DtuRouting Offset +9, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? HttpTrigTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag lưu mã phản hồi HTTP Status Code (DtuRouting Offset +10, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? HttpStatusTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag kích hoạt gửi dữ liệu TCP Client (DtuRouting Offset +11, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? TcpSendTagIndex { get; set; }
+
+    /// <summary>
+    /// Chỉ số Tag trạng thái kết nối TCP Client (DtuRouting Offset +12, 0xFFFF = không dùng).
+    /// </summary>
+    public ushort? TcpConnectedTagIndex { get; set; }
 }

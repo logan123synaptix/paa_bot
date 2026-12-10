@@ -340,6 +340,70 @@ public sealed class McuModbusRtuServer
                     fc16Meta.CopyTo(fullRequest, 2);
                     payloadAndCrc.CopyTo(fullRequest, 7);
                 }
+                else if (funcByte == SecureWireConstants.ModbusFunctionSecure)
+                {
+                    byte[] subFcBuf = new byte[1];
+                    await ReadExactAsync(inputStream, subFcBuf, ct).ConfigureAwait(false);
+                    byte subFc = subFcBuf[0];
+
+                    if (subFc == SecureWireConstants.SubFcGetCert)
+                    {
+                        // Chuẩn ICD v2.0 dòng 179 là 0B payload (tổng RTU 5B); đọc thêm 2B nếu client cũ gửi 2B payload (7B RTU).
+                        byte[] crcOrPayload = new byte[2];
+                        await ReadExactAsync(inputStream, crcOrPayload, ct).ConfigureAwait(false);
+                        byte[] probe5 = new byte[5];
+                        probe5[0] = headerBuffer[0];
+                        probe5[1] = headerBuffer[1];
+                        probe5[2] = subFc;
+                        crcOrPayload.CopyTo(probe5, 3);
+
+                        if (SimplePLC.Protocol.Security.SecureWireCodec.TryUnwrapModbusFc64RtuFrame(probe5.AsSpan(), out _, out _, out _))
+                        {
+                            fullRequest = probe5;
+                        }
+                        else
+                        {
+                            byte[] tail = new byte[2];
+                            await ReadExactAsync(inputStream, tail, ct).ConfigureAwait(false);
+                            fullRequest = new byte[7];
+                            probe5.CopyTo(fullRequest, 0);
+                            tail.CopyTo(fullRequest, 5);
+                        }
+                    }
+                    else if (subFc == SecureWireConstants.SubFcHandshakeReq)
+                    {
+                        byte[] rest = new byte[SecureWireConstants.HandshakeReqSize + 2];
+                        await ReadExactAsync(inputStream, rest, ct).ConfigureAwait(false);
+                        fullRequest = new byte[3 + rest.Length];
+                        fullRequest[0] = headerBuffer[0];
+                        fullRequest[1] = headerBuffer[1];
+                        fullRequest[2] = subFc;
+                        rest.CopyTo(fullRequest, 3);
+                    }
+                    else if (subFc == SecureWireConstants.SubFcSecureData)
+                    {
+                        byte[] secHeader = new byte[SecureWireConstants.SecureHeaderSize];
+                        await ReadExactAsync(inputStream, secHeader, ct).ConfigureAwait(false);
+                        ushort cipherLen = BinaryPrimitives.ReadUInt16LittleEndian(secHeader.AsSpan(2, 2));
+                        if (cipherLen == 0 || cipherLen > SecureWireConstants.MaxPayloadSize)
+                        {
+                            continue;
+                        }
+
+                        byte[] cipherTagCrc = new byte[cipherLen + SecureWireConstants.AuthTagSize + 2];
+                        await ReadExactAsync(inputStream, cipherTagCrc, ct).ConfigureAwait(false);
+                        fullRequest = new byte[3 + secHeader.Length + cipherTagCrc.Length];
+                        fullRequest[0] = headerBuffer[0];
+                        fullRequest[1] = headerBuffer[1];
+                        fullRequest[2] = subFc;
+                        secHeader.CopyTo(fullRequest, 3);
+                        cipherTagCrc.CopyTo(fullRequest, 3 + secHeader.Length);
+                    }
+                    else
+                    {
+                        continue;
+                    }
+                }
                 else
                 {
                     continue;

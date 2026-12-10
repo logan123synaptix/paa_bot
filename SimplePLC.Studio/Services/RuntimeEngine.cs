@@ -844,7 +844,7 @@ public sealed class RuntimeEngine : IRuntimeEngine
         {
             CompareOp.NONE => true,
             CompareOp.EQ => Math.Abs(valFloat - l) <= 1e-5f,
-            CompareOp.NEQ => Math.Abs(valFloat - l) > 1e-5f,
+            CompareOp.NEQ => float.IsNaN(valFloat) || float.IsNaN(l) || Math.Abs(valFloat - l) > 1e-5f,
             CompareOp.GT => valFloat > l,
             CompareOp.LT => valFloat < l,
             CompareOp.GTE => valFloat >= l,

@@ -497,7 +497,7 @@ exit /b 1
             File.Delete(path);
             return string.IsNullOrWhiteSpace(content) ? "Update swap failed." : content;
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }

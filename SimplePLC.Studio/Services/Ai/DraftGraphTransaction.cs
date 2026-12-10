@@ -53,6 +53,16 @@ public class DraftNode
     public int MqttQos { get; set; } = 0;
     public bool MqttRetain { get; set; } = false;
 
+    // Comm/IO props (HTTP & TCP)
+    public string HttpUrl { get; set; } = string.Empty;
+    public string HttpMethod { get; set; } = "POST";
+    public string HttpTriggerMode { get; set; } = "Event";
+    public string HttpPayloadMode { get; set; } = "JSON";
+    public string TcpRemoteHost { get; set; } = string.Empty;
+    public int TcpRemotePort { get; set; } = 8888;
+    public string TcpFramingDelimiter { get; set; } = "CRLF";
+    public string TcpPayloadMode { get; set; } = "Raw";
+
     // Comm/IO props (Modbus)
     public int ModbusPortIndex { get; set; } = 0;
     public int ModbusSlaveId { get; set; } = 1;

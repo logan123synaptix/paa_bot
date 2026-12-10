@@ -188,13 +188,12 @@
                                                FontSize="12.5"
                                                VerticalAlignment="Center"
                                                IsHitTestVisible="False"
-                                               Visibility="{Binding SearchText.Length, Converter={StaticResource InverseBoolToVis}, FallbackValue=Visible}" />
+                                               Visibility="{Binding HasSearchText, Converter={StaticResource InverseBoolToVis}, FallbackValue=Visible}" />
 
                                     <!-- Clear Button -->
                                     <Button Grid.Column="2"
-                                            Command="{Binding SearchText, Mode=OneWay}"
                                             Click="OnClearSearchClick"
-                                            Visibility="{Binding SearchText.Length, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
+                                            Visibility="{Binding HasSearchText, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
                                             Width="22" Height="22"
                                             Padding="0"
                                             Background="Transparent"

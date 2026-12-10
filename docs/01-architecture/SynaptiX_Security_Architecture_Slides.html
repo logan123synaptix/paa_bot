@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SynaptiX IDE &amp; SimplePLC — Kiến Trúc Bảo Mật Đầu-Cuối (v2.0)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #e6e9ef;
+      --bg-slide: #ffffff;
+      --bg-card: #f8f9fb;
+      --bg-card-alt: #f0f3f7;
+      --border: #d5dbe5;
+      --border-strong: #b4bece;
+      --text-primary: #141a23;
+      --text-secondary: #374151;
+      --text-muted: #6b7688;
+      --accent: #005a7a;
+      --accent-soft: #e6f2f6;
+      --success: #107c41;
+      --success-soft: #e8f5ee;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --font-sans: "IBM Plex Sans", "Bahnschrift", "Segoe UI", sans-serif;
+      --font-mono: "IBM Plex Mono", "Cascadia Mono", "Consolas", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slide {
+      display: none;
+      width: min(1280px, 95vw);
+      height: min(720px, 90vh);
+      background: var(--bg-slide);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 34px 46px 52px 46px;
+      box-shadow: 0 12px 32px rgba(20, 26, 35, 0.08);
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide.active {
+      display: flex;
+      animation: fadeSlide 0.2s ease-out;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1.5px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    h2 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      border: 1px solid #b8d8e4;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .badge.ok { background: var(--success-soft); border-color: #b7dfc7; color: var(--success); }
+    .badge.warn { background: var(--warning-soft); border-color: #f3d08a; color: var(--warning); }
+    .badge.danger { background: var(--danger-soft); border-color: #f4b6b6; color: var(--danger); }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+
+    .card.highlight {
+      border-color: #9ec5d6;
+      border-left: 3px solid var(--accent);
+      background: #f4f9fb;
+    }
+
+    .card.why {
+      border-color: #b7dfc7;
+      border-left: 3px solid var(--success);
+      background: #f4fbf7;
+    }
+
+    .card.risk {
+      border-color: #f4b6b6;
+      border-left: 3px solid var(--danger);
+      background: #fef7f7;
+    }
+
+    p, li {
+      font-size: 13.8px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    ul { padding-left: 18px; }
+    li { margin-bottom: 5px; }
+    strong { color: var(--text-primary); font-weight: 600; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #eef2f6;
+      border: 1px solid #d5dbe5;
+      color: #0f3d56;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--bg-card-alt);
+    }
+    td { color: var(--text-secondary); }
+    tr.chosen { background: #f0f9f4; }
+    tr.chosen td:first-child { font-weight: 700; color: var(--success); }
+
+    .cover-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .cover-subtitle {
+      font-size: 17.5px;
+      color: var(--text-secondary);
+      max-width: 860px;
+      line-height: 1.55;
+    }
+
+    .metric-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--success);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+    .metric-val {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--success);
+      font-family: var(--font-mono);
+    }
+    .metric-val.blue { color: var(--accent); }
+    .metric-lbl {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .byte-bar {
+      display: flex;
+      width: 100%;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .byte-seg {
+      padding: 8px 6px;
+      text-align: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+    .byte-seg:last-child { border-right: none; }
+    .byte-seg span.title { font-weight: 700; color: #ffffff; }
+    .byte-seg span.size { color: rgba(255, 255, 255, 0.9); font-size: 10px; }
+
+    .nav-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border-strong);
+      padding: 5px 12px;
+      border-radius: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      z-index: 20;
+    }
+
+    .nav-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 4px;
+      padding: 4px 12px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .nav-counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 58px;
+      text-align: center;
+    }
+
+    .progress-track {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: #d5dbe5;
+      z-index: 30;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .slide-footer {
+      position: absolute;
+      bottom: 13px;
+      left: 46px;
+      right: 46px;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    svg { width: 100%; height: auto; display: block; }
+
+    @media print {
+      body { overflow: visible; background: #ffffff; }
+      .deck { display: block; height: auto; }
+      .slide {
+        display: flex !important;
+        page-break-after: always;
+        width: 100%;
+        height: 100vh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .nav-bar, .progress-track { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide active">
+      <div class="cover-center">
+        <div>
+          <div class="kicker">SynaptiX IDE &amp; SimplePLC · Thảo Luận Kiến Trúc Bảo Mật</div>
+          <h1>Tại Sao Thiết Kế Hệ Thống Mã Hóa Như Vậy?</h1>
+        </div>
+        <p class="cover-subtitle">
+          Giải thích dễ hiểu <strong>cách hoạt động</strong>, <strong>công nghệ sử dụng</strong>, và <strong>lý do chọn phương án hiện tại</strong>
+          so với các giải pháp khác — đi xuyên suốt từ Tool Nạp Xưởng, Phần mềm PC, Kết nối Device đến Đường truyền RS-485/TCP.
+        </p>
+        <div class="grid-4" style="margin-top: 8px;">
+          <div class="card highlight">
+            <h3>1. Tool mã hóa Device</h3>
+            <p><code>SynaptixFactoryTool.exe</code> + <code>Keys/</code> cố định cấp khóa riêng &amp; ký <code>DeviceCert 144B</code> theo UID qua ST-LINK.</p>
+          </div>
+          <div class="card highlight">
+            <h3>2. Mã hóa App &amp; <code>.synx</code></h3>
+            <p>Ẩn khóa &amp; bắt tay vào <code>C++20 Native DLL</code>, làm rối .NET bằng <code>Obfuscar</code>, và mã hóa file dự án <code>.synx</code>.</p>
+          </div>
+          <div class="card highlight">
+            <h3>3. Mã hóa Đường truyền</h3>
+            <p><code>ECDH P-256</code> + <code>HKDF 68B</code> (2 khóa 2 chiều) + <code>ChaCha20-Poly1305</code> qua <code>FC 0x64</code> (&le; 260B TCP / 256B RTU).</p>
+          </div>
+          <div class="card highlight">
+            <h3>4. Kiểm chứng thực tế</h3>
+            <p><strong>2,878</strong> tests PASS + <strong>14/14</strong> kịch bản tấn công trên <code>COM7 ↔ COM9</code> + Native DLL.</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>SPLC-SPEC-SECURITY-001 v2.0</span>
+        <span>Dùng phím ← / → hoặc Space để chuyển slide</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: THE PROBLEM -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Bối Cảnh &amp; Bài Toán</div>
+          <h2>Điều Gì Xảy Ra Nếu Không Có Hệ Thống Bảo Mật Này?</h2>
+        </div>
+        <span class="badge danger">4 Lỗ Hổng Công Nghiệp</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card risk">
+            <h3>1. Làm giả phần cứng (Hardware Cloning)</h3>
+            <p>Nếu App không kiểm tra danh tính bo mạch, ai đó chỉ cần đọc flash hoặc chép firmware sang bo STM32 nhái là App <strong>SynaptiX IDE</strong> vẫn kết nối và chạy bình thường.</p>
+          </div>
+          <div class="card risk">
+            <h3>2. Nghe lén &amp; chèn lệnh trên dây RS-485 / TCP</h3>
+            <p>Modbus truyền thống gửi dữ liệu thô (plaintext). Kẻ xấu kẹp dây RS-485 có thể <strong>đọc hết luật điều khiển</strong>, hoặc tự phát lại lệnh bật/tắt bơm (Replay) gây mất an toàn.</p>
+          </div>
+          <div class="card risk">
+            <h3>3. Dịch ngược App .NET lấy khóa bí mật</h3>
+            <p>Ứng dụng WPF viết bằng C# (.NET 8) nếu không bảo vệ sẽ bị mở bằng công cụ miễn phí (<strong>ILSpy / dnSpy</strong>) và đọc nguyên văn code + khóa chỉ sau 5 giây.</p>
+          </div>
+          <div class="card risk">
+            <h3>4. Đọc trộm file dự án <code>.synx</code></h3>
+            <p>File dự án chứa toàn bộ logic nhà máy, IP Server, tài khoản MQTT Broker, Token HTTP. Nếu lưu JSON thuần, ai copy được file là đọc được toàn bộ bí mật hệ thống.</p>
+          </div>
+        </div>
+          <div class="card why">
+            <h3>3 Trụ cột kiến trúc của chúng ta</h3>
+            <p>Không chỉ khóa một chỗ! Mỗi mắt xích (<strong>1. Mã hóa App &amp; .synx &rarr; 2. Tool nạp Device &rarr; 3. Mã hóa Đường truyền lúc Connect &amp; suốt phiên</strong>) đều có lớp bảo vệ riêng để dù một lớp bị dò, hệ thống vẫn đứng vững.</p>
+          </div>
+      </div>
+      <div class="slide-footer"><span>Slide 2 / 14</span><span>Bài toán an toàn hệ thống công nghiệp</span></div>
+    </section>
+
+    <!-- SLIDE 3: CRYPTO TECHNOLOGIES EXPLAINED -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Giải Thích Công Nghệ Cốt Lõi</div>
+          <h2>6 Công Nghệ Mã Hóa Đang Dùng Có Chức Năng Gì?</h2>
+        </div>
+        <span class="badge ok">Dễ Hiểu · Đúng Bản Chất</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card highlight">
+            <h3>1. ECDSA P-256 (Chữ ký số)</h3>
+            <p><strong>Ví von:</strong> "Con dấu chống giả" của Nhà máy.</p>
+            <p style="margin-top: 4px;"><strong>Chức năng:</strong> Nhà máy ký <code>DeviceCert</code> cho từng chip; App dùng khóa công khai để kiểm tra xem bo mạch có phải hàng thật không.</p>
+          </div>
+          <div class="card highlight">
+            <h3>2. ECDH P-256 (Thỏa thuận khóa)</h3>
+            <p><strong>Ví von:</strong> "Chia chìa khóa chung giữa chỗ đông người".</p>
+            <p style="margin-top: 4px;"><strong>Chức năng:</strong> Hai bên trao đổi khóa tạm thời công khai, tự tính ra chung bí mật <code>SharedSecret</code> mới tinh ở mỗi lần Connect.</p>
+          </div>
+          <div class="card highlight">
+            <h3>3. HKDF-SHA256 (Đúc khóa phiên)</h3>
+            <p><strong>Ví von:</strong> "Máy đúc 2 chìa khóa riêng cho 2 chiều".</p>
+            <p style="margin-top: 4px;"><strong>Chức năng:</strong> Biến <code>SharedSecret</code> thành 2 khóa tách biệt: <code>K_app_to_mcu</code> (gửi đi) và <code>K_mcu_to_app</code> (trả về) + <code>SessionID</code>.</p>
+          </div>
+          <div class="card why">
+            <h3>4. HMAC-SHA256 (<code>vendor_token</code>)</h3>
+            <p><strong>Ví von:</strong> "Thẻ thành viên" của phần mềm App.</p>
+            <p style="margin-top: 4px;"><strong>Chức năng:</strong> App dùng <code>VendorSecret</code> tạo mã 8B chứng minh với MCU đây là phần mềm SynaptiX, chặn tool Modbus lạ.</p>
+          </div>
+          <div class="card why">
+            <h3>5. ChaCha20 (Mã hóa dữ liệu)</h3>
+            <p><strong>Ví von:</strong> "Máy trộn chữ" thành chuỗi ngẫu nhiên.</p>
+            <p style="margin-top: 4px;"><strong>Chức năng:</strong> Mã hóa lệnh đọc/ghi Modbus (<code>01 03 08 20...</code>) thành byte vô nghĩa (<code>B6 97 5E 8F...</code>) chống nghe lén trên dây.</p>
+          </div>
+          <div class="card why">
+            <h3>6. Poly1305 (Tem niêm phong)</h3>
+            <p><strong>Ví von:</strong> "Tem vỡ chống sửa gói tin" (16 bytes).</p>
+            <p style="margin-top: 4px;"><strong>Chức năng:</strong> Kẻ xấu sửa dù chỉ 1 bit trên đường truyền là tem sai ngay &rarr; MCU hủy gói tin im lặng (Silent Drop).</p>
+          </div>
+        </div>
+        <div class="card" style="padding: 8px 14px;">
+          <div style="font-size: 12.2px; font-weight: 700; color: var(--accent); margin-bottom: 5px;">Bản đồ phân quyền khóa — Ai giữ khóa nào?</div>
+          <div class="grid-4" style="gap: 8px; font-size: 11.6px; line-height: 1.35;">
+            <div><strong><code>Root CA PrivKey</code>:</strong><br/>Chỉ nằm ở <strong>Factory Tool</strong> để ký <code>DeviceCert</code>.</div>
+            <div><strong><code>Root CA PubKey</code> (64B):</strong><br/>Nằm ở <strong>App</strong> để kiểm tra chữ ký từ mạch.</div>
+            <div><strong><code>DevicePrivKey</code> (32B):</strong><br/>Nằm chết trong Flash <strong>STM32</strong> (đã khóa SWD).</div>
+            <div><strong><code>VendorSecret</code> (32B):</strong><br/>Dùng chung giữa <strong>App &amp; Device</strong> (tạo <code>vendor_token</code>).</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 3 / 14</span><span>Chức năng từng công nghệ mật mã trong SPLC-SPEC-SECURITY-001</span></div>
+    </section>
+
+    <!-- SLIDE 4: CRYPTO MECHANICS DEEP DIVE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Giải Thích Sâu Cơ Chế Mật Mã</div>
+          <h2>Bên Trong Hoạt Động Thế Nào? (<code>SHA-256</code> · <code>ECDH</code> · <code>ChaCha20-Poly1305</code>)</h2>
+        </div>
+        <span class="badge">Under the Hood</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card highlight">
+            <h3>1. Băm một chiều <code>SHA-256</code></h3>
+            <p style="font-size: 12.8px;">Biến mọi dữ liệu (dù 80B hay 1 GB) thành đúng <strong>32 bytes vân tay số</strong>; sửa 1 bit là kết quả đổi hoàn toàn và không thể dịch ngược.</p>
+            <ul style="font-size: 12.2px; margin-top: 6px;">
+              <li>Băm 80B <code>DeviceCert</code> trước khi ký ECDSA.</li>
+              <li>Nền tảng cho <code>HMAC</code> (chống length-extension), <code>HKDF</code> và <code>PBKDF2</code> (1,000 vòng mật khẩu).</li>
+            </ul>
+          </div>
+          <div class="card highlight">
+            <h3>2. Toán học <code>ECDH P-256</code></h3>
+            <p style="font-size: 12.8px;">Hai bên gửi khóa công khai tạm <code>Q = d &middot; G</code> qua dây RS-485, tự tính chung bí mật mà <strong>không gửi khóa <code>d</code> ra ngoài</strong>:</p>
+            <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; margin: 6px 0; font-family: var(--font-mono); font-size: 11.4px; color: #0f3d56;">
+              App: S = d_app · Q_mcu<br/>
+              MCU: S = d_mcu · Q_app
+            </div>
+            <p style="font-size: 12.2px;">Kết quả trùng nhau 100%, đổi mới sau mỗi lần Connect (<em>Forward Secrecy</em>).</p>
+          </div>
+          <div class="card why">
+            <h3>3. <code>ChaCha20-Poly1305</code> trên MCU</h3>
+            <p style="font-size: 12.8px;"><strong>ChaCha20:</strong> Chạy 20 vòng cộng-dịch-XOR (ARX) tạo dòng byte ngẫu nhiên rồi <code>XOR</code> với lệnh Modbus — <strong>không cần phần cứng AES</strong>.</p>
+            <ul style="font-size: 12.2px; margin-top: 6px;">
+              <li>Tách <code>K_app_to_mcu</code> / <code>K_mcu_to_app</code> + tăng <code>Counter</code> đơn điệu để không bao giờ lặp <code>(Key, Nonce)</code>.</li>
+              <li><strong>Poly1305:</strong> Kiểm <code>Tag 16B</code> trước khi giải mã &rarr; sai 1 bit là <em>Silent Drop</em>.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card" style="padding: 10px 14px;">
+          <p style="font-size: 12.8px;"><strong>Vì sao chọn hệ P-256 + ChaCha20 cho STM32?</strong> Cùng độ an toàn ~128-bit nhưng khóa ECC nhỏ gấp 8 lần RSA-2048 (32B vs 256B), và ChaCha20 chạy nhanh, an toàn trước tấn công đo thời gian (<em>timing attack</em>) trên mọi CPU ARM Cortex-M.</p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 4 / 14</span><span>Nguyên lý hoạt động bên dưới lớp mật mã</span></div>
+    </section>
+
+    <!-- SLIDE 3: OVERVIEW + CONNECT VS WIRE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Bức Tranh Tổng Thể</div>
+          <h2>4 Lớp Bảo Vệ — Mã Hóa Cả Lúc Connect Lẫn Suốt Đường Truyền</h2>
+        </div>
+        <span class="badge ok">End-to-End Encrypted</span>
+      </div>
+      <div class="slide-body" style="justify-content: center;">
+        <div class="card" style="padding: 20px 18px;">
+          <svg viewBox="0 0 1120 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#005a7a"/>
+              </marker>
+            </defs>
+            <rect x="10" y="15" width="240" height="190" rx="6" fill="#ffffff" stroke="#005a7a" stroke-width="1.5"/>
+            <text x="130" y="42" text-anchor="middle" fill="#005a7a" font-size="13" font-weight="700">LỚP 1: NẠP XƯỞNG</text>
+            <text x="130" y="62" text-anchor="middle" fill="#374151" font-size="11.5">Factory Tool &amp; CLI</text>
+            <line x1="25" y1="74" x2="235" y2="74" stroke="#d5dbe5"/>
+            <text x="22" y="96" fill="#374151" font-size="11.5">Gắn "CCCD điện tử" (Cert 144B)</text>
+            <text x="22" y="116" fill="#374151" font-size="11.5">theo UID riêng từng chip STM32</text>
+            <text x="22" y="136" fill="#374151" font-size="11.5">và khóa vùng Flash bằng CRC-32.</text>
+            <text x="22" y="176" fill="#107c41" font-size="11.5" font-weight="700">→ Chống làm giả phần cứng</text>
+
+            <line x1="250" y1="110" x2="288" y2="110" stroke="#005a7a" stroke-width="2" marker-end="url(#arr)"/>
+
+            <rect x="293" y="15" width="245" height="190" rx="6" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+            <text x="415" y="42" text-anchor="middle" fill="#141a23" font-size="13" font-weight="700">LỚP 2: APP &amp; FILE .SYNX</text>
+            <text x="415" y="62" text-anchor="middle" fill="#374151" font-size="11.5">SynaptiX IDE</text>
+            <line x1="308" y1="74" x2="523" y2="74" stroke="#d5dbe5"/>
+            <text x="305" y="96" fill="#374151" font-size="11.5">Giấu khóa vào Native C++20 DLL,</text>
+            <text x="305" y="116" fill="#374151" font-size="11.5">làm rối code .NET bằng Obfuscar.</text>
+            <text x="305" y="136" fill="#374151" font-size="11.5">Đặt mật khẩu mã hóa file .synx.</text>
+            <text x="305" y="176" fill="#b45309" font-size="11.5" font-weight="700">→ Chống dịch ngược &amp; lộ dự án</text>
+
+            <line x1="538" y1="110" x2="576" y2="110" stroke="#005a7a" stroke-width="2" marker-end="url(#arr)"/>
+
+            <rect x="581" y="15" width="245" height="190" rx="6" fill="#ffffff" stroke="#107c41" stroke-width="1.5"/>
+            <text x="703" y="42" text-anchor="middle" fill="#107c41" font-size="13" font-weight="700">LỚP 3: LÚC CONNECT</text>
+            <text x="703" y="62" text-anchor="middle" fill="#374151" font-size="11.5">Bắt tay PKI (ECDH + ECDSA)</text>
+            <line x1="596" y1="74" x2="811" y2="74" stroke="#d5dbe5"/>
+            <text x="593" y="96" fill="#374151" font-size="11.5">Xác thực 2 chiều xem đúng mạch</text>
+            <text x="593" y="116" fill="#374151" font-size="11.5">chính hãng &amp; đúng App chính chủ.</text>
+            <text x="593" y="136" fill="#374151" font-size="11.5">Tạo khóa phiên mới (SessionKey).</text>
+            <text x="593" y="176" fill="#107c41" font-size="11.5" font-weight="700">→ Mỗi lần cắm là 1 khóa mới</text>
+
+            <line x1="826" y1="110" x2="864" y2="110" stroke="#005a7a" stroke-width="2" marker-end="url(#arr)"/>
+
+            <rect x="869" y="15" width="240" height="190" rx="6" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
+            <text x="989" y="42" text-anchor="middle" fill="#b45309" font-size="13" font-weight="700">LỚP 4: TRÊN ĐƯỜNG TRUYỀN</text>
+            <text x="989" y="62" text-anchor="middle" fill="#374151" font-size="11.5">Đường hầm FC 0x64 (AEAD)</text>
+            <line x1="884" y1="74" x2="1094" y2="74" stroke="#d5dbe5"/>
+            <text x="881" y="96" fill="#374151" font-size="11.5">Mọi lệnh Đọc LiveWatch, Deploy</text>
+            <text x="881" y="116" fill="#374151" font-size="11.5">Rule/MQTT/DTU đều bị mã hóa</text>
+            <text x="881" y="136" fill="#374151" font-size="11.5">bằng ChaCha20-Poly1305.</text>
+            <text x="881" y="176" fill="#005a7a" font-size="11.5" font-weight="700">→ Chống nghe lén, sửa gói, replay</text>
+          </svg>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 5 / 14</span><span>Tổng quan kiến trúc 4 lớp</span></div>
+    </section>
+
+    <!-- SLIDE 5: FACTORY TOOL CRYPTO PROVISIONING -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Trụ Cột 1 · Cách Tool Nạp Xưởng Mã Hóa Thiết Bị</div>
+          <h2><code>SynaptixFactoryTool</code>: Cơ Chế Tạo Khóa &amp; Ký Chứng Chỉ Cho Từng Mạch</h2>
+        </div>
+        <span class="badge ok">ECDSA P-256 + Root CA + CRC-32</span>
+      </div>
+      <div class="slide-body" style="gap: 10px;">
+        <div class="grid-2">
+          <div class="card highlight" style="padding: 10px 14px;">
+            <h3>1. Tạo "chứng minh thư mật mã" riêng cho từng chip</h3>
+            <ul style="font-size: 12.6px; line-height: 1.4;">
+              <li><strong>Đọc <code>UID 96-bit</code> (12B):</strong> Đọc mã định danh duy nhất khắc cứng trong chip STM32 qua ST-LINK.</li>
+              <li><strong>Sinh cặp khóa <code>ECDSA P-256</code> mới:</strong> Tạo ngẫu nhiên <code>DevicePrivKey (32B)</code> + <code>DevicePubKey (64B)</code> riêng cho mạch đó; xóa sạch khóa bí mật khỏi RAM sau khi đóng gói.</li>
+              <li><strong>Ký <code>DeviceCert (144B)</code>:</strong> Dùng <strong>Root CA Private Key</strong> ký 80B thân chứng chỉ &rarr; gắn chết khóa công khai với UID chip.</li>
+              <li><strong>Niêm phong <code>CRC-32</code>:</strong> Tính mã kiểm tra 4B cho 252B đầu để MCU tự kiểm toàn vẹn lúc khởi động.</li>
+            </ul>
+          </div>
+          <div class="card" style="padding: 10px 14px;">
+            <h3>2. Ghi, xác minh &amp; khóa cứng trên STM32</h3>
+            <ul style="font-size: 12.6px; line-height: 1.4;">
+              <li><strong>Ghi Flash <code>0x08032000</code> &amp; đọc lại kiểm tra:</strong> Ghi khối 256B xuống Flash rồi đọc ngược lên kiểm lại <code>CRC-32</code> và chữ ký <code>Root CA</code>.</li>
+              <li><strong>Bật chống ghi (Write Protect):</strong> Khóa sector Flash chứa khóa để firmware không thể tự ghi đè.</li>
+              <li><strong>Bắt tay thử FAT (<code>SubFC 0x01/0x02</code>):</strong> Tool giả làm App kết nối thử qua TCP/COM xác nhận mạch ký Challenge thành công.</li>
+              <li><strong>Khóa cổng đọc chip (<code>Closed</code>):</strong> Đóng SWD để chặn đọc trộm <code>DevicePrivKey (32B)</code> ra ngoài.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 10px 14px;">
+          <h3>Khung dữ liệu <code>DeviceCert (144 bytes)</code> do Tool đóng gói &amp; ký</h3>
+          <div class="byte-bar" style="margin: 6px 0;">
+            <div class="byte-seg" style="flex: 1.1; background: #1e3a5f;"><span class="title">UID 96-bit</span><span class="size">12B (0x00..0x0B)</span></div>
+            <div class="byte-seg" style="flex: 0.7; background: #4c1d95;"><span class="title">HwRev</span><span class="size">2B</span></div>
+            <div class="byte-seg" style="flex: 0.7; background: #475569;"><span class="title">Flags</span><span class="size">2B</span></div>
+            <div class="byte-seg" style="flex: 2.5; background: #005a7a;"><span class="title">DevicePubKey (X || Y)</span><span class="size">64B — Khóa công khai của riêng mạch</span></div>
+            <div class="byte-seg" style="flex: 2.5; background: #107c41;"><span class="title">Chữ ký Root CA = ECDSA_Sign(80B đầu)</span><span class="size">64B — Con dấu chống giả của xưởng</span></div>
+          </div>
+          <p style="font-size: 12.2px; color: var(--text-secondary);">
+            <strong>80 byte đầu</strong> (<code>UID + HwRev + Flags + PubKey</code>) được Tool băm SHA-256 và ký bằng <strong>Root CA Private Key</strong> để tạo <strong>64 byte chữ ký</strong>. Khi App kết nối, MCU gửi 144B này lên &rarr; App kiểm tra chữ ký &rarr; biết chắc mạch thật và đúng UID.
+          </p>
+        </div>
+
+        <div class="card why" style="padding: 9px 14px;">
+          <p style="font-size: 12.5px;"><strong>Vì sao chống được làm giả &amp; copy mạch?</strong> <code>Root CA Private Key</code> chỉ nằm ở trạm nạp xưởng (không có trên App hay mạch), nên không thể tự ký giả <code>DeviceCert 144B</code>; nếu copy Flash sang chip khác sẽ lệch <code>UID 96-bit</code> và bị chặn ngay.</p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 6 / 14</span><span>SecurityPartitionBuilder.cs &amp; FactoryProvisioningService.cs</span></div>
+    </section>
+
+    <!-- SLIDE 6: FACTORY PROVISIONING FLASH 256B EXPLAINED -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Trụ Cột 1 · Dữ Liệu Nạp Xuống Device</div>
+          <h2>Tại Sao Dùng ECDSA P-256 + Vùng Flash 256 Bytes (<code>0x08032000</code>)?</h2>
+        </div>
+        <span class="badge ok">1 Mạch · 1 Khóa Riêng</span>
+      </div>
+      <div class="slide-body" style="gap: 9px;">
+        <div class="card" style="padding: 8px 14px;">
+          <h3 style="margin-bottom: 4px;">So sánh các cách nạp khóa tại xưởng</h3>
+          <table style="font-size: 11.6px;">
+            <thead><tr><th style="width: 26%; padding: 5px 8px;">Phương án</th><th style="width: 37%; padding: 5px 8px;">Ưu điểm</th><th style="width: 37%; padding: 5px 8px;">Nhược điểm</th></tr></thead>
+            <tbody>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>1 khóa chung</strong> cho mọi mạch</td>
+                <td style="padding: 4px 8px;">Đơn giản, không cần tool nạp.</td>
+                <td style="padding: 4px 8px;">Lộ 1 mạch là nhái được toàn bộ dòng sản phẩm.</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>RSA-2048</strong> X.509 đầy đủ</td>
+                <td style="padding: 4px 8px;">Chuẩn CNTT phổ biến.</td>
+                <td style="padding: 4px 8px;">Nặng 1–2 KB, chậm trên STM32, tốn băng thông.</td>
+              </tr>
+              <tr class="chosen">
+                <td style="padding: 4px 8px;"><strong>ECDSA P-256 + Cert 144B</strong></td>
+                <td style="padding: 4px 8px;">Mỗi mạch 1 khóa riêng gắn UID; cực gọn (144B), nhanh.</td>
+                <td style="padding: 4px 8px;">Cần chạy <code>SynaptixFactoryTool.exe</code> 1 lần khi xuất xưởng.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="padding: 8px 14px;">
+          <h3 style="margin-bottom: 4px;">Bố cục &amp; giải thích từng phần vùng Flash 256 bytes (<code>0x08032000</code>)</h3>
+          <div class="byte-bar" style="margin: 4px 0 6px 0;">
+            <div class="byte-seg" style="flex: 1.0; background: #1e3a5f;"><span class="title">1. Magic</span><span class="size">4B (SPLC)</span></div>
+            <div class="byte-seg" style="flex: 0.65; background: #4c1d95;"><span class="title">2. Strict</span><span class="size">1B</span></div>
+            <div class="byte-seg" style="flex: 0.65; background: #475569;"><span class="title">3. Rsv</span><span class="size">3B</span></div>
+            <div class="byte-seg" style="flex: 1.65; background: #991b1b;"><span class="title">4. Device PrivKey</span><span class="size">32B (bí mật)</span></div>
+            <div class="byte-seg" style="flex: 3.35; background: #107c41;"><span class="title">5. DeviceCert 144B</span><span class="size">UID 12B + Pub 64B + Chữ ký Root CA 64B</span></div>
+            <div class="byte-seg" style="flex: 1.05; background: #334155;"><span class="title">6. Pad</span><span class="size">68B</span></div>
+            <div class="byte-seg" style="flex: 0.85; background: #b45309;"><span class="title">7. CRC32</span><span class="size">4B</span></div>
+          </div>
+          <table style="font-size: 11.2px; line-height: 1.25;">
+            <thead>
+              <tr><th style="width: 22%; padding: 5px 8px;">Thành phần (Kích thước)</th><th style="width: 34%; padding: 5px 8px;">Chứa dữ liệu gì?</th><th style="width: 44%; padding: 5px 8px;">Chức năng thực tế trên STM32</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>1. Magic (4B)</strong></td>
+                <td style="padding: 4px 8px;">4 ký tự <code>"SPLC"</code></td>
+                <td style="padding: 4px 8px;">Dấu hiệu nhận biết mạch đã được nạp khóa xưởng (khác với chip trắng chưa nạp).</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>2. Strict (1B) + 3. Rsv (3B)</strong></td>
+                <td style="padding: 4px 8px;"><code>1</code> hoặc <code>0</code> + 3 byte đệm <code>0x00</code></td>
+                <td style="padding: 4px 8px;"><code>1</code> = chặn toàn bộ lệnh Modbus thường chưa mã hóa; 3B đệm căn lề 32-bit.</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>4. Device PrivKey (32B)</strong></td>
+                <td style="padding: 4px 8px;">Khóa bí mật ECDSA P-256 của riêng mạch</td>
+                <td style="padding: 4px 8px;">Dùng để ký trả lời Challenge từ App; nằm chết trong Flash, không bao giờ gửi ra ngoài.</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>5. DeviceCert (144B)</strong></td>
+                <td style="padding: 4px 8px;">UID 12B + HW/Flags 4B + PubKey 64B + Chữ ký CA 64B</td>
+                <td style="padding: 4px 8px;">Chứng chỉ gốc do xưởng ký; mạch gửi khối 144B này cho App xác minh hàng thật.</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 8px;"><strong>6. Pad (68B) + 7. CRC32 (4B)</strong></td>
+                <td style="padding: 4px 8px;">68 byte <code>0xFF</code> + mã kiểm tra 4B</td>
+                <td style="padding: 4px 8px;">Đệm dự phòng cho đủ 256B; CRC32 kiểm tra 252B đầu lúc khởi động (sai &rarr; khóa giao tiếp).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 7 / 14</span><span>SecurityPartitionBuilder.cs · SPLC Security Partition v2.0</span></div>
+    </section>
+
+    <!-- SLIDE 5: APP HARDENING & PROJECT ENCRYPTION -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Trụ Cột 2 · Bảo Vệ App &amp; File Dự Án</div>
+          <h2>Mã Hóa App: C++20 Native DLL + Obfuscar + File <code>.synx</code></h2>
+        </div>
+        <span class="badge">Defense in Depth</span>
+      </div>
+      <div class="slide-body" style="gap: 10px;">
+        <div class="card" style="padding: 10px 14px;">
+          <h3 style="margin-bottom: 4px;">So sánh các phương án bảo vệ ứng dụng Windows Desktop (.NET 8 WPF)</h3>
+          <table style="font-size: 11.8px;">
+            <thead><tr><th style="padding: 5px 8px;">Phương án</th><th style="padding: 5px 8px;">Khả năng chống dịch ngược</th><th style="padding: 5px 8px;">Ảnh hưởng phát triển &amp; UI</th><th style="padding: 5px 8px;">Đánh giá</th></tr></thead>
+            <tbody>
+              <tr>
+                <td style="padding: 5px 8px;"><strong>C# / .NET 8 thuần</strong></td>
+                <td style="padding: 5px 8px;">Rất thấp — ILSpy đọc nguyên code &amp; khóa trong 5 giây.</td>
+                <td style="padding: 5px 8px;">Nhanh, dễ code WPF.</td>
+                <td style="padding: 5px 8px;"><span class="badge danger">Không đạt</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 5px 8px;"><strong>Chỉ dùng Obfuscar (.NET IL)</strong></td>
+                <td style="padding: 5px 8px;">Trung bình — đổi tên hàm &amp; giấu chuỗi, vẫn thấy luồng byte IL.</td>
+                <td style="padding: 5px 8px;">Nhẹ, tự động khi build.</td>
+                <td style="padding: 5px 8px;"><span class="badge warn">Chưa đủ</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 5px 8px;"><strong>Viết lại toàn bộ App bằng C++</strong></td>
+                <td style="padding: 5px 8px;">Cao — mã máy khó đọc.</td>
+                <td style="padding: 5px 8px;">Mất nhiều tháng, mất hệ sinh thái WPF.</td>
+                <td style="padding: 5px 8px;"><span class="badge warn">Quá đắt</span></td>
+              </tr>
+              <tr class="chosen">
+                <td style="padding: 5px 8px;"><strong>WPF + Obfuscar + Native C++20 DLL</strong> (Đang dùng)</td>
+                <td style="padding: 5px 8px;"><strong>Cao:</strong> Đẩy <code>VendorSecret</code>, ECDH &amp; AEAD xuống mã máy x64 (<code>/O2 /GS</code>), inline HMAC không lộ import; .NET có Obfuscar.</td>
+                <td style="padding: 5px 8px;">Giữ tốc độ WPF; có <strong>Startup Integrity Gate</strong> chặn nếu tráo DLL.</td>
+                <td style="padding: 5px 8px;"><span class="badge ok">Tối ưu nhất</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2">
+          <div class="card highlight" style="padding: 10px 14px;">
+            <h3><code>SimplePLC.NativeSecurity.dll</code> (Trước vs Sau)</h3>
+            <p style="font-size: 12.2px; margin-bottom: 4px;"><strong style="color: var(--danger);">Trước:</strong> Mở DLL .NET thấy ngay hằng số khóa trong mã IL.</p>
+            <p style="font-size: 12.2px;"><strong style="color: var(--success);">Sau:</strong> Khóa &amp; dẫn xuất nằm trong mã máy C++20 — quét <code>.rdata</code> ra <strong>0 byte plaintext</strong>.</p>
+          </div>
+          <div class="card highlight" style="padding: 10px 14px;">
+            <h3>File dự án <code>.synx</code> (<code>ProjectEncryptionCodec</code>)</h3>
+            <p style="font-size: 12.2px; margin-bottom: 4px;"><strong style="color: var(--danger);">Trước:</strong> <code>{"mqttPass":"123456","ip":"10.0.0.5"}</code> (đọc trộm được).</p>
+            <p style="font-size: 12.2px;"><strong style="color: var(--success);">Sau:</strong> <code>SPLCENC1</code> + Salt + Nonce + Ciphertext + Tag (sai pass/sửa 1B bị chặn).</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 8 / 14</span><span>Cân bằng giữa bảo mật mã máy &amp; tốc độ phát triển WPF</span></div>
+    </section>
+
+    <!-- SLIDE 6: CONNECT & HANDSHAKE EXPLAINED -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Trụ Cột 3 · Kết Nối &amp; Bắt Tay</div>
+          <h2>Bắt Tay PKI 2 Bước: Xác Minh Mạch Thật &amp; Tạo 2 Khóa Phiên</h2>
+        </div>
+        <span class="badge ok">SubFC 0x04, 0x01 &amp; 0x02</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Hai công nghệ cốt lõi lúc Connect</h3>
+            <ul>
+              <li><strong>1. Xác minh chứng chỉ (ECDSA + Root CA):</strong><br/>App xin chứng chỉ 144B của mạch (<code>SubFC 0x04</code>), dùng <code>RootCaPub</code> kiểm tra mạch chính hãng. Tiếp theo MCU ký vào Challenge <strong>162B</strong> (gồm cả <code>status_code</code> &amp; <code>hw_rev</code>) để chứng minh không phải mạch copy chứng chỉ.</li>
+              <li style="margin-top: 8px;"><strong>2. Trao đổi khóa tạm (ECDH P-256 + HKDF 68B):</strong><br/>Mỗi lần Connect, 2 bên tạo khóa tạm 1 lần, trao đổi phần công khai rồi dùng <strong>HKDF-SHA256</strong> tách thành <strong>2 khóa riêng</strong>: <code>K_app_to_mcu (32B)</code> và <code>K_mcu_to_app (32B)</code> + <code>SessionID (4B)</code>.</li>
+            </ul>
+          </div>
+          <div class="card why">
+            <h3>Tại sao phải tách 2 khóa theo 2 chiều?</h3>
+            <ul>
+              <li><strong>Chống trùng Nonce tuyệt đối:</strong> Chiều gửi dùng <code>K_app_to_mcu</code>, chiều trả lời dùng <code>K_mcu_to_app</code> — nên bộ đếm <code>0, 1, 2...</code> ở cả 2 chiều không bao giờ lặp lại cặp <code>(Key, Nonce)</code>.</li>
+              <li><strong>Forward Secrecy:</strong> Mỗi lần kết nối lại là một bộ khóa hoàn toàn mới; nghe lén trên dây không thể tính ra khóa.</li>
+              <li><strong>Áp dụng đồng nhất:</strong> Cả <strong>USB-CDC (COM)</strong> và <strong>Modbus TCP</strong> đều tự động bật Secure Tunnel qua <code>AppSecurityKeys.cs</code>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 10px 16px;">
+          <svg viewBox="0 0 1120 175" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrowB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#005a7a"/>
+              </marker>
+              <marker id="arrowG2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#107c41"/>
+              </marker>
+            </defs>
+            <rect x="30" y="8" width="210" height="32" rx="4" fill="#fff" stroke="#005a7a" stroke-width="1.5"/>
+            <text x="135" y="29" text-anchor="middle" fill="#141a23" font-size="12.5" font-weight="700">SynaptiX IDE (Host)</text>
+            <line x1="135" y1="40" x2="135" y2="170" stroke="#cbd5e1" stroke-dasharray="4,4"/>
+
+            <rect x="880" y="8" width="210" height="32" rx="4" fill="#fff" stroke="#107c41" stroke-width="1.5"/>
+            <text x="985" y="29" text-anchor="middle" fill="#141a23" font-size="12.5" font-weight="700">STM32 MCU (Device)</text>
+            <line x1="985" y1="40" x2="985" y2="170" stroke="#cbd5e1" stroke-dasharray="4,4"/>
+
+            <line x1="145" y1="62" x2="975" y2="62" stroke="#005a7a" stroke-width="2" marker-end="url(#arrowB)"/>
+            <text x="560" y="56" text-anchor="middle" fill="#005a7a" font-size="12" font-weight="700">Bước 1: Xin chứng chỉ (SubFC 0x04) → MCU trả DeviceCert 144B → App kiểm Root CA</text>
+
+            <line x1="145" y1="104" x2="975" y2="104" stroke="#005a7a" stroke-width="2" marker-end="url(#arrowB)"/>
+            <text x="560" y="98" text-anchor="middle" fill="#005a7a" font-size="12" font-weight="700">Bước 2A: SubFC 0x01 — Gửi App Ephemeral PubKey + AppSalt + VendorToken (8B)</text>
+
+            <line x1="975" y1="144" x2="145" y2="144" stroke="#107c41" stroke-width="2" marker-end="url(#arrowG2)"/>
+            <text x="560" y="138" text-anchor="middle" fill="#107c41" font-size="12" font-weight="700">Bước 2B: SubFC 0x02 — Trả MCU PubKey + Chữ ký 162B → HKDF 68B tách K_app_to_mcu &amp; K_mcu_to_app</text>
+          </svg>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 9 / 14</span><span>SecureTunnelSession.cs &amp; DeviceConnectionFactory.cs</span></div>
+    </section>
+
+    <!-- SLIDE 7: ENCRYPTED WIRE EXPLAINED -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Trụ Cột 3 · Trước Mã Hóa vs Sau Mã Hóa Trên Đường Truyền</div>
+          <h2>Ví Dụ Thực Tế: Gói Tin Modbus Biến Đổi Thế Nào? (<code>FC 0x64 / SubFC 0x03</code>)</h2>
+        </div>
+        <span class="badge ok">ChaCha20-Poly1305 AEAD</span>
+      </div>
+      <div class="slide-body">
+        <div class="card" style="padding: 12px 16px;">
+          <h3>Ví dụ cụ thể (Vector chuẩn ICD 15): Đọc 1 thanh ghi tại địa chỉ <code>0x0820</code></h3>
+          <div class="grid-2" style="margin-top: 6px; gap: 12px;">
+            <div style="background: var(--danger-soft); border: 1px solid #fecaca; padding: 8px 12px; border-radius: 4px;">
+              <strong style="color: var(--danger);">TRƯỚC MÃ HÓA (Plaintext RTU — 8 Bytes):</strong><br/>
+              <code>01 03 08 20 00 01 87 A0</code><br/>
+              <span style="font-size: 12px; color: var(--text-secondary);">Ai kẹp dây cũng đọc được ngay: Slave 1, đọc FC 0x03, địa chỉ 0x0820, số lượng 1.</span>
+            </div>
+            <div style="background: var(--success-soft); border: 1px solid #bbf7d0; padding: 8px 12px; border-radius: 4px;">
+              <strong style="color: var(--success);">SAU MÃ HÓA (Bọc trong FC 0x64 SubFC 0x03 — 45B RTU / 49B TCP):</strong><br/>
+              <code>01 64 03</code> + <code>53 58 08 00 78 56 34 12 00..00</code> + <code>B6 97 5E 8F 16 68 E9 4E</code> + <code>Tag 16B</code> + <code>CRC</code><br/>
+              <span style="font-size: 12px; color: var(--text-secondary);">Dữ liệu gốc biến thành chuỗi ngẫu nhiên; sửa 1 bit là MCU từ chối im lặng.</span>
+            </div>
+          </div>
+          <div class="byte-bar" style="margin-top: 10px;">
+            <div class="byte-seg" style="flex: 0.8; background: #1e3a5f;"><span class="title">1. Ngoài</span><span class="size">RTU 3B / TCP 9B</span></div>
+            <div class="byte-seg" style="flex: 1.2; background: #005a7a;"><span class="title">2. Header 16B (AAD)</span><span class="size">SOF|Len|SID|Ctr 8B</span></div>
+            <div class="byte-seg" style="flex: 2.9; background: #107c41;"><span class="title">3. Ciphertext = ChaCha20(K_dir, Nonce, Lệnh Modbus)</span><span class="size">1..216B (&le; 105 reg đọc / 103 reg ghi)</span></div>
+            <div class="byte-seg" style="flex: 1.2; background: #b45309;"><span class="title">4. Poly1305 Tag</span><span class="size">16B (Niêm phong)</span></div>
+            <div class="byte-seg" style="flex: 0.7; background: #334155;"><span class="title">5. Tail</span><span class="size">RTU 2B / TCP 0B</span></div>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 10px 14px;">
+          <h3>Giải thích chi tiết từng đoạn trên đường truyền (1..5)</h3>
+          <table style="font-size: 12.2px;">
+            <thead>
+              <tr>
+                <th style="width: 18%;">Phần trên dây</th>
+                <th style="width: 34%;">Chứa dữ liệu gì?</th>
+                <th style="width: 48%;">Vai trò bảo mật &amp; truyền thông</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Ngoài</strong> (3B / 9B)</td>
+                <td><code>SlaveID + FC 0x64 + SubFC 0x03</code> (TCP thêm 6B MBAP)</td>
+                <td>Định tuyến đúng khung vào bộ giải mã Secure Tunnel trên MCU.</td>
+              </tr>
+              <tr>
+                <td><strong>2. Header 16B</strong></td>
+                <td><code>SOF (0x5853)</code> | <code>Len (2B)</code> | <code>SessionID (4B)</code> | <code>Counter (8B)</code></td>
+                <td>Không mã hóa để MCU biết phiên nào, nhưng <strong>được ký AAD</strong> &amp; <code>Counter</code> tăng dần để chống phát lại (Anti-Replay).</td>
+              </tr>
+              <tr>
+                <td><strong>3. Ciphertext</strong></td>
+                <td>Khung Modbus RTU gốc được mã hóa <code>ChaCha20</code> (tối đa 216B)</td>
+                <td>Giấu toàn bộ lệnh đọc/ghi &amp; giá trị; chia chunk 16 reg để khung luôn <strong>&le; 256B (RTU)</strong> / <strong>&le; 260B (TCP)</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>4. Poly1305 Tag</strong></td>
+                <td>Mã xác thực 16B tính trên <code>Header 16B + Ciphertext</code></td>
+                <td>Niêm phong toàn vẹn — sửa 1 bit bất kỳ là tag sai &rarr; MCU hủy im lặng (Silent Drop).</td>
+              </tr>
+              <tr>
+                <td><strong>5. Tail</strong> (2B / 0B)</td>
+                <td><code>CRC-16</code> (chỉ có trên USB-CDC / RS-485)</td>
+                <td>Kiểm lỗi đường dây vật lý UART; Modbus TCP bỏ CRC-16 để tiết kiệm byte.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 10 / 14</span><span>SecureModbusRtuClient.cs &amp; ChaCha20Poly1305Rfc8439.cs</span></div>
+    </section>
+
+    <!-- SLIDE 8: ARCHITECTURE COMPARISON (WHY THIS DESIGN) -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Phân Tích &amp; Lựa Chọn Kỹ Thuật</div>
+          <h2>So Sánh Các Phương Án Mã Hóa Đường Truyền — Vì Sao Chọn Phương Án Này?</h2>
+        </div>
+        <span class="badge">Architecture Trade-offs</span>
+      </div>
+      <div class="slide-body">
+        <div class="card">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 22%;">Phương án</th>
+                <th style="width: 28%;">Ưu điểm</th>
+                <th style="width: 28%;">Nhược điểm / Rủi ro</th>
+                <th style="width: 22%;">Phù hợp với STM32 + RS-485?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Mã hóa đối xứng PSK cố định</strong> (AES/XOR dùng 1 khóa cứng)</td>
+                <td>Code rất ngắn, nhanh, không cần bắt tay khi Connect.</td>
+                <td>Không xác minh được phần cứng thật/giả; 1 khóa dùng mãi mãi (dễ phân tích, không có Forward Secrecy).</td>
+                <td><span class="badge danger">Kém an toàn</span></td>
+              </tr>
+              <tr>
+                <td><strong>2. Chỉ mã hóa lúc Connect</strong> (Đăng nhập xong truyền Modbus thô)</td>
+                <td>Tốc độ truyền dữ liệu sau Connect nhanh tối đa.</td>
+                <td>Ai kẹp dây RS-485 sau khi Connect vẫn đọc &amp; chèn lệnh giả mạo thoải mái.</td>
+                <td><span class="badge danger">Hở toàn bộ đường truyền</span></td>
+              </tr>
+              <tr>
+                <td><strong>3. TLS 1.3 / mbedTLS đầy đủ</strong></td>
+                <td>Chuẩn Internet mạnh nhất, thư viện sẵn có.</td>
+                <td>Tốn <strong>60–100 KB RAM/Flash</strong>, sinh ra cho TCP/IP; rất cồng kềnh và trễ lớn khi ép chạy qua khung Modbus RTU trên RS-485.</td>
+                <td><span class="badge warn">Quá nặng cho MCU &amp; RS-485</span></td>
+              </tr>
+              <tr class="chosen">
+                <td><strong>4. PKI (ECDH/ECDSA) + ChaCha20-Poly1305 qua FC 0x64</strong> (Đang dùng)</td>
+                <td>Chạy tự nhiên trên khung <strong>Modbus RTU &amp; TCP</strong>; rất nhẹ Flash/RAM trên Cortex-M (ChaCha20 không cần phần cứng AES); có chống giả + chống nghe lén + chống phát lại + Rekey.</td>
+                <td>Tốn thêm 41B overhead mỗi gói (<code>Header 16B + Tag 16B + khung ngoài</code>) và ~150 ms bắt tay lúc Connect đầu.</td>
+                <td><span class="badge ok">Tối ưu cho PLC / MCU</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card why">
+          <h3>Chốt lại lý do chọn ChaCha20-Poly1305 thay vì AES-GCM trên vi điều khiển</h3>
+          <p>
+            Không phải chip STM32 nào cũng có bộ tăng tốc phần cứng AES (CRYP). Trên CPU ARM Cortex-M thuần phần mềm, <strong>ChaCha20-Poly1305</strong> (chuẩn RFC 8439, cũng là chuẩn Google/Cloudflare dùng cho thiết bị di động) chạy <strong>nhanh hơn, ít tốn RAM hơn và chống tấn công đo thời gian (timing attack)</strong> tốt hơn AES phần mềm.
+          </p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 11 / 14</span><span>Trade-off Analysis — Tại sao là ECDH + ChaCha20-Poly1305</span></div>
+    </section>
+
+    <!-- SLIDE 9: ACCESS CONTROL & DUAL MODE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Vận Hành Thực Tế</div>
+          <h2>Mật Khẩu PLC, Chống Dò Mật Khẩu &amp; Chế Độ Chuyển Tiếp (Dual-Mode)</h2>
+        </div>
+        <span class="badge warn">Operability</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Mật khẩu thiết bị &amp; Anti-Brute-Force</h3>
+            <ul>
+              <li><strong>Giai đoạn 1 vs Giai đoạn 2:</strong> Mặc định firmware Giai đoạn 1 trả <code>0x06 (NotSupported)</code> — PLC không hỏi pass để kỹ sư cắm là dùng ngay. Giai đoạn 2 (tùy chọn) dành cho khách OEM muốn khóa đọc ngược chương trình.</li>
+              <li><strong>Đặt / Xóa mật khẩu (<code>PBKDF2-SHA256</code>):</strong> MCU chỉ lưu Salt + Hash 1,000 vòng; lệnh Xóa mật khẩu (<code>0x12</code>) bắt buộc xác minh đúng mật khẩu cũ trước khi xóa.</li>
+              <li><strong>Chống dò mật khẩu:</strong> Nhập sai liên tiếp → MCU tự khóa tạm thời mới cho thử lại.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Tại sao có Dual-Mode (<code>Strict = false</code> vs <code>true</code>)?</h3>
+            <table>
+              <thead><tr><th>Chế độ</th><th>Hành vi của MCU</th><th>Khi nào dùng?</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="badge warn">Strict = false</span></td>
+                  <td>Nhận cả <code>FC 0x64</code> mã hóa lẫn Modbus thô.</td>
+                  <td>Nhà máy cần giữ HMI/cảm biến RS-485 cũ chạy song song trong lúc chuyển đổi.</td>
+                </tr>
+                <tr>
+                  <td><span class="badge ok">Strict = true</span></td>
+                  <td><strong>Silent Drop 100%</strong> mọi gói không mã hóa.</td>
+                  <td>Sản phẩm xuất xưởng bảo mật cao: từ chối im lặng (không phản hồi lỗi) để kẻ quét không biết cổng đang mở.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card highlight">
+          <h3>Ưu điểm của cơ chế Silent Drop trong <code>Strict = true</code></h3>
+          <p>Khác với việc trả về mã lỗi Modbus Exception (giúp hacker biết thiết bị đang sống và đang từ chối gì), MCU khi nhận gói giả mạo hoặc plaintext ở chế độ Strict sẽ <strong>im lặng hoàn toàn</strong>, khiến công cụ quét cổng tự timeout.</p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 12 / 14</span><span>McuSecurityModule.cs &amp; PlcSecurityConfigDialog.xaml.cs</span></div>
+    </section>
+
+    <!-- SLIDE 10: VERIFICATION EVIDENCE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Bằng Chứng Kiểm Chứng</div>
+          <h2>Hệ Thống Đã Được Kiểm Thử Thực Tế Như Thế Nào?</h2>
+        </div>
+        <span class="badge ok">Verified on Wire</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="metric-box"><div class="metric-val">2,878</div><div class="metric-lbl">Unit &amp; Integration Tests PASS</div></div>
+          <div class="metric-box"><div class="metric-val">14 / 14</div><div class="metric-lbl">Kịch bản tấn công trên COM7 ↔ COM9</div></div>
+          <div class="metric-box"><div class="metric-val">9 / 9</div><div class="metric-lbl">Kiểm toán nhị phân &amp; Tamper Gate</div></div>
+          <div class="metric-box"><div class="metric-val blue">42 / 42</div><div class="metric-lbl">BenchmarkDotNet Hot-Path</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>14 Kịch Bản Tấn Công Giả Lập Trên Dây COM7 ↔ COM9</h3>
+            <ul>
+              <li><strong>Chống giả &amp; nghe lén:</strong> Từ chối chứng chỉ ký bởi CA giả, kiểm tra gói trên dây không lộ thanh ghi gốc.</li>
+              <li><strong>Chống sửa &amp; phát lại:</strong> Bắn lại gói <code>FC 0x64</code> cũ và sửa 1 bit ciphertext (vẫn tính lại đúng CRC-16) → MCU đều bắt được và Silent Drop.</li>
+              <li><strong>Chịu tải &amp; mật khẩu:</strong> Auto Re-keying xoay SessionId không rớt lệnh; khóa 5s khi sai mật khẩu 3 lần; chạy <strong>Native C++20 DLL</strong> thật qua dây serial.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Kiểm Toán Độ An Toàn File Phát Hành (.exe / .dll)</h3>
+            <ul>
+              <li><strong>Scan vùng nhớ <code>.rdata</code>:</strong> Xác nhận <code>SimplePLC.NativeSecurity.dll</code> chứa <strong>0 byte plaintext</strong> của <code>VENDOR_SECRET</code> và không import <code>BCryptCreateHash</code>.</li>
+              <li><strong>Scan Obfuscar:</strong> Chuỗi nội bộ như <code>SPLC-SEC-V2-SESSION</code> không đọc được trong <code>SimplePLC.Protocol.dll</code>.</li>
+              <li><strong>Release Tamper Gate:</strong> Xóa file DLL bảo mật → <code>SynaptixIDE.exe</code> tự chặn khởi động (<code>ExitCode = 1</code>).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 13 / 14</span><span>scripts/run_security_audit_suite.ps1</span></div>
+    </section>
+
+    <!-- SLIDE 11: ROADMAP & DISCUSSION -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Trạng Thái &amp; Thảo Luận</div>
+          <h2>Sẵn Sàng Cho Device Test &amp; Lộ Trình Lên Production</h2>
+        </div>
+        <span class="badge ok">Ready for Device Test</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card why">
+            <h3>Hiện tại đã đạt chuẩn để Device Test</h3>
+            <ul>
+              <li>Đã đồng bộ khóa <strong>Dev Test (<code>DevKeys</code>)</strong> giữa <code>AppSecurityKeys.cs</code>, <code>SynaptixFactoryTool</code> và đặc tả firmware <code>98-splc_secure_wire.h</code>.</li>
+              <li>Đã khắc phục lỗi kẹt cổng COM khi hỏi mật khẩu và lỗi xung đột luồng LiveWatch/Deploy qua <code>SemaphoreSlim _ioLock</code>.</li>
+              <li>Sẵn sàng cắm bo mạch STM32 thật để test chéo App ↔ Firmware.</li>
+            </ul>
+          </div>
+          <div class="card highlight">
+            <h3>4 Việc Cần Chốt Trước Khi Bán Thương Mại (Production)</h3>
+            <ul>
+              <li><strong>1. Tách khóa Production:</strong> Tạo bộ <strong>Production Root CA</strong> (cất Private Key offline) và thay <code>VendorSecret</code> mới, tuyệt đối không dùng <code>DevKeys</code>.</li>
+              <li><strong>2. Đóng gói lại Installer:</strong> Chạy <code>build-installer.ps1</code> (hoặc CI GitHub Actions) để đóng gói đủ <code>NativeSecurity.dll</code> + Obfuscar mới nhất.</li>
+              <li><strong>3. Bật Strict &amp; Lock Chip:</strong> Khi xuất xưởng lô hàng chính thức, bật <code>Strict = true</code> và khóa trạng thái chip sau bước FAT.</li>
+              <li><strong>4. Thống nhất nhóm:</strong> Chốt quy trình giữ khóa CA offline và phân quyền vận hành Factory Tool.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card" style="text-align: center; padding: 14px;">
+          <strong style="font-size: 16px; color: #005a7a;">Thảo Luận Nhóm (App · Firmware · QA · Sản Xuất)</strong>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Slide 14 / 14</span><span>SynaptiX IDE &amp; SimplePLC Security Architecture</span></div>
+    </section>
+
+  </div>
+
+  <div class="nav-bar">
+    <button class="nav-btn" id="prevBtn">← Trước</button>
+    <span class="nav-counter" id="counter">1 / 14</span>
+    <button class="nav-btn" id="nextBtn">Sau →</button>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const counter = document.getElementById('counter');
+      const progressFill = document.getElementById('progressFill');
+      let current = 0;
+
+      function showSlide(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        counter.textContent = (current + 1) + ' / ' + slides.length;
+        progressFill.style.width = (((current + 1) / slides.length) * 100) + '%';
+        if (history.replaceState) {
+          history.replaceState(null, '', '#slide-' + (current + 1));
+        }
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', () => showSlide(current - 1));
+      document.getElementById('nextBtn').addEventListener('click', () => showSlide(current + 1));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          showSlide(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          showSlide(current - 1);
+        } else if (e.key === 'Home') {
+          showSlide(0);
+        } else if (e.key === 'End') {
+          showSlide(slides.length - 1);
+        }
+      });
+
+      const hashMatch = window.location.hash.match(/^#slide-(\d+)$/);
+      showSlide(hashMatch ? parseInt(hashMatch[1], 10) - 1 : 0);
+    })();
+  </script>
+</body>
+</html>
