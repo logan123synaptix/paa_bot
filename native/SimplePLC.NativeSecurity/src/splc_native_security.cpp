@@ -634,7 +634,7 @@ SPLC_API int32_t __cdecl splc_sec_verify_handshake_resp(
     std::memcpy(challenge_in + 32, resp148 + 4, 64);
     std::memcpy(challenge_in + 96, ctx->app_pub_xy, 64);
     challenge_in[160] = resp148[2]; // status_code
-    challenge_in[161] = resp148[3]; // version
+    challenge_in[161] = kProtoV2;   // protocol_version (0x02, chống hạ cấp; không phải resp148[3] mcu_hw_revision)
     if (!VerifyEcdsaP256(cert144 + 16, challenge_in, sizeof(challenge_in), resp148 + 84)) {
         return SPLC_ERR_BAD_SIG;
     }

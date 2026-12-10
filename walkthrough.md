@@ -2941,3 +2941,17 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 ### 60.2. Kiểm Định Trước Phát Hành v2.15.22
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 10 files.
+
+---
+
+## 61. Phát Hành Phiên Bản v2.15.23 (Chuẩn Hóa Chữ Ký Thách Thức `162 B` `protocol_version = 0x02` Trên Kênh Bảo Mật)
+
+### 61.1. Đồng Bộ Interop C++20 Native, C# & Firmware STM32H5
+- **[`splc_native_security.cpp`](file:///g:/HoaNV/Projects/SimplePLC/native/SimplePLC.NativeSecurity/src/splc_native_security.cpp) & [`ManagedSecureCryptoEngine.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Security/ManagedSecureCryptoEngine.cs):** Sử dụng hằng số phiên bản giao thức `kProtoV2` / `SecureWireConstants.ProtocolVersionV2` (`0x02`) tại byte thứ `161` của đầu vào chữ ký thách thức `162 B` thay vì lấy `resp148[3]` (`mcu_hw_revision`).
+- **[`McuSecurityModule.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Security/McuSecurityModule.cs):** Ký thách thức bằng `ProtocolVersionV2` (`0x02`) và giữ `mcuHwRevision = 0x00` trên trường `resp148[3]`.
+- **[`15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md) & [`NativeSecureChannelProviderTests.cs`](file:///g:/HoaNV/Projects/SimplePLC/tests/SimplePLC.Infrastructure.Tests/Security/NativeSecureChannelProviderTests.cs):** Đồng bộ đặc tả ICD và kiểm thử tương thích chéo C++20 ↔ C#.
+
+### 61.2. Kiểm Định Trước Phát Hành v2.15.23
+- `native\build-native.ps1`: **[PASS]** — Biên dịch lại `SimplePLC.NativeSecurity.dll` thành công.
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 2 files.

@@ -306,6 +306,62 @@ public sealed class NativeSecureChannelProviderTests
         Assert.Equal(SecureWireConstants.HandshakeReqSize + 5, capturedTxFrames[1].Length);
     }
 
+    [Fact]
+    public async Task VerifyCertAndCompleteHandshake_BoardReturnsHwRevisionZero_VerifiesWithProtocolVersion0x02()
+    {
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        using var managed = new ManagedSecureCryptoEngine();
+
+        byte[] certFrame = await mcuSec.ProcessFc64FrameAsync(
+            1, SecureWireConstants.SubFcGetCert, ReadOnlyMemory<byte>.Empty, (_, _) => Task.FromResult(Array.Empty<byte>()));
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(certFrame.AsMemory(), out _, out _, out ReadOnlyMemory<byte> certMem));
+        DeviceCertificate cert = SecureWireCodec.DecodeDeviceCertificate(certMem.Span);
+
+        HandshakeRequest req = managed.BuildHandshakeRequest(TestVendorSecret, out byte[] appPubXY, out byte[] appSalt);
+        byte[] reqBytes = new byte[SecureWireConstants.HandshakeReqSize];
+        SecureWireCodec.EncodeHandshakeRequest(req, reqBytes);
+
+        byte[] respFrame = await mcuSec.ProcessFc64FrameAsync(
+            1, SecureWireConstants.SubFcHandshakeReq, reqBytes, (_, _) => Task.FromResult(Array.Empty<byte>()));
+        Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(respFrame.AsMemory(), out _, out _, out ReadOnlyMemory<byte> respMem));
+        HandshakeResponse resp = SecureWireCodec.DecodeHandshakeResponse(respMem.Span);
+
+        // Board thật trả mcu_hw_revision = 0x00 (hoặc 0x07 trong MockLink) trong khi chữ ký 162B dùng protocol_version = 0x02
+        Assert.Equal((byte)0x00, resp.McuHwRevision);
+        Assert.True(managed.VerifyCertAndCompleteHandshake(
+            rootCaPubXY, cert, resp, appSalt, appPubXY, out _, out _, out uint managedSid));
+        Assert.NotEqual(0u, managedSid);
+
+        // Thay đổi McuHwRevision trên wire không làm hỏng chữ ký vì byte 161 là protocol_version = 0x02
+        HandshakeResponse respWithHwRev7 = resp with { McuHwRevision = 0x07 };
+        using var managed2 = new ManagedSecureCryptoEngine();
+        // Verify trực tiếp qua BuildChallengeInput(0x02) + VerifySignatureP256
+        byte[] challenge162 = ManagedSecureCryptoEngine.BuildChallengeInput(
+            appSalt, respWithHwRev7.McuSalt, respWithHwRev7.McuPublicKeyXY, appPubXY,
+            (byte)respWithHwRev7.StatusCode, SecureWireConstants.ProtocolVersionV2);
+        Assert.True(ManagedSecureCryptoEngine.VerifySignatureP256(
+            cert.DevicePublicKeyXY, challenge162, respWithHwRev7.McuChallengeSignatureRS));
+
+        // Nếu test Native DLL với HandshakeResponse có McuHwRevision = 0x00
+        if (NativeSecureChannelProvider.IsNativeLibraryAvailable())
+        {
+            using var native = new NativeSecureChannelProvider(flags: 1);
+            HandshakeRequest nativeReq = native.BuildHandshakeRequest(TestVendorSecret, out byte[] natAppPub, out byte[] natSalt);
+            byte[] natReqBytes = new byte[SecureWireConstants.HandshakeReqSize];
+            SecureWireCodec.EncodeHandshakeRequest(nativeReq, natReqBytes);
+
+            byte[] natRespFrame = await mcuSec.ProcessFc64FrameAsync(
+                1, SecureWireConstants.SubFcHandshakeReq, natReqBytes, (_, _) => Task.FromResult(Array.Empty<byte>()));
+            Assert.True(SecureWireCodec.TryUnwrapModbusFc64RtuFrame(natRespFrame.AsMemory(), out _, out _, out ReadOnlyMemory<byte> natRespMem));
+            HandshakeResponse natResp = SecureWireCodec.DecodeHandshakeResponse(natRespMem.Span);
+            Assert.Equal((byte)0x00, natResp.McuHwRevision);
+
+            Assert.True(native.VerifyCertAndCompleteHandshake(
+                rootCaPubXY, cert, natResp, natSalt, natAppPub, out _, out _, out uint nativeSid));
+            Assert.NotEqual(0u, nativeSid);
+        }
+    }
+
     private sealed class CapturingLoopbackUsbCdcTransport(
         Func<ReadOnlyMemory<byte>, Task> onWriteAsync,
         Func<Memory<byte>, int> onRead) : IUsbCdcTransport

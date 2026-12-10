@@ -65,14 +65,14 @@ public sealed class ManagedSecureCryptoEngine : ISecureChannelProvider, IDisposa
             return false;
         }
 
-        // 2. Xác minh chữ ký Challenge (162B gồm status_code và mcu_hw_revision) bằng DevicePublicKeyXY trong chứng chỉ
+        // 2. Xác minh chữ ký Challenge (162B gồm status_code và protocol_version = 0x02, không dùng McuHwRevision) bằng DevicePublicKeyXY trong chứng chỉ
         byte[] challengeDigestInput = BuildChallengeInput(
             appSalt,
             response.McuSalt,
             response.McuPublicKeyXY,
             appPublicKeyXY,
             (byte)response.StatusCode,
-            response.McuHwRevision);
+            SecureWireConstants.ProtocolVersionV2);
 
         if (!VerifySignatureP256(certificate.DevicePublicKeyXY, challengeDigestInput, response.McuChallengeSignatureRS))
         {

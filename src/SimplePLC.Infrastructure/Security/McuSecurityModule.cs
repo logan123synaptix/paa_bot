@@ -280,7 +280,7 @@ public sealed class McuSecurityModule : IDisposable
         SecureStatusCode status = _passwordHash is not null
             ? SecureStatusCode.PasswordRequired
             : SecureStatusCode.Ok;
-        const byte protocolVersion = 0x20;
+        const byte mcuHwRevision = 0x00;
 
         byte[] challengeInput = ManagedSecureCryptoEngine.BuildChallengeInput(
             req.AppSalt,
@@ -288,13 +288,13 @@ public sealed class McuSecurityModule : IDisposable
             mcuPubXY,
             req.AppPublicKeyXY,
             (byte)status,
-            protocolVersion);
+            SecureWireConstants.ProtocolVersionV2);
         byte[] challengeSig = ManagedSecureCryptoEngine.SignDataP256(
             _devicePrivateKeyD,
             _deviceCertificate.DevicePublicKeyXY,
             challengeInput);
 
-        var resp = new HandshakeResponse(status, protocolVersion, mcuPubXY, mcuSalt, challengeSig);
+        var resp = new HandshakeResponse(status, mcuHwRevision, mcuPubXY, mcuSalt, challengeSig);
         Span<byte> respBytes = stackalloc byte[SecureWireConstants.HandshakeRespSize];
         SecureWireCodec.EncodeHandshakeResponse(resp, respBytes);
         return SecureWireCodec.WrapModbusFc64RtuFrame(slaveId, SecureWireConstants.SubFcHandshakeResp, respBytes);

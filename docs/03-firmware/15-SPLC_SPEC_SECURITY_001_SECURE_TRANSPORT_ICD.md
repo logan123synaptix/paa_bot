@@ -122,10 +122,10 @@ Kích thước cố định: **148 bytes** (tổng khung Modbus RTU = `153 bytes
 | :---: | :--- | :---: | :--- |
 | `0..1` | `magic_sof` | UINT16 | `0x5353` (Little-Endian của `'S'`, `'S'`: `0x53`, `0x53`). |
 | `2` | `status_code` | UINT8 | `0x00` = Success, `0x01` = Invalid Token *(dành riêng, MCU phiên bản này không gửi — sai token là Silent Drop)*, `0x02` = Crypto Busy *(dành riêng, MCU phiên bản này không gửi — `non_os` tính đồng bộ)*, `0x03` = Password Required. |
-| `3` | `mcu_hw_revision` | UINT8 | Phiên bản giao thức / phần cứng rút gọn `1 B` (đưa vào byte cuối của chữ ký thách thức `162 B`; IDE không đối chiếu giá trị này với `device_cert.hw_revision`). |
+| `3` | `mcu_hw_revision` | UINT8 | Phiên bản bo mạch phần cứng rút gọn `1 B` (board hiện tại trả `0x00`; IDE không đối chiếu với `device_cert.hw_revision` và **không** đưa vào chữ ký `162 B`). |
 | `4..67` | `mcu_pubkey_xy` | UINT8[64] | Tọa độ $X, Y$ của MCU Ephemeral ECDH Public Key (Big-Endian). |
 | `68..83` | `mcu_salt` | UINT8[16] | Chuỗi số ngẫu nhiên 128-bit từ bộ TRNG của STM32. |
-| `84..147` | `mcu_challenge_sig_rs` | UINT8[64] | Chữ ký ECDSA P-256 bằng `DevicePrivateKey` trên `SHA256(app_salt \|\| mcu_salt \|\| mcu_pubkey_xy \|\| app_pubkey_xy \|\| status_code \|\| version)` (`162 B`, xem mục 6.3). |
+| `84..147` | `mcu_challenge_sig_rs` | UINT8[64] | Chữ ký ECDSA P-256 bằng `DevicePrivateKey` trên `SHA256(app_salt \|\| mcu_salt \|\| mcu_pubkey_xy \|\| app_pubkey_xy \|\| status_code \|\| protocol_version)` (`162 B`, với `protocol_version = 0x02`, xem mục 6.3). |
 
 ---
 
@@ -251,8 +251,8 @@ Trên **STM32H523CCU6**, vùng Flash bảo mật sử dụng **1 sector Flash ri
 ### 6.3. Quy Chuẩn Dẫn Xuất Khóa HKDF, Challenge Signature & AEAD (Interoperability Spec)
 Để đảm bảo tính tương thích tuyệt đối (bit-for-bit) giữa `SimplePLC.NativeSecurity.dll` (C++20), `SimplePLC.Protocol` (C#) và STM32 Firmware (C):
 - **Challenge Signature Input (`162 Bytes`):**
-  - `app_salt (16B) || mcu_salt (16B) || mcu_pubkey_xy (64B) || app_pubkey_xy (64B) || status_code (1B) || version (1B)`.
-  - Ký bằng `DevicePrivateKey` (ECDSA P-256, SHA-256, IEEE P1363 `r || s` 64 B) để chống lật cờ `status_code` và chống hạ cấp `version`.
+  - `app_salt (16B) || mcu_salt (16B) || mcu_pubkey_xy (64B) || app_pubkey_xy (64B) || status_code (1B) || protocol_version (1B = 0x02)`.
+  - Ký bằng `DevicePrivateKey` (ECDSA P-256, SHA-256, IEEE P1363 `r || s` 64 B) để chống lật cờ `status_code` và chống hạ cấp `protocol_version` (không dùng `mcu_hw_revision`).
 - **HKDF-SHA256 Extract & Expand (`RFC 5869`):**
   - `IKM` = `ECDH_SharedSecret (32 Bytes)` (tọa độ $X$ theo Big-Endian).
   - `Salt` = `app_salt (16B) || mcu_salt (16B)` (tổng `32 Bytes`).
