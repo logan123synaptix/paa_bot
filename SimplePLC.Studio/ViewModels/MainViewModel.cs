@@ -1421,7 +1421,12 @@ public partial class MainViewModel : ObservableObject
                 DeviceVariantText = variantText,
                 HwVersion = $"v{d.HwVersionString}",
                 FwVersion = $"v{d.FwVersionString}",
-                WireProfileText = r.WireProfile == 2 ? "Wire Profile V2 (Diag/Commissioning)" : "Wire Profile V1",
+                WireProfileText = r.WireProfile switch
+                {
+                    1 => "Wire Profile V1",
+                    2 => "Wire Profile V2 (Diag/Commissioning)",
+                    _ => $"Wire Profile V{r.WireProfile} (Unified Option A)"
+                },
                 RuleFormatText = $"v{d.RuleFormatVersion}.0",
                 DigitalInputs = r.DigitalInputCount,
                 DigitalOutputs = r.DigitalOutputCount,
@@ -1478,7 +1483,7 @@ public partial class MainViewModel : ObservableObject
                 DeviceVariantText = variantText,
                 HwVersion = hwVersionStr,
                 FwVersion = fwStatus,
-                WireProfileText = "Wire Profile V2 (Standard)",
+                WireProfileText = "Wire Profile V3 (Unified Option A)",
                 RuleFormatText = "v2.0",
                 DigitalInputs = meta.DigitalInputs,
                 DigitalOutputs = meta.DigitalOutputs,
@@ -2326,7 +2331,7 @@ public partial class MainViewModel : ObservableObject
                 CurrentProjectMetadata.DeviceClass,
                 CurrentProjectMetadata.ProductVariant,
                 protocolVersion: DeviceProfileBuilder.ProtocolVersionV2,
-                wireProfile: DeviceProfileBuilder.WireProfileV2,
+                wireProfile: DeviceProfileBuilder.WireProfileV3,
                 maxRules: (ushort)CurrentProjectMetadata.MaxRules,
                 runtimeTagCount: (ushort)resources.TotalTags,
                 resources: resources,
@@ -2905,17 +2910,6 @@ public partial class MainViewModel : ObservableObject
                 CurrentProjectMetadata.DtuConfig.IncludeSequence = (dtu.PayloadFlags & 0x08) != 0;
                 CurrentProjectMetadata.DtuConfig.IncludeHexStream = (dtu.PayloadFlags & 0x10) != 0;
                 CurrentProjectMetadata.DtuConfig.IncludePayloadLength = (dtu.PayloadFlags & 0x20) != 0;
-
-                if (dtu.HttpConfig != null)
-                {
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.Enabled = dtu.HttpConfig.Enabled;
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.Method = dtu.HttpConfig.Method == SimplePLC.Protocol.Enums.DtuHttpMethod.Put ? "PUT" : "POST";
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.Url = dtu.HttpConfig.Url ?? string.Empty;
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.Headers = dtu.HttpConfig.CustomHeaders ?? string.Empty;
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.TimeoutSec = dtu.HttpConfig.TimeoutSec > 0 ? dtu.HttpConfig.TimeoutSec : (ushort)10;
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.PeriodicIntervalSec = dtu.HttpConfig.PeriodicIntervalSec > 0 ? dtu.HttpConfig.PeriodicIntervalSec : (ushort)5;
-                    CurrentProjectMetadata.DtuConfig.HttpSettings.TriggerMode = dtu.HttpConfig.TriggerMode.ToString();
-                }
 
                 if (dtu.TcpConfig != null)
                 {

@@ -1,5 +1,19 @@
 # SimplePLC Platform Contract Changelog
 
+## [2.17.0 / Studio v2.15.25] - 2026-12-11 (UNIFIED OUTBOUND V3, WIREPROFILE V3, HTTP 127-CHAR LIMITS & LEGACY DTU HTTP REMOVAL)
+- **Unified 16-Slot Outbound V3 (`WireProfileV3`, `0x2000..0x38E5`, `16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`, `02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`):**
+  - Consolidated `MQTT_PUB` and `HTTP_CLIENT` into a shared 16-slot Outbound pool at `0x2000..0x33FF` (`BlockKind = 0` MQTT, `BlockKind = 1` HTTP), shifting `MQTT_SUB` (`8` blocks) to `0x3400..0x37FF` and MQTT Broker / LWT / TLS / Commit to `0x3800..0x38E5`.
+  - Switched `HardwareDevicePreset` to `DeviceProfileBuilder.WireProfileV3` and removed legacy `DtuHttpConfigDto` (`0x1600` DTU HTTP section removed from `DtuGatewayStudioView.xaml`; HTTP REST is authored exclusively via `HTTP_CLIENT` FBD blocks).
+  - Enforced `127`-char null-terminated register ceilings (`HttpSlotUrlMaxChars`, `HttpSlotHeadersMaxChars`, `HttpSlotTemplateMaxChars = 127`) in `ModbusRegisterMap`, `DtuEndpointValidator`, and `HttpClientConfigControl.xaml`.
+
+## [2.16.8 / Studio v2.15.20..v2.15.24] - 2026-12-10 (4-GATE GOLDEN WIRE, 162B PROTOCOL_VERSION=0x02, {unit} TOKEN & QA HARDENING)
+- **Security Protocol & Credential Hardening (`v2.15.20`–`v2.15.23`):**
+  - Aligned 162-byte challenge signature `protocol_version` byte to `0x02` across C++20 `NativeSecurity`, C# `ManagedSecureCryptoEngine`, and STM32H5 Firmware ICD (`15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`).
+  - Synced Sector 25 & `PRODUCT_STATE` security documentation, hardened Device Password & DPAPI credential protection, and expanded E2E/HILT security verification.
+- **Compiler, UI Input & 4-Gate Testing Standard (`v2.15.20`–`v2.15.24`):**
+  - Added `{unit}` payload macro placeholder, DTU/HTTP string trimming, `TimerNoQSelector`, `NumericTextCommitHelper`, and `RuleTableWriter` / HTTP+TCP `F6` reconstruction hardening.
+  - Standardized 4-Gate Golden Wire test suite (`MqttAndHttpGoldenWireTests`, `OutboundSlotCodecTests`, `SecureCryptoGoldenVectorTests`).
+
 ## [2.16.7 / Studio v2.15.19] - 2026-12-09 (DTU ROUTING +9..+12 TAGS, WI-FI HTTP/TCP SUPPORT & COM7/COM9 HILT E2E)
 - **DTU Routing Register Expansion (`0x1680..0x16BF`, `DtuConfigCodec`, `docs/03-firmware/12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md`, `99-splc_dtu_wire.h`):**
   - Allocated 4 tag index registers from the `reserved` area of `0x1680`: `HttpTrigTagIndex` (`+9`), `HttpStatusTagIndex` (`+10`), `TcpSendTagIndex` (`+11`), and `TcpConnectedTagIndex` (`+12`) (`0xFFFF` = unused).

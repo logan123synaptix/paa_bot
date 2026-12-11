@@ -32,6 +32,12 @@ public sealed class HttpClientSlotConfigDto
     /// <summary>HTTP payload formatting mode (Standard, Custom, or Raw).</summary>
     public DtuPayloadMode PayloadMode { get; set; } = DtuPayloadMode.Standard;
 
+    /// <summary>Whether HTTPS mutual TLS (mTLS) client certificate is enabled (ControlFlags bit 6, Phase 2+).</summary>
+    public bool UseMtls { get; set; }
+
+    /// <summary>CA certificate source selector (ControlFlags bit 7: 0 = Shared/System, 1 = Custom, Phase 2+).</summary>
+    public byte CaSource { get; set; }
+
     /// <summary>HTTP request timeout in seconds (1..60).</summary>
     public ushort TimeoutSec { get; set; } = 10;
 

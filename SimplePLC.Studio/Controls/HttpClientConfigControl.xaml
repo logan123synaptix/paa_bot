@@ -63,7 +63,7 @@
                                        VerticalAlignment="Bottom" Margin="0,0,0,5" />
 
                             <DockPanel Grid.Row="0" Grid.Column="2" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Url.Length, StringFormat='{}{0}/128'}" 
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Url.Length, StringFormat='{}{0}/127'}" 
                                            FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}"
@@ -101,7 +101,7 @@
 
                             <!-- Row 0: Labels -->
                             <DockPanel Grid.Row="0" Grid.Column="0" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/128'}" 
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/127'}" 
                                            FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}"
@@ -302,11 +302,16 @@
 
                         <!-- MODE 2: CUSTOM JSON TEMPLATE (Freeform Editor) -->
                         <StackPanel Visibility="{Binding IsCustomMode, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding [HttpClientFieldTemplate], Source={x:Static services:LocalizationService.Instance}}" 
-                                       FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomTemplate.Length, StringFormat='{}{0}/127'}"
+                                           FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding [HttpClientFieldTemplate], Source={x:Static services:LocalizationService.Instance}}" 
+                                           FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            </DockPanel>
 
                             <TextBox x:Name="TxtCustomTemplate" 
                                      Text="{Binding CustomTemplate, UpdateSourceTrigger=PropertyChanged}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotTemplateMaxChars}"
                                      ToolTip="{Binding [HttpClientFieldTemplateTip], Source={x:Static services:LocalizationService.Instance}}"
                                      AcceptsReturn="True" AcceptsTab="True" MinLines="8" MaxLines="14"
                                      FontFamily="Consolas" FontSize="11" Padding="8,6"

@@ -58,8 +58,8 @@ Every parameter below reflects the hard deterministic ceiling enforced by both S
 | Modbus RTU Master Pollers (`MB_READ`) | `4` blocks per project | Up to `4` dynamic tag-mapped output pins per `MB_READ` block (`PinLabel <= 12 chars`). |
 | Modbus RTU Master Writers (`MB_WRITE`) | `4` blocks per project | Supports `Channel-Indexed` mode or `Direct Registers` (`FC05, FC06, FC15, FC16`). |
 | Direct Hardware Actuators (`DIRECT_WRITE`) | `8` blocks (`DO0 .. DO7`) | `1` dedicated hardware block per physical digital output pin (`DO`, `PWM`, `PTO`, or `AddressableBus`). |
-| MQTT Telemetry Publishers (`MQTT_PUB`) | `8` blocks per project | Up to `8` telemetry fields (`{val1}..{val8}`) per `MQTT_PUB` block (`0x2000..0x29FF`). |
-| MQTT Command Subscribers (`MQTT_SUB`) | `8` blocks per project | Up to `4` atomic JSON extraction pins per `MQTT_SUB` block (`480`-byte inbound payload, `0x2A00..0x2DFF`); Inbound `FIFO` Queue `<= 16` messages. |
+| MQTT Telemetry Publishers (`MQTT_PUB`) | `16` Unified Outbound slots (`MQTT_PUB` + `HTTP_CLIENT`) | Up to `8` telemetry fields (`{val1}..{val8}`) per `MQTT_PUB` block (`0x2000..0x33FF`). |
+| MQTT Command Subscribers (`MQTT_SUB`) | `8` blocks per project | Up to `4` atomic JSON extraction pins per `MQTT_SUB` block (`480`-byte inbound payload, `0x3400..0x37FF`); Inbound `FIFO` Queue `<= 16` messages. |
 | Physical RS-485 Serial Ports | Up to `4` ports (`#1 .. #4`) | Independently configurable as `Modbus RTU Master`, `Modbus RTU Slave`, or `DTU Transference`. |
 
 ### 2.2 Fixed String & Protocol Buffer Ceilings
@@ -67,13 +67,14 @@ Every parameter below reflects the hard deterministic ceiling enforced by both S
 | Field / Buffer Parameter | Exact Character / Byte Limit | Validation Notes |
 | :--- | :--- | :--- |
 | `Custom JSON Template` (`MQTT_PUB`) | `<= 512 bytes` (worst-case) | Validated live via `MqttPayloadLengthCalculator` (`256` regs = `512` ASCII bytes). |
-| `Custom JSON Template` (`HTTP` / `TCP`) | `<= 128 chars` | Validated live in dialog (`CustomTemplateLength <= 128`). |
-| `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 32 chars` | UTF-8 topic path; wildcards `+`/`#` permitted only in `MQTT_SUB`, forbidden in `MQTT_PUB`. |
+| `Custom JSON Template` (`HTTP_CLIENT`) | `<= 127 chars` | Validated live in dialog (`HttpSlotTemplateMaxChars = 127`). |
+| `Custom JSON Template` (`TCP_CLIENT`) | `<= 128 chars` | Validated live in dialog (`CustomTemplateLength <= 128`). |
+| `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 64 chars` (`MQTT_PUB`) / `<= 32 chars` (`MQTT_SUB`) | UTF-8/ASCII topic path; wildcards `+`/`#` permitted only in `MQTT_SUB`, forbidden in `MQTT_PUB`. |
 | `MQTT_SUB JSON Key` (`Pin.JsonKey`) | `<= 24 chars` | Exact case-sensitive ASCII JSON property key (`12` regs) extracted per output pin. |
 | `MQTT Broker Host` | `<= 64 chars` | Domain name or IPv4 address in `Ctrl+Shift+M`. |
 | `MQTT Client ID / Username / Password` | `<= 32 chars` each | ASCII authentication strings in `Ctrl+Shift+M`. |
-| `HTTP_CLIENT` Endpoint `Url` | `<= 64 chars` | ASCII printable; must begin with `http://` or `https://` without spaces (`DtuEndpointValidator`). |
-| `HTTP_CLIENT` `CustomHeaders` | `<= 56 chars` | ASCII printable header line(s), e.g., `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
+| `HTTP_CLIENT` Endpoint `Url` | `<= 127 chars` | ASCII printable; must begin with `http://` or `https://` without spaces (`DtuEndpointValidator`). |
+| `HTTP_CLIENT` `CustomHeaders` | `<= 127 chars` | ASCII printable header line(s), e.g., `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
 | `TCP_CLIENT` `RemoteHost` | `<= 64 chars` | ASCII printable IPv4 address or hostname without spaces (`DtuEndpointValidator`). |
 | `TCP` Heartbeat / Registration Strings | `<= 16 chars` (Ping) / `<= 32 chars` (Reg) | ASCII printable keep-alive payload (e.g., `PING`) and IEC 62443 station login prefix (`DtuEndpointValidator`). |
 | `Wi-Fi SSID` / `Wi-Fi Password` | `<= 32 chars` (SSID) / `<= 64 chars` (Pass) | `Ctrl+Shift+W` wireless station credentials; Live Scanner returns top `8` nearby APs. |

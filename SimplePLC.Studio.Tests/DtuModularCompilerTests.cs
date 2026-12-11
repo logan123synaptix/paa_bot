@@ -50,7 +50,7 @@ public class DtuModularCompilerTests
     }
 
     [Fact]
-    public void RuleCompiler_GraphWithHttpClient_CompilesSuccessfullyAndProducesDtuHttpConfig()
+    public void RuleCompiler_GraphWithHttpClient_CompilesSuccessfullyAndProducesOptionAHttpClientConfigs()
     {
         // Arrange
         var mbNode = new ModbusReadNodeViewModel
@@ -81,14 +81,13 @@ public class DtuModularCompilerTests
         // Assert
         Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
         Assert.NotNull(result.Program);
-        Assert.NotNull(result.Program.DtuConfig);
-        Assert.NotNull(result.Program.DtuHttpConfig);
-        Assert.Equal(DtuUplinkMode.Http, result.Program.DtuConfig.UplinkMode);
-        Assert.Equal("https://cloud.myserver.com/api/v1/telemetry", result.Program.DtuHttpConfig.Url);
-        Assert.Equal(DtuHttpMethod.Post, result.Program.DtuHttpConfig.Method);
-        Assert.Equal((ushort)15, result.Program.DtuHttpConfig.TimeoutSec);
-        Assert.Equal(DtuHttpTriggerMode.Periodic, result.Program.DtuHttpConfig.TriggerMode);
-        Assert.Equal((ushort)30, result.Program.DtuHttpConfig.PeriodicIntervalSec);
+        Assert.Single(result.Program.HttpClientConfigs);
+        var slot = result.Program.HttpClientConfigs[0];
+        Assert.Equal("https://cloud.myserver.com/api/v1/telemetry", slot.Url);
+        Assert.Equal(DtuHttpMethod.Post, slot.Method);
+        Assert.Equal((ushort)15, slot.TimeoutSec);
+        Assert.Equal(DtuHttpTriggerMode.Periodic, slot.TriggerMode);
+        Assert.Equal((ushort)30, slot.PeriodicIntervalSec);
     }
 
     [Fact]

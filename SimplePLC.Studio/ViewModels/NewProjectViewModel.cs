@@ -326,7 +326,7 @@ public partial class NewProjectViewModel : ObservableObject
                 deviceClass: 1, // REMOTE_IO
                 productVariant: 255, // CUSTOM
                 protocolVersion: DeviceProfileBuilder.ProtocolVersionV2,
-                wireProfile: DeviceProfileBuilder.WireProfileV2,
+                wireProfile: DeviceProfileBuilder.WireProfileV3,
                 maxRules: CustomMaxRules,
                 runtimeTagCount: (ushort)res.TotalTags,
                 resources: res);

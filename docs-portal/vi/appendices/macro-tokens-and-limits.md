@@ -58,8 +58,8 @@ Mọi thông số trần dưới đây được đồng bộ chặt chẽ giữa
 | Khối Quét Đọc Modbus (`MB_READ`) | `4` khối / dự án | Tối đa `4` chân ngõ ra ánh xạ biến trên mỗi khối `MB_READ` (nhãn chân `<= 12 ký tự`). |
 | Khối Ghi Chấp hành Modbus (`MB_WRITE`) | `4` khối / dự án | Hỗ trợ chế độ `Channel-Indexed` (độc quyền kênh) hoặc `Direct Registers` (`FC05, FC06, FC15, FC16`). |
 | Khối Xuất Phần cứng Trực tiếp (`DIRECT_WRITE`) | `8` khối (`DO0 .. DO7`) | Mỗi cọc ngõ ra vật lý quản lý bởi tối đa `1` khối chuyên trách (`DO`, `PWM`, `PTO`, hoặc `AddressableBus`). |
-| Khối Xuất bản MQTT (`MQTT_PUB`) | `8` khối / dự án | Gom nhóm tối đa `8` trường đo lường (`{val1}..{val8}`) trong một khối `MQTT_PUB` (`0x2000..0x29FF`). |
-| Khối Đăng ký Nhận lệnh (`MQTT_SUB`) | `8` khối / dự án | Tối đa `4` chân bóc tách khóa JSON nguyên tử / khối (gói tin đến `<= 480 bytes`, `0x2A00..0x2DFF`); Hàng đợi đệm `FIFO <= 16` bản tin. |
+| Khối Xuất bản MQTT (`MQTT_PUB`) | `16` slot Unified Outbound (`MQTT_PUB` + `HTTP_CLIENT`) | Gom nhóm tối đa `8` trường đo lường (`{val1}..{val8}`) trong một khối `MQTT_PUB` (`0x2000..0x33FF`). |
+| Khối Đăng ký Nhận lệnh (`MQTT_SUB`) | `8` khối / dự án | Tối đa `4` chân bóc tách khóa JSON nguyên tử / khối (gói tin đến `<= 480 bytes`, `0x3400..0x37FF`); Hàng đợi đệm `FIFO <= 16` bản tin. |
 | Số Cổng Vật lý RS-485 | Tối đa `4` cổng (`#1 .. #4`) | Cấu hình độc lập từng cổng làm `Modbus RTU Master`, `Modbus RTU Slave`, hoặc `DTU Transference`. |
 
 ### 2.2 Giới hạn Chiều dài Chuỗi Ký tự & Bộ đệm Giao thức
@@ -67,13 +67,14 @@ Mọi thông số trần dưới đây được đồng bộ chặt chẽ giữa
 | Tham số Chuỗi / Bộ đệm | Giới hạn Ký tự / Byte Chính xác | Quy tắc Kiểm tra Hợp lệ |
 | :--- | :--- | :--- |
 | `Custom JSON Template` (`MQTT_PUB`) | `<= 512 bytes` (bung xấu nhất) | Kiểm tra trực tiếp qua `MqttPayloadLengthCalculator` (`256` regs = `512` byte ASCII). |
-| `Custom JSON Template` (`HTTP` / `TCP`) | `<= 128 ký tự` | Kiểm tra trực tiếp khi gõ (`CustomTemplateLength <= 128`). |
-| `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 32 ký tự` | Đường dẫn Topic UTF-8; ký tự đại diện `+`/`#` chỉ hợp lệ ở `MQTT_SUB`, bị cấm ở `MQTT_PUB`. |
+| `Custom JSON Template` (`HTTP_CLIENT`) | `<= 127 ký tự` | Kiểm tra trực tiếp khi gõ (`HttpSlotTemplateMaxChars = 127`). |
+| `Custom JSON Template` (`TCP_CLIENT`) | `<= 128 ký tự` | Kiểm tra trực tiếp khi gõ (`CustomTemplateLength <= 128`). |
+| `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 64 ký tự` (`MQTT_PUB`) / `<= 32 ký tự` (`MQTT_SUB`) | Đường dẫn Topic; ký tự đại diện `+`/`#` chỉ hợp lệ ở `MQTT_SUB`, bị cấm ở `MQTT_PUB`. |
 | Khóa JSON Nhận lệnh (`MQTT_SUB Pin.JsonKey`) | `<= 24 ký tự` | Tên thuộc tính JSON ASCII phân biệt chữ hoa/thường (`12` thanh ghi) trên từng chân ra. |
 | Địa chỉ `MQTT Broker Host` | `<= 64 ký tự` | Tên miền FQDN hoặc địa chỉ IPv4 trong hộp thoại `Ctrl+Shift+M`. |
 | `MQTT Client ID / Username / Password` | `<= 32 ký tự` / trường | Chuỗi định danh và mật khẩu xác thực ASCII trong `Ctrl+Shift+M`. |
-| Địa chỉ `Url` của `HTTP_CLIENT` | `<= 64 ký tự` | Ký tự ASCII chuẩn không khoảng trắng; bắt buộc bắt đầu bằng `http://` hoặc `https://` (`DtuEndpointValidator`). |
-| Tiêu đề `CustomHeaders` của `HTTP_CLIENT` | `<= 56 ký tự` | Chuỗi Header ASCII chuẩn, ví dụ `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
+| Địa chỉ `Url` của `HTTP_CLIENT` | `<= 127 ký tự` | Ký tự ASCII chuẩn không khoảng trắng; bắt buộc bắt đầu bằng `http://` hoặc `https://` (`DtuEndpointValidator`). |
+| Tiêu đề `CustomHeaders` của `HTTP_CLIENT` | `<= 127 ký tự` | Chuỗi Header ASCII chuẩn, ví dụ `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
 | Máy chủ `RemoteHost` của `TCP_CLIENT` | `<= 64 ký tự` | Địa chỉ IPv4 hoặc tên máy chủ Socket ASCII không khoảng trắng (`DtuEndpointValidator`). |
 | Chuỗi Heartbeat / Báo danh `TCP` | `<= 16 ký tự` (Ping) / `<= 32 ký tự` (Reg) | Chuỗi ASCII giữ kết nối (VD: `PING`) và mã trạm báo danh chuẩn IEC 62443 (`DtuEndpointValidator`). |
 | `Wi-Fi SSID` / `Mật khẩu Wi-Fi` | `<= 32 ký tự` (SSID) / `<= 64 ký tự` (Pass) | Thông tin trạm thu Wi-Fi trong `Ctrl+Shift+W`; quét tối đa `8` trạm AP mạnh nhất quanh tủ. |

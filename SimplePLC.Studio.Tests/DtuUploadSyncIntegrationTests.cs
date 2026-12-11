@@ -25,16 +25,6 @@ public sealed class DtuUploadSyncIntegrationTests
             MaxPacketSize = 1024,
             PayloadMode = DtuPayloadMode.Custom,
             PayloadFlags = 0x2B, // 1 (DeviceId) + 2 (Timestamp) + 8 (Sequence) + 32 (PayloadLength) = 43 = 0x2B
-            HttpConfig = new DtuHttpConfigDto
-            {
-                Enabled = true,
-                Method = DtuHttpMethod.Put,
-                Url = "https://api.factory-scada.vn/v2/ingest",
-                CustomHeaders = "X-Api-Key: SPLC-SECRET-9999",
-                TimeoutSec = 20,
-                PeriodicIntervalSec = 15,
-                TriggerMode = DtuHttpTriggerMode.Periodic
-            },
             TcpConfig = new DtuTcpConfigDto
             {
                 Enabled = true,
@@ -75,14 +65,6 @@ public sealed class DtuUploadSyncIntegrationTests
         metadata.DtuConfig.IncludeHexStream = (dtuDto.PayloadFlags & 0x10) != 0;
         metadata.DtuConfig.IncludePayloadLength = (dtuDto.PayloadFlags & 0x20) != 0;
 
-        metadata.DtuConfig.HttpSettings.Enabled = dtuDto.HttpConfig.Enabled;
-        metadata.DtuConfig.HttpSettings.Method = dtuDto.HttpConfig.Method == DtuHttpMethod.Put ? "PUT" : "POST";
-        metadata.DtuConfig.HttpSettings.Url = dtuDto.HttpConfig.Url;
-        metadata.DtuConfig.HttpSettings.Headers = dtuDto.HttpConfig.CustomHeaders;
-        metadata.DtuConfig.HttpSettings.TimeoutSec = dtuDto.HttpConfig.TimeoutSec;
-        metadata.DtuConfig.HttpSettings.PeriodicIntervalSec = dtuDto.HttpConfig.PeriodicIntervalSec;
-        metadata.DtuConfig.HttpSettings.TriggerMode = dtuDto.HttpConfig.TriggerMode.ToString();
-
         metadata.DtuConfig.TcpSettings.Enabled = dtuDto.TcpConfig.Enabled;
         metadata.DtuConfig.TcpSettings.SocketMode = dtuDto.TcpConfig.SocketMode.ToString();
         metadata.DtuConfig.TcpSettings.RemoteHost = dtuDto.TcpConfig.RemoteHost;
@@ -115,14 +97,6 @@ public sealed class DtuUploadSyncIntegrationTests
         Assert.True(metadata.DtuConfig.IncludeSequence);
         Assert.False(metadata.DtuConfig.IncludeHexStream);
         Assert.True(metadata.DtuConfig.IncludePayloadLength);
-
-        Assert.True(metadata.DtuConfig.HttpSettings.Enabled);
-        Assert.Equal("PUT", metadata.DtuConfig.HttpSettings.Method);
-        Assert.Equal("https://api.factory-scada.vn/v2/ingest", metadata.DtuConfig.HttpSettings.Url);
-        Assert.Equal("X-Api-Key: SPLC-SECRET-9999", metadata.DtuConfig.HttpSettings.Headers);
-        Assert.Equal(20, metadata.DtuConfig.HttpSettings.TimeoutSec);
-        Assert.Equal(15, metadata.DtuConfig.HttpSettings.PeriodicIntervalSec);
-        Assert.Equal("Periodic", metadata.DtuConfig.HttpSettings.TriggerMode);
 
         Assert.True(metadata.DtuConfig.TcpSettings.Enabled);
         Assert.Equal("Server", metadata.DtuConfig.TcpSettings.SocketMode);

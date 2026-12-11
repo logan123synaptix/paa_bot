@@ -41,8 +41,9 @@ Cấu hình phân hệ thu phát Wi-Fi 2.4 GHz (`WifiEnabled`, `WifiAutoReconnec
 | Chế độ Uplink | Tham số Cấu hình Trọng tâm | Cơ chế Độ tin cậy & Bảo mật |
 | :--- | :--- | :--- |
 | `MQTT` (`MQTT / MQTTS`) | Broker Host, Port (`1883`/`8883`), Client ID, Username/Password, Publish Topic, Subscribe Topic, `QoS 0/1/2`, `Retain`. | Hỗ trợ đầy đủ chứng chỉ X.509 Root CA & Mutual TLS (`mTLS`), ghi đè SNI, cùng bản tin di chúc Last Will & Testament (LWT). |
-| `HTTP REST` (`POST` / `PUT`) | Endpoint URL, Phương thức (`POST`/`PUT`), Custom Headers (`Authorization: Bearer ...`, `Content-Type`), Timeout (`giây`), Bảng ánh xạ trường. | Hỗ trợ kích hoạt Tức thời khi nhận dữ liệu (`OnDataReceived`) hoặc Định kỳ theo thời gian (`Periodic`) chuẩn RFC 9110. |
 | `TCP Socket` (`Client` / `Server`) | Chế độ Socket (`Client` kết nối tới `RemoteHost:RemotePort`, hoặc `Server` lắng nghe tại `LocalPort`). | Tự động nối lại theo `ReconnectDelaySec`, gói giữ phiên `HeartbeatPayload` (`PING` mỗi `30 giây`) và Gói Báo danh Định danh chuẩn IEC 62443 (`None`, `OnConnect`, hoặc `PrependToEveryPacket`). |
+
+*(Lưu ý: Từ chuẩn **Unified Outbound V3**, các kết nối **HTTP REST** được cấu hình trực tiếp bằng khối [`HTTP_CLIENT`](/vi/blocks/http-client) trên Logic Graph dùng chung cụm 16 slot Outbound `0x2000..0x33FF` thay cho mục cấu hình HTTP rời trong DTU Studio.)*
 
 ### Phân mục `3`: Định thời, Bộ Định dạng JSON & Ước tính Dung lượng (`Timing`)
 Điều khiển nhịp quét/phát dữ liệu (`PollingIntervalMs`, `PublishIntervalSec`, tối ưu gửi khi thay đổi `SendOnChange`) và đóng gói bản tin theo 3 chế độ:

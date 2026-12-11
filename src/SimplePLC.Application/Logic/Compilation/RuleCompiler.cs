@@ -140,7 +140,6 @@ public sealed class RuleCompiler : IRuleCompiler
                 peripheralResult.ModbusWriteConfigs,
                 peripheralResult.DirectWriteConfigs,
                 slaveMapConfigs,
-                dtuHttpConfig: peripheralResult.DtuHttpConfig,
                 dtuTcpConfig: peripheralResult.DtuTcpConfig,
                 dtuConfig: peripheralResult.DtuConfig,
                 httpClientConfigs: peripheralResult.HttpClientConfigs);
@@ -413,7 +412,6 @@ public sealed class RuleCompiler : IRuleCompiler
             peripheralResult.ModbusWriteConfigs,
             peripheralResult.DirectWriteConfigs,
             slaveMapConfigs,
-            dtuHttpConfig: peripheralResult.DtuHttpConfig,
             dtuTcpConfig: peripheralResult.DtuTcpConfig,
             dtuConfig: peripheralResult.DtuConfig,
             httpClientConfigs: peripheralResult.HttpClientConfigs);

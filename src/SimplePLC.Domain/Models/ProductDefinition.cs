@@ -102,7 +102,7 @@ public sealed class ProductDefinition
     public bool SupportsModbusSlave => (HardwareCapabilities & SPLC_HardwareCapabilities.MODBUS_SLAVE) != 0;
 
     /// <summary>
-    /// Năng lực phân hệ REST API HTTP Client (0x1600..0x163F).
+    /// Năng lực phân hệ REST API HTTP Client (Option A 0x2000..0x33FF).
     /// </summary>
     public bool SupportsHttpClient => (HardwareCapabilities & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
 
@@ -175,7 +175,7 @@ public sealed class ProductDefinition
     /// Nguồn sự thật duy nhất luôn là thanh ghi 0x0A08 do firmware MCU khai báo động.
     /// </para>
     /// </summary>
-    public static SPLC_HardwareCapabilities GetDefaultFallbackCapabilities(ushort wireProfile = 2)
+    public static SPLC_HardwareCapabilities GetDefaultFallbackCapabilities(ushort wireProfile = 3)
     {
         // Tối thiểu an toàn cho mọi SimplePLC engine là thực thi logic quy tắc và bộ nhớ duy trì
         return SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.RETENTIVE | SPLC_HardwareCapabilities.MODBUS_MASTER;
@@ -278,7 +278,7 @@ public sealed class ProductDefinition
     /// Fallback helper tạo danh mục cấu hình chuẩn SynaptiX DTU Gateway (RS485 to Network: MQTT, HTTP, TCP).
     /// </summary>
     public static ProductDefinition CreateDtuGateway(
-        ushort wireProfile = 2,
+        ushort wireProfile = 3,
         SPLC_HardwareCapabilities hardwareCapabilities = SPLC_HardwareCapabilities.NONE,
         ushort physicalRs485PortCount = 2)
     {
@@ -315,7 +315,7 @@ public sealed class ProductDefinition
     }
 
     public static ProductDefinition CreateRemoteIo8Di8Do4Ai(
-        ushort wireProfile = 2,
+        ushort wireProfile = 3,
         SPLC_HardwareCapabilities hardwareCapabilities = SPLC_HardwareCapabilities.NONE,
         ushort? physicalRs485PortCount = null)
     {

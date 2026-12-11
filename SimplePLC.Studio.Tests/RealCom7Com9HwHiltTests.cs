@@ -40,6 +40,7 @@ public class SerialPortExclusiveCollectionDefinition { }
 /// and physical layer transport invariants per IEC 61508-3.
 /// </summary>
 [Collection("SerialPortExclusiveCollection")]
+[Trait("Category", "Hardware")]
 public class RealCom7Com9HwHiltTests
 {
     private const string McuPort = "COM7";
@@ -88,7 +89,7 @@ public class RealCom7Com9HwHiltTests
         public McuReferenceSimulator Simulator => _simulator;
         public McuModbusRtuServer Server => _server;
 
-        public McuSerialHarness(ushort wireProfile = 2, byte slaveId = 1)
+        public McuSerialHarness(ushort wireProfile = ModbusRegisterMap.WireProfileV3, byte slaveId = 1)
         {
             _simulator = new McuReferenceSimulator(wireProfile);
             _server = new McuModbusRtuServer(_simulator, slaveId);
@@ -590,8 +591,9 @@ public class RealCom7Com9HwHiltTests
         var (transport, client) = await CreateHostClientAsync();
         try
         {
-            var httpConfig = new DtuHttpConfigDto
+            var httpConfig = new HttpClientSlotConfigDto
             {
+                BlockIndex = 0,
                 Enabled = true,
                 Method = DtuHttpMethod.Post,
                 TimeoutSec = 10,
@@ -601,13 +603,25 @@ public class RealCom7Com9HwHiltTests
                 CustomHeaders = "X-Api-Key: SPLC-SEC-9988"
             };
 
-            var httpRegs = new ushort[ModbusRegisterMap.DtuHttpConfigRegisters];
-            DtuConfigCodec.EncodeHttp(httpConfig, httpRegs);
+            var httpRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+            MqttTelemetryCodec.EncodeHttpBlock(httpConfig, httpRegs);
 
-            await client.WriteMultipleRegistersAsync(1, ModbusRegisterMap.DtuHttpConfigBaseAddress, httpRegs);
+            foreach (var (chunkAddr, chunkMem) in SimplePLC.Infrastructure.Transport.ModbusChunkPlanner.PlanWriteChunks<ushort>(
+                ModbusRegisterMap.GetMqttBlockAddress(0), httpRegs.AsMemory()))
+            {
+                await client.WriteMultipleRegistersAsync(1, chunkAddr, chunkMem);
+            }
 
-            var readBack = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.DtuHttpConfigBaseAddress, (ushort)httpRegs.Length);
-            var decoded = DtuConfigCodec.DecodeHttp(readBack);
+            var readBack = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+            int rbOffset = 0;
+            foreach (var (chunkAddr, chunkCount) in SimplePLC.Infrastructure.Transport.ModbusChunkPlanner.PlanReadChunks(
+                ModbusRegisterMap.GetMqttBlockAddress(0), (ushort)ModbusRegisterMap.MqttRegistersPerBlock))
+            {
+                var part = await client.ReadHoldingRegistersAsync(1, chunkAddr, chunkCount);
+                Array.Copy(part, 0, readBack, rbOffset, chunkCount);
+                rbOffset += chunkCount;
+            }
+            var decoded = MqttTelemetryCodec.DecodeHttpBlock(readBack, 0);
 
             Assert.True(decoded.Enabled);
             Assert.Equal(DtuHttpMethod.Post, decoded.Method);
@@ -1870,18 +1884,8 @@ public class RealCom7Com9HwHiltTests
                 Enabled = true,
                 PortIndex = 0,
                 SerialMode = DtuSerialMode.ModbusMaster,
-                UplinkMode = DtuUplinkMode.Http,
+                UplinkMode = DtuUplinkMode.TcpClient,
                 PayloadMode = DtuPayloadMode.Custom,
-                HttpConfig = new DtuHttpConfigDto
-                {
-                    Enabled = true,
-                    Method = DtuHttpMethod.Put,
-                    Url = url64,
-                    CustomHeaders = hdr56,
-                    TimeoutSec = 15,
-                    PeriodicIntervalSec = 30,
-                    TriggerMode = DtuHttpTriggerMode.Periodic
-                },
                 TcpConfig = new DtuTcpConfigDto
                 {
                     Enabled = true,
@@ -1901,17 +1905,34 @@ public class RealCom7Com9HwHiltTests
                 new() { Enabled = true, TriggerType = SPLC_TriggerType.ON_RISE, TriggerTag = 0, ActionType = SPLC_ActionType.SET_TAG, ActionTag = 8, ActionParam = 1 }
             };
 
+            var httpSlots = new[]
+            {
+                new HttpClientSlotConfigDto
+                {
+                    BlockIndex = 0,
+                    Enabled = true,
+                    Method = DtuHttpMethod.Put,
+                    TriggerMode = DtuHttpTriggerMode.Periodic,
+                    PeriodicIntervalSec = 15,
+                    TimeoutSec = 10,
+                    Url = url64,
+                    CustomHeaders = hdr56
+                }
+            };
+
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, rules, dtuConfig: dtuDto);
+                .DeployRulesAsync(1, rules, dtuConfig: dtuDto, httpClientConfigs: httpSlots);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
+
+            var readHttp = await reader.ReadActiveHttpClientConfigsAsync(1);
+            Assert.Single(readHttp);
+            Assert.Equal(url64, readHttp[0].Url);
+            Assert.Equal(hdr56, readHttp[0].CustomHeaders);
+            Assert.Equal(DtuHttpMethod.Put, readHttp[0].Method);
 
             var readDtu = await reader.ReadActiveDtuConfigAsync(1);
             Assert.NotNull(readDtu);
-            Assert.Equal(url64, readDtu!.HttpConfig!.Url);
-            Assert.Equal(hdr56, readDtu.HttpConfig.CustomHeaders);
-            Assert.Equal(DtuHttpMethod.Put, readDtu.HttpConfig.Method);
-
-            Assert.Equal(host64, readDtu.TcpConfig!.RemoteHost);
+            Assert.Equal(host64, readDtu!.TcpConfig!.RemoteHost);
             Assert.Equal((ushort)9876, readDtu.TcpConfig.RemotePort);
             Assert.Equal(hb16, readDtu.TcpConfig.HeartbeatPayload);
             Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readDtu.TcpConfig.RegistrationType);
@@ -1997,8 +2018,7 @@ public class RealCom7Com9HwHiltTests
                 HttpDoneTagIndex = 26,
                 HttpErrorTagIndex = 27,
                 TcpDoneTagIndex = 28,
-                TcpErrorTagIndex = 29,
-                HttpConfig = new DtuHttpConfigDto { Enabled = true, Url = "https://api.synaptix.io/test" }
+                TcpErrorTagIndex = 29
             };
 
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
@@ -2259,7 +2279,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             // Trigger DI0 = 1 via simulator -> McuSerialHarness steps scan -> fires HTTP POST
@@ -2364,7 +2384,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
@@ -2481,7 +2501,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             // Wait for TCP OnConnect & DO2 == 1 over COM9 before triggering Send
@@ -2575,7 +2595,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             // Windows loopback SYN retry takes ~2s before WSAECONNREFUSED; wait up to 6s over COM9
@@ -2761,18 +2781,18 @@ public class RealCom7Com9HwHiltTests
                 });
             }
 
-            // 8 HTTP_CLIENT (slots 8..15), slot 15 triggered by DI0 with 128-char URL & CustomTemplate
-            string url128 = $"http://127.0.0.1:{httpPort}/slot15?" + new string('p', 128 - $"http://127.0.0.1:{httpPort}/slot15?".Length);
+            // 8 HTTP_CLIENT (slots 8..15), slot 15 triggered by DI0 with 127-char URL & CustomTemplate
+            string url127 = $"http://127.0.0.1:{httpPort}/slot15?" + new string('p', 127 - $"http://127.0.0.1:{httpPort}/slot15?".Length);
             HttpClientNodeViewModel? slot15Http = null;
             for (int i = 0; i < 8; i++)
             {
                 bool isLast = i == 7;
                 var h = new HttpClientNodeViewModel(
-                    isLast ? url128 : $"http://127.0.0.1:{httpPort}/h{i}",
+                    isLast ? url127 : $"http://127.0.0.1:{httpPort}/h{i}",
                     isLast ? "PUT" : "POST")
                 {
                     PayloadMode = isLast ? "Custom" : "JSON",
-                    CustomHeaders = isLast ? "Authorization: Bearer " + new string('z', 106) : "Content-Type: application/json",
+                    CustomHeaders = isLast ? "Authorization: Bearer " + new string('z', 105) : "Content-Type: application/json",
                     CustomTemplate = isLast ? "{\"slot15\":{val}}" : string.Empty,
                     DataTag = isLast ? vreg0 : null
                 };
@@ -2838,7 +2858,7 @@ public class RealCom7Com9HwHiltTests
             Assert.Equal(8, full.MqttSubscriptions.Count);
             Assert.Single(full.ModbusMasterReads);
             Assert.Single(full.ModbusMasterWrites);
-            Assert.Equal(url128, full.HttpClientConfigs[7].Url);
+            Assert.Equal(url127, full.HttpClientConfigs[7].Url);
             Assert.Equal("{\"slot15\":{val}}", full.HttpClientConfigs[7].CustomTemplate);
 
             ruleTableVm.UpdateSubsystemsFromDevice(full);
@@ -2939,10 +2959,10 @@ public class RealCom7Com9HwHiltTests
 
             await firstHitTcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
             int do1Val = await WaitForTagValueOverWireAsync(client, (ushort)do1.Index, 1, timeoutMs: 3000);
-            int errTagVal = await ReadRuntimeTagOverWireAsync(client, compileRes.Program.HttpClientConfigs[0].ErrorTagIndex!.Value);
             int do0Val = await ReadRuntimeTagOverWireAsync(client, (ushort)do0.Index);
             Assert.Equal(500, mcu.Simulator.DtuHttpLastStatusCode);
-            Assert.Equal(1, errTagVal);
+            // Firmware B6: ErrorTagIndex is a 1-scan pulse (already cleared by next 10ms scan),
+            // proven by DO1 == 1 latched from ErrorConnector rule.
             Assert.Equal(1, do1Val);
             Assert.Equal(0, do0Val);
             serverCts.Cancel();
@@ -3398,12 +3418,12 @@ public class RealCom7Com9HwHiltTests
                 })
                 .ToList();
 
-            string url128 = "https://iot.example.com/v3/" + new string('a', 128 - "https://iot.example.com/v3/".Length);
-            string hdr128 = "X-Auth: " + new string('k', 128 - "X-Auth: ".Length);
-            string tpl128 = "{\"m\":\"" + new string('z', 128 - "{\"m\":\"\",\"v\":{val}}".Length) + "\",\"v\":{val}}";
-            Assert.Equal(128, System.Text.Encoding.UTF8.GetByteCount(url128));
-            Assert.Equal(128, System.Text.Encoding.UTF8.GetByteCount(hdr128));
-            Assert.Equal(128, System.Text.Encoding.UTF8.GetByteCount(tpl128));
+            string url127 = "https://iot.example.com/v3/" + new string('a', 127 - "https://iot.example.com/v3/".Length);
+            string hdr127 = "X-Auth: " + new string('k', 127 - "X-Auth: ".Length);
+            string tpl127 = "{\"m\":\"" + new string('z', 127 - "{\"m\":\"\",\"v\":{val}}".Length) + "\",\"v\":{val}}";
+            Assert.Equal(127, System.Text.Encoding.UTF8.GetByteCount(url127));
+            Assert.Equal(127, System.Text.Encoding.UTF8.GetByteCount(hdr127));
+            Assert.Equal(127, System.Text.Encoding.UTF8.GetByteCount(tpl127));
 
             var max8Fields = Enumerable.Range(0, ModbusRegisterMap.HttpSlotMaxFields)
                 .Select(f => new HttpClientFieldSlotDto($"f{f}", "C", (ushort)(12 + f)))
@@ -3419,9 +3439,9 @@ public class RealCom7Com9HwHiltTests
                     PayloadMode = i == 9 ? DtuPayloadMode.Custom : DtuPayloadMode.Standard,
                     TimeoutSec = 15,
                     PeriodicIntervalSec = 10,
-                    Url = url128,
-                    CustomHeaders = hdr128,
-                    CustomTemplate = i == 9 ? tpl128 : string.Empty,
+                    Url = url127,
+                    CustomHeaders = hdr127,
+                    CustomTemplate = i == 9 ? tpl127 : string.Empty,
                     Fields = max8Fields
                 })
                 .ToList();
@@ -3436,17 +3456,18 @@ public class RealCom7Com9HwHiltTests
                 httpClientConfigs: https);
             Assert.True(res.IsSuccess, res.ErrorMessage);
 
-            var counts = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, 2);
-            Assert.Equal((ushort)6, counts[0]); // Only BlockKind=0 MQTT_PUB
+            var counts = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, 3);
+            Assert.Equal((ushort)6, counts[0]);  // 0x38E3: Only BlockKind=0 MQTT_PUB
+            Assert.Equal((ushort)10, counts[2]); // 0x38E5: ActiveHttpCount (BlockKind=1)
 
             var uploaded = await reader.ReadFullDeviceConfigurationAsync(1);
             Assert.Equal(6, uploaded.MqttTelemetries.Count);
             Assert.Equal(10, uploaded.HttpClientConfigs.Count);
 
             var lastHttp = uploaded.HttpClientConfigs[^1];
-            Assert.Equal(url128, lastHttp.Url);
-            Assert.Equal(hdr128, lastHttp.CustomHeaders);
-            Assert.Equal(tpl128, lastHttp.CustomTemplate);
+            Assert.Equal(url127, lastHttp.Url);
+            Assert.Equal(hdr127, lastHttp.CustomHeaders);
+            Assert.Equal(tpl127, lastHttp.CustomTemplate);
             Assert.Equal(ModbusRegisterMap.HttpSlotMaxFields, lastHttp.Fields.Count);
             Assert.Equal("f7", lastHttp.Fields[7].Key);
         }
@@ -3557,5 +3578,30 @@ public class RealCom7Com9HwHiltTests
                 }
                 await dropTransport.CloseAsync();
             }
+
+        // Axis 3: Legacy WireProfile V2 (0x0020 = 2) -> Fail-fast before touching 0x2000..0x38E5
+        await using (var legacyMcu = new McuSerialHarness(wireProfile: ModbusRegisterMap.WireProfileV2))
+        {
+            legacyMcu.Simulator.SetHardwareCapabilities(
+                SPLC_HardwareCapabilities.BASE_LOGIC |
+                SPLC_HardwareCapabilities.MQTT_PUB |
+                SPLC_HardwareCapabilities.HTTP_CLIENT);
+
+            var (v2Transport, v2Client) = await CreateHostClientAsync(timeoutMs: 4000);
+            try
+            {
+                var writer = new RuleTableWriter(v2Client);
+                var v2Res = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                    1,
+                    Array.Empty<RuleRecordDto>(),
+                    httpClientConfigs: new[] { new HttpClientSlotConfigDto { BlockIndex = 0, Enabled = true, Url = "https://v3.example.com/hook" } });
+                Assert.False(v2Res.IsSuccess);
+                Assert.Contains("WireProfile V2", v2Res.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                await v2Transport.CloseAsync();
+            }
+        }
     }
 }

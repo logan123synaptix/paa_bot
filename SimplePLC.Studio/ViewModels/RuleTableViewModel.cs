@@ -1230,28 +1230,5 @@ public partial class RuleTableViewModel : ObservableObject
             }
             return;
         }
-
-        if (legacyDtu != null && legacyDtu.Enabled && legacyDtu.HttpConfig != null &&
-            (legacyDtu.UplinkMode == DtuUplinkMode.Http || legacyDtu.HttpConfig.Enabled))
-        {
-            var h = legacyDtu.HttpConfig;
-            string triggerText = h.TriggerMode == DtuHttpTriggerMode.Periodic
-                ? (isVi ? $"Chu kỳ ({h.PeriodicIntervalSec}s)" : $"Periodic ({h.PeriodicIntervalSec}s)")
-                : (isVi ? "Sự kiện (Trig / Đổi giá trị)" : "Event (Trig / Change)");
-
-            HttpServices.Add(new HttpServiceItemViewModel
-            {
-                Id = "HTTP1",
-                SlotDisplay = "DTU 0x1600",
-                BlockIndex = 0,
-                Method = h.Method == DtuHttpMethod.Put ? "PUT" : "POST",
-                Url = h.Url ?? string.Empty,
-                TriggerDisplay = triggerText,
-                PayloadSummary = legacyDtu.PayloadMode == DtuPayloadMode.Raw ? "Raw Text" : "Custom Template",
-                TimeoutDisplay = $"{h.TimeoutSec}s",
-                Status = "Active",
-                IsActive = true
-            });
-        }
     }
 }

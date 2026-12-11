@@ -115,33 +115,6 @@ public sealed class MqttAndHttpGoldenWireTests
     }
 
     [Fact]
-    public void DtuConfigCodec_EncodeHttp_MatchesGoldenWireAndTrimsWhitespace()
-    {
-        var dto = new DtuHttpConfigDto
-        {
-            Enabled = true,
-            Method = DtuHttpMethod.Put,
-            TimeoutSec = 15,
-            PeriodicIntervalSec = 60,
-            TriggerMode = DtuHttpTriggerMode.Periodic,
-            Url = "  https://api.example.com/v1/data  ",
-            CustomHeaders = "  X-Key: abc  "
-        };
-
-        ushort[] regs = new ushort[ModbusRegisterMap.DtuHttpConfigRegisters];
-        DtuConfigCodec.EncodeHttp(dto, regs);
-
-        DtuHttpConfigDto decoded = DtuConfigCodec.DecodeHttp(regs);
-        Assert.True(decoded.Enabled);
-        Assert.Equal(DtuHttpMethod.Put, decoded.Method);
-        Assert.Equal((ushort)15, decoded.TimeoutSec);
-        Assert.Equal((ushort)60, decoded.PeriodicIntervalSec);
-        Assert.Equal(DtuHttpTriggerMode.Periodic, decoded.TriggerMode);
-        Assert.Equal("https://api.example.com/v1/data", decoded.Url);
-        Assert.Equal("X-Key: abc", decoded.CustomHeaders);
-    }
-
-    [Fact]
     public void MqttPayloadLengthCalculator_ValsAndUnitTokens_RespectContractAndOverflowLimit()
     {
         var (_, worstUnit, _) = MqttPayloadLengthCalculator.Calculate("{\"u\":\"{unit}\"}");
@@ -203,7 +176,7 @@ public sealed class MqttAndHttpGoldenWireTests
         Assert.Equal((ushort)20, regs[4]);
         Assert.Equal((ushort)32, regs[5]);
         Assert.Equal((ushort)1, regs[6]);
-        Assert.Equal((ushort)13, regs[7]);
+        Assert.Equal((ushort)0xFFFF, regs[7]); // TagIndices[8] unused for HTTP_CLIENT (no duplicate with Fields)
         Assert.Equal((ushort)8, regs[15]);
         Assert.Equal((ushort)9, regs[16]);
         Assert.Equal((ushort)12, regs[17]);
@@ -212,5 +185,34 @@ public sealed class MqttAndHttpGoldenWireTests
         Assert.Equal((ushort)0x6874, regs[32]);  // "ht" in Url (+32..+95)
         Assert.Equal((ushort)0x582D, regs[96]);  // "X-" in CustomHeaders (+96..+159)
         Assert.Equal((ushort)0x7B22, regs[160]); // "{\"" in CustomTemplate (+160..+223)
+    }
+
+    [Fact]
+    public void MqttTelemetryCodec_EncodeHttpBlock_MapsMtlsCaSourceBitsAndTrimsUrlHeaders()
+    {
+        var dto = new HttpClientSlotConfigDto
+        {
+            Enabled = true,
+            Method = DtuHttpMethod.Put,
+            TriggerMode = DtuHttpTriggerMode.Periodic,
+            PayloadMode = DtuPayloadMode.Custom,
+            UseMtls = true,
+            CaSource = 1,
+            Url = "  http://api.synaptix.local/ingest  ",
+            CustomHeaders = "  X-Test: 1  "
+        };
+
+        ushort[] regs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        MqttTelemetryCodec.EncodeHttpBlock(dto, regs);
+
+        Assert.Equal(1, MqttTelemetryCodec.ReadOutboundBlockKind(regs[0]));
+        Assert.True((regs[0] & 0x0040) != 0); // b6 = UseMtls
+        Assert.True((regs[0] & 0x0080) != 0); // b7 = CaSource
+
+        var decoded = MqttTelemetryCodec.DecodeHttpBlock(regs);
+        Assert.True(decoded.UseMtls);
+        Assert.Equal((byte)1, decoded.CaSource);
+        Assert.Equal("http://api.synaptix.local/ingest", decoded.Url);
+        Assert.Equal("X-Test: 1", decoded.CustomHeaders);
     }
 }

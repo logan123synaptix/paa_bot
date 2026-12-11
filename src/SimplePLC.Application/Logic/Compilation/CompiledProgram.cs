@@ -28,7 +28,6 @@ public sealed class CompiledProgram
     public IReadOnlyList<ModbusMasterWriteConfigDto> ModbusMasterWriteConfigs { get; }
     public IReadOnlyList<DirectWriteConfigDto> DirectWriteConfigs { get; }
     public IReadOnlyList<ModbusSlaveMapEntryDto> ModbusSlaveMapConfigs { get; }
-    public DtuHttpConfigDto? DtuHttpConfig { get; }
     public DtuTcpConfigDto? DtuTcpConfig { get; }
     public DtuConfigDto? DtuConfig { get; }
     /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
@@ -47,7 +46,6 @@ public sealed class CompiledProgram
         IReadOnlyList<ModbusMasterWriteConfigDto>? modbusMasterWriteConfigs = null,
         IReadOnlyList<DirectWriteConfigDto>? directWriteConfigs = null,
         IReadOnlyList<ModbusSlaveMapEntryDto>? modbusSlaveMapConfigs = null,
-        DtuHttpConfigDto? dtuHttpConfig = null,
         DtuTcpConfigDto? dtuTcpConfig = null,
         DtuConfigDto? dtuConfig = null,
         IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
@@ -64,7 +62,6 @@ public sealed class CompiledProgram
         ModbusMasterWriteConfigs = modbusMasterWriteConfigs ?? Array.Empty<ModbusMasterWriteConfigDto>();
         DirectWriteConfigs = directWriteConfigs ?? Array.Empty<DirectWriteConfigDto>();
         ModbusSlaveMapConfigs = modbusSlaveMapConfigs ?? Array.Empty<ModbusSlaveMapEntryDto>();
-        DtuHttpConfig = dtuHttpConfig;
         DtuTcpConfig = dtuTcpConfig;
         DtuConfig = dtuConfig;
         HttpClientConfigs = httpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>();

@@ -109,10 +109,19 @@ Phân hệ MQTT IIoT & HTTP Outbound chia làm các tầng cấu hình liền m�
 ### 2.3. Phân vùng Chốt Toàn Cục MQTT Global Commit (`0x38E0..0x38E5`)
 - `0x38E0` (`uint16`): `COMMIT_CMD` (Ghi `0xA5A5` để chốt cấu hình Broker, Will, 16 Outbound, 8 Sub)
 - `0x38E1` (`uint16`): `COMMIT_STATUS` (0=IDLE, 1=COMMITTING, 2=SUCCESS, 3=ERROR)
-- `0x38E2` (`uint16`): `ERROR_CODE` (0=NONE, 1=ERR_TOPIC_EMPTY, 2=ERR_BROKER_INVALID, 3=ERR_JSON_SYNTAX, 4=ERR_TOO_LONG)
-- `0x38E3` (`uint16`): `ACTIVE_PUB_COUNT`
+- `0x38E2` (`uint16`): `ERROR_CODE`:
+  - `0 = NONE` (Không lỗi)
+  - `1 = TOPIC_EMPTY` (Block Enabled nhưng topic rỗng)
+  - `2 = BROKER_INVALID` (Broker hoặc Will bị từ chối)
+  - `3 = JSON_SYNTAX` (Template Pub sai cú pháp hoặc token)
+  - `4 = TOO_LONG` (Template Pub vượt 512 B ở trường hợp xấu nhất)
+  - `5 = RESERVED_NONZERO` (Thanh ghi dự phòng khác 0)
+  - `6 = INVALID_FIELD` (Trường ngoài miền giá trị hoặc chưa hỗ trợ)
+  - `7 = FLASH` (Đã áp dụng và chạy trên RAM nhưng lưu Flash lỗi — `Status = SUCCESS`, App phải cảnh báo nổi bật yêu cầu Deploy lại)
+  - `8 = URL_INVALID` (`Url` slot HTTP sai hoặc rỗng; Phase 1 từ chối `https://` với mã `8`)
+- `0x38E3` (`uint16`): `ACTIVE_PUB_COUNT` (chỉ đếm các slot `BlockKind == 0`)
 - `0x38E4` (`uint16`): `ACTIVE_SUB_COUNT`
-- `0x38E5` (`uint16`): `RESERVED`
+- `0x38E5` (`uint16`): `ACTIVE_HTTP_COUNT` (chỉ đếm các slot `BlockKind == 1`)
 
 ---
 
@@ -139,17 +148,17 @@ Khi một sự kiện kích hoạt (Event / COV / Periodic):
    - `{vals}` $\rightarrow$ Mảng JSON các giá trị `[val1, val2, ...]`.
    - `{tag1}`..`{tag8}` / `{tag}` $\rightarrow$ Tên định danh tag fallback.
    - `{ts}` $\rightarrow$ Unix Timestamp từ bộ đếm thời gian thực RTC nội bộ.
-   - `{device}` $\rightarrow$ Chuỗi `CLIENT_ID` đã cấu hình tại `0x2DA4`.
+   - `{device}` $\rightarrow$ Chuỗi `CLIENT_ID` đã cấu hình tại `0x3800`.
 
 ### 3.3. Thuật Toán Thẩm Định Độ Dài Xấu Nhất (Worst-Case Length Calculation)
-Khi người dùng soạn thảo trên IDE và khi MCU nhận lệnh commit tại `0x2EE0`:
+Khi người dùng soạn thảo trên IDE và khi MCU nhận lệnh commit tại `0x38E0`:
 - Quy tắc tính độ dài xấu nhất của payload sau khi thế giá trị:
   - Mỗi placeholder số (`{val}`, `{valK}`, `{valK:N}`, `{vals}`): tính tối đa **12 ký tự**.
   - Mỗi placeholder tag index (`{tag}`, `{tagK}`): tính tối đa **5 ký tự** (0..65535).
   - `{ts}`: tính tối đa **10 ký tự**.
   - `{device}`: tính tối đa **32 ký tự**.
   - Ký tự thông thường: tính 1 ký tự.
-- **Ràng buộc:** Nếu $\text{WorstCaseLength} > 512$ bytes, MCU từ chối commit và phản hồi `ERROR_CODE = 4` (`ERR_TOO_LONG`) tại `0x2EE2`. IDE phải hiển thị bộ đếm độ dài trực tiếp và cảnh báo người dùng.
+- **Ràng buộc:** Nếu $\text{WorstCaseLength} > 512$ bytes, MCU từ chối commit và phản hồi `ERROR_CODE = 4` (`ERR_TOO_LONG`) tại `0x38E2`. IDE phải hiển thị bộ đếm độ dài trực tiếp và cảnh báo người dùng (`Url`/`CustomHeaders`/`CustomTemplate` của HTTP giới hạn `127 bytes + NUL` trong `128 B`).
 
 ---
 

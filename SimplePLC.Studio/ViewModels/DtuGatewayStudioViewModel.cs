@@ -1124,24 +1124,22 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
         {
             if (HasWifiCapability) SelectSection(1);
             else if (HasMqttCapability) SelectSection(2);
-            else if (HasHttpCapability) SelectSection(3);
             else if (HasTcpSocketCapability) SelectSection(4);
+            else if (HasZigbeeCapability) SelectSection(5);
         }
         else if (IsSectionWifi && !HasWifiCapability)
         {
             if (HasRs485Capability) SelectSection(0);
             else if (HasMqttCapability) SelectSection(2);
-            else if (HasHttpCapability) SelectSection(3);
             else if (HasTcpSocketCapability) SelectSection(4);
         }
         else if (IsSectionMqtt && !HasMqttCapability)
         {
             if (HasRs485Capability) SelectSection(0);
             else if (HasWifiCapability) SelectSection(1);
-            else if (HasHttpCapability) SelectSection(3);
             else if (HasTcpSocketCapability) SelectSection(4);
         }
-        else if (IsSectionHttp && !HasHttpCapability)
+        else if (IsSectionHttp)
         {
             if (HasRs485Capability) SelectSection(0);
             else if (HasWifiCapability) SelectSection(1);
@@ -1153,7 +1151,6 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
             if (HasRs485Capability) SelectSection(0);
             else if (HasWifiCapability) SelectSection(1);
             else if (HasMqttCapability) SelectSection(2);
-            else if (HasHttpCapability) SelectSection(3);
             else if (HasZigbeeCapability) SelectSection(5);
         }
         else if (IsSectionZigbee && !HasZigbeeCapability)
@@ -1161,7 +1158,6 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
             if (HasRs485Capability) SelectSection(0);
             else if (HasWifiCapability) SelectSection(1);
             else if (HasMqttCapability) SelectSection(2);
-            else if (HasHttpCapability) SelectSection(3);
             else if (HasTcpSocketCapability) SelectSection(4);
         }
     }
@@ -2583,16 +2579,6 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
                 (IncludeHexStream ? 16 : 0) |
                 (IncludePayloadLength ? 32 : 0)
             ),
-            HttpConfig = new DtuHttpConfigDto
-            {
-                Enabled = UplinkMode == "Http",
-                Method = HttpMethod == "PUT" ? DtuHttpMethod.Put : DtuHttpMethod.Post,
-                Url = HttpUrl,
-                CustomHeaders = HttpHeaders,
-                TimeoutSec = HttpTimeoutSec,
-                PeriodicIntervalSec = HttpIntervalSec,
-                TriggerMode = HttpTriggerMode == "Periodic" ? DtuHttpTriggerMode.Periodic : DtuHttpTriggerMode.OnDataReceived
-            },
             TcpConfig = new DtuTcpConfigDto
             {
                 Enabled = UplinkMode is "TcpClient" or "TcpServer",

@@ -150,10 +150,13 @@ public sealed class RuleTableWriter : IRuleTableWriter
         }
 
         // 3. Nạp cấu hình MQTT Telemetry & Broker (0x2000, 0x2300, 0x2500) nếu thiết bị có năng lực MQTT tương ứng (0x0A08)
+        bool hasHttpOutboundWork = httpClientConfigs != null && httpClientConfigs.Count > 0;
+        bool hasHttpSlotWork = httpClientConfigs != null;
         bool hasMqttPub = mqttConfigs != null && mqttConfigs.Count > 0;
         bool hasMqttSub = mqttSubConfigs != null && mqttSubConfigs.Count > 0;
         bool hasBroker = brokerConfig != null && brokerConfig.Enabled;
-        bool hasTlsWork = brokerConfig != null && brokerConfig.UseTls && ((brokerConfig != null && brokerConfig.UseTls) || (tlsCertificates != null && tlsCertificates.HasAnyCertificates));
+        bool hasTlsWork = (brokerConfig != null && brokerConfig.UseTls) ||
+                          (hasHttpOutboundWork && tlsCertificates != null && tlsCertificates.HasAnyCertificates);
         bool hasMqttWork = hasMqttPub || hasMqttSub || hasBroker || hasTlsWork;
         bool hasMbRead = modbusMasterConfigs != null && modbusMasterConfigs.Count > 0;
         bool hasMbWrite = modbusMasterWriteConfigs != null && modbusMasterWriteConfigs.Count > 0;
@@ -166,12 +169,14 @@ public sealed class RuleTableWriter : IRuleTableWriter
         bool isMqttPubSupported = false;
         bool isMqttSubSupported = false;
         bool isMqttTlsSupported = false;
+        bool isHttpCapSupported = false;
         SPLC_HardwareCapabilities caps = SPLC_HardwareCapabilities.NONE;
         Exception? capsReadException = null;
 
-        bool hasHttpSlotWork = httpClientConfigs != null;
+        bool hasCapabilitiesChecked = false;
         if (hasMqttWork || hasModbusWork || hasDtuWork || hasHttpSlotWork || mqttConfigs != null || brokerConfig != null || mqttSubConfigs != null)
         {
+            hasCapabilitiesChecked = true;
             try
             {
                 progressLogger?.Invoke($"[CAPS] Reading hardware capabilities at 0x{ModbusRegisterMap.HardwareCapabilitiesAddress:X04}...");
@@ -188,7 +193,8 @@ public sealed class RuleTableWriter : IRuleTableWriter
                     isMqttPubSupported = (caps & SPLC_HardwareCapabilities.MQTT_PUB) != 0;
                     isMqttSubSupported = (caps & SPLC_HardwareCapabilities.MQTT_SUB) != 0;
                     isMqttTlsSupported = (caps & SPLC_HardwareCapabilities.MQTT_TLS_CERT) != 0;
-                    progressLogger?.Invoke($"[CAPS] MCU capabilities: 0x{(uint)caps:X8} (MQTT_PUB: {isMqttPubSupported}, MQTT_SUB: {isMqttSubSupported}, MQTT_TLS: {isMqttTlsSupported})");
+                    isHttpCapSupported = (caps & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
+                    progressLogger?.Invoke($"[CAPS] MCU capabilities: 0x{(uint)caps:X8} (MQTT_PUB: {isMqttPubSupported}, MQTT_SUB: {isMqttSubSupported}, MQTT_TLS: {isMqttTlsSupported}, HTTP: {isHttpCapSupported})");
                 }
                 else
                 {
@@ -208,8 +214,9 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 progressLogger?.Invoke($"[CAPS WARNING] Error reading 0x{ModbusRegisterMap.HardwareCapabilitiesAddress:X04}: {ex.Message}");
             }
 
-            // Cơ chế an toàn Fail-Fast: Chặn triển khai nếu dự án có dùng MQTT nhưng phần cứng không đáp ứng
-            if (hasMqttWork)
+            // Cơ chế an toàn Fail-Fast: Chặn triển khai nếu dự án có dùng hoặc xóa phân vùng MQTT/HTTP V3 nhưng phần cứng không đáp ứng
+            bool hasOutboundClearWork = (mqttConfigs != null && isMqttPubSupported) || (httpClientConfigs != null && isHttpCapSupported);
+            if (hasMqttWork || hasHttpOutboundWork || hasOutboundClearWork)
             {
                 if (capsReadException != null)
                 {
@@ -219,6 +226,16 @@ public sealed class RuleTableWriter : IRuleTableWriter
                         SPLC_ErrorCode.UNSUPPORTED,
                         0,
                         $"Communication error reading hardware capabilities at 0x{ModbusRegisterMap.HardwareCapabilitiesAddress:X04}: {capsReadException.Message}. Deployment aborted for safety.");
+                }
+
+                if (hasHttpOutboundWork && !isHttpCapSupported)
+                {
+                    return new RuleDeployResult(
+                        false,
+                        (ushort)SPLC_CommandStatus.ERROR,
+                        SPLC_ErrorCode.UNSUPPORTED,
+                        0,
+                        $"Device does not support HTTP Client (Reported caps: 0x{(uint)caps:X8}, missing HTTP_CLIENT 0x1000 at 0x0A08). Deployment aborted for safety.");
                 }
 
                 if (hasMqttPub && !isMqttPubSupported)
@@ -249,6 +266,23 @@ public sealed class RuleTableWriter : IRuleTableWriter
                         SPLC_ErrorCode.UNSUPPORTED,
                         0,
                         $"Device does not declare MQTT TLS Certificate capability (Reported caps: 0x{(uint)caps:X8}, missing SPLC_CAP_MQTT_TLS_CERT 0x0080 at 0x0A08). Deployment aborted for safety.");
+                }
+
+                // Kiểm tra WireProfile tại 0x0020 (đúng kiến trúc DeviceResourceInfo): Option A yêu cầu WireProfile >= 3
+                var rawWireProfile = await _client.ReadHoldingRegistersAsync(
+                    slaveId,
+                    ModbusRegisterMap.DeviceResourceInfoAddress,
+                    1,
+                    cancellationToken).ConfigureAwait(false);
+                ushort wireProfile = (rawWireProfile != null && rawWireProfile.Length > 0) ? rawWireProfile[0] : (ushort)0;
+                if (wireProfile < ModbusRegisterMap.WireProfileV3)
+                {
+                    return new RuleDeployResult(
+                        false,
+                        (ushort)SPLC_CommandStatus.ERROR,
+                        SPLC_ErrorCode.UNSUPPORTED,
+                        0,
+                        $"Device firmware reports WireProfile V{wireProfile} at 0x{ModbusRegisterMap.DeviceResourceInfoAddress:X04}. Option A unified communication requires WireProfile V{ModbusRegisterMap.WireProfileV3}. Please upgrade firmware.");
                 }
 
                 if (hasBroker && !isMqttPubSupported && !isMqttSubSupported)
@@ -612,14 +646,14 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 4.5.1 Nạp & xác thực toàn cục cấu hình MQTT IIoT qua Magic 0xA5A5 tại 0x2DE0 (SPLC-SPEC-MQTT-001..004 v2.16.1)
+        // 4.5.1 Nạp & xác thực toàn cục cấu hình MQTT/HTTP IIoT qua Magic 0xA5A5 tại 0x38E0 (Option A V3)
         bool hasMqttDeployment = (isMqttPubSupported && mqttConfigs != null) ||
                                  (isMqttSubSupported && mqttSubConfigs != null) ||
                                  brokerConfig != null ||
                                  (effectiveWill != null && effectiveWill.Enabled);
         bool hasHttpOutboundDeployment = isHttpSupported && httpClientConfigs != null && httpClientConfigs.Count > 0;
 
-        if ((hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported)) || hasHttpOutboundDeployment)
+        if ((hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported)) || hasHttpOutboundDeployment || hasOutboundWrite)
         {
             progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{ModbusRegisterMap.MqttGlobalCommitCmdAddress:X04}...");
             await _client.WriteSingleRegisterAsync(
@@ -637,14 +671,19 @@ public sealed class RuleTableWriter : IRuleTableWriter
             ushort commitStatus = commitStatusRegs[0];
             ushort commitErrorCode = commitStatusRegs[1];
 
-            if (commitStatus == 3 || commitErrorCode != 0) // 3 = ERROR
+            if (commitStatus == 3 || commitErrorCode != 0) // 3 = ERROR; ErrorCode == 7 (FLASH) also must alert user even if Status == SUCCESS
             {
                 string errMsg = commitErrorCode switch
                 {
-                    4 => "MQTT Template worst-case payload exceeds 512 bytes limit (ERR_TOO_LONG).",
-                    2 => "MQTT Sub configuration has non-zero reserved registers (ERR_INVALID_CONFIG).",
-                    1 => "MQTT Global Commit magic rejected or invalid command.",
-                    _ => $"MQTT Global Commit failed with error code 0x{commitErrorCode:X04}."
+                    1 => "MQTT Pub block is enabled with an empty topic (TOPIC_EMPTY).",
+                    2 => "MQTT Broker or Last Will configuration was rejected (BROKER_INVALID).",
+                    3 => "MQTT Pub template has invalid syntax or token (JSON_SYNTAX).",
+                    4 => "MQTT Pub payload exceeds 512 bytes worst-case buffer limit (TOO_LONG).",
+                    5 => "Communication block has non-zero reserved registers (RESERVED_NONZERO).",
+                    6 => "Outbound slot has invalid field or unsupported configuration (INVALID_FIELD).",
+                    7 => "Configuration is active in RAM, but failed to save to Flash and will be lost on reboot. Please Deploy again (ERR_FLASH).",
+                    8 => "HTTP Client URL is empty or invalid (URL_INVALID).",
+                    _ => $"MQTT/HTTP Global Commit failed with error code 0x{commitErrorCode:X04}."
                 };
 
                 progressLogger?.Invoke($"[MQTT COMMIT ERROR] {errMsg}");
@@ -667,41 +706,62 @@ public sealed class RuleTableWriter : IRuleTableWriter
             return ruleResult;
         }
 
-        // 6. Nạp cấu hình DTU Gateway (0x1600 - 0x16BF) nếu có (SPLC-SPEC-DTU-001)
+        // 6. Nạp hoặc xóa sạch cấu hình DTU Gateway (0x1640 - 0x16BF) nếu phần cứng hỗ trợ (SPLC-SPEC-DTU-001)
+        if (!hasCapabilitiesChecked)
+        {
+            try
+            {
+                var rawCaps = await _client.ReadHoldingRegistersAsync(
+                    slaveId,
+                    ModbusRegisterMap.HardwareCapabilitiesAddress,
+                    ModbusRegisterMap.HardwareCapabilitiesLength,
+                    cancellationToken).ConfigureAwait(false);
+                if (rawCaps != null && rawCaps.Length >= ModbusRegisterMap.HardwareCapabilitiesLength)
+                {
+                    caps = RegisterCodec.DecodeHardwareCapabilities(rawCaps);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // Minimal test mocks without 0x0A08 keep caps = NONE
+            }
+        }
+
+        bool isDtuSupported = (caps & (SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM)) != 0;
         if (dtuConfig != null && dtuConfig.Enabled)
         {
-            bool isDtuSupported = (caps & (SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM)) != 0;
             if (!isDtuSupported)
             {
-                progressLogger?.Invoke($"[DTU NOTICE] Connected device does not declare DTU Gateway capability (Caps: 0x{(uint)caps:X8} at 0x{ModbusRegisterMap.HardwareCapabilitiesAddress:X04}). Safely skipping DTU partition 0x1600..0x16BF.");
+                progressLogger?.Invoke($"[DTU NOTICE] Connected device does not declare DTU Gateway capability (Caps: 0x{(uint)caps:X8} at 0x{ModbusRegisterMap.HardwareCapabilitiesAddress:X04}). Safely skipping DTU partition 0x1640..0x16BF.");
             }
             else
             {
-                // A. HTTP REST Client (0x1600)
-                if (dtuConfig.HttpConfig != null && (dtuConfig.UplinkMode == DtuUplinkMode.Http || dtuConfig.HttpConfig.Enabled))
+                // A. TCP Socket Client/Server (0x1640) — HTTP Client uses unified Option A slots (0x2000..0x33FF)
+                bool hasActiveTcp = dtuConfig.TcpConfig != null && (dtuConfig.UplinkMode == DtuUplinkMode.TcpClient || dtuConfig.UplinkMode == DtuUplinkMode.TcpServer || dtuConfig.TcpConfig.Enabled);
+                if (hasActiveTcp)
                 {
-                    var httpRegs = new ushort[ModbusRegisterMap.DtuHttpConfigRegisters];
-                    DtuConfigCodec.EncodeHttp(dtuConfig.HttpConfig, httpRegs);
-                    progressLogger?.Invoke($"[DTU HTTP] Writing {httpRegs.Length} registers to 0x{ModbusRegisterMap.DtuHttpConfigBaseAddress:X04} (Url: {dtuConfig.HttpConfig.Url})...");
+                    var tcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
+                    DtuConfigCodec.EncodeTcp(dtuConfig.TcpConfig!, tcpRegs);
+                    progressLogger?.Invoke($"[DTU TCP] Writing {tcpRegs.Length} registers to 0x{ModbusRegisterMap.DtuTcpConfigBaseAddress:X04} ({dtuConfig.TcpConfig!.SocketMode} Port: {dtuConfig.TcpConfig.RemotePort})...");
                     var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                        ModbusRegisterMap.DtuHttpConfigBaseAddress,
-                        httpRegs.AsMemory());
+                        ModbusRegisterMap.DtuTcpConfigBaseAddress,
+                        tcpRegs.AsMemory());
                     foreach (var (chunkAddress, chunkMemory) in chunks)
                     {
                         await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
                     }
                 }
-
-                // B. TCP Socket Client/Server (0x1640)
-                if (dtuConfig.TcpConfig != null && (dtuConfig.UplinkMode == DtuUplinkMode.TcpClient || dtuConfig.UplinkMode == DtuUplinkMode.TcpServer || dtuConfig.TcpConfig.Enabled))
+                else
                 {
-                    var tcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
-                    DtuConfigCodec.EncodeTcp(dtuConfig.TcpConfig, tcpRegs);
-                    progressLogger?.Invoke($"[DTU TCP] Writing {tcpRegs.Length} registers to 0x{ModbusRegisterMap.DtuTcpConfigBaseAddress:X04} ({dtuConfig.TcpConfig.SocketMode} Port: {dtuConfig.TcpConfig.RemotePort})...");
-                    var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
+                    var zeroTcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
+                    var zeroTcpChunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
                         ModbusRegisterMap.DtuTcpConfigBaseAddress,
-                        tcpRegs.AsMemory());
-                    foreach (var (chunkAddress, chunkMemory) in chunks)
+                        zeroTcpRegs.AsMemory());
+                    foreach (var (chunkAddress, chunkMemory) in zeroTcpChunks)
                     {
                         await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
                     }
@@ -718,6 +778,21 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 {
                     await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
                 }
+            }
+        }
+        else if (isDtuSupported)
+        {
+            // Dọn sạch DTU TCP (0x1640) & Routing (0x1680) khi user xóa hết TCP/HTTP DTU khỏi project
+            var zeroTcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
+            foreach (var (chunkAddress, chunkMemory) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.DtuTcpConfigBaseAddress, zeroTcpRegs.AsMemory()))
+            {
+                await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
+            }
+
+            var zeroRoutingRegs = new ushort[ModbusRegisterMap.DtuRoutingConfigRegisters];
+            foreach (var (chunkAddress, chunkMemory) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.DtuRoutingConfigBaseAddress, zeroRoutingRegs.AsMemory()))
+            {
+                await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
             }
         }
 

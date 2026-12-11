@@ -179,16 +179,6 @@ public class HttpTcpProjectPersistenceAndUploadTests
                 Enabled = true,
                 UplinkMode = DtuUplinkMode.Http,
                 PayloadMode = DtuPayloadMode.Custom,
-                HttpConfig = new DtuHttpConfigDto
-                {
-                    Enabled = true,
-                    Method = DtuHttpMethod.Put,
-                    Url = "https://cloud.example.com/api",
-                    CustomHeaders = "Authorization: Bearer abc",
-                    TimeoutSec = 20,
-                    PeriodicIntervalSec = 15,
-                    TriggerMode = DtuHttpTriggerMode.Periodic
-                },
                 TcpConfig = new DtuTcpConfigDto
                 {
                     Enabled = true,
@@ -200,6 +190,21 @@ public class HttpTcpProjectPersistenceAndUploadTests
                     HeartbeatPayload = "HB",
                     RegistrationType = DtuTcpRegistrationType.OnConnect,
                     RegistrationPayload = "REG_01"
+                }
+            },
+            HttpClientConfigs = new[]
+            {
+                new HttpClientSlotConfigDto
+                {
+                    BlockIndex = 0,
+                    Enabled = true,
+                    Method = DtuHttpMethod.Put,
+                    Url = "https://cloud.example.com/api",
+                    CustomHeaders = "Authorization: Bearer abc",
+                    TimeoutSec = 20,
+                    PeriodicIntervalSec = 15,
+                    TriggerMode = DtuHttpTriggerMode.Periodic,
+                    PayloadMode = DtuPayloadMode.Custom
                 }
             }
         };
@@ -278,7 +283,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             // Assert
             Assert.Equal(DeployState.Failed, deployVm.DeployState);
-            Assert.Contains("128", deployVm.PreflightSummary);
+            Assert.Contains("127", deployVm.PreflightSummary);
         }
         finally
         {
@@ -336,7 +341,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             Assert.Equal(DeployState.Failed, deployVm.DeployState);
             Assert.Contains("[DTU HTTP]", deployVm.PreflightSummary);
-            Assert.Contains("128", deployVm.PreflightSummary);
+            Assert.Contains("127", deployVm.PreflightSummary);
         }
         finally
         {
@@ -477,13 +482,15 @@ public class HttpTcpProjectPersistenceAndUploadTests
             Assert.Equal(DeployState.Success, deployVm.DeployState);
 
             var reader = new RuleTableReader(fakeClient);
+            var readHttp = await reader.ReadActiveHttpClientConfigsAsync(1);
+            Assert.Single(readHttp);
+            Assert.Equal(url64, readHttp[0].Url);
+            Assert.Equal(hdr56, readHttp[0].CustomHeaders);
+            Assert.Equal(DtuHttpMethod.Put, readHttp[0].Method);
+
             var readDtu = await reader.ReadActiveDtuConfigAsync(1);
             Assert.NotNull(readDtu);
-            Assert.Equal(url64, readDtu!.HttpConfig!.Url);
-            Assert.Equal(hdr56, readDtu.HttpConfig.CustomHeaders);
-            Assert.Equal(DtuHttpMethod.Put, readDtu.HttpConfig.Method);
-
-            Assert.Equal(host64, readDtu.TcpConfig!.RemoteHost);
+            Assert.Equal(host64, readDtu!.TcpConfig!.RemoteHost);
             Assert.Equal((ushort)9500, readDtu.TcpConfig.RemotePort);
             Assert.Equal(hb16, readDtu.TcpConfig.HeartbeatPayload);
             Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readDtu.TcpConfig.RegistrationType);
@@ -994,5 +1001,118 @@ public class HttpTcpProjectPersistenceAndUploadTests
             tagCatalog,
             dtuProduct!);
         Assert.Contains(resConflict.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void HttpClientNode_ProjectSaveReloadRecompile_Preserves128CharStrings8FieldsAndTimeouts()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        Assert.True(SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.DTU, 1, 2, SimplePLC.Domain.Builders.DeviceProfileBuilder.WireProfileV3, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var dtuProduct, out _,
+            hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.HTTP_CLIENT));
+
+        string url127 = "https://api.synaptix.io/v3/" + new string('u', 127 - "https://api.synaptix.io/v3/".Length);
+        string hdr127 = "Authorization: Bearer " + new string('h', 127 - "Authorization: Bearer ".Length);
+        string tpl127 = "{\"v\":{val},\"p\":\"" + new string('t', 127 - "{\"v\":{val},\"p\":\"".Length - 2) + "\"}";
+
+        var editor = new LogicEditorViewModel(tagCatalog);
+        editor.Nodes.Clear();
+        editor.Connections.Clear();
+
+        var node = new HttpClientNodeViewModel(url127, "PUT")
+        {
+            CustomHeaders = hdr127,
+            CustomTemplate = tpl127,
+            TimeoutSec = 25,
+            TriggerMode = "Periodic",
+            PeriodicIntervalSec = 45,
+            PayloadMode = "JSON"
+        };
+        var realTags = tagCatalog.AllTags.Where(t => t.Kind != TagKind.None).Take(8).ToList();
+        for (int i = 0; i < 8; i++)
+        {
+            node.Fields.Add(new HttpPayloadFieldViewModel
+            {
+                Key = $"k{i}",
+                Unit = "C",
+                Tag = realTags[i]
+            });
+        }
+        editor.Nodes.Add(node);
+
+        // Save (ExportGraphData + JSON roundtrip) -> Reload -> Recompile
+        var (exportedNodes, exportedConns) = editor.ExportGraphData();
+        string nodesJson = System.Text.Json.JsonSerializer.Serialize(exportedNodes);
+        string connsJson = System.Text.Json.JsonSerializer.Serialize(exportedConns);
+        var reloadedNodes = System.Text.Json.JsonSerializer.Deserialize<List<ProjectNodeData>>(nodesJson)!;
+        var reloadedConns = System.Text.Json.JsonSerializer.Deserialize<List<ProjectConnectionData>>(connsJson)!;
+
+        var reloadedEditor = new LogicEditorViewModel(tagCatalog);
+        reloadedEditor.LoadGraphData(reloadedNodes, reloadedConns);
+
+        var compileRes = compiler.Compile(reloadedEditor.Nodes, reloadedEditor.Connections, tagCatalog, dtuProduct!);
+        Assert.True(compileRes.IsValid, string.Join("; ", compileRes.Diagnostics.Select(d => d.Message)));
+        var slot = Assert.Single(compileRes.Program!.HttpClientConfigs);
+        Assert.Equal(url127, slot.Url);
+        Assert.Equal(hdr127, slot.CustomHeaders);
+        Assert.Equal(tpl127, slot.CustomTemplate);
+        Assert.Equal((ushort)25, slot.TimeoutSec);
+        Assert.Equal((ushort)45, slot.PeriodicIntervalSec);
+        Assert.Equal(8, slot.Fields.Count);
+    }
+
+    [Fact]
+    public void LogicEditorAndRuleTable_WeakReference_NoMemoryLeakAfterGarbageCollection()
+    {
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static WeakReference CreateAndDisposeEditor()
+        {
+            var tagCatalog = new TagCatalogViewModel();
+            var ruleTable = new RuleTableViewModel(tagCatalog);
+            var editor = new LogicEditorViewModel(tagCatalog, ruleTable);
+            editor.Nodes.Add(new HttpClientNodeViewModel { Url = "https://leak.test/v1" });
+            var wr = new WeakReference(editor);
+            editor.Dispose();
+            return wr;
+        }
+
+        var weakRef = CreateAndDisposeEditor();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(weakRef.IsAlive);
+    }
+
+    [Fact]
+    public void DeployViewModel_FormatDeployErrorMessage_LocalizesCommitError7FlashInEnAndVi()
+    {
+        var origLang = LocalizationService.Instance.CurrentLanguage;
+        try
+        {
+            var flashResult = new SimplePLC.Application.Abstractions.RuleDeployResult(
+                false,
+                (ushort)SimplePLC.Protocol.Enums.SPLC_CommandStatus.ERROR,
+                (SPLC_ErrorCode)7,
+                0,
+                "MQTT Global Commit failed: Configuration is active in RAM, but failed to save to Flash and will be lost on reboot. Please Deploy again (ERR_FLASH).");
+
+            LocalizationService.Instance.CurrentLanguage = "vi";
+            string viMsg = DeployViewModel.FormatDeployErrorMessage(flashResult);
+            Assert.Contains("Flash", viMsg, StringComparison.Ordinal);
+            Assert.Contains("Deploy", viMsg, StringComparison.Ordinal);
+
+            LocalizationService.Instance.CurrentLanguage = "en";
+            string enMsg = DeployViewModel.FormatDeployErrorMessage(flashResult);
+            Assert.Contains("Flash", enMsg, StringComparison.Ordinal);
+            Assert.Contains("Deploy", enMsg, StringComparison.Ordinal);
+            Assert.NotEqual(viMsg, enMsg);
+        }
+        finally
+        {
+            LocalizationService.Instance.CurrentLanguage = origLang;
+        }
     }
 }

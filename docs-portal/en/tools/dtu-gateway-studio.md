@@ -41,8 +41,9 @@ Routes acquired serial data to one of three industrial IP uplink engines:
 | Uplink Mode | Key Configuration Parameters | Reliability & Security Features |
 | :--- | :--- | :--- |
 | `MQTT` (`MQTT / MQTTS`) | Broker Host, Port (`1883`/`8883`), Client ID, Username/Password, Publish Topic, Subscribe Topic, `QoS 0/1/2`, `Retain`. | Full X.509 Root CA & Mutual TLS (`mTLS`), SNI override, plus Last Will & Testament (LWT) offline detection. |
-| `HTTP REST` (`POST` / `PUT`) | Endpoint URL, Method (`POST`/`PUT`), Custom Headers (`Authorization: Bearer ...`, `Content-Type`), Timeout (`s`), Field Mapper. | Supports Event-Driven (`OnDataReceived`) instant forwarding or Periodic (`IntervalSec`) batching per RFC 9110. |
 | `TCP Socket` (`Client` / `Server`) | Socket Mode (`Client` to `RemoteHost:RemotePort`, or `Server` on `LocalPort`). | Automatic `ReconnectDelaySec`, keep-alive `HeartbeatPayload` (`PING` every `30 s`), and IEC 62443 Station Registration Packet (`None`, `OnConnect`, or `PrependToEveryPacket`). |
+
+*(Note: Under **Unified Outbound V3**, **HTTP REST** webhooks are configured directly via [`HTTP_CLIENT`](/blocks/http-client) blocks in the shared 16-slot Outbound pool `0x2000..0x33FF` rather than a separate DTU HTTP tab.)*
 
 ### Section `3`: Timing, JSON Payload Formatter & Bandwidth Estimator
 Controls polling/uplink cadence (`PollingIntervalMs`, `PublishIntervalSec`, `SendOnChange` COV optimization) and formats outbound payloads across three modes:

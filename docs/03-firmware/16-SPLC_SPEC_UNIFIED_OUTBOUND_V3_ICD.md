@@ -63,44 +63,49 @@ Dựa trên bảng phân bổ sector Flash (mỗi sector = **8,192 bytes**):
 
 | Offset (Reg) | Kích thước | `MQTT_PUB (BlockKind = 0)` *(hiện tại)* | `HTTP_CLIENT (BlockKind = 1)` *(đề xuất)* |
 | :---: | :---: | :--- | :--- |
-| **`+0`** | 1 reg | `ControlFlags` (`Bit 8..10 = 0`) | `ControlFlags` (`Bit 8..10 = 1`, Method `POST/PUT`, TriggerMode `Event/Cyclic`, PayloadMode `JSON/Custom/Raw`) |
+| **`+0`** | 1 reg | `ControlFlags` (`Bit 8..10 = 0`) | `ControlFlags` (`Bit 0`: Enabled; `Bit 1..2`: Method `1=POST, 2=PUT`; `Bit 3`: Trigger `0=Event, 1=Cyclic`; `Bit 4..5`: Payload `0=JSON, 1=Custom, 2=Raw`; `Bit 6`: `UseMtls` (dùng chung cert `0x3880`, mặc định `0`); `Bit 8..10 = 1`) |
 | **`+1`** | 1 reg | `EnTagIndex` | `HttpTrigTagIndex` (chân `Trig`) |
 | **`+2..+3`** | 2 regs | `IntervalMs` (`uint32`) | `PeriodicIntervalSec` (`+2`), `TimeoutSec` (`+3`) |
 | **`+4..+5`** | 2 regs | `Deadband` (`float32`) | `HttpBusyTagIndex` (`+4`), `HttpStatusTagIndex` (`+5`) |
-| **`+6..+14`** | 9 regs | `TagCount` + `TagIndices[8]` | `FieldCount` + `TagIndices[8]` (`Data` tag hoặc tối đa 8 `Fields`) |
+| **`+6..+14`** | 9 regs | `TagCount` + `TagIndices[8]` | `FieldCount` (`+6`, 0..8); `+7..+14` không dùng (`0xFFFF`, tránh trùng với `Fields`) |
 | **`+15`** | 1 reg | `DoneTagIndex` | `HttpDoneTagIndex` (chân `Done`) |
 | **`+16`** | 1 reg | `ErrTagIndex` | `HttpErrorTagIndex` (chân `Err`) |
-| **`+17..+31`** | 15 regs | *(Trống)* | `Reserved` |
-| **`+32..+95`** | 64 regs (**`128B`**) | `Topic` (`+32..+63`, 64B) + `Template[0..63]` | **`Url`** (`<= 128` chars — chuẩn IETF RFC 3986 / IIoT Edge $2^7$) |
-| **`+96..+159`** | 64 regs (**`128B`**) | `Template[64..191]` | **`CustomHeaders`** (`<= 128` chars — chuẩn RFC 9110 / RFC 6750 Bearer) |
-| **`+160..+223`** | 64 regs (**`128B`**) | `Template[192..319]` | **`CustomTemplate`** (`<= 128` chars — chuẩn RFC 8259 JSON) |
+| **`+17`** | 1 reg | `tag_decimals` (2 bit/tag, App ghi `0`) | `DataTagIndex` (cho `Raw`/`Custom`, `0xFFFF` nếu không dùng) |
+| **`+18..+31`** | 14 regs | *(Trống)* | `Reserved` (`0x0000`) |
+| **`+32..+95`** | 64 regs (**`128B`**) | `Topic` (`+32..+63`, 64B) + `Template[0..63]` | **`Url`** (tối đa `127 bytes + NUL` trong `128B`) |
+| **`+96..+159`** | 64 regs (**`128B`**) | `Template[64..191]` | **`CustomHeaders`** (tối đa `127 bytes + NUL` trong `128B`; không che token khi Upload) |
+| **`+160..+223`** | 64 regs (**`128B`**) | `Template[192..319]` | **`CustomTemplate`** (tối đa `127 bytes + NUL` trong `128B`) |
 | **`+224..+319`** | 96 regs (**`192B`**) | `Template[320..511]` | **`8 Fields` Metadata** (`8 × (Key 16B + Unit 6B + TagIndex 2B) = 192B`) |
 
 ### 4.3. Yêu cầu phía Firmware khi Commit & Thực thi
-1. **Commit & Lưu Flash (`0x38E0` / `0x2EE0`):**
+1. **Commit & Lưu Flash (`0x38E0..0x38E5`):**
    - Lưu cả 16 slot Outbound đang bật (`BlockKind = 0` và `1`) vào Flash (`Payload` sector `16 × 512 B`).
-   - `ActivePubCount` chỉ đếm các slot có `BlockKind == 0`.
-2. **Cách ly Task thực thi:**
+   - `+3` (`0x38E3`) `ActivePubCount` chỉ đếm các slot `BlockKind == 0`; `+4` (`0x38E4`) `ActiveSubCount` đếm `MQTT_SUB`; `+5` (`0x38E5`) `ActiveHttpCount` đếm các slot `BlockKind == 1`.
+   - Bảng mã lỗi `0x38E2`: `0=NONE, 1=TOPIC_EMPTY, 2=BROKER_INVALID, 3=JSON_SYNTAX, 4=TOO_LONG, 5=RESERVED_NONZERO, 6=INVALID_FIELD, 7=FLASH (Status=SUCCESS nhưng lưu Flash lỗi, App phải nhắc Deploy lại), 8=URL_INVALID`.
+   - Không ghi HTTP vào vùng cũ `0x1600..0x163F` (chỉ dùng duy nhất Option A `0x2000..0x33FF`).
+2. **Cách ly Task thực thi & HTTP Phase 1:**
    - **Task MQTT Publish** chỉ xử lý slot `BlockKind == 0` — tuyệt đối bỏ qua slot `BlockKind == 1`.
-   - **Task HTTP Client** xử lý các slot `BlockKind == 1`.
-3. **Thứ tự nạp Rule Table & DTU:** Luôn Commit Rule Table (`0x9000`) **trước** khi bật cấu hình truyền thông để tránh mất xung `ON_RISE` lúc khởi động.
+   - **Task HTTP Client** xử lý các slot `BlockKind == 1`; Phase 1 chạy `http://` (từ chối `https://` mã `8`, `UseMtls = 1` và `CaSource = 1` mã `6`); Phase 2 mở `https://` & mTLS sau khi đo kiểm trên board ST67W. `CustomHeaders` phân tách bằng `\n` (hoặc `\r\n`), mỗi `Field[i].TagIndex` nằm tại offset `+224 + i*12 + 11` (`+235, +247, ..., +319`).
+3. **Thứ tự nạp Deploy (`RuleTableWriter`):** App thực hiện cố định theo 3 bước: (1) Ghi Outbound/Sub/Broker/Will/TLS (`0x2000..0x38C6`) và Commit Global Comm (`0x38E0 = 0xA5A5`) -> (2) Ghi & Commit Rule Table (`0x9000` / `0xA000 = 0xA5A5`) -> (3) Bật DTU Routing (`0x1680`) sau cùng (tránh mất xung `ON_RISE` khi bật kênh truyền thông).
 
 ---
 
-## 5. Bật cờ năng lực (`0x0A08..0x0A09`) trên các dòng mạch Wi-Fi
+## 5. Bật cờ năng lực (`0x0A08..0x0A09`) & `WireProfile V3` (`0x0020`)
 
-IDE đã mở `HTTP_CLIENT` (và `TCP_CLIENT`) cho cả 4 dòng Wi-Fi/IP (`SYNX-RIO-440-WF`, `SYNX-DL-424`, `SYNX-GW-220`, `SYNX-DTU-485`). Firmware trên các dòng mạch này cần bật đủ bit tại `0x0A08..0x0A09`:
-- `SPLC_CAP_HTTP_CLIENT = (1U << 11)` (`0x00000800`)
-- `SPLC_CAP_TRANSPARENT_STREAM = (1U << 12)` (`0x00001000`)
+IDE đã mở `HTTP_CLIENT` (và `TCP_CLIENT`) cho cả 4 dòng Wi-Fi/IP (`SYNX-RIO-440-WF`, `SYNX-DL-424`, `SYNX-GW-220`, `SYNX-DTU-485`). Firmware V3 cần:
+- **Tại `0x0020` (`DeviceResourceInfo.WireProfile`):** Trả về **`3` (`WireProfileV3 = 3`)** để định danh bản đồ thanh ghi Option A V3 (`0x2000..0x38E5`). App kiểm tra `WireProfile >= 3` trước khi Deploy; nếu `< 3` sẽ dừng ngay.
+- **Tại `0x0A08..0x0A09` (`HardwareCapabilities`):** Giữ thuần túy cho tính năng phần cứng (không dùng bit 17 `COMM_MAP_V3`):
+  - `SPLC_CAP_FLOAT32 = (1U << 11)` (`0x00000800`)
+  - `SPLC_CAP_HTTP_CLIENT = (1U << 12)` (`0x00001000`)
+  - `SPLC_CAP_TRANSPARENT_STREAM = (1U << 13)` (`0x00002000`)
 
 ---
 
 ## 6. Checklist Chốt Quyết Định (Firmware Sign-Off)
 
-| STT | Hạng mục cần chốt | Lựa chọn đề xuất | Trạng thái chốt (Firmware điền) |
-| :---: | :--- | :--- | :--- |
-| **1** | Địa chỉ 16 Outbound + 8 Sub | Phương án A (`0x2000..0x33FF` + dịch Sub/Broker sang `0x3400..0x38E5`) hay Phương án B (`0x2000` + `0x3000..0x39FF`) | `[ ] PA A  /  [ ] PA B` |
-| **2** | `BlockKind` tại `+0` Bit `8..10` | `0 = MQTT_PUB`, `1 = HTTP_CLIENT`, `2..7 = Reserved` (`TCP` giữ nguyên ở `0x1640` đợt này) | `[ ] Đồng ý  /  [ ] Khác` |
-| **3** | Lưu Flash theo `splc_flash_define.h` | `16 × 512B` vào sector `Payload`, Header/Endpoint HTTP vào sector `Config` (còn dư `6,654 B`) | `[ ] Đồng ý  /  [ ] Khác` |
-| **4** | Cách ly Task MQTT vs HTTP | Task MQTT chỉ chạy `BlockKind == 0`; `ActivePubCount` chỉ đếm `BlockKind == 0` | `[ ] Đồng ý  /  [ ] Khác` |
-| **5** | `0x0A08` trên mạch Wi-Fi | Bật `HTTP_CLIENT` (`1<<11`) & `TRANSPARENT_STREAM` (`1<<12`) cho `RIO-440-WF`, `DL-424`, `GW-220` | `[ ] Đã bật  /  [ ] Sẽ bật` |
+| STT | Hạng mục cần chốt | Lựa chọn đã chốt | Trạng thái |
+| :---: | :--- | :--- | :---: |
+| **1** | Địa chỉ 16 Outbound + 8 Sub | Phương án A (`0x2000..0x33FF` + dịch Sub/Broker/Will/TLS/Commit sang `0x3400..0x38E5`) | `[x] Đã chốt PA A` |
+| **2** | `BlockKind` tại `+0` Bit `8..10` | `0 = MQTT_PUB`, `1 = HTTP_CLIENT`, `2..7 = Reserved` (`TCP` giữ nguyên ở `0x1640`) | `[x] Đã chốt` |
+| **3** | Commit Counts (`0x38E3..0x38E5`) | `0x38E3 = ActivePub`, `0x38E4 = ActiveSub`, `0x38E5 = ActiveHttp` | `[x] Đã chốt` |
+| **4** | Version Map tại `0x0020` & Caps `0x0A08` | Nâng `WireProfile = 3` (`0x0020`); bật `HTTP_CLIENT` (`1<<12`), `TRANSPARENT_STREAM` (`1<<13`) | `[ ] Firmware cập nhật` |

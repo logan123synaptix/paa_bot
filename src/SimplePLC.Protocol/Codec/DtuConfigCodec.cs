@@ -6,15 +6,11 @@ using SimplePLC.Protocol.Enums;
 namespace SimplePLC.Protocol.Codec;
 
 /// <summary>
-/// Codec mã hóa và giải mã cấu hình toàn diện DTU Gateway (HTTP 0x1600, TCP 0x1640, Routing 0x1680).
+/// Codec mã hóa và giải mã cấu hình DTU Gateway (TCP 0x1640, Routing 0x1680). HTTP Client dùng chuẩn Option A V3 (0x2000..0x33FF).
 /// Tuân thủ quy chuẩn đặc tả SPLC-SPEC-DTU-001.
 /// </summary>
 public static class DtuConfigCodec
 {
-    public const ushort HttpControlBitEnabled = 0x0001;
-    public const ushort HttpControlMethodMask = 0x0006;
-    public const int HttpControlMethodShift = 1;
-
     public const ushort TcpControlBitEnabled = 0x0001;
     public const ushort TcpControlSocketModeMask = 0x0002;
     public const int TcpControlSocketModeShift = 1;
@@ -26,58 +22,6 @@ public static class DtuConfigCodec
     public const int RoutingControlUplinkModeShift = 4;
     public const ushort RoutingControlPortIndexMask = 0xFF00;
     public const int RoutingControlPortIndexShift = 8;
-
-    // --- HTTP Config (64 regs = 128 bytes) ---
-    public static void EncodeHttp(DtuHttpConfigDto config, Span<ushort> destination)
-    {
-        ArgumentNullException.ThrowIfNull(config);
-        if (destination.Length < ModbusRegisterMap.DtuHttpConfigRegisters)
-            throw new ArgumentException($"Destination span must have at least {ModbusRegisterMap.DtuHttpConfigRegisters} registers.", nameof(destination));
-
-        destination.Slice(0, ModbusRegisterMap.DtuHttpConfigRegisters).Fill(0);
-
-        ushort control = 0;
-        if (config.Enabled) control |= HttpControlBitEnabled;
-        control |= (ushort)(((int)config.Method << HttpControlMethodShift) & HttpControlMethodMask);
-        destination[0] = control;
-
-        destination[1] = config.TimeoutSec;
-        destination[2] = config.PeriodicIntervalSec;
-        destination[3] = (ushort)config.TriggerMode;
-
-        MqttTelemetryCodec.EncodePackedAscii(config.Url?.Trim() ?? string.Empty, destination.Slice(4, 32), ModbusRegisterMap.DtuHttpUrlMaxChars);
-        MqttTelemetryCodec.EncodePackedAscii(config.CustomHeaders?.Trim() ?? string.Empty, destination.Slice(36, 28), ModbusRegisterMap.DtuHttpHeadersMaxChars);
-    }
-
-    public static DtuHttpConfigDto DecodeHttp(ReadOnlySpan<ushort> source)
-    {
-        if (source.Length < ModbusRegisterMap.DtuHttpConfigRegisters)
-            throw new ArgumentException($"Source span must have at least {ModbusRegisterMap.DtuHttpConfigRegisters} registers.", nameof(source));
-
-        ushort control = source[0];
-        bool enabled = (control & HttpControlBitEnabled) != 0;
-        ushort methodVal = (ushort)((control & HttpControlMethodMask) >> HttpControlMethodShift);
-        var method = Enum.IsDefined(typeof(DtuHttpMethod), methodVal) ? (DtuHttpMethod)methodVal : DtuHttpMethod.Post;
-
-        ushort timeout = source[1];
-        ushort periodic = source[2];
-        ushort triggerVal = source[3];
-        var triggerMode = Enum.IsDefined(typeof(DtuHttpTriggerMode), triggerVal) ? (DtuHttpTriggerMode)triggerVal : DtuHttpTriggerMode.OnDataReceived;
-
-        string url = MqttTelemetryCodec.DecodePackedAscii(source.Slice(4, 32));
-        string headers = MqttTelemetryCodec.DecodePackedAscii(source.Slice(36, 28));
-
-        return new DtuHttpConfigDto
-        {
-            Enabled = enabled,
-            Method = method,
-            TimeoutSec = timeout,
-            PeriodicIntervalSec = periodic,
-            TriggerMode = triggerMode,
-            Url = url,
-            CustomHeaders = headers
-        };
-    }
 
     // --- TCP Config (64 regs = 128 bytes) ---
     public static void EncodeTcp(DtuTcpConfigDto config, Span<ushort> destination)

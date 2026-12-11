@@ -4,6 +4,7 @@ using SimplePLC.Infrastructure.Transport;
 using SimplePLC.Protocol.Codec;
 using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Dto;
+using SimplePLC.Protocol.Exceptions;
 
 namespace SimplePLC.Infrastructure.Devices;
 
@@ -432,16 +433,6 @@ public sealed class RuleTableReader : IRuleTableReader
             var dtuConfig = new DtuConfigDto();
             DtuConfigCodec.DecodeRouting(routingData, dtuConfig);
 
-            var httpData = await _client.ReadHoldingRegistersAsync(
-                slaveId,
-                ModbusRegisterMap.DtuHttpConfigBaseAddress,
-                ModbusRegisterMap.DtuHttpConfigRegisters,
-                cancellationToken).ConfigureAwait(false);
-            if (httpData != null && httpData.Length >= ModbusRegisterMap.DtuHttpConfigRegisters)
-            {
-                dtuConfig.HttpConfig = DtuConfigCodec.DecodeHttp(httpData);
-            }
-
             var tcpData = await _client.ReadHoldingRegistersAsync(
                 slaveId,
                 ModbusRegisterMap.DtuTcpConfigBaseAddress,
@@ -505,19 +496,92 @@ public sealed class RuleTableReader : IRuleTableReader
 
     public async Task<FullDeviceConfigurationDto> ReadFullDeviceConfigurationAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
     {
+        ushort wireProfile = ModbusRegisterMap.WireProfileV3;
+        SimplePLC.Domain.Enums.SPLC_HardwareCapabilities caps = SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.NONE;
+        bool hasCaps = false;
+
+        try
+        {
+            var rawWireProfile = await _client.ReadHoldingRegistersAsync(
+                slaveId,
+                ModbusRegisterMap.DeviceResourceInfoAddress,
+                1,
+                cancellationToken).ConfigureAwait(false);
+            if (rawWireProfile != null && rawWireProfile.Length > 0 && rawWireProfile[0] > 0)
+            {
+                wireProfile = rawWireProfile[0];
+            }
+        }
+        catch (ModbusProtocolException)
+        {
+            // Legacy firmware without 0x0020 defaults to V3 read behavior if supported
+        }
+        catch (NotSupportedException)
+        {
+            // Minimal test mocks without 0x0020 default to V3 read behavior
+        }
+
+        try
+        {
+            var rawCaps = await _client.ReadHoldingRegistersAsync(
+                slaveId,
+                ModbusRegisterMap.HardwareCapabilitiesAddress,
+                ModbusRegisterMap.HardwareCapabilitiesLength,
+                cancellationToken).ConfigureAwait(false);
+            if (rawCaps != null && rawCaps.Length >= ModbusRegisterMap.HardwareCapabilitiesLength)
+            {
+                caps = RegisterCodec.DecodeHardwareCapabilities(rawCaps);
+                if (caps != SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.NONE)
+                {
+                    hasCaps = true;
+                }
+            }
+        }
+        catch (ModbusProtocolException)
+        {
+            // Legacy firmware without 0x0A08 falls back gracefully
+        }
+        catch (NotSupportedException)
+        {
+            // Minimal test mocks without 0x0A08 fall back gracefully
+        }
+
+        bool canReadOptionA = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
+            (!hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_PUB | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.HTTP_CLIENT)) != 0);
+        bool canReadSub = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
+            (!hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_SUB) != 0);
+        bool canReadBroker = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
+            (!hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_PUB | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_SUB)) != 0);
+        bool canReadDtu = !hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.HTTP_CLIENT | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM)) != 0;
+
         var rules = await ReadActiveRulesAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var timers = await ReadActiveTimersAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var counters = await ReadActiveCountersAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var mbReads = await ReadActiveModbusMasterConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var mbWrites = await ReadActiveModbusMasterWriteConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var directWrites = await ReadActiveDirectWriteConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var outboundBuffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var mqttTelemetries = DecodeMqttTelemetryConfigs(outboundBuffer);
-        var httpClientConfigs = DecodeHttpClientConfigs(outboundBuffer);
-        var mqttSubs = await ReadActiveMqttSubscribeConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var brokerConfig = await ReadActiveMqttBrokerConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var willConfig = await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var dtuConfig = await ReadActiveDtuConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
+
+        IReadOnlyList<MqttTelemetryConfigDto> mqttTelemetries = Array.Empty<MqttTelemetryConfigDto>();
+        IReadOnlyList<HttpClientSlotConfigDto> httpClientConfigs = Array.Empty<HttpClientSlotConfigDto>();
+        if (canReadOptionA)
+        {
+            var outboundBuffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
+            mqttTelemetries = DecodeMqttTelemetryConfigs(outboundBuffer);
+            httpClientConfigs = DecodeHttpClientConfigs(outboundBuffer);
+        }
+
+        var mqttSubs = canReadSub
+            ? await ReadActiveMqttSubscribeConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            : Array.Empty<MqttSubscriptionConfigDto>();
+        var brokerConfig = canReadBroker
+            ? await ReadActiveMqttBrokerConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            : null;
+        var willConfig = canReadBroker
+            ? await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            : null;
+        var dtuConfig = canReadDtu
+            ? await ReadActiveDtuConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            : null;
         var wifiConfig = await ReadActiveWifiConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var zigbeeConfig = await ReadActiveZigbeeConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var modbusPorts = await ReadActiveModbusPortsAsync(slaveId, cancellationToken).ConfigureAwait(false);

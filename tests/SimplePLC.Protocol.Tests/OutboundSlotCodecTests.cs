@@ -14,15 +14,15 @@ namespace SimplePLC.Protocol.Tests;
 public sealed class OutboundSlotCodecTests
 {
     [Fact]
-    public void EncodeHttpBlock_DecodeHttpBlock_128ByteUrlHeadersTemplateAnd8Fields_RoundTripsLosslessly()
+    public void EncodeHttpBlock_DecodeHttpBlock_127ByteUrlHeadersTemplateAnd8Fields_RoundTripsLosslessly()
     {
-        string url128 = "https://api.industrial-gateway.io/v2/telemetry/plants/line-01/sensors/stream?" + new string('x', 51);
-        string headers128 = "Authorization: Bearer " + new string('t', 106);
-        string template128 = "{\"device\":\"{device}\",\"ts\":{ts},\"val\":{val},\"extra\":\"" + new string('a', 74) + "\"}";
+        string url127 = "https://api.industrial-gateway.io/v2/telemetry/plants/line-01/sensors/stream?" + new string('x', 50);
+        string headers127 = "Authorization: Bearer " + new string('t', 105);
+        string template127 = "{\"device\":\"{device}\",\"ts\":{ts},\"val\":{val},\"extra\":\"" + new string('a', 73) + "\"}";
 
-        Assert.Equal(128, url128.Length);
-        Assert.Equal(128, headers128.Length);
-        Assert.Equal(128, template128.Length);
+        Assert.Equal(127, url127.Length);
+        Assert.Equal(127, headers127.Length);
+        Assert.Equal(127, template127.Length);
 
         var dto = new HttpClientSlotConfigDto
         {
@@ -33,9 +33,9 @@ public sealed class OutboundSlotCodecTests
             PayloadMode = DtuPayloadMode.Custom,
             TimeoutSec = 25,
             PeriodicIntervalSec = 15,
-            Url = url128,
-            CustomHeaders = headers128,
-            CustomTemplate = template128,
+            Url = url127,
+            CustomHeaders = headers127,
+            CustomTemplate = template127,
             DataTagIndex = 42,
             TrigTagIndex = 10,
             BusyTagIndex = 11,
@@ -68,9 +68,9 @@ public sealed class OutboundSlotCodecTests
         Assert.Equal(DtuPayloadMode.Custom, decoded.PayloadMode);
         Assert.Equal((ushort)25, decoded.TimeoutSec);
         Assert.Equal((ushort)15, decoded.PeriodicIntervalSec);
-        Assert.Equal(url128, decoded.Url);
-        Assert.Equal(headers128, decoded.CustomHeaders);
-        Assert.Equal(template128, decoded.CustomTemplate);
+        Assert.Equal(url127, decoded.Url);
+        Assert.Equal(headers127, decoded.CustomHeaders);
+        Assert.Equal(template127, decoded.CustomTemplate);
         Assert.Equal((ushort)42, decoded.DataTagIndex);
         Assert.Equal((ushort)10, decoded.TrigTagIndex);
         Assert.Equal((ushort)11, decoded.BusyTagIndex);

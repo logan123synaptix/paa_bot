@@ -91,7 +91,7 @@ public interface IDtuNetworkTransport
     /// <param name="config">Cấu hình HTTP Client.</param>
     /// <param name="payload">Nội dung payload cần gửi.</param>
     /// <returns>Kết quả phản hồi HTTP.</returns>
-    DtuHttpResponse SendHttp(DtuHttpConfigDto config, string payload);
+    DtuHttpResponse SendHttp(HttpClientSlotConfigDto config, string payload);
 
     /// <summary>
     /// Đảm bảo kết nối TCP Client tới máy chủ đích đang mở.
@@ -154,7 +154,7 @@ public sealed class SimulatedDtuTransport : IDtuNetworkTransport
     public bool InjectTcpFault { get; set; }
 
     /// <inheritdoc />
-    public DtuHttpResponse SendHttp(DtuHttpConfigDto config, string payload)
+    public DtuHttpResponse SendHttp(HttpClientSlotConfigDto config, string payload)
     {
         ArgumentNullException.ThrowIfNull(config);
         _httpHistory.Add(new SimulatedHttpRequestRecord(config.Method, config.Url, config.CustomHeaders, payload));
@@ -211,7 +211,7 @@ public sealed class LoopbackDtuTransport : IDtuNetworkTransport, IDisposable
     private TcpClient? _tcpClient;
 
     /// <inheritdoc />
-    public DtuHttpResponse SendHttp(DtuHttpConfigDto config, string payload)
+    public DtuHttpResponse SendHttp(HttpClientSlotConfigDto config, string payload)
     {
         ArgumentNullException.ThrowIfNull(config);
         try

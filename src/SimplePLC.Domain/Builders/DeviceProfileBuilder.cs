@@ -14,6 +14,7 @@ public static class DeviceProfileBuilder
     // Bất biến kiến trúc Wire Profile: Trần tài nguyên tối đa
     public const ushort WireProfileV1 = 1;
     public const ushort WireProfileV2 = 2;
+    public const ushort WireProfileV3 = 3;
     public const ushort ProtocolVersionV1 = 1;
     public const ushort ProtocolVersionV2 = 2;
     public const ushort MaxRulesV1 = 100;
@@ -53,9 +54,9 @@ public static class DeviceProfileBuilder
             return false;
         }
 
-        if (wireProfile != WireProfileV1 && wireProfile != WireProfileV2)
+        if (wireProfile != WireProfileV1 && wireProfile != WireProfileV2 && wireProfile != WireProfileV3)
         {
-            errorMessage = $"Unsupported wire profile {wireProfile}. Only Wire Profile {WireProfileV1} and {WireProfileV2} are supported.";
+            errorMessage = $"Unsupported wire profile {wireProfile}. Only Wire Profile {WireProfileV1}, {WireProfileV2}, and {WireProfileV3} are supported.";
             return false;
         }
 

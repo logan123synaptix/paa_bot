@@ -53,37 +53,6 @@ public sealed class DtuConfigCodecTests
     }
 
     [Fact]
-    public void DtuHttpConfig_Roundtrip_ShouldPreserveAllFields()
-    {
-        // Arrange
-        var original = new DtuHttpConfigDto
-        {
-            Enabled = true,
-            Method = DtuHttpMethod.Put,
-            TimeoutSec = 15,
-            PeriodicIntervalSec = 10,
-            TriggerMode = DtuHttpTriggerMode.Periodic,
-            Url = "https://api.factory-cloud.io/v1/telemetry",
-            CustomHeaders = "Authorization: Bearer token123\nContent-Type: app/json"
-        };
-
-        var registers = new ushort[ModbusRegisterMap.DtuHttpConfigRegisters];
-
-        // Act
-        DtuConfigCodec.EncodeHttp(original, registers);
-        var decoded = DtuConfigCodec.DecodeHttp(registers);
-
-        // Assert
-        Assert.Equal(original.Enabled, decoded.Enabled);
-        Assert.Equal(original.Method, decoded.Method);
-        Assert.Equal(original.TimeoutSec, decoded.TimeoutSec);
-        Assert.Equal(original.PeriodicIntervalSec, decoded.PeriodicIntervalSec);
-        Assert.Equal(original.TriggerMode, decoded.TriggerMode);
-        Assert.Equal(original.Url, decoded.Url);
-        Assert.Equal(original.CustomHeaders, decoded.CustomHeaders);
-    }
-
-    [Fact]
     public void DtuTcpConfig_Roundtrip_ShouldPreserveAllFields()
     {
         // Arrange
@@ -152,33 +121,6 @@ public sealed class DtuConfigCodecTests
         Assert.Equal(original.MaxPacketSize, decoded.MaxPacketSize);
         Assert.Equal(original.PayloadMode, decoded.PayloadMode);
         Assert.Equal(original.PayloadFlags, decoded.PayloadFlags);
-    }
-
-    [Fact]
-    public void EncodeHttp_DecodeHttp_Boundary64UrlAnd56Headers_DoesNotOverlap()
-    {
-        string url64 = "https://api.factory-cloud.io/v2/telemetry/stations/00123456789ab";
-        string headers56 = "Authorization: Bearer 1234567890abcdef1234567890abcdef12";
-        Assert.Equal(64, url64.Length);
-        Assert.Equal(56, headers56.Length);
-
-        var original = new DtuHttpConfigDto
-        {
-            Enabled = true,
-            Method = DtuHttpMethod.Put,
-            TimeoutSec = 15,
-            PeriodicIntervalSec = 30,
-            TriggerMode = DtuHttpTriggerMode.Periodic,
-            Url = url64,
-            CustomHeaders = headers56
-        };
-
-        var registers = new ushort[ModbusRegisterMap.DtuHttpConfigRegisters];
-        DtuConfigCodec.EncodeHttp(original, registers);
-        var decoded = DtuConfigCodec.DecodeHttp(registers);
-
-        Assert.Equal(url64, decoded.Url);
-        Assert.Equal(headers56, decoded.CustomHeaders);
     }
 
     [Fact]

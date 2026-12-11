@@ -103,7 +103,7 @@ public class SelfDescribingDeviceConnectionTests
         Assert.NotNull(result.Session);
 
         var session = result.Session!;
-        Assert.Equal(2, session.ResourceInfo.WireProfile);
+        Assert.Equal(3, session.ResourceInfo.WireProfile);
         Assert.Equal(100, session.ResourceInfo.MaxRules);
         Assert.Equal(124, session.ResourceInfo.RuntimeTagCount);
         Assert.Equal(124, session.Product.Tags.Count);

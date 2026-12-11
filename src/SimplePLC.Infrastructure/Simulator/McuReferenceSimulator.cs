@@ -62,7 +62,6 @@ public sealed class McuReferenceSimulator
     private ushort _healthFlags = (ushort)SPLC_HealthFlags.NONE;
     private ulong _mathFaultTimestampMs = 0;
 
-    private ulong _dtuHttpElapsedMs = 0;
     private ulong _dtuTcpHeartbeatElapsedMs = 0;
     private ulong _dtuTcpReconnectElapsedMs = 0;
     private bool _dtuTcpConnected = false;
@@ -70,13 +69,12 @@ public sealed class McuReferenceSimulator
     private bool _dtuHttpManualTriggerPending = false;
     private bool _dtuTcpManualSendPending = false;
     private string? _dtuTcpManualPayload = null;
-    private bool _dtuHttpDonePulseActive = false;
     private bool _dtuTcpDonePulseActive = false;
-    private int _dtuPrevHttpTrigVal = 0;
     private int _dtuPrevTcpSendVal = 0;
     private readonly ulong[] _httpSlotElapsedMs = new ulong[ModbusRegisterMap.MqttMaxBlocks];
     private readonly int[] _httpSlotPrevTrigVal = new int[ModbusRegisterMap.MqttMaxBlocks];
     private readonly bool[] _httpSlotDonePulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
+    private readonly bool[] _httpSlotErrorPulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
 
     /// <summary>
     /// Trình vận chuyển mạng DTU (mặc định <see cref="SimulatedDtuTransport"/>).
@@ -152,7 +150,7 @@ public sealed class McuReferenceSimulator
             res.CounterCount);
     }
 
-    public McuReferenceSimulator(ushort wireProfile = 2)
+    public McuReferenceSimulator(ushort wireProfile = ModbusRegisterMap.WireProfileV3)
     {
         _wireProfile = wireProfile;
         _tagGenerator = new RuntimeTagGenerator(_memory);
@@ -1765,7 +1763,7 @@ public sealed class McuReferenceSimulator
         if (commitCommand != ModbusRegisterMap.MqttGlobalCommitMagic)
         {
             _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 1); // INVALID_CMD / BAD_MAGIC
+            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
             return;
         }
 
@@ -1773,15 +1771,58 @@ public sealed class McuReferenceSimulator
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 1);
 
         ushort activePubCount = 0;
+        ushort activeHttpCount = 0;
         // Kiểm tra 16 Outbound slots (MQTT_PUB BlockKind=0 + HTTP_CLIENT BlockKind=1)
+        // Lưu ý: Slot Enabled == 0 không bị kiểm (cho phép xóa trắng 0x0000).
         for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
         {
             ushort blockAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
             ushort control = _memory.InternalRead(blockAddr);
             if ((control & ModbusRegisterMap.MqttControlBitEnabled) != 0)
             {
+                // Slot dispatcher guard: bit 11..15 phải bằng 0; BlockKind 2..7 dành riêng (không hợp lệ)
+                if ((control & 0xF800) != 0)
+                {
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                    return;
+                }
+
                 int blockKind = MqttTelemetryCodec.ReadOutboundBlockKind(control);
-                if (blockKind == ModbusRegisterMap.OutboundBlockKindMqttPub)
+                if (blockKind >= 2)
+                {
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                    return;
+                }
+
+                if (blockKind == ModbusRegisterMap.OutboundBlockKindHttpClient)
+                {
+                    ushort methodVal = (ushort)((control >> 1) & 0x03);
+                    ushort payloadModeVal = (ushort)((control >> 4) & 0x03);
+                    bool useMtls = (control & 0x0040) != 0;
+
+                    if (methodVal == 0 || methodVal == 3 || payloadModeVal == 3 || useMtls)
+                    {
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                        return;
+                    }
+
+                    var urlRegs = _memory.ReadRegisters(
+                        (ushort)(blockAddr + ModbusRegisterMap.HttpSlotUrlOffsetRegisters),
+                        ModbusRegisterMap.HttpSlotUrlRegisters);
+                    string url = MqttTelemetryCodec.DecodePackedAscii(urlRegs);
+                    if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(url, out _))
+                    {
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 8); // URL_INVALID
+                        return;
+                    }
+
+                    activeHttpCount++;
+                }
+                else if (blockKind == ModbusRegisterMap.OutboundBlockKindMqttPub)
                 {
                     activePubCount++;
                     ushort payloadModeVal = (ushort)((control & ModbusRegisterMap.MqttControlPayloadModeMask) >> ModbusRegisterMap.MqttControlPayloadModeShift);
@@ -1833,6 +1874,7 @@ public sealed class McuReferenceSimulator
 
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, activePubCount);
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveSubCountAddress, activeSubCount);
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveHttpCountAddress, activeHttpCount);
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 0); // OK
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2); // SUCCESS (READY)
     }
@@ -2608,7 +2650,6 @@ public sealed class McuReferenceSimulator
 
     private void ResetDtuState()
     {
-        _dtuHttpElapsedMs = 0;
         _dtuTcpHeartbeatElapsedMs = 0;
         _dtuTcpReconnectElapsedMs = 0;
         _dtuTcpConnected = false;
@@ -2616,9 +2657,7 @@ public sealed class McuReferenceSimulator
         _dtuHttpManualTriggerPending = false;
         _dtuTcpManualSendPending = false;
         _dtuTcpManualPayload = null;
-        _dtuHttpDonePulseActive = false;
         _dtuTcpDonePulseActive = false;
-        _dtuPrevHttpTrigVal = 0;
         _dtuPrevTcpSendVal = 0;
         DtuHttpRequestCount = 0;
         DtuHttpLastStatusCode = 0;
@@ -2644,108 +2683,15 @@ public sealed class McuReferenceSimulator
         var dtu = new DtuConfigDto();
         DtuConfigCodec.DecodeRouting(routingSpan, dtu);
 
-        var httpSpan = _memory.InternalMutableSpan(
-            ModbusRegisterMap.DtuHttpConfigBaseAddress,
-            ModbusRegisterMap.DtuHttpConfigRegisters);
-        dtu.HttpConfig = DtuConfigCodec.DecodeHttp(httpSpan);
-
         var tcpSpan = _memory.InternalMutableSpan(
             ModbusRegisterMap.DtuTcpConfigBaseAddress,
             ModbusRegisterMap.DtuTcpConfigRegisters);
         dtu.TcpConfig = DtuConfigCodec.DecodeTcp(tcpSpan);
 
-        // Clear 1-scan Done pulses from previous scan
-        if (_dtuHttpDonePulseActive && dtu.HttpDoneTagIndex.HasValue)
-        {
-            WriteTagValue(dtu.HttpDoneTagIndex.Value, 0);
-            _dtuHttpDonePulseActive = false;
-        }
-
         if (_dtuTcpDonePulseActive && dtu.TcpDoneTagIndex.HasValue)
         {
             WriteTagValue(dtu.TcpDoneTagIndex.Value, 0);
             _dtuTcpDonePulseActive = false;
-        }
-
-        // A. Legacy 0x1600 HTTP Client Execution (skipped when Option A BlockKind=1 slots are active)
-        if (!hasOptionAHttpSlots && (dtu.HttpConfig.Enabled || dtu.UplinkMode == DtuUplinkMode.Http))
-        {
-            bool shouldSendHttp = _dtuHttpManualTriggerPending;
-            _dtuHttpManualTriggerPending = false;
-
-            if (dtu.HttpTrigTagIndex.HasValue)
-            {
-                int trigVal = ReadTagValue(dtu.HttpTrigTagIndex.Value);
-                if (_dtuPrevHttpTrigVal == 0 && trigVal != 0)
-                {
-                    shouldSendHttp = true;
-                }
-                _dtuPrevHttpTrigVal = trigVal;
-            }
-            else
-            {
-                _dtuPrevHttpTrigVal = 0;
-            }
-
-            if (dtu.HttpConfig.TriggerMode == DtuHttpTriggerMode.Periodic && dtu.HttpConfig.PeriodicIntervalSec > 0)
-            {
-                _dtuHttpElapsedMs += deltaMs;
-                ulong intervalMs = (ulong)dtu.HttpConfig.PeriodicIntervalSec * 1000UL;
-                if (_dtuHttpElapsedMs >= intervalMs)
-                {
-                    _dtuHttpElapsedMs %= intervalMs;
-                    shouldSendHttp = true;
-                }
-            }
-
-            if (shouldSendHttp)
-            {
-                if (dtu.HttpBusyTagIndex.HasValue)
-                {
-                    WriteTagValue(dtu.HttpBusyTagIndex.Value, 1);
-                }
-
-                string payload = BuildSimulatedHttpPayload();
-                var resp = DtuTransport.SendHttp(dtu.HttpConfig, payload);
-                DtuHttpRequestCount++;
-                DtuHttpLastStatusCode = resp.StatusCode;
-
-                if (dtu.HttpStatusTagIndex.HasValue)
-                {
-                    WriteTagValue(dtu.HttpStatusTagIndex.Value, resp.StatusCode);
-                }
-
-                if (dtu.HttpBusyTagIndex.HasValue)
-                {
-                    WriteTagValue(dtu.HttpBusyTagIndex.Value, 0);
-                }
-
-                if (resp.IsSuccess)
-                {
-                    DtuLastError = string.Empty;
-                    if (dtu.HttpDoneTagIndex.HasValue)
-                    {
-                        WriteTagValue(dtu.HttpDoneTagIndex.Value, 1);
-                        _dtuHttpDonePulseActive = true;
-                    }
-                    if (dtu.HttpErrorTagIndex.HasValue)
-                    {
-                        WriteTagValue(dtu.HttpErrorTagIndex.Value, 0);
-                    }
-                }
-                else
-                {
-                    DtuLastError = resp.ErrorMessage ?? $"HTTP {resp.StatusCode}";
-                    if (dtu.HttpDoneTagIndex.HasValue)
-                    {
-                        WriteTagValue(dtu.HttpDoneTagIndex.Value, 0);
-                    }
-                    if (dtu.HttpErrorTagIndex.HasValue)
-                    {
-                        WriteTagValue(dtu.HttpErrorTagIndex.Value, 1);
-                    }
-                }
-            }
         }
 
         // B. TCP Client Execution
@@ -2875,6 +2821,7 @@ public sealed class McuReferenceSimulator
                 _httpSlotPrevTrigVal[i] = 0;
                 _httpSlotElapsedMs[i] = 0;
                 _httpSlotDonePulseActive[i] = false;
+                _httpSlotErrorPulseActive[i] = false;
                 continue;
             }
 
@@ -2887,11 +2834,17 @@ public sealed class McuReferenceSimulator
                 WriteTagValue(slot.DoneTagIndex.Value, 0);
                 _httpSlotDonePulseActive[i] = false;
             }
+            if (_httpSlotErrorPulseActive[i] && slot.ErrorTagIndex.HasValue)
+            {
+                WriteTagValue(slot.ErrorTagIndex.Value, 0);
+                _httpSlotErrorPulseActive[i] = false;
+            }
 
             bool shouldSend = manualTrig;
+            int trigVal = 0;
             if (slot.TrigTagIndex.HasValue)
             {
-                int trigVal = ReadTagValue(slot.TrigTagIndex.Value);
+                trigVal = ReadTagValue(slot.TrigTagIndex.Value);
                 if (_httpSlotPrevTrigVal[i] == 0 && trigVal != 0)
                     shouldSend = true;
                 _httpSlotPrevTrigVal[i] = trigVal;
@@ -2903,12 +2856,20 @@ public sealed class McuReferenceSimulator
 
             if (slot.TriggerMode == DtuHttpTriggerMode.Periodic && slot.PeriodicIntervalSec > 0)
             {
-                _httpSlotElapsedMs[i] += deltaMs;
-                ulong intervalMs = (ulong)slot.PeriodicIntervalSec * 1000UL;
-                if (_httpSlotElapsedMs[i] >= intervalMs)
+                bool cyclicEnabled = !slot.TrigTagIndex.HasValue || trigVal != 0;
+                if (cyclicEnabled)
                 {
-                    _httpSlotElapsedMs[i] %= intervalMs;
-                    shouldSend = true;
+                    _httpSlotElapsedMs[i] += deltaMs;
+                    ulong intervalMs = (ulong)slot.PeriodicIntervalSec * 1000UL;
+                    if (_httpSlotElapsedMs[i] >= intervalMs)
+                    {
+                        _httpSlotElapsedMs[i] %= intervalMs;
+                        shouldSend = true;
+                    }
+                }
+                else
+                {
+                    _httpSlotElapsedMs[i] = 0;
                 }
             }
 
@@ -2918,18 +2879,7 @@ public sealed class McuReferenceSimulator
                 WriteTagValue(slot.BusyTagIndex.Value, 1);
 
             string payload = BuildSimulatedHttpSlotPayload(slot);
-            var reqDto = new DtuHttpConfigDto
-            {
-                Enabled = true,
-                Method = slot.Method,
-                Url = slot.Url,
-                CustomHeaders = slot.CustomHeaders,
-                TimeoutSec = slot.TimeoutSec,
-                TriggerMode = slot.TriggerMode,
-                PeriodicIntervalSec = slot.PeriodicIntervalSec
-            };
-
-            var resp = DtuTransport.SendHttp(reqDto, payload);
+            var resp = DtuTransport.SendHttp(slot, payload);
             DtuHttpRequestCount++;
             DtuHttpLastStatusCode = resp.StatusCode;
 
@@ -2956,7 +2906,10 @@ public sealed class McuReferenceSimulator
                 if (slot.DoneTagIndex.HasValue)
                     WriteTagValue(slot.DoneTagIndex.Value, 0);
                 if (slot.ErrorTagIndex.HasValue)
+                {
                     WriteTagValue(slot.ErrorTagIndex.Value, 1);
+                    _httpSlotErrorPulseActive[i] = true;
+                }
             }
         }
 

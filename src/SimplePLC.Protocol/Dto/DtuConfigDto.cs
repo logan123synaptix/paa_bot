@@ -50,11 +50,6 @@ public sealed class DtuConfigDto
     public byte PayloadFlags { get; set; } = 0x0F;
 
     /// <summary>
-    /// Cấu hình phân hệ con HTTP Client.
-    /// </summary>
-    public DtuHttpConfigDto HttpConfig { get; set; } = new();
-
-    /// <summary>
     /// Cấu hình phân hệ con TCP Socket.
     /// </summary>
     public DtuTcpConfigDto TcpConfig { get; set; } = new();

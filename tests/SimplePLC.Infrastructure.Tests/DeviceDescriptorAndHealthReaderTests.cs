@@ -54,7 +54,7 @@ public class DeviceDescriptorAndHealthReaderTests
 
         var resourceInfo = await reader.ReadResourceInfoAsync(1);
 
-        Assert.Equal(2, resourceInfo.WireProfile);
+        Assert.Equal(3, resourceInfo.WireProfile);
         Assert.Equal(100, resourceInfo.MaxRules);
         Assert.Equal(124, resourceInfo.RuntimeTagCount);
         Assert.Equal(8, resourceInfo.DigitalInputCount);

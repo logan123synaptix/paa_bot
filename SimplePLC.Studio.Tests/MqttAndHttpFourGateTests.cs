@@ -109,4 +109,23 @@ public sealed class MqttAndHttpFourGateTests
         Assert.Contains("BEGIN CERTIFICATE", brokerVm.ClientCertPem);
         Assert.Contains("BEGIN PRIVATE KEY", brokerVm.ClientKeyPem);
     }
+
+    [Fact]
+    public void DtuGatewayStudioViewModel_HttpOnlyCapability_NeverSelectsRemovedSection3()
+    {
+        var dtuVm = new DtuGatewayStudioViewModel(new ProjectMetadata());
+        var httpOnlyProduct = new SimplePLC.Domain.Models.ProductDefinition(
+            "HTTP-Only",
+            1,
+            1,
+            64,
+            SimplePLC.Domain.Models.ProductResourceProfile.DefaultRemoteIo,
+            Array.Empty<SimplePLC.Domain.Models.TagDefinition>(),
+            wireProfile: 3,
+            hardwareCapabilities: SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.HTTP_CLIENT);
+
+        dtuVm.SyncWithHardwareProduct(httpOnlyProduct);
+        dtuVm.SelectFirstAvailableSection();
+        Assert.False(dtuVm.IsSectionHttp);
+    }
 }

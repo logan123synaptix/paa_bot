@@ -38,13 +38,13 @@ Click `[ Configure HTTP Client... ]` (or double-click the node) to open the **RE
 | Parameter | Property Key | Type & Domain | Default | Firmware Limit & Validation Contract |
 | :--- | :--- | :--- | :---: | :--- |
 | HTTP Method | `Method` | `"POST"` \| `"PUT"` | `"POST"` | `POST` for appending event/telemetry records; `PUT` for idempotent state updates. |
-| Endpoint URL | `Url` | `String` (`<= 128 bytes` UTF-8) | `"http://api.myserver.com/telemetry"` | Must start with `http://` or `https://`, contain no spaces, and not exceed `128` UTF-8 bytes (`DtuEndpointValidator`). |
-| Custom Headers | `CustomHeaders` | `String` (`<= 128 bytes` UTF-8) | `"Content-Type: application/json"` | Optional HTTP header line (`<= 128 bytes`), e.g., `X-Api-Key: synx-prod-98a1` (`DtuEndpointValidator`). |
+| Endpoint URL | `Url` | `String` (`<= 127 chars` ASCII) | `"http://api.myserver.com/telemetry"` | Must start with `http://` or `https://`, contain no spaces, and not exceed `127` chars (`DtuEndpointValidator`). |
+| Custom Headers | `CustomHeaders` | `String` (`<= 127 chars` ASCII) | `"Content-Type: application/json"` | Optional HTTP header line (`<= 127 chars`), e.g., `X-Api-Key: synx-prod-98a1` (`DtuEndpointValidator`). |
 | Request Timeout | `TimeoutSec` | `UINT16` (`1..60 s`) | `10` s *(60 s max)* | Maximum wait window (`1..60` seconds) before aborting an unresponsive socket and asserting `Err = 1`. |
 | Trigger Mode | `TriggerMode` | `"Event"` \| `"Cyclic"` | `"Event"` | `Event`: transmits on `Trig` rising edge (`0 → 1`) · `Cyclic` (`Periodic`): transmits automatically on timer interval. |
 | Cyclic Interval | `PeriodicIntervalSec` / `IntervalMs` | `UINT16` (`s` / `ms`) | `30` s (`5` s node) | Periodic dispatch interval when `TriggerMode = Cyclic`. |
-| Payload Mode | `PayloadMode` | `"JSON"` \| `"Custom"` \| `"Raw"` | `"JSON"` | Selects JSON Visual Field Builder, Custom Template (`<= 128 chars`), or Raw scalar value. |
-| Custom Template | `CustomTemplate` | `String` (`<= 128 chars`) | `{"device":"{device}","ts":{ts},"val":{val}}` | Active when `PayloadMode = Custom`. Supports caret insertion of `` `{device}` ``, `` `{ts}` ``, `` `{val}` ``, and `` `{tag}` ``. |
+| Payload Mode | `PayloadMode` | `"JSON"` \| `"Custom"` \| `"Raw"` | `"JSON"` | Selects JSON Visual Field Builder, Custom Template (`<= 127 chars`), or Raw scalar value. |
+| Custom Template | `CustomTemplate` | `String` (`<= 127 chars`) | `{"device":"{device}","ts":{ts},"val":{val}}` | Active when `PayloadMode = Custom`. Supports caret insertion of `` `{device}` ``, `` `{ts}` ``, `` `{val}` ``, and `` `{tag}` ``. |
 
 *(See [Payload Macros & Capacity Limits](/appendices/macro-tokens-and-limits) for firmware string budget optimization tips such as using concise reverse-proxy paths).*
 
@@ -65,8 +65,8 @@ The `HTTP_CLIENT` block dispatches outbound REST webhook requests in an asynchro
 
 - **Strict Firmware String Length & Capacity Guards (Option A Unified Outbound):**
   - Each `HTTP_CLIENT` block shares the **16-slot Outbound pool (`0x2000..0x33FF`, `BlockKind = 1`)** with `MQTT_PUB` (`MQTT_PUB + HTTP_CLIENT <= 16` total), supporting up to **8 JSON fields** in the Visual Field Builder.
-  - `Url` is capped at `<= 128 bytes` UTF-8 (no spaces) and validated for `http://` or `https://` scheme prefix (`HasUrlError`), while `CustomHeaders` is capped at `<= 128 bytes` (`HasHeadersError`). Both are enforced live in the UI and during **Deploy Preflight (`[DTU HTTP]`)**.
-  - `CustomTemplate` is capped at `<= 128 bytes` and checked live with `JsonDocument.Parse` (`HasJsonError`) so missing quotes or commas are caught immediately inside the dialog.
+  - `Url` is capped at `<= 127 chars` ASCII (no spaces) and validated for `http://` or `https://` scheme prefix (`HasUrlError`), while `CustomHeaders` is capped at `<= 127 chars` (`HasHeadersError`). Both are enforced live in the UI and during **Deploy Preflight (`[DTU HTTP]`)**.
+  - `CustomTemplate` is capped at `<= 127 chars` and checked live with `JsonDocument.Parse` (`HasJsonError`) so missing quotes or commas are caught immediately inside the dialog.
 - **Re-Entrancy Protection (`Busy = 1`):** Trigger edges arriving while `Busy = 1` are safely ignored so slow cloud endpoints cannot exhaust MCU socket descriptors.
 - **Live Canvas Status Pill (`F8`):** Displays `READY`, `TX...` (in flight), `HTTP 200 (#14)` (last status code and cumulative request count), or `ERR: <Reason>`.
 

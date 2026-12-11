@@ -49,7 +49,7 @@ public class HttpClientNodeViewModelTests
 
         Assert.Equal(longUrl, node.Url);
         Assert.True(node.HasUrlError);
-        Assert.Contains("128", node.UrlValidationError);
+        Assert.Contains("127", node.UrlValidationError);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class HttpClientNodeViewModelTests
 
         Assert.Equal(longHeaders, node.CustomHeaders);
         Assert.True(node.HasHeadersError);
-        Assert.Contains("128", node.HeadersValidationError);
+        Assert.Contains("127", node.HeadersValidationError);
     }
 
     [Fact]

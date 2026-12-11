@@ -447,30 +447,10 @@ public partial class LogicEditorViewModel
             }
         }
 
-        // 5.4. Dựng lại khối DTU HTTP Client (fallback legacy 0x1600) & TCP Client từ DtuConfig nếu thiết bị đang bật DTU
+        // 5.4. Dựng lại khối DTU TCP Client từ DtuConfig nếu thiết bị đang bật DTU (HTTP Client dùng 5.3 Option A)
         if (config.DtuConfig != null && config.DtuConfig.Enabled)
         {
             var dtu = config.DtuConfig;
-            if ((config.HttpClientConfigs == null || config.HttpClientConfigs.Count == 0)
-                && dtu.HttpConfig != null
-                && (dtu.UplinkMode == DtuUplinkMode.Http || dtu.HttpConfig.Enabled))
-            {
-                var h = dtu.HttpConfig;
-                var httpNode = new HttpClientNodeViewModel(
-                    string.IsNullOrWhiteSpace(h.Url) ? "http://api.myserver.com/telemetry" : h.Url,
-                    h.Method == DtuHttpMethod.Put ? "PUT" : "POST")
-                {
-                    CustomHeaders = h.CustomHeaders ?? string.Empty,
-                    TimeoutSec = h.TimeoutSec > 0 ? h.TimeoutSec : (ushort)10,
-                    PeriodicIntervalSec = h.PeriodicIntervalSec > 0 ? h.PeriodicIntervalSec : (ushort)5,
-                    TriggerMode = h.TriggerMode == DtuHttpTriggerMode.Periodic ? "Periodic" : "OnDataReceived",
-                    PayloadMode = dtu.PayloadMode == DtuPayloadMode.Raw ? "Raw" : "Custom",
-                    Location = new Point(560, currentY)
-                };
-                Nodes.Add(httpNode);
-                currentY += 220;
-            }
-
             if (dtu.TcpConfig != null && (dtu.UplinkMode == DtuUplinkMode.TcpClient || dtu.UplinkMode == DtuUplinkMode.TcpServer || dtu.TcpConfig.Enabled))
             {
                 var t = dtu.TcpConfig;

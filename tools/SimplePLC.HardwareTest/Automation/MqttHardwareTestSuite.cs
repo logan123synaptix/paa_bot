@@ -72,7 +72,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
         };
         _mcuSerial.Open();
 
-        _simulator = new McuReferenceSimulator(wireProfile: 2);
+        _simulator = new McuReferenceSimulator(ModbusRegisterMap.WireProfileV3);
         _mcuServer = new McuModbusRtuServer(_simulator, _slaveId);
 
         _mcuServer.FrameReceived += _ => Interlocked.Increment(ref _rxFrames);

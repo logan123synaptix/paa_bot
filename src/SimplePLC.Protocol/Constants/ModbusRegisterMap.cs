@@ -25,6 +25,11 @@ public static class ModbusRegisterMap
     /// </summary>
     public const ushort WireProfileV2 = 2;
 
+    /// <summary>
+    /// Định danh phiên bản Wire Profile V3 theo Option A Unified Outbound (0x2000..0x38E5).
+    /// </summary>
+    public const ushort WireProfileV3 = 3;
+
     // Giới hạn tài nguyên tối đa của Wire Profile V1
     public const ushort MaxDigitalInputs = 8;
     public const ushort MaxDigitalOutputs = 8;
@@ -243,20 +248,20 @@ public static class ModbusRegisterMap
     public const int HttpSlotUrlOffsetRegisters = 32;
     /// <summary>Register count for HTTP_CLIENT URL in Option A slot (64 regs = 128 bytes).</summary>
     public const int HttpSlotUrlRegisters = 64;
-    /// <summary>Maximum HTTP URL characters in Option A slot.</summary>
-    public const int HttpSlotUrlMaxChars = 128;
+    /// <summary>Maximum HTTP URL characters in Option A slot (127 bytes + NUL in 64 regs / 128B).</summary>
+    public const int HttpSlotUrlMaxChars = 127;
     /// <summary>Register offset for HTTP_CLIENT CustomHeaders in Option A slot (+96..+159).</summary>
     public const int HttpSlotHeadersOffsetRegisters = 96;
     /// <summary>Register count for HTTP_CLIENT CustomHeaders in Option A slot (64 regs = 128 bytes).</summary>
     public const int HttpSlotHeadersRegisters = 64;
-    /// <summary>Maximum HTTP CustomHeaders characters in Option A slot.</summary>
-    public const int HttpSlotHeadersMaxChars = 128;
+    /// <summary>Maximum HTTP CustomHeaders characters in Option A slot (127 bytes + NUL in 64 regs / 128B).</summary>
+    public const int HttpSlotHeadersMaxChars = 127;
     /// <summary>Register offset for HTTP_CLIENT CustomTemplate in Option A slot (+160..+223).</summary>
     public const int HttpSlotTemplateOffsetRegisters = 160;
     /// <summary>Register count for HTTP_CLIENT CustomTemplate in Option A slot (64 regs = 128 bytes).</summary>
     public const int HttpSlotTemplateRegisters = 64;
-    /// <summary>Maximum HTTP CustomTemplate characters in Option A slot.</summary>
-    public const int HttpSlotTemplateMaxChars = 128;
+    /// <summary>Maximum HTTP CustomTemplate characters in Option A slot (127 bytes + NUL in 64 regs / 128B).</summary>
+    public const int HttpSlotTemplateMaxChars = 127;
     /// <summary>Register offset for HTTP_CLIENT 8 Fields metadata in Option A slot (+224..+319).</summary>
     public const int HttpSlotFieldsOffsetRegisters = 224;
     /// <summary>Maximum number of JSON fields in an Option A HTTP_CLIENT slot.</summary>
@@ -279,7 +284,7 @@ public static class ModbusRegisterMap
     public const ushort MqttControlPayloadModeShift = 6;
 
     // ==========================================
-    // 2.3 PHÂN VÙNG MQTT SUBSCRIBE INBOUND (0x2A00 - 0x2DFF)
+    // 2.3 PHÂN VÙNG MQTT SUBSCRIBE INBOUND (0x3400 - 0x37FF)
     // SPLC-SPEC-MQTT-002: 8 Blocks x 128 Registers = 1024 Registers (2048 Bytes)
     // ==========================================
     public const ushort MqttSubscribeTableBaseAddress = 0x3400;
@@ -312,7 +317,7 @@ public static class ModbusRegisterMap
     public const ushort MqttSubControlFailSafeShift = 5;
 
     // ==========================================
-    // 2.4 PHÂN VÙNG MQTT BROKER CONFIGURATION (0x2E00 - 0x2E5F)
+    // 2.4 PHÂN VÙNG MQTT BROKER CONFIGURATION (0x3800 - 0x385F)
     // SPLC-SPEC-MQTT-001: 96 Registers = 192 Bytes
     // ==========================================
     public const ushort MqttBrokerConfigBaseAddress = 0x3800;
@@ -370,7 +375,8 @@ public static class ModbusRegisterMap
     public const ushort MqttGlobalCommitErrorCodeAddress = 0x38E2;
     public const ushort MqttGlobalCommitActivePubCountAddress = 0x38E3;
     public const ushort MqttGlobalCommitActiveSubCountAddress = 0x38E4;
-    public const ushort MqttGlobalCommitReservedAddress = 0x38E5;
+    public const ushort MqttGlobalCommitActiveHttpCountAddress = 0x38E5;
+    public const ushort MqttGlobalCommitReservedAddress = MqttGlobalCommitActiveHttpCountAddress;
     public const ushort MqttGlobalCommitMagic = 0xA5A5;
 
     public const ushort MqttCertCommitMagic = 0xA5A5;
@@ -550,14 +556,9 @@ public static class ModbusRegisterMap
     public const int MqttWillControlQosShift = 2;
 
     // ==========================================
-    // 2.13 PHÂN VÙNG DTU GATEWAY & PROTOCOL FORWARDING (0x1600 - 0x16BF)
-    // SPLC-SPEC-DTU-001: 192 Registers = 384 Bytes
+    // 2.13 PHÂN VÙNG DTU GATEWAY & TCP SOCKET (0x1640 - 0x16BF)
+    // SPLC-SPEC-DTU-001: 128 Registers = 256 Bytes (HTTP Client dùng Option A tại 0x2000..0x33FF)
     // ==========================================
-    public const ushort DtuHttpConfigBaseAddress = 0x1600;
-    public const int DtuHttpConfigRegisters = 64; // 128 Bytes
-    public const int DtuHttpUrlMaxChars = 64;
-    public const int DtuHttpHeadersMaxChars = 56;
-
     public const ushort DtuTcpConfigBaseAddress = 0x1640;
     public const int DtuTcpConfigRegisters = 64; // 128 Bytes
     public const int DtuTcpHostMaxChars = 64;

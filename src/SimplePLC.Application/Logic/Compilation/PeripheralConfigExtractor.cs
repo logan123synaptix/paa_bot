@@ -18,7 +18,6 @@ public sealed class PeripheralExtractionResult
     public List<DirectWriteConfigDto> DirectWriteConfigs { get; } = new();
     /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
     public List<HttpClientSlotConfigDto> HttpClientConfigs { get; } = new();
-    public DtuHttpConfigDto? DtuHttpConfig { get; set; }
     public DtuTcpConfigDto? DtuTcpConfig { get; set; }
     public DtuConfigDto? DtuConfig { get; set; }
     public List<CompileDiagnostic> Diagnostics { get; } = new();
@@ -438,22 +437,9 @@ public static class PeripheralConfigExtractor
             {
                 var hData = firstHttp.HttpClientData;
                 compiledDtu.Enabled = true;
-                compiledDtu.UplinkMode = DtuUplinkMode.Http;
                 compiledDtu.PayloadMode = string.Equals(hData.PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase)
                     ? DtuPayloadMode.Raw
                     : DtuPayloadMode.Custom;
-
-                result.DtuHttpConfig = new DtuHttpConfigDto
-                {
-                    Enabled = true,
-                    Method = string.Equals(hData.Method, "PUT", StringComparison.OrdinalIgnoreCase) ? DtuHttpMethod.Put : DtuHttpMethod.Post,
-                    Url = hData.Url ?? string.Empty,
-                    CustomHeaders = hData.CustomHeaders ?? string.Empty,
-                    TimeoutSec = hData.TimeoutSec,
-                    PeriodicIntervalSec = hData.PeriodicIntervalSec,
-                    TriggerMode = string.Equals(hData.TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase) ? DtuHttpTriggerMode.Periodic : DtuHttpTriggerMode.OnDataReceived
-                };
-                compiledDtu.HttpConfig = result.DtuHttpConfig;
             }
 
             var firstTcp = tcpNodes.FirstOrDefault();
@@ -461,13 +447,10 @@ public static class PeripheralConfigExtractor
             {
                 var tData = firstTcp.TcpClientData;
                 compiledDtu.Enabled = true;
-                if (firstHttp == null)
-                {
-                    compiledDtu.UplinkMode = DtuUplinkMode.TcpClient;
-                    compiledDtu.PayloadMode = string.Equals(tData.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase)
-                        ? DtuPayloadMode.Custom
-                        : DtuPayloadMode.Raw;
-                }
+                compiledDtu.UplinkMode = DtuUplinkMode.TcpClient;
+                compiledDtu.PayloadMode = string.Equals(tData.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase)
+                    ? DtuPayloadMode.Custom
+                    : DtuPayloadMode.Raw;
 
                 result.DtuTcpConfig = new DtuTcpConfigDto
                 {

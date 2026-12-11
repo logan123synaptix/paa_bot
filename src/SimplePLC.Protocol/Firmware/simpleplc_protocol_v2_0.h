@@ -50,6 +50,7 @@ extern "C" {
 #define SPLC_PROTOCOL_VERSION             2
 #define SPLC_RULE_FORMAT_VERSION          7   /* 32-byte binary rule records */
 #define SPLC_WIRE_PROFILE_V2              2
+#define SPLC_WIRE_PROFILE_V3              3   /* Option A Unified 16-Slot Outbound + Shifted V3 Map */
 
 #define SPLC_REGISTERS_PER_RULE           16  /* 16 registers = 32 bytes */
 #define SPLC_BYTES_PER_RULE               32
@@ -168,11 +169,11 @@ extern "C" {
 
 #define SPLC_FB_COUNTER_RETAIN_NONE       0xFFFF  /* Sentinel: Counter not bound to retain tag */
 
-/* --- 2.7 MQTT IIoT Telemetry & Broker Subsystem V2.3 (0x2000 - 0x2EE5) --- */
-#define SPLC_ADDR_MQTT_TELEMETRY          0x2000  /* 2560 regs: 8 Blocks * 320 regs (FC03/FC16, RW) */
-#define SPLC_LEN_MQTT_TELEMETRY_TOTAL     2560
-#define SPLC_MQTT_MAX_TELEMETRY_BLOCKS    8
-#define SPLC_MQTT_REGS_PER_BLOCK          320     /* 320 regs = 640 bytes per block */
+/* --- 2.7 Outbound Communication & Broker Subsystem Option A V3 (0x2000 - 0x38E5) --- */
+#define SPLC_ADDR_MQTT_TELEMETRY          0x2000  /* 5120 regs: 16 Outbound Slots * 320 regs (MQTT_PUB + HTTP_CLIENT, RW) */
+#define SPLC_LEN_MQTT_TELEMETRY_TOTAL     5120
+#define SPLC_MQTT_MAX_TELEMETRY_BLOCKS    16
+#define SPLC_MQTT_REGS_PER_BLOCK          320     /* 320 regs = 640 bytes per slot */
 #define SPLC_MQTT_BYTES_PER_BLOCK         640
 #define SPLC_MQTT_MAX_TOPIC_CHARS         32
 #define SPLC_MQTT_PUB_TOPIC_MAX_CHARS     64      /* 64 bytes topic on MQTT_PUB (32 regs) */
@@ -180,6 +181,20 @@ extern "C" {
 #define SPLC_MQTT_MAX_TAGS_PER_BLOCK      8
 #define SPLC_MQTT_PUB_DONE_TAG_OFFSET     15
 #define SPLC_MQTT_PUB_ERR_TAG_OFFSET      16
+
+/* Outbound BlockKind Discriminator in ControlFlags (+0, Bits 8..10) */
+#define SPLC_OUTBOUND_BLOCK_KIND_MASK     0x0700
+#define SPLC_OUTBOUND_BLOCK_KIND_SHIFT    8
+#define SPLC_OUTBOUND_KIND_MQTT_PUB       0
+#define SPLC_OUTBOUND_KIND_HTTP_CLIENT    1
+
+/* HTTP_CLIENT Option A Slot Constants (+32..+319) */
+#define SPLC_HTTP_URL_MAX_CHARS           127     /* 127 bytes + NUL in 64 regs (128 B) */
+#define SPLC_HTTP_HEADERS_MAX_CHARS       127     /* 127 bytes + NUL in 64 regs (128 B) */
+#define SPLC_HTTP_TEMPLATE_MAX_CHARS      127     /* 127 bytes + NUL in 64 regs (128 B) */
+#define SPLC_HTTP_MAX_FIELDS              8
+#define SPLC_HTTP_FIELD_KEY_MAX_CHARS     16      /* 8 regs */
+#define SPLC_HTTP_FIELD_UNIT_MAX_CHARS    6       /* 3 regs */
 
 /* Telemetry Control Flags Bitmask (Offset +0 in Block) */
 #define SPLC_MQTT_CTRL_ENABLED_BIT        0x0001
@@ -191,7 +206,7 @@ extern "C" {
 #define SPLC_MQTT_CTRL_PAYLOAD_MASK       0x00C0
 #define SPLC_MQTT_CTRL_PAYLOAD_SHIFT      6
 
-#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2A00  /* 1024 regs: 8 Blocks * 128 regs (FC03/FC16, RW) */
+#define SPLC_ADDR_MQTT_SUBSCRIBE          0x3400  /* 1024 regs: 8 Blocks * 128 regs (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     1024
 #define SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS    8
 #define SPLC_MQTT_REGS_PER_SUB_BLOCK      128     /* 128 regs = 256 bytes per block */
@@ -211,20 +226,20 @@ extern "C" {
 #define SPLC_MQTT_SUB_CTRL_FAILSAFE_MASK     0x0060
 #define SPLC_MQTT_SUB_CTRL_FAILSAFE_SHIFT    5
 
-#define SPLC_ADDR_MQTT_BROKER             0x2E00  /* 96 regs (192 B): SPLC_MqttBrokerConfig_t (FC03/FC16, RW) */
+#define SPLC_ADDR_MQTT_BROKER             0x3800  /* 96 regs (192 B): SPLC_MqttBrokerConfig_t (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_BROKER              96
 #define SPLC_MQTT_BROKER_HOST_MAX_CHARS   64
 #define SPLC_MQTT_BROKER_CRED_MAX_CHARS   32
 
-/* Broker Control Flags Bitmask (Offset +0 at 0x2E00) */
+/* Broker Control Flags Bitmask (Offset +0 at 0x3800) */
 #define SPLC_BROKER_CTRL_ENABLED_BIT      0x0001
 #define SPLC_BROKER_CTRL_USE_TLS_BIT      0x0002
 #define SPLC_BROKER_CTRL_CLEAN_SESSION_BIT 0x0004
 #define SPLC_BROKER_CTRL_VERSION_MASK     0x0018
 #define SPLC_BROKER_CTRL_VERSION_SHIFT    3
 
-/* --- 2.7.1 MQTT Last Will & Testament (LWT) (0x2E60 - 0x2E7F, SPLC-SPEC-MQTT-004) --- */
-#define SPLC_ADDR_MQTT_WILL               0x2E60  /* 32 regs (64 B): SPLC_MqttWillConfig_t (FC03/FC16, RW) */
+/* --- 2.7.1 MQTT Last Will & Testament (LWT) (0x3860 - 0x387F, SPLC-SPEC-MQTT-004) --- */
+#define SPLC_ADDR_MQTT_WILL               0x3860  /* 32 regs (64 B): SPLC_MqttWillConfig_t (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_WILL                32
 #define SPLC_MQTT_WILL_TOPIC_MAX_CHARS    32
 #define SPLC_MQTT_WILL_PAYLOAD_MAX_CHARS  30
@@ -233,25 +248,25 @@ extern "C" {
 #define SPLC_MQTT_WILL_CTRL_QOS_MASK      0x000C
 #define SPLC_MQTT_WILL_CTRL_QOS_SHIFT     2
 
-/* --- 2.8 MQTT TLS Certificate Staging Buffer (0x2E80 - 0x2EC6, SPLC-SPEC-MQTT-003) --- */
-#define SPLC_ADDR_MQTT_TLS_STAGING        0x2E80  /* 64 regs (128 B): SPLC_CertChunk_t (FC16, WO) */
+/* --- 2.8 MQTT TLS Certificate Staging Buffer (0x3880 - 0x38C6, SPLC-SPEC-MQTT-003) --- */
+#define SPLC_ADDR_MQTT_TLS_STAGING        0x3880  /* 64 regs (128 B): SPLC_CertChunk_t (FC16, WO) */
 #define SPLC_LEN_MQTT_TLS_STAGING_CHUNK   64
-#define SPLC_ADDR_MQTT_TLS_ACK            0x2EC0  /* 1 reg: ACK chunk index (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_ERROR          0x2EC1  /* 1 reg: Error Code (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_COMMIT         0x2EC2  /* 1 reg: Commit 0xA5A5 (FC06/FC16, WO) */
-#define SPLC_ADDR_MQTT_TLS_STATUS         0x2EC3  /* 1 reg: TLS Status (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_TOTAL_BYTES_HI 0x2EC4  /* 1 reg: Total Bytes HI / Root CA CRC-16 (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_TOTAL_BYTES_LO 0x2EC5  /* 1 reg: Total Bytes LO / Client Cert CRC-16 (FC03, RO) */
-#define SPLC_ADDR_MQTT_TLS_CRC_FLASH      0x2EC6  /* 1 reg: Client Key CRC-16 in Flash (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_ACK            0x38C0  /* 1 reg: ACK chunk index (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_ERROR          0x38C1  /* 1 reg: Error Code (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_COMMIT         0x38C2  /* 1 reg: Commit 0xA5A5 (FC06/FC16, WO) */
+#define SPLC_ADDR_MQTT_TLS_STATUS         0x38C3  /* 1 reg: TLS Status (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_TOTAL_BYTES_HI 0x38C4  /* 1 reg: Total Bytes HI / Root CA CRC-16 (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_TOTAL_BYTES_LO 0x38C5  /* 1 reg: Total Bytes LO / Client Cert CRC-16 (FC03, RO) */
+#define SPLC_ADDR_MQTT_TLS_CRC_FLASH      0x38C6  /* 1 reg: Client Key CRC-16 in Flash (FC03, RO) */
 #define SPLC_MQTT_CERT_PAYLOAD_MAX_BYTES  120
 
-/* --- 2.9 MQTT Global Commit & Status Control (0x2EE0 - 0x2EE5) --- */
-#define SPLC_ADDR_MQTT_COMMIT             0x2EE0  /* 1 reg: Write 0xA5A5 to commit whole MQTT config */
-#define SPLC_ADDR_MQTT_STATUS             0x2EE1  /* 1 reg: 0=IDLE, 1=VERIFYING, 2=SUCCESS, 3=ERROR */
-#define SPLC_ADDR_MQTT_ERROR              0x2EE2  /* 1 reg: 0=NONE, 1=TOPIC_EMPTY, 2=BROKER_INVALID, 3=JSON_SYNTAX, 4=TOO_LONG */
-#define SPLC_ADDR_MQTT_ACTIVE_PUB_COUNT   0x2EE3  /* 1 reg: Active valid pub blocks (0..8) */
-#define SPLC_ADDR_MQTT_ACTIVE_SUB_COUNT   0x2EE4  /* 1 reg: Active valid sub blocks (0..8) */
-#define SPLC_ADDR_MQTT_RESERVED           0x2EE5  /* 1 reg: Reserved (0x0000) */
+/* --- 2.9 Global Comm Commit & Status Control (0x38E0 - 0x38E5) --- */
+#define SPLC_ADDR_MQTT_COMMIT             0x38E0  /* 1 reg: Write 0xA5A5 to commit Outbound/Sub/Broker/Will */
+#define SPLC_ADDR_MQTT_STATUS             0x38E1  /* 1 reg: 0=IDLE, 1=VERIFYING, 2=SUCCESS, 3=ERROR */
+#define SPLC_ADDR_MQTT_ERROR              0x38E2  /* 1 reg: 0=NONE, 1=TOPIC_EMPTY, 2=BROKER_INVALID, 3=JSON_SYNTAX, 4=TOO_LONG, 5=RESERVED_NONZERO, 6=INVALID_FIELD, 7=FLASH, 8=URL_INVALID */
+#define SPLC_ADDR_MQTT_ACTIVE_PUB_COUNT   0x38E3  /* 1 reg: Active valid MQTT_PUB slots (0..16, BlockKind==0) */
+#define SPLC_ADDR_MQTT_ACTIVE_SUB_COUNT   0x38E4  /* 1 reg: Active valid MQTT_SUB blocks (0..8) */
+#define SPLC_ADDR_MQTT_ACTIVE_HTTP_COUNT  0x38E5  /* 1 reg: Active valid HTTP_CLIENT slots (0..16, BlockKind==1) */
 
 /* --- 2.9 Modbus RTU Master Poller Space (0x1000 - 0x10FF) --- */
 #define SPLC_ADDR_MODBUS_MASTER           0x1000  /* 256 regs: 4 Blocks * 64 regs (FC03/FC16, RW) */
@@ -966,8 +981,9 @@ typedef struct SPLC_PACKED {
     /* Offset +16: Error Pulse Tag Index (0xFFFF if unused) */
     uint16_t err_tag_index;
 
-    /* Offset +17..31: Reserved for header alignment */
-    uint16_t reserved_header[15];
+    /* Offset +17: tag_decimals (2 bits per tag) for MQTT_PUB; +18..31: Reserved */
+    uint16_t tag_decimals;
+    uint16_t reserved_header[14];
 
     /* Offset +32..63: MQTT Topic (64 bytes ASCII null-padded, 2 chars/reg Big-Endian) */
     char     topic[SPLC_MQTT_PUB_TOPIC_MAX_CHARS];
@@ -1268,8 +1284,40 @@ typedef struct SPLC_PACKED {
 } SPLC_MqttWillConfig_t;
 
 /**
- * @brief DTU HTTP REST Client Config Record (64 registers = 128 bytes at 0x1600).
- * SPLC-SPEC-DTU-001.
+ * @brief Option A HTTP_CLIENT Field Entry (12 registers = 24 bytes).
+ * TagIndex is at offset +11 within each field entry (+235, +247, ..., +319).
+ */
+typedef struct SPLC_PACKED {
+    char     key[SPLC_HTTP_FIELD_KEY_MAX_CHARS];   /* +0..+7   (16 B) */
+    char     unit[SPLC_HTTP_FIELD_UNIT_MAX_CHARS]; /* +8..+10  (6 B)  */
+    uint16_t tag_index;                            /* +11      (2 B)  */
+} SPLC_HttpFieldSlot_t;
+
+/**
+ * @brief Option A HTTP_CLIENT Outbound Slot Wire Record (320 registers = 640 bytes at 0x2000 + (idx * 320), BlockKind = 1).
+ */
+typedef struct SPLC_PACKED {
+    uint16_t control_flags;        /* +0: b0=Enabled, b1..2=Method(1=POST,2=PUT), b3=TrigMode(0=Event,1=Cyclic), b4..5=PayloadMode, b6=UseMtls, b7=CaSource(0), b8..10=BlockKind(1) */
+    uint16_t trig_tag_index;       /* +1: Trigger Tag Index (0xFFFF = none in Event / always in Cyclic) */
+    uint16_t periodic_interval_sec;/* +2: Cyclic interval (1..65535 s) */
+    uint16_t timeout_sec;          /* +3: Request timeout (1..30 s) */
+    uint16_t busy_tag_index;       /* +4: Busy Tag Index (0xFFFF = unused) */
+    uint16_t status_code_tag_index;/* +5: HttpStatus Tag Index (0xFFFF = unused) */
+    uint16_t field_count;          /* +6: Number of active JSON fields (0..8) */
+    uint16_t unused_tag_indices[8];/* +7..+14: Unused for HTTP_CLIENT (0xFFFF) */
+    uint16_t done_tag_index;       /* +15: Done 1-scan pulse Tag Index (0xFFFF = unused) */
+    uint16_t err_tag_index;        /* +16: Error 1-scan pulse Tag Index (0xFFFF = unused) */
+    uint16_t data_tag_index;       /* +17: DataTagIndex for Raw/Custom mode (0xFFFF = unused) */
+    uint16_t reserved_header[14];  /* +18..+31 */
+    char     url[128];             /* +32..+95:   127 bytes + NUL */
+    char     custom_headers[128];  /* +96..+159:  127 bytes + NUL (lines separated by \n) */
+    char     custom_template[128]; /* +160..+223: 127 bytes + NUL */
+    SPLC_HttpFieldSlot_t fields[SPLC_HTTP_MAX_FIELDS]; /* +224..+319: 8 * 12 regs = 192 B */
+} SPLC_HttpClientSlot_t;
+
+/**
+ * @brief [DEPRECATED on WireProfile V3] Legacy DTU HTTP REST Client Config Record (0x1600).
+ * On WireProfile V3, HTTP Client uses SPLC_HttpClientSlot_t in Option A (0x2000..0x33FF).
  */
 typedef struct SPLC_PACKED {
     uint16_t http_control;                        /* +0: Bit 0=Enabled, Bit 1..2=Method (1=POST, 2=PUT) */

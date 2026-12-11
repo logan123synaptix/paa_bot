@@ -2974,3 +2974,36 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 ### 62.2. Kiểm Định Trước Phát Hành v2.15.24
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 6 files.
+
+---
+
+## 59. Đồng Bộ Hóa Tài Liệu v2.15.20 – v2.15.24 & Unified Outbound V3 (`WireProfileV3`, HTTP `127`-Char Limits, DTU HTTP Removal)
+
+### 59.1. Cập Nhật Nhật Ký Hợp Đồng Nền Tảng (`02-CONTRACT_CHANGELOG.md`)
+- Bổ sung **`[2.16.8 / Studio v2.15.20..v2.15.24]`**: Ghi nhận chuẩn 4-Gate Golden Wire (`MqttAndHttpGoldenWireTests`, `OutboundSlotCodecTests`, `SecureCryptoGoldenVectorTests`), đồng bộ byte `protocol_version = 0x02` trong chữ ký thách thức 162B, Sector 25 & `PRODUCT_STATE`, DPAPI & Device Password, token `{unit}`, `TimerNoQSelector`, `NumericTextCommitHelper` và tái tạo `F6` HTTP/TCP.
+- Bổ sung **`[2.17.0 / Studio v2.15.24+]`**: Ghi nhận hợp nhất **Unified 16-Slot Outbound V3** (`WireProfileV3`, `0x2000..0x33FF`), dịch `MQTT_SUB` sang `0x3400..0x37FF` và Broker/LWT/TLS/Commit sang `0x3800..0x38E5`, gỡ bỏ `DtuHttpConfigDto` (`0x1600` HTTP cũ khỏi DTU Studio), và giới hạn `127` ký tự (`HttpSlotUrlMaxChars`, `HttpSlotHeadersMaxChars`, `HttpSlotTemplateMaxChars = 127`).
+
+### 59.2. Cập Nhật Web Wiki (`docs-portal/` EN & VI) & Tái Tạo Sổ Tay PDF `v2.15.24 LTS`
+- **`appendices/macro-tokens-and-limits.md` & `blocks/http-client.md` (EN & VI):** Đồng bộ giới hạn `127` ký tự cho `Url`, `CustomHeaders` và `CustomTemplate` của khối `HTTP_CLIENT` khớp với `ModbusRegisterMap` và `DtuEndpointValidator`.
+- **`tools/dtu-gateway-studio.md` (EN & VI):** Cập nhật bảng Cloud Uplink bỏ mục `HTTP REST` rời trong DTU Studio và ghi chú rõ `HTTP_CLIENT` được cấu hình qua cụm 16 slot Unified Outbound (`0x2000..0x33FF`).
+- Biên dịch lại hoàn chỉnh:
+  - `SynaptiX_User_Manual_VI.pdf`: **137 trang | 8.03 MB**.
+  - `SynaptiX_User_Manual_EN.pdf`: **132 trang | 7.87 MB**.
+- `validate-docs.ps1`: **[PASS] All documentation, ICD specifications, and web wiki portal checks passed with 0 violations.** (`95` tệp Markdown, `16` đặc tả ICD).
+
+---
+
+## 63. Phát Hành Phiên Bản v2.15.25 & Tối Ưu Hóa Pipeline CI/CD
+
+### 63.1. Chẩn Đoán & Tối Ưu Hóa GitHub Actions (`ci.yml` & `deploy-docs.yml`)
+- **[`.github/workflows/ci.yml`](file:///g:/HoaNV/Projects/SimplePLC/.github/workflows/ci.yml):**
+  - Loại bỏ trigger trùng lặp trên `push.branches: main` (giữ `dev`, `tags: ['v*']`, `pull_request` và `workflow_dispatch`) kèm điều kiện bỏ qua nhánh `dev` đối với commit `chore(release):` để mỗi lần phát hành chỉ chạy duy nhất pipeline của tag `v*`, chấm dứt tình trạng sinh run thừa phải hủy tay.
+  - Chỉ chạy các bước nặng (`Publish Windows App`, `Install Inno Setup Compiler`, `Build Official Windows Setup Installer & Release Distribution`) khi đẩy tag `v*` hoặc `workflow_dispatch`.
+  - Giới hạn `Upload Build Artifacts` chỉ chạy khi `workflow_dispatch` với `retention-days: 1` nhằm tránh phình dung lượng Actions Artifact (~331 MB/lần) vượt ngưỡng 500 MB của GitHub.
+- **[`.github/workflows/deploy-docs.yml`](file:///g:/HoaNV/Projects/SimplePLC/.github/workflows/deploy-docs.yml):**
+  - Bổ sung kiểm tra `Check GitHub Pages availability` qua `gh api`: vẫn chạy đầy đủ `npm ci` + `npm run docs:build` kiểm định VitePress portal, và chỉ upload `github-pages` artifact / deploy khi repository đã bật GitHub Pages — loại bỏ lỗi đỏ `404 Not Found` + `Artifact storage quota has been hit` trên private repo.
+
+### 63.2. Kiểm Định Trước Phát Hành v2.15.25
+- `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`, `DtuGatewayStudioView.xaml`).
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 36 files.

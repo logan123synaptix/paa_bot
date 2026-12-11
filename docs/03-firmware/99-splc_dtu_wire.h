@@ -18,7 +18,9 @@ extern "C" {
 #pragma pack(push, 1)
 
 /**
- * @brief 0x1600 - 0x163F: Cấu hình HTTP REST Client của DTU (Đúng chuẩn 128 Bytes / 64 Regs)
+ * @brief 0x1600 - 0x163F: [DEPRECATED ON WireProfile V3] Legacy HTTP REST Client (128 Bytes / 64 Regs)
+ * On WireProfile V3, HTTP_CLIENT uses the unified 16-slot Option A table (0x2000..0x33FF, BlockKind=1).
+ * Firmware V3 does NOT use 0x1600..0x163F.
  */
 typedef struct {
     uint8_t  enabled;           /**< 0 = Tắt, 1 = Bật */

@@ -15,7 +15,7 @@ Khối hàm `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) đóng gói trực ti
 
 Khối `MQTT_PUB` hỗ trợ đồng thời cả **truyền đơn biến từ dây nối** lẫn **gom nhóm đa biến vào 1 gói JSON** mà không cần viết bất kỳ dòng mã lệnh kịch bản nào:
 - **3 Cơ chế Kích hoạt (`PublishMode`):** Theo sườn xung sự kiện (`Event`), theo độ lệch biến thiên (`COV` `Deadband`) hoặc định kỳ theo thời gian (`Cyclic` `IntervalMs`).
-- **3 Chế độ Đóng gói (`PayloadMode`):** Bảng ghép trường trực quan **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), chuỗi số thô **Raw**, hoặc **Bản mẫu Tùy biến (`Custom` `<= 512 bytes` sau bung giá trị xấu nhất)** với bộ giải mã biến Macro tất định ngay trên vi điều khiển (hỗ trợ tối đa **8 khối `MQTT_PUB`** mỗi dự án).
+- **3 Chế độ Đóng gói (`PayloadMode`):** Bảng ghép trường trực quan **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), chuỗi số thô **Raw**, hoặc **Bản mẫu Tùy biến (`Custom` `<= 512 bytes` sau bung giá trị xấu nhất)** với bộ giải mã biến Macro tất định ngay trên vi điều khiển (dùng chung tối đa **16 slot Unified Outbound** với `HTTP_CLIENT`).
 
 ---
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>SynaptiX IDE V2.15.24 - System User Manual</title>
+  <title>SynaptiX IDE V2.15.25 - System User Manual</title>
   <style>
 
     @page {
@@ -1444,7 +1444,7 @@
 
       <div class="cover-footer">
         <span class="cover-footer-left">SynaptiX &ndash; Industrial IoT</span>
-        <span class="cover-footer-right">Version 2.15.24 LTS &bull; December 2026</span>
+        <span class="cover-footer-right">Version 2.15.25 LTS &bull; December 2026</span>
       </div>
     </div>
     
@@ -2754,9 +2754,9 @@ In two's complement integer hardware, every bit weight represents an exact power
 </div></div>
 <h3 class="subsection-title">Installing &amp; Launching SynaptiX IDE</h3>
 <h4>1. Step-by-Step Graphical Setup Wizard (Recommended)</h4>
-<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.24.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
+<p>The official distribution package <code>SynaptiX_IDE_Setup_v2.15.25.exe</code> is engineered with Inno Setup 6 and LZMA2 ultra solid compression, providing a complete workstation setup in under 30 seconds:</p>
 <h5>Step 1: Launch Installer &amp; Welcome Screen</h5>
-<p>Download <code>SynaptiX_IDE_Setup_v2.15.24.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
+<p>Download <code>SynaptiX_IDE_Setup_v2.15.25.exe</code> from your enterprise portal, the official <a href="https://synaptix-io.com/downloads">synaptix-io.com</a> release portal, or <a href="https://github.com/SynaptiXCompany/SynaptiX-IDE-Releases/releases/latest">GitHub Releases</a>. Double-click the installer and accept the Windows User Account Control (UAC) prompt. The Welcome screen displays the software version:</p>
 <p><img src="file:///G:/HoaNV/Projects/SimplePLC/docs-portal/public/images/synaptix_setup_step1_welcome.png" alt="SynaptiX IDE Setup Wizard Welcome Screen" /></p>
 <p>Click <strong>Next &gt;</strong> to proceed.</p>
 <h5>Step 2: Accept the End-User License Agreement (EULA)</h5>
@@ -2786,10 +2786,10 @@ In two's complement integer hardware, every bit weight represents an exact power
 <h4>2. Unattended Silent Enterprise Rollout</h4>
 <p>For OT/IT systems engineers conducting bulk mass deployments across dozens of industrial SCADA or operator workstations via Active Directory GPO, InTune, or SCCM, the installer provides silent command-line flags:</p>
 <pre><code class="language-powershell"># Completely unattended silent setup with no popups or system restarts
-.\SynaptiX_IDE_Setup_v2.15.24.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
+.\SynaptiX_IDE_Setup_v2.15.25.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=&quot;synaptix_install.log&quot;
 
 # Custom target installation directory
-.\SynaptiX_IDE_Setup_v2.15.24.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
+.\SynaptiX_IDE_Setup_v2.15.25.exe /VERYSILENT /DIR=&quot;&lt;TargetDirectory&gt;\SynaptixIDE&quot;
 
 # Unattended clean uninstallation
 &quot;%ProgramFiles%\Synaptix Automation\SynaptiX IDE\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -10475,7 +10475,7 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <p><code>MQTT_PUB</code> supports both <strong>single-wire scalar streaming</strong> and <strong>multi-tag JSON batching</strong> without writing a single line of C or script code:</p>
 <ul>
 <li><strong>3 Trigger Strategies (<code>PublishMode</code>):</strong> Rising-edge event (<code>Event</code>), Change-of-Value with hysteresis (<code>COV</code> <code>Deadband</code>), or periodic timer (<code>Cyclic</code> <code>IntervalMs</code>).</li>
-<li><strong>3 Payload Engines (<code>PayloadMode</code>):</strong> Zero-code <strong>JSON Visual Field Builder</strong> (<code>WrapValues</code>, <code>IncludeDevice</code>, <code>IncludeTimestamp</code>), <strong>Raw</strong> scalar string, or <strong>Custom Template</strong> (<code>&lt;= 512 bytes</code> worst-case expanded length) with deterministic firmware macro expansion across up to <strong>8 <code>MQTT_PUB</code> blocks</strong> per project.</li>
+<li><strong>3 Payload Engines (<code>PayloadMode</code>):</strong> Zero-code <strong>JSON Visual Field Builder</strong> (<code>WrapValues</code>, <code>IncludeDevice</code>, <code>IncludeTimestamp</code>), <strong>Raw</strong> scalar string, or <strong>Custom Template</strong> (<code>&lt;= 512 bytes</code> worst-case expanded length) with deterministic firmware macro expansion across up to <strong>16 Unified Outbound slots</strong> shared with <code>HTTP_CLIENT</code>.</li>
 </ul>
 <h3 class="subsection-title">2. Pinout &amp; Signal Contract</h3>
 <p><code>MQTT_PUB</code> dynamically adapts its left-hand input connectors (<code>SynchronizeConnectors</code>) so the block matches your exact <code>PublishMode</code> and <code>PayloadMode</code>:</p>
@@ -10827,16 +10827,16 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <tr>
 <td style="text-align:left">Endpoint URL</td>
 <td style="text-align:left"><code>Url</code></td>
-<td style="text-align:left"><code>String</code> (<code>&lt;= 128 bytes</code> UTF-8)</td>
+<td style="text-align:left"><code>String</code> (<code>&lt;= 127 chars</code> ASCII)</td>
 <td style="text-align:center"><code>&quot;http://api.myserver.com/telemetry&quot;</code></td>
-<td style="text-align:left">Must start with <code>http://</code> or <code>https://</code>, contain no spaces, and not exceed <code>128</code> UTF-8 bytes (<code>DtuEndpointValidator</code>).</td>
+<td style="text-align:left">Must start with <code>http://</code> or <code>https://</code>, contain no spaces, and not exceed <code>127</code> chars (<code>DtuEndpointValidator</code>).</td>
 </tr>
 <tr>
 <td style="text-align:left">Custom Headers</td>
 <td style="text-align:left"><code>CustomHeaders</code></td>
-<td style="text-align:left"><code>String</code> (<code>&lt;= 128 bytes</code> UTF-8)</td>
+<td style="text-align:left"><code>String</code> (<code>&lt;= 127 chars</code> ASCII)</td>
 <td style="text-align:center"><code>&quot;Content-Type: application/json&quot;</code></td>
-<td style="text-align:left">Optional HTTP header line (<code>&lt;= 128 bytes</code>), e.g., <code>X-Api-Key: synx-prod-98a1</code> (<code>DtuEndpointValidator</code>).</td>
+<td style="text-align:left">Optional HTTP header line (<code>&lt;= 127 chars</code>), e.g., <code>X-Api-Key: synx-prod-98a1</code> (<code>DtuEndpointValidator</code>).</td>
 </tr>
 <tr>
 <td style="text-align:left">Request Timeout</td>
@@ -10864,12 +10864,12 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left"><code>PayloadMode</code></td>
 <td style="text-align:left"><code>&quot;JSON&quot;</code> | <code>&quot;Custom&quot;</code> | <code>&quot;Raw&quot;</code></td>
 <td style="text-align:center"><code>&quot;JSON&quot;</code></td>
-<td style="text-align:left">Selects JSON Visual Field Builder, Custom Template (<code>&lt;= 128 chars</code>), or Raw scalar value.</td>
+<td style="text-align:left">Selects JSON Visual Field Builder, Custom Template (<code>&lt;= 127 chars</code>), or Raw scalar value.</td>
 </tr>
 <tr>
 <td style="text-align:left">Custom Template</td>
 <td style="text-align:left"><code>CustomTemplate</code></td>
-<td style="text-align:left"><code>String</code> (<code>&lt;= 128 chars</code>)</td>
+<td style="text-align:left"><code>String</code> (<code>&lt;= 127 chars</code>)</td>
 <td style="text-align:center"><code>{&quot;device&quot;:&quot;{device}&quot;,&quot;ts&quot;:{ts},&quot;val&quot;:{val}}</code></td>
 <td style="text-align:left">Active when <code>PayloadMode = Custom</code>. Supports caret insertion of <code>`{device}`</code>, <code>`{ts}`</code>, <code>`{val}`</code>, and <code>`{tag}`</code>.</td>
 </tr>
@@ -10890,8 +10890,8 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <li><strong>Strict Firmware String Length &amp; Capacity Guards (Option A Unified Outbound):</strong>
 <ul>
 <li>Each <code>HTTP_CLIENT</code> block shares the <strong>16-slot Outbound pool (<code>0x2000..0x33FF</code>, <code>BlockKind = 1</code>)</strong> with <code>MQTT_PUB</code> (<code>MQTT_PUB + HTTP_CLIENT &lt;= 16</code> total), supporting up to <strong>8 JSON fields</strong> in the Visual Field Builder.</li>
-<li><code>Url</code> is capped at <code>&lt;= 128 bytes</code> UTF-8 (no spaces) and validated for <code>http://</code> or <code>https://</code> scheme prefix (<code>HasUrlError</code>), while <code>CustomHeaders</code> is capped at <code>&lt;= 128 bytes</code> (<code>HasHeadersError</code>). Both are enforced live in the UI and during <strong>Deploy Preflight (<code>[DTU HTTP]</code>)</strong>.</li>
-<li><code>CustomTemplate</code> is capped at <code>&lt;= 128 bytes</code> and checked live with <code>JsonDocument.Parse</code> (<code>HasJsonError</code>) so missing quotes or commas are caught immediately inside the dialog.</li>
+<li><code>Url</code> is capped at <code>&lt;= 127 chars</code> ASCII (no spaces) and validated for <code>http://</code> or <code>https://</code> scheme prefix (<code>HasUrlError</code>), while <code>CustomHeaders</code> is capped at <code>&lt;= 127 chars</code> (<code>HasHeadersError</code>). Both are enforced live in the UI and during <strong>Deploy Preflight (<code>[DTU HTTP]</code>)</strong>.</li>
+<li><code>CustomTemplate</code> is capped at <code>&lt;= 127 chars</code> and checked live with <code>JsonDocument.Parse</code> (<code>HasJsonError</code>) so missing quotes or commas are caught immediately inside the dialog.</li>
 </ul>
 </li>
 <li><strong>Re-Entrancy Protection (<code>Busy = 1</code>):</strong> Trigger edges arriving while <code>Busy = 1</code> are safely ignored so slow cloud endpoints cannot exhaust MCU socket descriptors.</li>
@@ -11407,17 +11407,13 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left">Full X.509 Root CA &amp; Mutual TLS (<code>mTLS</code>), SNI override, plus Last Will &amp; Testament (LWT) offline detection.</td>
 </tr>
 <tr>
-<td style="text-align:left"><code>HTTP REST</code> (<code>POST</code> / <code>PUT</code>)</td>
-<td style="text-align:left">Endpoint URL, Method (<code>POST</code>/<code>PUT</code>), Custom Headers (<code>Authorization: Bearer ...</code>, <code>Content-Type</code>), Timeout (<code>s</code>), Field Mapper.</td>
-<td style="text-align:left">Supports Event-Driven (<code>OnDataReceived</code>) instant forwarding or Periodic (<code>IntervalSec</code>) batching per RFC 9110.</td>
-</tr>
-<tr>
 <td style="text-align:left"><code>TCP Socket</code> (<code>Client</code> / <code>Server</code>)</td>
 <td style="text-align:left">Socket Mode (<code>Client</code> to <code>RemoteHost:RemotePort</code>, or <code>Server</code> on <code>LocalPort</code>).</td>
 <td style="text-align:left">Automatic <code>ReconnectDelaySec</code>, keep-alive <code>HeartbeatPayload</code> (<code>PING</code> every <code>30 s</code>), and IEC 62443 Station Registration Packet (<code>None</code>, <code>OnConnect</code>, or <code>PrependToEveryPacket</code>).</td>
 </tr>
 </tbody>
 </table>
+<p><em>(Note: Under <strong>Unified Outbound V3</strong>, <strong>HTTP REST</strong> webhooks are configured directly via <a href="/blocks/http-client"><code>HTTP_CLIENT</code></a> blocks in the shared 16-slot Outbound pool <code>0x2000..0x33FF</code> rather than a separate DTU HTTP tab.)</em></p>
 <h4>Section <code>3</code>: Timing, JSON Payload Formatter &amp; Bandwidth Estimator</h4>
 <p>Controls polling/uplink cadence (<code>PollingIntervalMs</code>, <code>PublishIntervalSec</code>, <code>SendOnChange</code> COV optimization) and formats outbound payloads across three modes:</p>
 <ol>
@@ -13532,13 +13528,13 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 </tr>
 <tr>
 <td style="text-align:left">MQTT Telemetry Publishers (<code>MQTT_PUB</code>)</td>
-<td style="text-align:left"><code>8</code> blocks per project</td>
-<td style="text-align:left">Up to <code>8</code> telemetry fields (<code>{val1}..{val8}</code>) per <code>MQTT_PUB</code> block (<code>0x2000..0x29FF</code>).</td>
+<td style="text-align:left"><code>16</code> Unified Outbound slots (<code>MQTT_PUB</code> + <code>HTTP_CLIENT</code>)</td>
+<td style="text-align:left">Up to <code>8</code> telemetry fields (<code>{val1}..{val8}</code>) per <code>MQTT_PUB</code> block (<code>0x2000..0x33FF</code>).</td>
 </tr>
 <tr>
 <td style="text-align:left">MQTT Command Subscribers (<code>MQTT_SUB</code>)</td>
 <td style="text-align:left"><code>8</code> blocks per project</td>
-<td style="text-align:left">Up to <code>4</code> atomic JSON extraction pins per <code>MQTT_SUB</code> block (<code>480</code>-byte inbound payload, <code>0x2A00..0x2DFF</code>); Inbound <code>FIFO</code> Queue <code>&lt;= 16</code> messages.</td>
+<td style="text-align:left">Up to <code>4</code> atomic JSON extraction pins per <code>MQTT_SUB</code> block (<code>480</code>-byte inbound payload, <code>0x3400..0x37FF</code>); Inbound <code>FIFO</code> Queue <code>&lt;= 16</code> messages.</td>
 </tr>
 <tr>
 <td style="text-align:left">Physical RS-485 Serial Ports</td>
@@ -13563,14 +13559,19 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 <td style="text-align:left">Validated live via <code>MqttPayloadLengthCalculator</code> (<code>256</code> regs = <code>512</code> ASCII bytes).</td>
 </tr>
 <tr>
-<td style="text-align:left"><code>Custom JSON Template</code> (<code>HTTP</code> / <code>TCP</code>)</td>
+<td style="text-align:left"><code>Custom JSON Template</code> (<code>HTTP_CLIENT</code>)</td>
+<td style="text-align:left"><code>&lt;= 127 chars</code></td>
+<td style="text-align:left">Validated live in dialog (<code>HttpSlotTemplateMaxChars = 127</code>).</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Custom JSON Template</code> (<code>TCP_CLIENT</code>)</td>
 <td style="text-align:left"><code>&lt;= 128 chars</code></td>
 <td style="text-align:left">Validated live in dialog (<code>CustomTemplateLength &lt;= 128</code>).</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>MQTT Topic</code> (<code>MQTT_PUB</code> / <code>MQTT_SUB</code>)</td>
-<td style="text-align:left"><code>&lt;= 32 chars</code></td>
-<td style="text-align:left">UTF-8 topic path; wildcards <code>+</code>/<code>#</code> permitted only in <code>MQTT_SUB</code>, forbidden in <code>MQTT_PUB</code>.</td>
+<td style="text-align:left"><code>&lt;= 64 chars</code> (<code>MQTT_PUB</code>) / <code>&lt;= 32 chars</code> (<code>MQTT_SUB</code>)</td>
+<td style="text-align:left">UTF-8/ASCII topic path; wildcards <code>+</code>/<code>#</code> permitted only in <code>MQTT_SUB</code>, forbidden in <code>MQTT_PUB</code>.</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>MQTT_SUB JSON Key</code> (<code>Pin.JsonKey</code>)</td>
@@ -13589,12 +13590,12 @@ The <code>MATH</code> block performs algebraic subtraction to derive the net mat
 </tr>
 <tr>
 <td style="text-align:left"><code>HTTP_CLIENT</code> Endpoint <code>Url</code></td>
-<td style="text-align:left"><code>&lt;= 64 chars</code></td>
+<td style="text-align:left"><code>&lt;= 127 chars</code></td>
 <td style="text-align:left">ASCII printable; must begin with <code>http://</code> or <code>https://</code> without spaces (<code>DtuEndpointValidator</code>).</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>HTTP_CLIENT</code> <code>CustomHeaders</code></td>
-<td style="text-align:left"><code>&lt;= 56 chars</code></td>
+<td style="text-align:left"><code>&lt;= 127 chars</code></td>
 <td style="text-align:left">ASCII printable header line(s), e.g., <code>Authorization: Bearer &lt;token&gt;</code> (<code>DtuEndpointValidator</code>).</td>
 </tr>
 <tr>

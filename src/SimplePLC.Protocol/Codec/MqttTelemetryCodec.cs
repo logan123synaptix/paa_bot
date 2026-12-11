@@ -233,6 +233,8 @@ public static class MqttTelemetryCodec
             | (((int)config.Method & 0x03) << 1)
             | (((int)config.TriggerMode & 0x01) << 3)
             | (((int)config.PayloadMode & 0x03) << 4)
+            | (config.UseMtls ? 0x0040 : 0x0000)
+            | ((config.CaSource & 0x01) << 7)
             | ((ModbusRegisterMap.OutboundBlockKindHttpClient << ModbusRegisterMap.OutboundBlockKindShift) & ModbusRegisterMap.OutboundBlockKindMask));
 
         destination[0] = flags;
@@ -244,19 +246,18 @@ public static class MqttTelemetryCodec
 
         int fieldCount = Math.Min(config.Fields.Count, ModbusRegisterMap.HttpSlotMaxFields);
         destination[6] = (ushort)fieldCount;
+        // +7..+14 (TagIndices[8]) left unused (0xFFFF) for HTTP_CLIENT to avoid duplicating Fields[0..7] (+224..+319) or DataTagIndex (+17).
         for (int i = 0; i < ModbusRegisterMap.MqttMaxTagsPerBlock; i++)
         {
-            destination[7 + i] = i < fieldCount
-                ? config.Fields[i].TagIndex
-                : (i == 0 && config.DataTagIndex.HasValue ? config.DataTagIndex.Value : (ushort)0xFFFF);
+            destination[7 + i] = ModbusRegisterMap.TagIndexNone;
         }
 
         destination[ModbusRegisterMap.MqttPubDoneTagOffset] = config.DoneTagIndex ?? 0xFFFF;
         destination[ModbusRegisterMap.MqttPubErrTagOffset] = config.ErrorTagIndex ?? 0xFFFF;
         destination[17] = config.DataTagIndex ?? 0xFFFF;
 
-        EncodePackedAscii(config.Url, destination.Slice(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters), ModbusRegisterMap.HttpSlotUrlMaxChars);
-        EncodePackedAscii(config.CustomHeaders, destination.Slice(ModbusRegisterMap.HttpSlotHeadersOffsetRegisters, ModbusRegisterMap.HttpSlotHeadersRegisters), ModbusRegisterMap.HttpSlotHeadersMaxChars);
+        EncodePackedAscii(config.Url?.Trim() ?? string.Empty, destination.Slice(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters), ModbusRegisterMap.HttpSlotUrlMaxChars);
+        EncodePackedAscii(config.CustomHeaders?.Trim() ?? string.Empty, destination.Slice(ModbusRegisterMap.HttpSlotHeadersOffsetRegisters, ModbusRegisterMap.HttpSlotHeadersRegisters), ModbusRegisterMap.HttpSlotHeadersMaxChars);
         EncodePackedAscii(config.CustomTemplate, destination.Slice(ModbusRegisterMap.HttpSlotTemplateOffsetRegisters, ModbusRegisterMap.HttpSlotTemplateRegisters), ModbusRegisterMap.HttpSlotTemplateMaxChars);
 
         for (int i = 0; i < fieldCount; i++)
@@ -285,6 +286,8 @@ public static class MqttTelemetryCodec
         var method = (SimplePLC.Protocol.Enums.DtuHttpMethod)((flags >> 1) & 0x03);
         var triggerMode = (SimplePLC.Protocol.Enums.DtuHttpTriggerMode)((flags >> 3) & 0x01);
         var payloadMode = (SimplePLC.Protocol.Enums.DtuPayloadMode)((flags >> 4) & 0x03);
+        bool useMtls = (flags & 0x0040) != 0;
+        byte caSource = (byte)((flags >> 7) & 0x01);
 
         static ushort? OptionalTag(ReadOnlySpan<ushort> regs, int offset) => regs[offset] != 0xFFFF ? regs[offset] : null;
 
@@ -315,6 +318,8 @@ public static class MqttTelemetryCodec
             Method = method,
             TriggerMode = triggerMode,
             PayloadMode = payloadMode,
+            UseMtls = useMtls,
+            CaSource = caSource,
             TrigTagIndex = OptionalTag(source, 1),
             PeriodicIntervalSec = source[2],
             TimeoutSec = source[3],

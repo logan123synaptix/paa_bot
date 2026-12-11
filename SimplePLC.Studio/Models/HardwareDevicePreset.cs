@@ -47,7 +47,7 @@ public sealed class HardwareDevicePreset
             (ushort)DeviceClass,
             DeviceVariant,
             protocolVersion: DeviceProfileBuilder.ProtocolVersionV2,
-            wireProfile: DeviceProfileBuilder.WireProfileV2,
+            wireProfile: DeviceProfileBuilder.WireProfileV3,
             maxRules: MaxRules,
             runtimeTagCount: (ushort)resources.TotalTags,
             resources: resources,

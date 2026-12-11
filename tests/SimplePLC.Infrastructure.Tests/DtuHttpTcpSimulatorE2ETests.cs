@@ -78,21 +78,22 @@ public class DtuHttpTcpSimulatorE2ETests
         ushort do0 = layout.DoBase;
         ushort do1 = (ushort)(layout.DoBase + 1);
 
-        var dtu = new DtuConfigDto
+        var httpSlots = new[]
         {
-            Enabled = true,
-            UplinkMode = DtuUplinkMode.Http,
-            HttpDoneTagIndex = doneVflag,
-            HttpErrorTagIndex = errVflag,
-            HttpConfig = new DtuHttpConfigDto
+            new HttpClientSlotConfigDto
             {
+                BlockIndex = 0,
                 Enabled = true,
                 Method = DtuHttpMethod.Post,
                 Url = $"http://127.0.0.1:{port}/ingest",
                 CustomHeaders = "X-Api-Key: synx-e2e",
                 TimeoutSec = 5,
                 TriggerMode = DtuHttpTriggerMode.Periodic,
-                PeriodicIntervalSec = 1
+                PeriodicIntervalSec = 1,
+                PayloadMode = DtuPayloadMode.Custom,
+                CustomTemplate = "{\"ok\":true}",
+                DoneTagIndex = doneVflag,
+                ErrorTagIndex = errVflag
             }
         };
 
@@ -102,13 +103,14 @@ public class DtuHttpTcpSimulatorE2ETests
             CreateOnRiseSetRule(errVflag, do1, 1)
         };
 
-        var writer = new RuleTableWriter(client);
-        var deployRes = await writer.DeployRulesAsync(1, rules, null, null, null, null, null, dtuConfig: dtu);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+        var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+            .DeployRulesAsync(1, rules, httpClientConfigs: httpSlots);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
         // Advance 1000ms to trigger periodic HTTP POST
         client.Simulator.ExecuteScanPass(1000);
-        await serverTask;
+        await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.NotNull(capturedRequest);
         Assert.Contains("POST /ingest HTTP/1.1", capturedRequest);
@@ -152,19 +154,20 @@ public class DtuHttpTcpSimulatorE2ETests
         ushort do0 = layout.DoBase;
         ushort do1 = (ushort)(layout.DoBase + 1);
 
-        var dtu = new DtuConfigDto
+        var httpSlots = new[]
         {
-            Enabled = true,
-            UplinkMode = DtuUplinkMode.Http,
-            HttpDoneTagIndex = doneVflag,
-            HttpErrorTagIndex = errVflag,
-            HttpConfig = new DtuHttpConfigDto
+            new HttpClientSlotConfigDto
             {
+                BlockIndex = 0,
                 Enabled = true,
                 Method = DtuHttpMethod.Put,
                 Url = $"http://127.0.0.1:{port}/fail",
                 TimeoutSec = 5,
-                TriggerMode = DtuHttpTriggerMode.OnDataReceived
+                TriggerMode = DtuHttpTriggerMode.OnDataReceived,
+                PayloadMode = DtuPayloadMode.Custom,
+                CustomTemplate = "{\"ok\":false}",
+                DoneTagIndex = doneVflag,
+                ErrorTagIndex = errVflag
             }
         };
 
@@ -174,13 +177,14 @@ public class DtuHttpTcpSimulatorE2ETests
             CreateOnRiseSetRule(errVflag, do1, 1)
         };
 
-        var writer = new RuleTableWriter(client);
-        var deployRes = await writer.DeployRulesAsync(1, rules, null, null, null, null, null, dtuConfig: dtu);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+        var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+            .DeployRulesAsync(1, rules, httpClientConfigs: httpSlots);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
         client.Simulator.TriggerDtuHttp();
         client.Simulator.ExecuteScanPass(10);
-        await serverTask;
+        await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(500, client.Simulator.DtuHttpLastStatusCode);
         Assert.Equal(0, ReadRuntimeTag(client.Simulator, do0));
@@ -255,7 +259,7 @@ public class DtuHttpTcpSimulatorE2ETests
             CreateOnRiseSetRule(tcpErrVflag, do1, 1)
         };
 
-        var writer = new RuleTableWriter(client);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
         var deployRes = await writer.DeployRulesAsync(1, rules, null, null, null, null, null, dtuConfig: dtu);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
@@ -318,7 +322,7 @@ public class DtuHttpTcpSimulatorE2ETests
             CreateOnRiseSetRule(tcpErrVflag, do1, 1)
         };
 
-        var writer = new RuleTableWriter(client);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
         var deployRes = await writer.DeployRulesAsync(1, rules, null, null, null, null, null, dtuConfig: dtu);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
@@ -342,24 +346,26 @@ public class DtuHttpTcpSimulatorE2ETests
         ushort doneTag = (ushort)(layout.VflagBase + 1);
         ushort statusTag = layout.VregBase;
 
-        var dtu = new DtuConfigDto
+        var httpSlots = new[]
         {
-            Enabled = true,
-            UplinkMode = DtuUplinkMode.Http,
-            HttpTrigTagIndex = trigTag,
-            HttpDoneTagIndex = doneTag,
-            HttpStatusTagIndex = statusTag,
-            HttpConfig = new DtuHttpConfigDto
+            new HttpClientSlotConfigDto
             {
+                BlockIndex = 0,
                 Enabled = true,
                 Method = DtuHttpMethod.Post,
                 Url = "http://sim.local/api/event",
-                TriggerMode = DtuHttpTriggerMode.OnDataReceived
+                TriggerMode = DtuHttpTriggerMode.OnDataReceived,
+                PayloadMode = DtuPayloadMode.Custom,
+                CustomTemplate = "{\"ev\":1}",
+                TrigTagIndex = trigTag,
+                DoneTagIndex = doneTag,
+                StatusCodeTagIndex = statusTag
             }
         };
 
-        var writer = new RuleTableWriter(client);
-        var deployRes = await writer.DeployRulesAsync(1, new List<RuleRecordDto>(), null, null, null, null, null, dtuConfig: dtu);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+        var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+            .DeployRulesAsync(1, new List<RuleRecordDto>(), httpClientConfigs: httpSlots);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
         // Scan 1: trig=0 -> no dispatch
@@ -421,7 +427,7 @@ public class DtuHttpTcpSimulatorE2ETests
             }
         };
 
-        var writer = new RuleTableWriter(client);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
         var deployRes = await writer.DeployRulesAsync(1, new List<RuleRecordDto>(), null, null, null, null, null, dtuConfig: dtu);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
@@ -485,27 +491,33 @@ public class DtuHttpTcpSimulatorE2ETests
         client.Simulator.DtuPayloadSpec.HttpFields.Add(new DtuHttpFieldSpec("temp", ai0, "C"));
         client.Simulator.DtuPayloadSpec.HttpFields.Add(new DtuHttpFieldSpec("batch", vreg0));
 
-        var dtu = new DtuConfigDto
+        var httpSlots = new[]
         {
-            Enabled = true,
-            UplinkMode = DtuUplinkMode.Http,
-            HttpConfig = new DtuHttpConfigDto
+            new HttpClientSlotConfigDto
             {
+                BlockIndex = 0,
                 Enabled = true,
                 Method = DtuHttpMethod.Post,
                 Url = $"http://127.0.0.1:{port}/fields",
                 TimeoutSec = 5,
-                TriggerMode = DtuHttpTriggerMode.OnDataReceived
+                TriggerMode = DtuHttpTriggerMode.OnDataReceived,
+                PayloadMode = DtuPayloadMode.Standard,
+                Fields =
+                {
+                    new HttpClientFieldSlotDto("temp", "C", ai0),
+                    new HttpClientFieldSlotDto("batch", string.Empty, vreg0)
+                }
             }
         };
 
-        var writer = new RuleTableWriter(client);
-        var deployRes = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), null, null, null, null, null, dtuConfig: dtu);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+        var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
+            .DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: httpSlots);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
         client.Simulator.TriggerDtuHttp();
         client.Simulator.ExecuteScanPass(10);
-        await serverTask;
+        await serverTask.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.NotNull(capturedBody);
         Assert.Contains("\"temp\":275", capturedBody);
@@ -573,7 +585,7 @@ public class DtuHttpTcpSimulatorE2ETests
             }
         };
 
-        var writer = new RuleTableWriter(client);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
         var deployRes = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), null, null, null, null, null, dtuConfig: dtu);
         Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
@@ -666,7 +678,7 @@ public class DtuHttpTcpSimulatorE2ETests
             }
         };
 
-        var writer = new RuleTableWriter(client);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
         var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
             slaveId: 1,
             rules: Array.Empty<RuleRecordDto>(),
@@ -696,5 +708,484 @@ public class DtuHttpTcpSimulatorE2ETests
         Assert.Equal(2, full.HttpClientConfigs.Count);
         Assert.Equal("temp", full.HttpClientConfigs[0].Fields[0].Key);
         Assert.Equal("{\"pressure\":{val}}", full.HttpClientConfigs[1].CustomTemplate);
+    }
+
+    [Fact]
+    public async Task DeployRulesAsync_WhenAllOutboundCleared_StillEmitsGlobalCommit0x38E0()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+
+        var initialHttp = new[]
+        {
+            new HttpClientSlotConfigDto
+            {
+                BlockIndex = 0,
+                Enabled = true,
+                Method = DtuHttpMethod.Post,
+                Url = "https://api.example.com/v1/push",
+                TimeoutSec = 10
+            }
+        };
+
+        var deploy1 = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: initialHttp);
+        Assert.True(deploy1.IsSuccess, deploy1.ErrorMessage);
+        var activeHttpBefore = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActiveHttpCountAddress, 1);
+        Assert.Equal((ushort)1, activeHttpBefore[0]);
+
+        // Delete all HTTP blocks -> must wipe slot 0 AND emit 0x38E0 commit so ActiveHttpCount becomes 0
+        var deploy2 = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: Array.Empty<HttpClientSlotConfigDto>());
+        Assert.True(deploy2.IsSuccess, deploy2.ErrorMessage);
+
+        var activeHttpAfter = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActiveHttpCountAddress, 1);
+        Assert.Equal((ushort)0, activeHttpAfter[0]);
+        var slot0Ctrl = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.GetMqttBlockAddress(0), 1);
+        Assert.Equal((ushort)0, slot0Ctrl[0]);
+    }
+
+    [Fact]
+    public async Task DeployRulesAsync_WhenDtuDisabled_ClearsTcp0x1640AndRouting0x1680ToZero()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+
+        var activeDtu = new DtuConfigDto
+        {
+            Enabled = true,
+            UplinkMode = DtuUplinkMode.TcpClient,
+            TcpConfig = new DtuTcpConfigDto
+            {
+                Enabled = true,
+                SocketMode = DtuTcpSocketMode.Client,
+                RemoteHost = "10.0.0.5",
+                RemotePort = 5020
+            }
+        };
+
+        var deploy1 = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), dtuConfig: activeDtu);
+        Assert.True(deploy1.IsSuccess, deploy1.ErrorMessage);
+        Assert.NotEqual((ushort)0, (await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.DtuTcpConfigBaseAddress, 1))[0]);
+        Assert.NotEqual((ushort)0, (await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.DtuRoutingConfigBaseAddress, 1))[0]);
+
+        // Remove TCP / disable DTU -> 0x1640 and 0x1680 must be cleared to 0
+        var deploy2 = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), dtuConfig: null);
+        Assert.True(deploy2.IsSuccess, deploy2.ErrorMessage);
+        Assert.Equal((ushort)0, (await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.DtuTcpConfigBaseAddress, 1))[0]);
+        Assert.Equal((ushort)0, (await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.DtuRoutingConfigBaseAddress, 1))[0]);
+    }
+
+    [Fact]
+    public async Task ReadFullDeviceConfigurationAsync_WhenNoCommCaps_SkipsV3AndDtuPartitions()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+        client.Simulator.SetHardwareCapabilities(SPLC_HardwareCapabilities.BASE_LOGIC);
+
+        var reader = new RuleTableReader(client);
+        var full = await reader.ReadFullDeviceConfigurationAsync(1);
+
+        Assert.Empty(full.MqttTelemetries);
+        Assert.Empty(full.HttpClientConfigs);
+        Assert.Empty(full.MqttSubscriptions);
+        Assert.Null(full.BrokerConfig);
+        Assert.Null(full.DtuConfig);
+    }
+
+    [Fact]
+    public async Task DeployRulesAsync_WhenCommitReturnsErrorCode8_ReportsUrlInvalidMessage()
+    {
+        var client = new CommitError8StubModbusClient();
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+
+        var httpSlots = new[]
+        {
+            new HttpClientSlotConfigDto { BlockIndex = 0, Enabled = true, Method = DtuHttpMethod.Post, Url = "https://valid.example.com" }
+        };
+
+        var result = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: httpSlots);
+        Assert.False(result.IsSuccess);
+        Assert.Equal((SPLC_ErrorCode)8, result.ErrorCode);
+        Assert.Contains("URL_INVALID", result.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadFullDeviceConfigurationAsync_WhenTimeoutOccursOn0x0020_PropagatesTimeoutException()
+    {
+        var client = new TimeoutOnWireProfileStubModbusClient();
+        var reader = new RuleTableReader(client);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => reader.ReadFullDeviceConfigurationAsync(1));
+    }
+
+    [Fact]
+    public async Task DeployRulesAsync_HttpsOnlyWithPrivateRootCa_DeploysRootCaTo0x3880WithoutMqttBroker()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+
+        var httpSlots = new[]
+        {
+            new HttpClientSlotConfigDto
+            {
+                BlockIndex = 0,
+                Enabled = true,
+                Method = DtuHttpMethod.Post,
+                Url = "https://internal-ca.plant.local/telemetry",
+                TimeoutSec = 10
+            }
+        };
+
+        byte[] dummyRootCa = System.Text.Encoding.ASCII.GetBytes("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----");
+        var certs = new MqttTlsCertificatesDto { RootCaBytes = dummyRootCa };
+
+        var result = await writer.DeployRulesAsync(
+            1,
+            Array.Empty<RuleRecordDto>(),
+            tlsCertificates: certs,
+            httpClientConfigs: httpSlots);
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+
+        var certMask = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttCertActiveTypeMaskAddress, 1);
+        Assert.Equal((ushort)ModbusRegisterMap.MqttCertTypeRootCa, certMask[0]);
+    }
+
+    [Fact]
+    public async Task DeployRulesAsync_ClearingZeroOutboundSlotsOnWireProfileV2_AbortsBeforeWriting0x2000()
+    {
+        var client = new WireProfileV2StubModbusClient();
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+
+        var result = await writer.DeployRulesAsync(
+            1,
+            Array.Empty<RuleRecordDto>(),
+            httpClientConfigs: Array.Empty<HttpClientSlotConfigDto>());
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(SPLC_ErrorCode.UNSUPPORTED, result.ErrorCode);
+        Assert.Contains("WireProfile V2", result.ErrorMessage, StringComparison.Ordinal);
+        Assert.False(client.WroteToOutboundRegion);
+    }
+
+    [Theory]
+    [InlineData(0x0201)] // BlockKind = 2 (Reserved), Enabled = 1
+    [InlineData(0x0101)] // Method = 0 (Invalid), BlockKind = 1, Enabled = 1
+    [InlineData(0x0107)] // Method = 3 (Invalid), BlockKind = 1, Enabled = 1
+    [InlineData(0x0133)] // PayloadMode = 3 (Invalid), Method = 1, BlockKind = 1, Enabled = 1
+    [InlineData(0x0143)] // UseMtls = 1 (Phase 1 unsupported), Method = 1, BlockKind = 1, Enabled = 1
+    [InlineData(0x0903)] // Bit 11 != 0, Method = 1, BlockKind = 1, Enabled = 1
+    public async Task GlobalCommit_WhenEnabledSlotHasInvalidControlBits_RejectsCommitWithError(ushort invalidControlFlags)
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        var slotRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        slotRegs[0] = invalidControlFlags;
+        MqttTelemetryCodec.EncodePackedAscii(
+            "https://valid.example.com/v1",
+            slotRegs.AsSpan(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters),
+            ModbusRegisterMap.HttpSlotUrlMaxChars);
+
+        foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), slotRegs.AsMemory()))
+        {
+            await client.WriteMultipleRegistersAsync(1, addr, mem);
+        }
+
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var statusRegs = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+
+        Assert.Equal((ushort)3, statusRegs[0]); // ERROR
+        Assert.Equal((ushort)6, statusRegs[1]); // INVALID_FIELD
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ftp://invalid.example.com/data")]
+    public async Task GlobalCommit_WhenEnabledHttpSlotHasEmptyOrInvalidUrl_RejectsWithErrorCode8(string badUrl)
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        var slotRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        slotRegs[0] = 0x0103; // Enabled=1, Method=POST(1), BlockKind=1
+        MqttTelemetryCodec.EncodePackedAscii(
+            badUrl,
+            slotRegs.AsSpan(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters),
+            ModbusRegisterMap.HttpSlotUrlMaxChars);
+
+        foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), slotRegs.AsMemory()))
+        {
+            await client.WriteMultipleRegistersAsync(1, addr, mem);
+        }
+
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var statusRegs = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+
+        Assert.Equal((ushort)3, statusRegs[0]); // ERROR
+        Assert.Equal((ushort)8, statusRegs[1]); // URL_INVALID
+    }
+
+    [Fact]
+    public async Task GlobalCommit_WhenDisabledSlotClearedToZero_SkipsValidationAndSucceeds()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        var zeroSlot = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), zeroSlot.AsMemory()))
+        {
+            await client.WriteMultipleRegistersAsync(1, addr, mem);
+        }
+
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var statusRegs = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 4);
+
+        Assert.Equal((ushort)2, statusRegs[0]); // SUCCESS
+        Assert.Equal((ushort)0, statusRegs[1]); // ERROR_CODE = NONE
+        Assert.Equal((ushort)0, statusRegs[3]); // ACTIVE_SUB_COUNT = 0
+    }
+
+    [Theory]
+    [InlineData(3, 1, "TOPIC_EMPTY")]
+    [InlineData(3, 2, "BROKER_INVALID")]
+    [InlineData(3, 3, "JSON_SYNTAX")]
+    [InlineData(3, 4, "TOO_LONG")]
+    [InlineData(3, 5, "RESERVED_NONZERO")]
+    [InlineData(3, 6, "INVALID_FIELD")]
+    [InlineData(2, 7, "ERR_FLASH")] // Status == SUCCESS (2) with ErrorCode == 7 (FLASH) MUST still fail & alert user
+    [InlineData(3, 8, "URL_INVALID")]
+    public async Task DeployRulesAsync_GlobalCommitErrorCodes1To8_MapsExactFirmwareTableIncludingSuccessWithFlash7(
+        ushort commitStatus,
+        ushort commitErrorCode,
+        string expectedToken)
+    {
+        var client = new CommitErrorStubModbusClient(commitStatus, commitErrorCode);
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+
+        var httpSlots = new[]
+        {
+            new HttpClientSlotConfigDto { BlockIndex = 0, Enabled = true, Method = DtuHttpMethod.Post, Url = "http://valid.example.com" }
+        };
+
+        var result = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: httpSlots);
+        Assert.False(result.IsSuccess);
+        Assert.Equal((SPLC_ErrorCode)commitErrorCode, result.ErrorCode);
+        Assert.Contains(expectedToken, result.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HttpSlot_PeriodicModeWithTrigTag_SendsOnlyWhenTrigNonZero_AndErrorPulsesOneScan()
+    {
+        var simTransport = new SimulatedDtuTransport { InjectHttpFault = true, InjectedHttpStatusCode = 502 };
+        var client = new FakeModbusClient();
+        client.Simulator.DtuTransport = simTransport;
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        var layout = client.Simulator.GetTagLayout();
+        ushort trigTag = layout.VflagBase;
+        ushort errTag = (ushort)(layout.VflagBase + 1);
+        ushort statusTag = layout.VregBase;
+
+        SimplePLC.Application.Abstractions.IRuleTableWriter writer = new RuleTableWriter(client);
+        var slots = new[]
+        {
+            new HttpClientSlotConfigDto
+            {
+                BlockIndex = 0,
+                Enabled = true,
+                Method = DtuHttpMethod.Post,
+                TriggerMode = DtuHttpTriggerMode.Periodic,
+                PeriodicIntervalSec = 1,
+                TimeoutSec = 5,
+                TrigTagIndex = trigTag,
+                ErrorTagIndex = errTag,
+                StatusCodeTagIndex = statusTag,
+                Url = "http://127.0.0.1:8080/cyclic"
+            }
+        };
+
+        var deploy = await writer.DeployRulesAsync(1, Array.Empty<RuleRecordDto>(), httpClientConfigs: slots);
+        Assert.True(deploy.IsSuccess, deploy.ErrorMessage);
+
+        // Trig == 0 -> Cyclic must NOT fire even after 1,500ms
+        client.Simulator.Control.SetTagValue(trigTag, 0);
+        client.Simulator.ExecuteScanPass(1500);
+        Assert.Empty(simTransport.HttpHistory);
+
+        // Trig == 1 -> Periodic fires after 1,000ms, sets Status=502 & Error=1 for 1 scan
+        client.Simulator.Control.SetTagValue(trigTag, 1);
+        client.Simulator.ExecuteScanPass(1000);
+        Assert.Single(simTransport.HttpHistory);
+        Assert.Equal(502, ReadRuntimeTag(client.Simulator, statusTag));
+        Assert.Equal(1, ReadRuntimeTag(client.Simulator, errTag));
+
+        // Next scan (10ms) -> Error resets to 0 (1-scan pulse), Status stays 502
+        client.Simulator.ExecuteScanPass(10);
+        Assert.Equal(0, ReadRuntimeTag(client.Simulator, errTag));
+        Assert.Equal(502, ReadRuntimeTag(client.Simulator, statusTag));
+    }
+
+    private sealed class WireProfileV2StubModbusClient : SimplePLC.Infrastructure.Abstractions.IModbusClient
+    {
+        public bool WroteToOutboundRegion { get; private set; }
+        public bool IsConnected => true;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public Task ConnectAsync(string portName, int baudRate = 115200, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleCoilAsync(byte slaveId, ushort coilAddress, bool value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleCoilsAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<bool> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<bool[]> ReadDiscreteInputsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<bool[]> ReadCoilsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<ushort[]> ReadInputRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new ushort[count]);
+
+        public Task WriteSingleRegisterAsync(byte slaveId, ushort registerAddress, ushort value, CancellationToken cancellationToken = default)
+        {
+            if (registerAddress >= ModbusRegisterMap.MqttTelemetryTableBaseAddress &&
+                registerAddress < ModbusRegisterMap.MqttTelemetryTableBaseAddress + ModbusRegisterMap.MqttTableTotalLength)
+            {
+                WroteToOutboundRegion = true;
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task WriteMultipleRegistersAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<ushort> values, CancellationToken cancellationToken = default)
+        {
+            if (startAddress >= ModbusRegisterMap.MqttTelemetryTableBaseAddress &&
+                startAddress < ModbusRegisterMap.MqttTelemetryTableBaseAddress + ModbusRegisterMap.MqttTableTotalLength)
+            {
+                WroteToOutboundRegion = true;
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task<ushort[]> ReadHoldingRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default)
+        {
+            if (startAddress == ModbusRegisterMap.HardwareCapabilitiesAddress)
+            {
+                var capsRegs = new ushort[ModbusRegisterMap.HardwareCapabilitiesLength];
+                RegisterCodec.EncodeHardwareCapabilities(
+                    SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.HTTP_CLIENT,
+                    capsRegs);
+                return Task.FromResult(capsRegs);
+            }
+            if (startAddress == ModbusRegisterMap.DeviceResourceInfoAddress)
+            {
+                var regs = new ushort[count];
+                regs[0] = ModbusRegisterMap.WireProfileV2;
+                return Task.FromResult(regs);
+            }
+            return Task.FromResult(new ushort[count]);
+        }
+    }
+
+    private sealed class TimeoutOnWireProfileStubModbusClient : SimplePLC.Infrastructure.Abstractions.IModbusClient
+    {
+        public bool IsConnected => true;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public Task ConnectAsync(string portName, int baudRate = 115200, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleCoilAsync(byte slaveId, ushort coilAddress, bool value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleCoilsAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<bool> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleRegisterAsync(byte slaveId, ushort registerAddress, ushort value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleRegistersAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<ushort> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<bool[]> ReadDiscreteInputsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<bool[]> ReadCoilsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<ushort[]> ReadInputRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new ushort[count]);
+
+        public Task<ushort[]> ReadHoldingRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default)
+        {
+            if (startAddress == ModbusRegisterMap.DeviceResourceInfoAddress)
+            {
+                throw new TimeoutException("Simulated USB-CDC timeout reading 0x0020");
+            }
+            return Task.FromResult(new ushort[count]);
+        }
+    }
+
+    private sealed class CommitError8StubModbusClient : SimplePLC.Infrastructure.Abstractions.IModbusClient
+    {
+        public bool IsConnected => true;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public Task ConnectAsync(string portName, int baudRate = 115200, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleCoilAsync(byte slaveId, ushort coilAddress, bool value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleCoilsAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<bool> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleRegisterAsync(byte slaveId, ushort registerAddress, ushort value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleRegistersAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<ushort> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<bool[]> ReadDiscreteInputsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<bool[]> ReadCoilsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<ushort[]> ReadInputRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new ushort[count]);
+
+        public Task<ushort[]> ReadHoldingRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default)
+        {
+            if (startAddress == ModbusRegisterMap.HardwareCapabilitiesAddress)
+            {
+                var capsRegs = new ushort[ModbusRegisterMap.HardwareCapabilitiesLength];
+                RegisterCodec.EncodeHardwareCapabilities(
+                    SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.HTTP_CLIENT,
+                    capsRegs);
+                return Task.FromResult(capsRegs);
+            }
+            if (startAddress == ModbusRegisterMap.DeviceResourceInfoAddress)
+            {
+                var regs = new ushort[count];
+                regs[0] = ModbusRegisterMap.WireProfileV3;
+                return Task.FromResult(regs);
+            }
+            if (startAddress == ModbusRegisterMap.MqttGlobalCommitStatusAddress)
+            {
+                return Task.FromResult(new ushort[] { (ushort)SPLC_CommandStatus.ERROR, 8 });
+            }
+            return Task.FromResult(new ushort[count]);
+        }
+    }
+
+    private sealed class CommitErrorStubModbusClient : SimplePLC.Infrastructure.Abstractions.IModbusClient
+    {
+        private readonly ushort _status;
+        private readonly ushort _errorCode;
+
+        public CommitErrorStubModbusClient(ushort status, ushort errorCode)
+        {
+            _status = status;
+            _errorCode = errorCode;
+        }
+
+        public bool IsConnected => true;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public Task ConnectAsync(string portName, int baudRate = 115200, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleCoilAsync(byte slaveId, ushort coilAddress, bool value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleCoilsAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<bool> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteSingleRegisterAsync(byte slaveId, ushort registerAddress, ushort value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task WriteMultipleRegistersAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<ushort> values, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<bool[]> ReadDiscreteInputsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<bool[]> ReadCoilsAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new bool[count]);
+        public Task<ushort[]> ReadInputRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default) => Task.FromResult(new ushort[count]);
+
+        public Task<ushort[]> ReadHoldingRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default)
+        {
+            if (startAddress == ModbusRegisterMap.HardwareCapabilitiesAddress)
+            {
+                var capsRegs = new ushort[ModbusRegisterMap.HardwareCapabilitiesLength];
+                RegisterCodec.EncodeHardwareCapabilities(
+                    SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.HTTP_CLIENT,
+                    capsRegs);
+                return Task.FromResult(capsRegs);
+            }
+            if (startAddress == ModbusRegisterMap.DeviceResourceInfoAddress)
+            {
+                var regs = new ushort[count];
+                regs[0] = ModbusRegisterMap.WireProfileV3;
+                return Task.FromResult(regs);
+            }
+            if (startAddress == ModbusRegisterMap.MqttGlobalCommitStatusAddress)
+            {
+                return Task.FromResult(new ushort[] { _status, _errorCode });
+            }
+            return Task.FromResult(new ushort[count]);
+        }
     }
 }

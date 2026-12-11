@@ -43,7 +43,7 @@ public sealed class DeviceResourceInfoDto
     /// </summary>
     public static DeviceResourceInfoDto CreateRemoteIo8Di8Do4Ai() => new()
     {
-        WireProfile = 2,
+        WireProfile = 3,
         MaxRules = 100,
         RuntimeTagCount = 124,
         DigitalInputCount = 8,

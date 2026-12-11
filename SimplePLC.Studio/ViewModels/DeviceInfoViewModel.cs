@@ -14,7 +14,7 @@ public sealed class DeviceInfoViewModel : ObservableObject
     public string DeviceVariantText { get; init; } = "8DI / 8DO / 4AI";
     public string HwVersion { get; init; } = "1.0.0";
     public string FwVersion { get; init; } = "1.7.0";
-    public string WireProfileText { get; init; } = "Wire Profile V2";
+    public string WireProfileText { get; init; } = "Wire Profile V3";
     public string RuleFormatText { get; init; } = "v2.0";
 
     public int DigitalInputs { get; init; } = 8;

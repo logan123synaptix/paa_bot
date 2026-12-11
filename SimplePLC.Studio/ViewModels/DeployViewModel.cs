@@ -1151,7 +1151,6 @@ public partial class DeployViewModel : ObservableObject
                     UplinkMode = uMode switch
                     {
                         "Mqtt" => DtuUplinkMode.Mqtt,
-                        "Http" => DtuUplinkMode.Http,
                         "TcpClient" => DtuUplinkMode.TcpClient,
                         "TcpServer" => DtuUplinkMode.TcpServer,
                         _ => DtuUplinkMode.None
@@ -1172,16 +1171,6 @@ public partial class DeployViewModel : ObservableObject
                         (dtuModel.IncludeHexStream ? 16 : 0) |
                         (dtuModel.IncludePayloadLength ? 32 : 0)
                     ),
-                    HttpConfig = new DtuHttpConfigDto
-                    {
-                        Enabled = uMode == "Http" || dtuModel.HttpSettings.Enabled,
-                        Method = dtuModel.HttpSettings.Method == "PUT" ? DtuHttpMethod.Put : DtuHttpMethod.Post,
-                        Url = dtuModel.HttpSettings.Url ?? string.Empty,
-                        CustomHeaders = dtuModel.HttpSettings.Headers ?? string.Empty,
-                        TimeoutSec = dtuModel.HttpSettings.TimeoutSec,
-                        PeriodicIntervalSec = dtuModel.HttpSettings.PeriodicIntervalSec,
-                        TriggerMode = dtuModel.HttpSettings.TriggerMode == "Periodic" ? DtuHttpTriggerMode.Periodic : DtuHttpTriggerMode.OnDataReceived
-                    },
                     TcpConfig = new DtuTcpConfigDto
                     {
                         Enabled = uMode is "TcpClient" or "TcpServer" || dtuModel.TcpSettings.Enabled,
@@ -1204,8 +1193,8 @@ public partial class DeployViewModel : ObservableObject
 
                 bool isVi = LocalizationService.Instance.IsVietnamese;
                 AppendLog(isVi
-                    ? $"[DTU Gateway] Phát hiện cấu hình DTU (Serial: {dtuConfigDto.SerialMode}, Uplink: {dtuConfigDto.UplinkMode}, Cổng: {dtuConfigDto.PortIndex + 1}) -> Nạp xuống phân vùng 0x1600..0x16BF của MCU."
-                    : $"[DTU Gateway] Detected DTU configuration (Serial: {dtuConfigDto.SerialMode}, Uplink: {dtuConfigDto.UplinkMode}, Port: {dtuConfigDto.PortIndex + 1}) -> Deploying to MCU partition 0x1600..0x16BF.");
+                    ? $"[DTU Gateway] Phát hiện cấu hình DTU (Serial: {dtuConfigDto.SerialMode}, Uplink: {dtuConfigDto.UplinkMode}, Cổng: {dtuConfigDto.PortIndex + 1}) -> Nạp xuống phân vùng 0x1640..0x16BF của MCU."
+                    : $"[DTU Gateway] Detected DTU configuration (Serial: {dtuConfigDto.SerialMode}, Uplink: {dtuConfigDto.UplinkMode}, Port: {dtuConfigDto.PortIndex + 1}) -> Deploying to MCU partition 0x1640..0x16BF.");
             }
 
             // Synthesis from FBD Canvas (HttpClientNodeViewModel & TcpClientNodeViewModel)
@@ -1221,28 +1210,14 @@ public partial class DeployViewModel : ObservableObject
                 if (fbdHttpNode != null)
                 {
                     dtuConfigDto.Enabled = true;
-                    dtuConfigDto.UplinkMode = DtuUplinkMode.Http;
                     dtuConfigDto.PayloadMode = fbdHttpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
-                    dtuConfigDto.HttpConfig = new DtuHttpConfigDto
-                    {
-                        Enabled = true,
-                        Method = string.Equals(fbdHttpNode.Method, "PUT", StringComparison.OrdinalIgnoreCase) ? DtuHttpMethod.Put : DtuHttpMethod.Post,
-                        Url = fbdHttpNode.Url ?? string.Empty,
-                        CustomHeaders = fbdHttpNode.CustomHeaders ?? string.Empty,
-                        TimeoutSec = fbdHttpNode.TimeoutSec,
-                        PeriodicIntervalSec = fbdHttpNode.PeriodicIntervalSec,
-                        TriggerMode = fbdHttpNode.IsPeriodicMode ? DtuHttpTriggerMode.Periodic : DtuHttpTriggerMode.OnDataReceived
-                    };
                 }
 
                 if (fbdTcpNode != null)
                 {
                     dtuConfigDto.Enabled = true;
-                    if (fbdHttpNode == null)
-                    {
-                        dtuConfigDto.UplinkMode = DtuUplinkMode.TcpClient;
-                        dtuConfigDto.PayloadMode = fbdTcpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
-                    }
+                    dtuConfigDto.UplinkMode = DtuUplinkMode.TcpClient;
+                    dtuConfigDto.PayloadMode = fbdTcpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
                     dtuConfigDto.TcpConfig = new DtuTcpConfigDto
                     {
                         Enabled = true,
@@ -1479,8 +1454,9 @@ public partial class DeployViewModel : ObservableObject
                 Steps[1].Status = StepStatus.Failed;
                 Steps[2].Status = StepStatus.Failed;
                 DeployState = DeployState.Failed;
-                StatusMessage = string.Format(LocalizationService.Tr("DeployLogFailStatus"), deployResult.ErrorCode, deployResult.ErrorMessage);
-                AppendLog(string.Format(LocalizationService.Tr("DeployLogFail"), deployResult.ErrorCode, deployResult.ErrorMessage));
+                string localizedDetail = FormatDeployErrorMessage(deployResult);
+                StatusMessage = string.Format(LocalizationService.Tr("DeployLogFailStatus"), deployResult.ErrorCode, localizedDetail);
+                AppendLog(string.Format(LocalizationService.Tr("DeployLogFail"), deployResult.ErrorCode, localizedDetail));
             }
         }
         catch (Exception ex)
@@ -1497,5 +1473,23 @@ public partial class DeployViewModel : ObservableObject
             StartDeployCommand.NotifyCanExecuteChanged();
             PrimaryActionCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    internal static string FormatDeployErrorMessage(SimplePLC.Application.Models.DeployRulesResult result)
+        => FormatDeployErrorMessage((int)result.ErrorCode, result.ErrorMessage);
+
+    internal static string FormatDeployErrorMessage(SimplePLC.Application.Abstractions.RuleDeployResult result)
+        => FormatDeployErrorMessage((int)result.ErrorCode, result.ErrorMessage);
+
+    internal static string FormatDeployErrorMessage(int errorCode, string? errorMessage)
+    {
+        string message = errorMessage ?? string.Empty;
+        if (errorCode is >= 1 and <= 8 &&
+            message.StartsWith("MQTT Global Commit failed:", StringComparison.Ordinal))
+        {
+            return LocalizationService.Tr($"DeployCommitErr{errorCode}");
+        }
+
+        return message;
     }
 }

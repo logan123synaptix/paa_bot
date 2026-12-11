@@ -15,7 +15,7 @@ The `MQTT_PUB` (**IIoT MQTT Telemetry Publisher**) function block packages live 
 
 `MQTT_PUB` supports both **single-wire scalar streaming** and **multi-tag JSON batching** without writing a single line of C or script code:
 - **3 Trigger Strategies (`PublishMode`):** Rising-edge event (`Event`), Change-of-Value with hysteresis (`COV` `Deadband`), or periodic timer (`Cyclic` `IntervalMs`).
-- **3 Payload Engines (`PayloadMode`):** Zero-code **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), **Raw** scalar string, or **Custom Template** (`<= 512 bytes` worst-case expanded length) with deterministic firmware macro expansion across up to **8 `MQTT_PUB` blocks** per project.
+- **3 Payload Engines (`PayloadMode`):** Zero-code **JSON Visual Field Builder** (`WrapValues`, `IncludeDevice`, `IncludeTimestamp`), **Raw** scalar string, or **Custom Template** (`<= 512 bytes` worst-case expanded length) with deterministic firmware macro expansion across up to **16 Unified Outbound slots** shared with `HTTP_CLIENT`.
 
 ---
 

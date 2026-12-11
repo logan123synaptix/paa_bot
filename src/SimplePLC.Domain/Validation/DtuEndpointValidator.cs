@@ -7,14 +7,14 @@ namespace SimplePLC.Domain.Validation;
 public static class DtuEndpointValidator
 {
     /// <summary>
-    /// Độ dài tối đa của HTTP URL trên đường truyền MCU (64 ký tự ASCII).
+    /// Độ dài tối đa của HTTP URL trên đường truyền MCU (127 bytes + NUL terminator trong 64 thanh ghi).
     /// </summary>
-    public const int MaxHttpUrlLength = 128;
+    public const int MaxHttpUrlLength = 127;
 
     /// <summary>
-    /// Độ dài tối đa của HTTP Custom Headers trên đường truyền MCU (56 ký tự ASCII).
+    /// Độ dài tối đa của HTTP Custom Headers trên đường truyền MCU (127 bytes + NUL terminator trong 64 thanh ghi).
     /// </summary>
-    public const int MaxHttpHeadersLength = 128;
+    public const int MaxHttpHeadersLength = 127;
 
     /// <summary>
     /// Độ dài tối đa của TCP Remote Host trên đường truyền MCU (64 ký tự ASCII).
