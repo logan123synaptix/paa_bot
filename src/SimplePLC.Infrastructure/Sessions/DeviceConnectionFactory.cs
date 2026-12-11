@@ -331,7 +331,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         bool isHandshakeReq = txFrame.Length >= 3 &&
                               txFrame.Span[1] == Protocol.Security.SecureWireConstants.ModbusFunctionSecure &&
                               txFrame.Span[2] == Protocol.Security.SecureWireConstants.SubFcHandshakeReq;
-        int timeoutMs = isHandshakeReq ? 2500 : 450;
+        int timeoutMs = isHandshakeReq ? 2500 : 1500;
         using var readTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         readTimeoutCts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs));
 
@@ -346,8 +346,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
                 }
 
                 totalRead += n;
-                if (totalRead >= 5 && Protocol.Security.SecureWireCodec.TryUnwrapModbusFc64RtuFrame(
-                        rxBuffer.AsSpan(0, totalRead), out _, out _, out _))
+                if (IsCompleteUsbCdcSecureResponse(rxBuffer, totalRead))
                 {
                     break;
                 }
@@ -361,6 +360,30 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         return rxBuffer[..totalRead];
     }
 
+    private static bool IsCompleteUsbCdcSecureResponse(byte[] rxBuffer, int totalRead)
+    {
+        if (totalRead < 5)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> current = rxBuffer.AsSpan(0, totalRead);
+        return Protocol.Security.SecureWireCodec.TryUnwrapModbusFc64RtuFrame(current, out _, out _, out _) ||
+               IsValidOuterFc64ExceptionRtuFrame(current);
+    }
+
+    private static bool IsValidOuterFc64ExceptionRtuFrame(ReadOnlySpan<byte> frame)
+    {
+        if (frame.Length != 5 || frame[1] != Protocol.Security.SecureWireConstants.ModbusFunctionSecureException)
+        {
+            return false;
+        }
+
+        ushort expectedCrc = Protocol.Cryptography.Crc16Modbus.Compute(frame[..3]);
+        ushort actualCrc = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(frame[3..5]);
+        return expectedCrc == actualCrc;
+    }
+
     private static Task<byte[]> TransceiveModbusTcpAsync(
         ModbusTcpClient tcpClient,
         ReadOnlyMemory<byte> mbapFrame,
@@ -369,7 +392,7 @@ public sealed class DeviceConnectionFactory : IDeviceConnectionFactory
         bool isHandshakeReq = mbapFrame.Length >= 9 &&
                               mbapFrame.Span[7] == Protocol.Security.SecureWireConstants.ModbusFunctionSecure &&
                               mbapFrame.Span[8] == Protocol.Security.SecureWireConstants.SubFcHandshakeReq;
-        int timeoutMs = isHandshakeReq ? 2500 : 450;
+        int timeoutMs = isHandshakeReq ? 2500 : 1500;
         return tcpClient.TransceiveRawMbapAsync(mbapFrame, timeoutMs, ct);
     }
 }

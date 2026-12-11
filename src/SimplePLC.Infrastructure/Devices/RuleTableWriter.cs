@@ -731,7 +731,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        bool isDtuSupported = (caps & (SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM)) != 0;
+        bool isDtuSupported = (caps & SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
         if (dtuConfig != null && dtuConfig.Enabled)
         {
             if (!isDtuSupported)

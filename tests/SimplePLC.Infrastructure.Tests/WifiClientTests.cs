@@ -119,7 +119,7 @@ public sealed class WifiClientTests
         // Act: Đọc toàn bộ 8 APs (trước đây throw ArgumentOutOfRangeException do 176 > 125)
         var results = await wifiClient.ReadWifiScanResultsAsync(1, 8);
 
-        // Assert: Cả 8 APs phải được giải mã đầy đủ qua 2 chunk (5 APs + 3 APs)
+        // Assert: Cả 8 APs phải được giải mã đầy đủ qua 2 chunk (4 APs + 4 APs, mỗi chunk 88 thanh ghi <= 105)
         Assert.Equal(8, results.Count);
         for (int i = 0; i < 8; i++)
         {
@@ -127,5 +127,53 @@ public sealed class WifiClientTests
             Assert.Equal(-50 - i * 5, results[i].RssiDbm);
             Assert.Equal(i + 1, results[i].Channel);
         }
+    }
+
+    [Fact]
+    public async Task ReadWifiScanResultsAsync_8Aps_OverSecureTunnel_Chunks88RegsPerRequest_AndSucceeds()
+    {
+        var sim = new SimplePLC.Infrastructure.Simulator.McuReferenceSimulator();
+        for (int i = 0; i < 8; i++)
+        {
+            var ap = new ushort[ModbusRegisterMap.WifiRegistersPerAp];
+            SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodePackedAscii($"SEC_AP_{i + 1}", ap.AsSpan(0, 16), 32);
+            ap[16] = unchecked((ushort)(short)(-45 - i * 3));
+            ap[17] = (ushort)((3 << 8) | (i + 1));
+
+            ushort addr = (ushort)(ModbusRegisterMap.WifiScanTableBaseAddress + i * ModbusRegisterMap.WifiRegistersPerAp);
+            ap.CopyTo(sim.Memory.InternalMutableSpan(addr, ModbusRegisterMap.WifiRegistersPerAp));
+        }
+
+        byte[] vendorSecret = new byte[32];
+        for (int i = 0; i < vendorSecret.Length; i++) vendorSecret[i] = (byte)(i + 0x20);
+        (var mcuSec, byte[] rootCaPubXY) = SimplePLC.Infrastructure.Security.McuSecurityModule.CreateProvisionedForTesting(vendorSecret);
+        var server = new SimplePLC.Infrastructure.Simulator.McuModbusRtuServer(sim, slaveId: 1)
+        {
+            SecurityModule = mcuSec
+        };
+
+        int secureDataRequests = 0;
+        using var crypto = new SimplePLC.Protocol.Security.ManagedSecureCryptoEngine();
+        var session = new SimplePLC.Infrastructure.Security.SecureTunnelSession(crypto, rootCaPubXY, vendorSecret);
+        await using var secureClient = new SimplePLC.Infrastructure.Security.SecureModbusRtuClient(
+            (tx, ct) =>
+            {
+                if (tx.Length > 3 && tx.Span[1] == SimplePLC.Protocol.Security.SecureWireConstants.ModbusFunctionSecure &&
+                    tx.Span[2] == SimplePLC.Protocol.Security.SecureWireConstants.SubFcSecureData)
+                {
+                    secureDataRequests++;
+                }
+                return server.ProcessFrameAsync(tx, ct);
+            },
+            session);
+        await secureClient.ConnectAsync();
+
+        var wifiClient = new WifiClient(secureClient);
+        var results = await wifiClient.ReadWifiScanResultsAsync(1, 8);
+
+        Assert.Equal(2, secureDataRequests); // 4 APs (88 regs) + 4 APs (88 regs) <= 105 regs
+        Assert.Equal(8, results.Count);
+        Assert.Equal("SEC_AP_1", results[0].Ssid);
+        Assert.Equal("SEC_AP_8", results[7].Ssid);
     }
 }

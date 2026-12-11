@@ -552,7 +552,7 @@ public sealed class RuleTableReader : IRuleTableReader
             (!hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_SUB) != 0);
         bool canReadBroker = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
             (!hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_PUB | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_SUB)) != 0);
-        bool canReadDtu = !hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.HTTP_CLIENT | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM)) != 0;
+        bool canReadDtu = !hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
 
         var rules = await ReadActiveRulesAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var timers = await ReadActiveTimersAsync(slaveId, cancellationToken).ConfigureAwait(false);

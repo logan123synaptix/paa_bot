@@ -3007,3 +3007,18 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`, `DtuGatewayStudioView.xaml`).
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 36 files.
+
+---
+
+## 64. Phát Hành Phiên Bản v2.15.26 (Phân Mảnh Tự Động Secure Tunnel FC03/FC16, Ổn Định `WifiClient` & `DeviceConnectionFactory`)
+
+### 64.1. Thay Đổi Bảo Mật Kênh Truyền & Giao Tiếp Thiết Bị
+- **[`SecureModbusRtuClient.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Security/SecureModbusRtuClient.cs), [`SecureTunnelSession.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Security/SecureTunnelSession.cs) & [`SecureWireConstants.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Security/SecureWireConstants.cs):**
+  - Bổ sung tự động chia nhỏ khung đọc/ghi Modbus FC03/FC16 theo `MaxSecureReadRegisters` và `MaxSecureWriteRegisters` khi vượt ngưỡng payload `216 B` của Secure Tunnel (`SecureTunnelEndToEndTests`, `AntiCloneAndFaultInjectionTests`).
+- **[`DeviceConnectionFactory.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Sessions/DeviceConnectionFactory.cs), [`WifiClient.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Devices/WifiClient.cs), [`DeployViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/DeployViewModel.cs) & [`HttpClientConfigControl.xaml`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/Controls/HttpClientConfigControl.xaml):**
+  - Cải tiến quản lý kết nối Wi-Fi/Secure Tunnel, `RuleTableReader`/`RuleTableWriter`, `ModbusRegisterMap`, `simpleplc_protocol_v2_0.h`, `SimplePLC.McuEmulator` và bộ test E2E/HILT (`WifiClientTests`, `DtuHttpTcpSimulatorE2ETests`, `HttpTcpProjectPersistenceAndUploadTests`).
+
+### 64.2. Kiểm Định Trước Phát Hành v2.15.26
+- `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`).
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 11 files.

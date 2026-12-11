@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Protocol.Cryptography;
+using SimplePLC.Protocol.Enums;
+using SimplePLC.Protocol.Exceptions;
 using SimplePLC.Protocol.Security;
 
 namespace SimplePLC.Infrastructure.Security;
@@ -168,6 +170,36 @@ public sealed class SecureModbusRtuClient : IModbusClient
         ushort count,
         CancellationToken cancellationToken = default)
     {
+        if (count == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "Modbus FC03 register count must be at least 1.");
+        }
+
+        if (count <= SecureWireConstants.MaxSecureReadRegisters)
+        {
+            return await ReadHoldingRegistersSingleChunkAsync(slaveId, startAddress, count, cancellationToken).ConfigureAwait(false);
+        }
+
+        var result = new ushort[count];
+        int offset = 0;
+        while (offset < count)
+        {
+            ushort chunkCount = (ushort)Math.Min(SecureWireConstants.MaxSecureReadRegisters, count - offset);
+            ushort chunkAddress = (ushort)(startAddress + offset);
+            ushort[] chunk = await ReadHoldingRegistersSingleChunkAsync(slaveId, chunkAddress, chunkCount, cancellationToken).ConfigureAwait(false);
+            Array.Copy(chunk, 0, result, offset, chunkCount);
+            offset += chunkCount;
+        }
+
+        return result;
+    }
+
+    private async Task<ushort[]> ReadHoldingRegistersSingleChunkAsync(
+        byte slaveId,
+        ushort startAddress,
+        ushort count,
+        CancellationToken cancellationToken)
+    {
         byte[] req = BuildFc03Request(slaveId, startAddress, count);
         byte[] resp = await SendEncryptedAsync(slaveId, req, cancellationToken).ConfigureAwait(false);
         ValidateInnerResponse(resp, 0x03);
@@ -193,9 +225,29 @@ public sealed class SecureModbusRtuClient : IModbusClient
         ReadOnlyMemory<ushort> values,
         CancellationToken cancellationToken = default)
     {
-        byte[] req = BuildFc10Request(slaveId, startAddress, values.Span);
-        byte[] resp = await SendEncryptedAsync(slaveId, req, cancellationToken).ConfigureAwait(false);
-        ValidateInnerResponse(resp, 0x10);
+        if (values.IsEmpty)
+        {
+            throw new ArgumentOutOfRangeException(nameof(values), values.Length, "Modbus FC16 register count must be at least 1.");
+        }
+
+        if (values.Length <= SecureWireConstants.MaxSecureWriteRegisters)
+        {
+            byte[] req = BuildFc10Request(slaveId, startAddress, values.Span);
+            byte[] resp = await SendEncryptedAsync(slaveId, req, cancellationToken).ConfigureAwait(false);
+            ValidateInnerResponse(resp, 0x10);
+            return;
+        }
+
+        int offset = 0;
+        while (offset < values.Length)
+        {
+            int chunkCount = Math.Min(SecureWireConstants.MaxSecureWriteRegisters, values.Length - offset);
+            ushort chunkAddress = (ushort)(startAddress + offset);
+            byte[] req = BuildFc10Request(slaveId, chunkAddress, values.Span.Slice(offset, chunkCount));
+            byte[] resp = await SendEncryptedAsync(slaveId, req, cancellationToken).ConfigureAwait(false);
+            ValidateInnerResponse(resp, 0x10);
+            offset += chunkCount;
+        }
     }
 
     /// <inheritdoc />
@@ -255,9 +307,12 @@ public sealed class SecureModbusRtuClient : IModbusClient
 
     private static byte[] BuildFc10Request(byte slaveId, ushort startAddress, ReadOnlySpan<ushort> values)
     {
-        if (values.Length is < 1 or > 123)
+        if (values.Length < 1 || values.Length > SecureWireConstants.MaxSecureWriteRegisters)
         {
-            throw new ArgumentOutOfRangeException(nameof(values), values.Length, "FC 0x10 register count must be between 1 and 123.");
+            throw new ArgumentOutOfRangeException(
+                nameof(values),
+                values.Length,
+                $"FC 0x10 register count over secure tunnel must be between 1 and {SecureWireConstants.MaxSecureWriteRegisters}.");
         }
 
         byte byteCount = (byte)(values.Length * 2);
@@ -290,7 +345,7 @@ public sealed class SecureModbusRtuClient : IModbusClient
 
         if ((resp[1] & 0x80) != 0)
         {
-            throw new InvalidOperationException($"MCU returned Modbus exception 0x{resp[2]:X2} for FC 0x{expectedFc:X2}.");
+            throw new ModbusProtocolException(resp[0], expectedFc, (ModbusExceptionCode)resp[2]);
         }
 
         if (resp[1] != expectedFc)

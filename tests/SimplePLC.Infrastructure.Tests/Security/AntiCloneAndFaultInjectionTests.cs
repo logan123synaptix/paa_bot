@@ -168,7 +168,9 @@ public sealed class AntiCloneAndFaultInjectionTests
         Assert.True(session.IsPasswordRequired);
 
         // Reading registers before unlocking fails with Modbus exception 0x04
-        await Assert.ThrowsAsync<InvalidOperationException>(() => client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.RuleCountStagedAddress, 1));
+        var lockedEx = await Assert.ThrowsAsync<SimplePLC.Protocol.Exceptions.ModbusProtocolException>(
+            () => client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.RuleCountStagedAddress, 1));
+        Assert.Equal(SimplePLC.Protocol.Enums.ModbusExceptionCode.SlaveDeviceFailure, lockedEx.ExceptionCode);
 
         // Wrong password fails
         Assert.False(await client.UnlockPlcAsync("WrongPassword"));
@@ -394,8 +396,9 @@ public sealed class AntiCloneAndFaultInjectionTests
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             client.WriteMultipleRegistersAsync(1, 0, Array.Empty<ushort>()));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            client.WriteMultipleRegistersAsync(1, 0, new ushort[124]));
+
+        // Auto-chunking: ghi 124 thanh ghi (> 103) vào vùng ghi được 0x2000 phải thành công qua 2 chunk (103 + 21)
+        await client.WriteMultipleRegistersAsync(1, 0x2000, new ushort[124]);
     }
 
     private sealed class ManualTimeProvider : TimeProvider

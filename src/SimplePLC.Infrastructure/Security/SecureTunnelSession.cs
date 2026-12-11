@@ -1,4 +1,8 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
+using SimplePLC.Protocol.Cryptography;
+using SimplePLC.Protocol.Enums;
+using SimplePLC.Protocol.Exceptions;
 using SimplePLC.Protocol.Security;
 
 namespace SimplePLC.Infrastructure.Security;
@@ -168,6 +172,11 @@ public sealed class SecureTunnelSession : IDisposable
         if (!_framer.TryUnwrap(rxFrame, out _, out byte subFc, out ReadOnlySpan<byte> envelope) ||
             subFc != SecureWireConstants.SubFcSecureData)
         {
+            if (TryExtractOuterFc64Exception(rxFrame, out byte exSlaveId, out byte exCode))
+            {
+                throw new ModbusProtocolException(exSlaveId, SecureWireConstants.ModbusFunctionSecure, (ModbusExceptionCode)exCode);
+            }
+
             throw new CryptographicException("Invalid FC 0x64 SecureData response frame.");
         }
 
@@ -194,6 +203,38 @@ public sealed class SecureTunnelSession : IDisposable
         ZeroizeSessionKeyOnly();
         _cachedCert = null;
         IsPasswordRequired = false;
+    }
+
+    private static bool TryExtractOuterFc64Exception(ReadOnlySpan<byte> rxFrame, out byte slaveId, out byte exceptionCode)
+    {
+        // Modbus RTU Exception frame: [SlaveId][0xE4][ExceptionCode][CRC_Lo][CRC_Hi]
+        if (rxFrame.Length == 5 && rxFrame[1] == SecureWireConstants.ModbusFunctionSecureException)
+        {
+            ushort expectedCrc = Crc16Modbus.Compute(rxFrame[..3]);
+            ushort actualCrc = BinaryPrimitives.ReadUInt16LittleEndian(rxFrame[3..5]);
+            if (expectedCrc == actualCrc)
+            {
+                slaveId = rxFrame[0];
+                exceptionCode = rxFrame[2];
+                return true;
+            }
+        }
+
+        // Modbus TCP MBAP Exception frame: [TxId 2B][Proto 0x0000][Len 0x0003][UnitId][0xE4][ExceptionCode]
+        if (rxFrame.Length == 9 &&
+            rxFrame[2] == 0x00 &&
+            rxFrame[3] == 0x00 &&
+            BinaryPrimitives.ReadUInt16BigEndian(rxFrame[4..6]) == 3 &&
+            rxFrame[7] == SecureWireConstants.ModbusFunctionSecureException)
+        {
+            slaveId = rxFrame[6];
+            exceptionCode = rxFrame[8];
+            return true;
+        }
+
+        slaveId = 0;
+        exceptionCode = 0;
+        return false;
     }
 
     private void ZeroizeSessionKeyOnly()

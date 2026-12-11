@@ -1072,7 +1072,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
         {
             var tagCatalog = new TagCatalogViewModel();
             var ruleTable = new RuleTableViewModel(tagCatalog);
-            var editor = new LogicEditorViewModel(tagCatalog, ruleTable);
+            var editor = new LogicEditorViewModel(tagCatalog, ruleTable) { DebounceDelayMs = 0 };
             editor.Nodes.Add(new HttpClientNodeViewModel { Url = "https://leak.test/v1" });
             var wr = new WeakReference(editor);
             editor.Dispose();
@@ -1114,5 +1114,65 @@ public class HttpTcpProjectPersistenceAndUploadTests
         {
             LocalizationService.Instance.CurrentLanguage = origLang;
         }
+    }
+
+    [Fact]
+    public void DtuGatewayStudioViewModel_SelectFirstAvailableSection_WhenOnlyHttpCapability_DoesNotSelectRemovedSection3()
+    {
+        var metadata = new ProjectMetadata
+        {
+            HardwareCapabilities = (uint)(SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM)
+        };
+        var vm = new DtuGatewayStudioViewModel(metadata);
+        vm.SelectSection(0);
+        vm.SelectFirstAvailableSection();
+
+        Assert.False(vm.IsSectionHttp);
+        Assert.True(vm.IsSectionTcp);
+    }
+
+    [Fact]
+    public void MqttTelemetryCodec_EncodeHttpBlock_TrimsLeadingAndTrailingWhitespaceOnUrl()
+    {
+        var dto = new HttpClientSlotConfigDto
+        {
+            BlockIndex = 0,
+            Enabled = true,
+            Url = "  http://api.example.com/v1/telemetry  "
+        };
+        var regs = new ushort[SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttRegistersPerBlock];
+        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpBlock(dto, regs);
+        var decoded = SimplePLC.Protocol.Codec.MqttTelemetryCodec.DecodeHttpBlock(regs, 0);
+
+        Assert.Equal("http://api.example.com/v1/telemetry", decoded.Url);
+    }
+
+    [Fact]
+    public void MqttTelemetryCodec_EncodeHttpBlock_EnforcesNulTerminatorForFieldKey15AndUnit5()
+    {
+        var dto = new HttpClientSlotConfigDto
+        {
+            BlockIndex = 0,
+            Enabled = true,
+            Url = "http://api.example.com/v1/telemetry",
+            Fields =
+            {
+                new HttpClientFieldSlotDto("1234567890123456", "123456", 0)
+            }
+        };
+
+        var regs = new ushort[SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttRegistersPerBlock];
+        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpBlock(dto, regs);
+
+        int fieldBase = SimplePLC.Protocol.Constants.ModbusRegisterMap.HttpSlotFieldsOffsetRegisters;
+        // Key occupies 8 regs (16B): last byte (low byte of reg +7) must be 0x00 NUL terminator
+        Assert.Equal(0, regs[fieldBase + 7] & 0x00FF);
+        // Unit occupies 3 regs (6B): last byte (low byte of reg +10) must be 0x00 NUL terminator
+        Assert.Equal(0, regs[fieldBase + 10] & 0x00FF);
+
+        var decoded = SimplePLC.Protocol.Codec.MqttTelemetryCodec.DecodeHttpBlock(regs, 0);
+        Assert.Single(decoded.Fields);
+        Assert.Equal("123456789012345", decoded.Fields[0].Key);
+        Assert.Equal("12345", decoded.Fields[0].Unit);
     }
 }

@@ -22,6 +22,7 @@ internal class Program
         bool hasCustomProfile = false;
         bool autoSignals = false;
         bool dtuLoopback = false;
+        bool enableSecure = false;
         string capsProfile = "remote-io";
         ushort rs485PortCount = 2;
 
@@ -80,6 +81,10 @@ internal class Program
             else if (args[i] == "--dtu-loopback")
             {
                 dtuLoopback = true;
+            }
+            else if (args[i] == "--secure")
+            {
+                enableSecure = true;
             }
             else if (args[i] == "--help" || args[i] == "-h")
             {
@@ -240,6 +245,11 @@ internal class Program
         simulator.Control.SyncRtcClock((uint)initNow.ToUnixTimeSeconds(), (short)initNow.Offset.TotalMinutes);
 
         var server = new McuModbusRtuServer(simulator, slaveId);
+        if (enableSecure)
+        {
+            server.SecurityModule = CreateProvisionedSecurityModuleFromDistKeys();
+            Console.WriteLine("Security:     FC 0x64 ChaCha20-Poly1305 + PKI (Strict, PLC Password enabled)");
+        }
 
         server.FrameReceived += frame =>
         {
@@ -635,6 +645,63 @@ internal class Program
         Console.WriteLine("  --slave, -s <ID>     Modbus Slave ID (default: 1)");
         Console.WriteLine("  --rs485-ports, -rs <N> Physical RS-485 port count: 0, 1, 2, 4 (default: 2)");
         Console.WriteLine("  --dtu-loopback       Attach real LoopbackDtuTransport (127.0.0.1) to DTU");
+        Console.WriteLine("  --secure             Enable FC 0x64 ChaCha20-Poly1305 + PKI security using dist/ keys");
         Console.WriteLine("  --help,  -h          Show this help message");
+    }
+
+    private static SimplePLC.Infrastructure.Security.McuSecurityModule CreateProvisionedSecurityModuleFromDistKeys()
+    {
+        string pemPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "dist", "SynaptixFactoryTool", "Keys", "dev_root_ca_priv.pem"));
+        string devKeysCsPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "dist", "SynaptixFactoryTool", "Keys", "DevKeys.cs"));
+
+        byte[] vendorSecret = { 0xD6, 0xDF, 0x38, 0x24, 0xAB, 0x4D, 0x65, 0x08, 0x6D, 0xFA, 0x3D, 0xF5, 0x8B, 0x94, 0xB0, 0x52, 0x53, 0x58, 0xC2, 0x67, 0xD9, 0x6C, 0xD8, 0xC7, 0xF3, 0xAB, 0xEE, 0xEE, 0x3A, 0x67, 0x23, 0x45 };
+        if (File.Exists(devKeysCsPath))
+        {
+            string cs = File.ReadAllText(devKeysCsPath);
+            int idx = cs.IndexOf("VendorSecret", StringComparison.Ordinal);
+            int open = idx >= 0 ? cs.IndexOf('{', idx) : -1;
+            int close = open >= 0 ? cs.IndexOf('}', open) : -1;
+            if (open >= 0 && close > open)
+            {
+                var parsed = new List<byte>(32);
+                foreach (string tok in cs.Substring(open + 1, close - open - 1).Split(','))
+                {
+                    string t = tok.Trim();
+                    if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
+                        byte.TryParse(t.AsSpan(2), System.Globalization.NumberStyles.HexNumber, null, out byte b))
+                    {
+                        parsed.Add(b);
+                    }
+                }
+                if (parsed.Count == 32) vendorSecret = parsed.ToArray();
+            }
+        }
+
+        if (!File.Exists(pemPath))
+        {
+            throw new FileNotFoundException($"Root CA PEM not found at '{pemPath}'.");
+        }
+
+        using var rootCa = System.Security.Cryptography.ECDsa.Create();
+        rootCa.ImportFromPem(File.ReadAllText(pemPath));
+        var caParams = rootCa.ExportParameters(true);
+        byte[] rootCaPubXY = SimplePLC.Protocol.Security.ManagedSecureCryptoEngine.ExportPublicKeyXY(caParams);
+
+        using var devKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var devParams = devKey.ExportParameters(true);
+        byte[] devPubXY = SimplePLC.Protocol.Security.ManagedSecureCryptoEngine.ExportPublicKeyXY(devParams);
+
+        byte[] uid = { 0x53, 0x50, 0x4C, 0x43, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07 };
+        var unsignedCert = new SimplePLC.Protocol.Security.DeviceCertificate(uid, 0x0200, 0x0101, devPubXY, new byte[64]);
+        byte[] certBuf = new byte[SimplePLC.Protocol.Security.SecureWireConstants.DeviceCertSize];
+        SimplePLC.Protocol.Security.SecureWireCodec.EncodeDeviceCertificate(unsignedCert, certBuf);
+        byte[] caSig = SimplePLC.Protocol.Security.ManagedSecureCryptoEngine.SignDataP256(caParams.D!, rootCaPubXY, certBuf[..80]);
+        var signedCert = unsignedCert with { FactoryCaSignatureRS = caSig };
+
+        return new SimplePLC.Infrastructure.Security.McuSecurityModule(signedCert, devParams.D!, vendorSecret)
+        {
+            StrictSecurityEnforced = true,
+            SupportsPlcPasswordCommands = true
+        };
     }
 }

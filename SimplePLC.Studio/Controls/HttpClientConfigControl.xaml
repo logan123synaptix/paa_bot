@@ -260,6 +260,7 @@
 
                                                     <!-- Key -->
                                                     <TextBox Grid.Column="0" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" 
+                                                             MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotFieldKeyMaxChars}"
                                                              ToolTip="{Binding [HttpClientColKeyTip], Source={x:Static services:LocalizationService.Instance}}"
                                                              Height="28" Padding="6,2" FontSize="11" VerticalContentAlignment="Center" 
                                                              Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />

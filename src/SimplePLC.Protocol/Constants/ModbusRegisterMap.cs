@@ -268,10 +268,10 @@ public static class ModbusRegisterMap
     public const int HttpSlotMaxFields = 8;
     /// <summary>Registers per field entry (Key 8 regs + Unit 3 regs + TagIndex 1 reg = 12 regs / 24 bytes).</summary>
     public const int HttpSlotRegistersPerField = 12;
-    /// <summary>Maximum field Key length in bytes/chars (8 regs = 16 bytes).</summary>
-    public const int HttpSlotFieldKeyMaxChars = 16;
-    /// <summary>Maximum field Unit length in bytes/chars (3 regs = 6 bytes).</summary>
-    public const int HttpSlotFieldUnitMaxChars = 6;
+    /// <summary>Maximum field Key length in bytes/chars (15 bytes + NUL terminator in 8 regs / 16 bytes).</summary>
+    public const int HttpSlotFieldKeyMaxChars = 15;
+    /// <summary>Maximum field Unit length in bytes/chars (5 bytes + NUL terminator in 3 regs / 6 bytes).</summary>
+    public const int HttpSlotFieldUnitMaxChars = 5;
 
     // Bitmasks cho CONTROL_FLAGS của MQTT Block (Offset +0)
     public const ushort MqttControlBitEnabled = 0x0001;        // Bit 0: Enable

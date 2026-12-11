@@ -848,11 +848,10 @@ public partial class DeployViewModel : ObservableObject
             int totalDirectWrite = _logicEditorVM?.CurrentProgram?.DirectWriteConfigs?.Count ?? 0;
 
             bool isDtuHardware = (product?.DeviceClass == (ushort)SimplePLC.Domain.Enums.SPLC_DeviceClass.DTU) ||
-                                 (product?.SupportsHttpClient == true) || 
                                  (product?.SupportsTransparentStream == true);
             var fbdHttpNode = _logicEditorVM?.Nodes.OfType<HttpClientNodeViewModel>().FirstOrDefault();
             var fbdTcpNode = _logicEditorVM?.Nodes.OfType<TcpClientNodeViewModel>().FirstOrDefault();
-            bool hasDtuCanvasNodes = fbdHttpNode != null || fbdTcpNode != null;
+            bool hasDtuCanvasNodes = fbdTcpNode != null;
             bool isDtuEnabled = isDtuHardware && ((meta?.DtuConfig != null && meta.DtuConfig.Enabled) || hasDtuCanvasNodes);
             bool hasModbusPortConfig = meta?.ModbusPorts != null && meta.ModbusPorts.Any(p => p.Enabled);
 
@@ -1197,8 +1196,8 @@ public partial class DeployViewModel : ObservableObject
                     : $"[DTU Gateway] Detected DTU configuration (Serial: {dtuConfigDto.SerialMode}, Uplink: {dtuConfigDto.UplinkMode}, Port: {dtuConfigDto.PortIndex + 1}) -> Deploying to MCU partition 0x1640..0x16BF.");
             }
 
-            // Synthesis from FBD Canvas (HttpClientNodeViewModel & TcpClientNodeViewModel)
-            if (isDtuHardware && (fbdHttpNode != null || fbdTcpNode != null))
+            // Synthesis from FBD Canvas (TcpClientNodeViewModel -> DTU 0x1640..0x16BF; HttpClientNodeViewModel uses Option A 0x2000+)
+            if (isDtuHardware && fbdTcpNode != null)
             {
                 dtuConfigDto ??= new DtuConfigDto
                 {
@@ -1207,35 +1206,26 @@ public partial class DeployViewModel : ObservableObject
                     SerialMode = DtuSerialMode.Transference
                 };
 
-                if (fbdHttpNode != null)
+                dtuConfigDto.Enabled = true;
+                dtuConfigDto.UplinkMode = DtuUplinkMode.TcpClient;
+                dtuConfigDto.PayloadMode = fbdTcpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
+                dtuConfigDto.TcpConfig = new DtuTcpConfigDto
                 {
-                    dtuConfigDto.Enabled = true;
-                    dtuConfigDto.PayloadMode = fbdHttpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
-                }
-
-                if (fbdTcpNode != null)
-                {
-                    dtuConfigDto.Enabled = true;
-                    dtuConfigDto.UplinkMode = DtuUplinkMode.TcpClient;
-                    dtuConfigDto.PayloadMode = fbdTcpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
-                    dtuConfigDto.TcpConfig = new DtuTcpConfigDto
+                    Enabled = true,
+                    SocketMode = DtuTcpSocketMode.Client,
+                    RemoteHost = fbdTcpNode.RemoteHost ?? string.Empty,
+                    RemotePort = fbdTcpNode.RemotePort,
+                    ReconnectDelaySec = fbdTcpNode.ReconnectDelaySec,
+                    HeartbeatIntervalSec = fbdTcpNode.HeartbeatIntervalSec,
+                    HeartbeatPayload = fbdTcpNode.HeartbeatPayload ?? string.Empty,
+                    RegistrationType = fbdTcpNode.RegistrationType switch
                     {
-                        Enabled = true,
-                        SocketMode = DtuTcpSocketMode.Client,
-                        RemoteHost = fbdTcpNode.RemoteHost ?? string.Empty,
-                        RemotePort = fbdTcpNode.RemotePort,
-                        ReconnectDelaySec = fbdTcpNode.ReconnectDelaySec,
-                        HeartbeatIntervalSec = fbdTcpNode.HeartbeatIntervalSec,
-                        HeartbeatPayload = fbdTcpNode.HeartbeatPayload ?? string.Empty,
-                        RegistrationType = fbdTcpNode.RegistrationType switch
-                        {
-                            "OnConnect" => DtuTcpRegistrationType.OnConnect,
-                            "PrependToEveryPacket" => DtuTcpRegistrationType.PrependToEveryPacket,
-                            _ => DtuTcpRegistrationType.None
-                        },
-                        RegistrationPayload = fbdTcpNode.RegistrationPayload ?? string.Empty
-                    };
-                }
+                        "OnConnect" => DtuTcpRegistrationType.OnConnect,
+                        "PrependToEveryPacket" => DtuTcpRegistrationType.PrependToEveryPacket,
+                        _ => DtuTcpRegistrationType.None
+                    },
+                    RegistrationPayload = fbdTcpNode.RegistrationPayload ?? string.Empty
+                };
 
                 var compiledDtu = _logicEditorVM?.CurrentProgram?.DtuConfig;
                 if (compiledDtu != null)
@@ -1253,8 +1243,8 @@ public partial class DeployViewModel : ObservableObject
 
                 bool isVi = LocalizationService.Instance.IsVietnamese;
                 AppendLog(isVi
-                    ? $"[DTU Gateway FBD] Tự động tổng hợp cấu hình từ khối Canvas ({fbdHttpNode?.Title ?? ""} {fbdTcpNode?.Title ?? ""}) -> Nạp xuống MCU."
-                    : $"[DTU Gateway FBD] Synthesized configuration from Canvas blocks ({fbdHttpNode?.Title ?? ""} {fbdTcpNode?.Title ?? ""}) -> Deploying to MCU.");
+                    ? $"[DTU Gateway FBD] Tự động tổng hợp cấu hình từ khối Canvas ({fbdTcpNode.Title}) -> Nạp xuống MCU."
+                    : $"[DTU Gateway FBD] Synthesized configuration from Canvas block ({fbdTcpNode.Title}) -> Deploying to MCU.");
             }
 
             // MQTT TLS / mTLS Certificates (SPLC-SPEC-MQTT-003)

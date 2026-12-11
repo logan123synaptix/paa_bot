@@ -12,6 +12,9 @@ public static class SecureWireConstants
     /// <summary>Mã hàm Modbus dành riêng cho đường hầm bảo mật (User-Defined FC 0x64).</summary>
     public const byte ModbusFunctionSecure = 0x64;
 
+    /// <summary>Mã ngoại lệ Modbus cho đường hầm bảo mật (<c>0x64 | 0x80 = 0xE4</c>).</summary>
+    public const byte ModbusFunctionSecureException = 0xE4;
+
     /// <summary>Sub-function 0x01: Gói tin yêu cầu bắt tay từ SynaptiX IDE.</summary>
     public const byte SubFcHandshakeReq = 0x01;
 
@@ -44,6 +47,12 @@ public static class SecureWireConstants
 
     /// <summary>Kích thước tối đa payload trên USB-CDC / Modbus TCP / Modbus RTU (bytes, đồng bộ SPLC_MAX_PAYLOAD_SIZE = 216).</summary>
     public const int MaxPayloadSize = 216;
+
+    /// <summary>Số thanh ghi tối đa cho 1 lệnh FC 0x03 bên trong đường hầm bảo mật (<c>5 + 2*N &lt;= 216</c> =&gt; 105).</summary>
+    public const int MaxSecureReadRegisters = (MaxPayloadSize - 5) / 2;
+
+    /// <summary>Số thanh ghi tối đa cho 1 lệnh FC 0x10 bên trong đường hầm bảo mật (<c>9 + 2*N &lt;= 216</c> =&gt; 103).</summary>
+    public const int MaxSecureWriteRegisters = (MaxPayloadSize - 9) / 2;
 
     /// <summary>Kích thước tối đa ciphertext trên bus Modbus RTU RS-485 để tổng ADU &lt;= 256B.</summary>
     public const int MaxRtuPayloadSize = 216;

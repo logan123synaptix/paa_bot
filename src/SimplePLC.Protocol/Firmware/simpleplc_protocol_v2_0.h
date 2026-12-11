@@ -1288,8 +1288,8 @@ typedef struct SPLC_PACKED {
  * TagIndex is at offset +11 within each field entry (+235, +247, ..., +319).
  */
 typedef struct SPLC_PACKED {
-    char     key[SPLC_HTTP_FIELD_KEY_MAX_CHARS];   /* +0..+7   (16 B) */
-    char     unit[SPLC_HTTP_FIELD_UNIT_MAX_CHARS]; /* +8..+10  (6 B)  */
+    char     key[SPLC_HTTP_FIELD_KEY_MAX_CHARS];   /* +0..+7   (16 B: 15 bytes + NUL) */
+    char     unit[SPLC_HTTP_FIELD_UNIT_MAX_CHARS]; /* +8..+10  (6 B: 5 bytes + NUL)  */
     uint16_t tag_index;                            /* +11      (2 B)  */
 } SPLC_HttpFieldSlot_t;
 

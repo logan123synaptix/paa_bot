@@ -374,6 +374,119 @@ public sealed class SecureTunnelEndToEndTests
         Assert.Equal(4, regs2.Length);
     }
 
+    [Fact]
+    public async Task SecureModbusRtuClient_ReadHoldingRegisters_Over105_AutoChunksSafely()
+    {
+        var sim = new McuReferenceSimulator();
+        SeedHoldingRegisters(sim, 0x2000, 250, 0x3000);
+
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var server = new McuModbusRtuServer(sim, slaveId: 1) { SecurityModule = mcuSec };
+
+        int secureDataCalls = 0;
+        using var crypto = new ManagedSecureCryptoEngine();
+        var session = new SecureTunnelSession(crypto, rootCaPubXY, TestVendorSecret);
+        await using var client = new SecureModbusRtuClient(
+            (tx, ct) =>
+            {
+                if (tx.Length > 3 && tx.Span[1] == SecureWireConstants.ModbusFunctionSecure && tx.Span[2] == SecureWireConstants.SubFcSecureData)
+                {
+                    secureDataCalls++;
+                }
+                return server.ProcessFrameAsync(tx, ct);
+            },
+            session);
+        await client.ConnectAsync();
+
+        ushort[] read250 = await client.ReadHoldingRegistersAsync(1, 0x2000, 250);
+        Assert.Equal(3, secureDataCalls); // 105 + 105 + 40
+        Assert.Equal(250, read250.Length);
+        for (int i = 0; i < 250; i++)
+        {
+            Assert.Equal((ushort)(0x3000 + i), read250[i]);
+        }
+    }
+
+    [Fact]
+    public async Task SecureModbusRtuClient_WriteMultipleRegisters_Over103_AutoChunksSafely()
+    {
+        var sim = new McuReferenceSimulator();
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var server = new McuModbusRtuServer(sim, slaveId: 1) { SecurityModule = mcuSec };
+
+        int secureWriteCalls = 0;
+        using var crypto = new ManagedSecureCryptoEngine();
+        var session = new SecureTunnelSession(crypto, rootCaPubXY, TestVendorSecret);
+        await using var client = new SecureModbusRtuClient(
+            (tx, ct) =>
+            {
+                if (tx.Length > 3 && tx.Span[1] == SecureWireConstants.ModbusFunctionSecure && tx.Span[2] == SecureWireConstants.SubFcSecureData)
+                {
+                    secureWriteCalls++;
+                }
+                return server.ProcessFrameAsync(tx, ct);
+            },
+            session);
+        await client.ConnectAsync();
+
+        var payload = new ushort[110];
+        for (int i = 0; i < payload.Length; i++) payload[i] = (ushort)(0x5000 + i);
+
+        await client.WriteMultipleRegistersAsync(1, 0x2000, payload);
+        Assert.Equal(2, secureWriteCalls); // 103 + 7
+
+        ushort[] readBack = await client.ReadHoldingRegistersAsync(1, 0x2000, 110);
+        Assert.Equal(payload, readBack);
+    }
+
+    [Fact]
+    public async Task SecureTunnelSession_UnwrapAndDecrypt_WhenMcuReturnsFc0xE4Exception_SurfacesModbusProtocolException()
+    {
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var server = new McuModbusRtuServer(new McuReferenceSimulator(), slaveId: 1) { SecurityModule = mcuSec };
+
+        using var crypto = new ManagedSecureCryptoEngine();
+        var session = new SecureTunnelSession(crypto, rootCaPubXY, TestVendorSecret);
+        await session.EstablishAsync(1, (tx, ct) => server.ProcessFrameAsync(tx, ct));
+
+        byte[] exFrame = new byte[5];
+        exFrame[0] = 1;
+        exFrame[1] = SecureWireConstants.ModbusFunctionSecureException;
+        exFrame[2] = (byte)SimplePLC.Protocol.Enums.ModbusExceptionCode.IllegalDataValue;
+        ushort crc = SimplePLC.Protocol.Cryptography.Crc16Modbus.Compute(exFrame.AsSpan(0, 3));
+        BinaryPrimitives.WriteUInt16LittleEndian(exFrame.AsSpan(3, 2), crc);
+
+        var ex = Assert.Throws<SimplePLC.Protocol.Exceptions.ModbusProtocolException>(() => session.UnwrapAndDecrypt(exFrame));
+        Assert.Equal(SimplePLC.Protocol.Enums.ModbusExceptionCode.IllegalDataValue, ex.ExceptionCode);
+        Assert.Equal(SecureWireConstants.ModbusFunctionSecure, ex.FunctionCode);
+    }
+
+    [Fact]
+    public async Task SecureModbusRtuClient_WhenInnerMcuReturnsModbusException_ThrowsModbusProtocolException()
+    {
+        (McuSecurityModule mcuSec, byte[] rootCaPubXY) = McuSecurityModule.CreateProvisionedForTesting(TestVendorSecret);
+        var server = new McuModbusRtuServer(new McuReferenceSimulator(), slaveId: 1) { SecurityModule = mcuSec };
+
+        using var crypto = new ManagedSecureCryptoEngine();
+        var session = new SecureTunnelSession(crypto, rootCaPubXY, TestVendorSecret);
+        await using var client = new SecureModbusRtuClient((tx, ct) => server.ProcessFrameAsync(tx, ct), session);
+        await client.ConnectAsync();
+
+        // Ghi vào địa chỉ read-only 0x0000 để MCU trả về Modbus Exception bên trong đường hầm FC 0x64
+        var ex = await Assert.ThrowsAsync<SimplePLC.Protocol.Exceptions.ModbusProtocolException>(
+            () => client.WriteMultipleRegistersAsync(1, 0x0000, new ushort[] { 1, 2 }));
+        Assert.Equal((byte)0x10, ex.FunctionCode);
+    }
+
+    private static void SeedHoldingRegisters(McuReferenceSimulator sim, ushort startAddr, int count, int baseValue)
+    {
+        var span = sim.Memory.InternalMutableSpan(startAddr, count);
+        for (int i = 0; i < count; i++)
+        {
+            span[i] = (ushort)(baseValue + i);
+        }
+    }
+
     private static async Task RunLoopbackMbapSecureServerAsync(
         TcpListener listener,
         McuModbusRtuServer rtuServer,

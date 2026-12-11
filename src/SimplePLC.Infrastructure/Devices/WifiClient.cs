@@ -77,9 +77,9 @@ public sealed class WifiClient : IWifiClient
         int actualCount = Math.Clamp((int)count, 0, ModbusRegisterMap.WifiMaxScanAps);
         if (actualCount == 0) return Array.Empty<WifiApInfoDto>();
 
-        // Modbus FC03 cho phép tối đa 125 thanh ghi/request.
-        // Mỗi AP chiếm 22 thanh ghi. Do đó 1 request đọc tối đa 5 AP (5 * 22 = 110 thanh ghi <= 125).
-        const int maxApsPerChunk = 5;
+        // Đường hầm bảo mật FC 0x64 giới hạn 216 bytes plaintext => tối đa 105 thanh ghi FC 0x03/request.
+        // Mỗi AP chiếm 22 thanh ghi. Do đó 1 request đọc tối đa 4 AP (4 * 22 = 88 thanh ghi <= 105).
+        const int maxApsPerChunk = 4;
         var allAps = new List<WifiApInfoDto>(actualCount);
 
         for (int offset = 0; offset < actualCount; offset += maxApsPerChunk)

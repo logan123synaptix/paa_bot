@@ -1188,4 +1188,75 @@ public class DtuHttpTcpSimulatorE2ETests
             return Task.FromResult(new ushort[count]);
         }
     }
+
+    [Fact]
+    public async Task DeployRulesAsync_WifiIoBoardWithHttpOnlyCap_0x00011FB3_DoesNotWriteDtu0x1640To0x16BF()
+    {
+        var innerClient = new FakeModbusClient();
+        await innerClient.ConnectAsync("SIMULATOR");
+        innerClient.Simulator.SetHardwareCapabilities((SPLC_HardwareCapabilities)0x00011FB3u);
+        var guardedClient = new GuardedDtu0x1640To0x16BfModbusClient(innerClient);
+        var writer = new RuleTableWriter(guardedClient);
+
+        var httpSlot = new HttpClientSlotConfigDto
+        {
+            BlockIndex = 0,
+            Enabled = true,
+            Method = DtuHttpMethod.Post,
+            TriggerMode = DtuHttpTriggerMode.OnDataReceived,
+            PayloadMode = DtuPayloadMode.Standard,
+            Url = "http://api.example.com/v1/telemetry",
+            TimeoutSec = 10,
+            PeriodicIntervalSec = 60
+        };
+        var dtuConfig = new DtuConfigDto
+        {
+            Enabled = true,
+            SerialMode = DtuSerialMode.ModbusMaster,
+            UplinkMode = DtuUplinkMode.Mqtt
+        };
+
+        var result = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+            1,
+            Array.Empty<RuleRecordDto>(),
+            dtuConfig: dtuConfig,
+            httpClientConfigs: new[] { httpSlot });
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.False(guardedClient.TouchedDtuPartition);
+    }
+
+    private sealed class GuardedDtu0x1640To0x16BfModbusClient : SimplePLC.Infrastructure.Abstractions.IModbusClient
+    {
+        private readonly SimplePLC.Infrastructure.Abstractions.IModbusClient _inner;
+        public bool TouchedDtuPartition { get; private set; }
+
+        public GuardedDtu0x1640To0x16BfModbusClient(SimplePLC.Infrastructure.Abstractions.IModbusClient inner)
+            => _inner = inner;
+
+        public bool IsConnected => _inner.IsConnected;
+        public ValueTask DisposeAsync() => _inner.DisposeAsync();
+        public Task<ushort[]> ReadHoldingRegistersAsync(byte slaveId, ushort startAddress, ushort count, CancellationToken cancellationToken = default)
+            => _inner.ReadHoldingRegistersAsync(slaveId, startAddress, count, cancellationToken);
+
+        public Task WriteSingleRegisterAsync(byte slaveId, ushort address, ushort value, CancellationToken cancellationToken = default)
+        {
+            if (address is >= 0x1640 and <= 0x16BF)
+            {
+                TouchedDtuPartition = true;
+                throw new SimplePLC.Protocol.Exceptions.ModbusProtocolException(slaveId, 0x06, SimplePLC.Protocol.Enums.ModbusExceptionCode.IllegalDataAddress);
+            }
+            return _inner.WriteSingleRegisterAsync(slaveId, address, value, cancellationToken);
+        }
+
+        public Task WriteMultipleRegistersAsync(byte slaveId, ushort startAddress, ReadOnlyMemory<ushort> values, CancellationToken cancellationToken = default)
+        {
+            if (startAddress is >= 0x1640 and <= 0x16BF)
+            {
+                TouchedDtuPartition = true;
+                throw new SimplePLC.Protocol.Exceptions.ModbusProtocolException(slaveId, 0x10, SimplePLC.Protocol.Enums.ModbusExceptionCode.IllegalDataAddress);
+            }
+            return _inner.WriteMultipleRegistersAsync(slaveId, startAddress, values, cancellationToken);
+        }
+    }
 }
