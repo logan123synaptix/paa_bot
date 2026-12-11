@@ -12,7 +12,7 @@
 
 Tài liệu này đặc tả giao diện nạp cấu hình nhị phân và kiến trúc xử lý bản tin đến (**Inbound MQTT Subscribe**) cho vi điều khiển mục tiêu (**MCU STM32 / ESP32 / Industrial Gateway**) trong hệ sinh thái **SimplePLC / SynaptiX IDE**.
 
-Trong khi phân hệ **MQTT Telemetry PUB (`0x2000..0x29FF`)** thực hiện thu thập và xuất bản dữ liệu từ PLC lên Broker (mẫu tối đa 512B), phân hệ **MQTT Subscribe (`0x2A00..0x2DFF`)** đóng vai trò:
+Trong khi phân hệ **Unified Outbound (`0x2000..0x33FF`, 16 slot `MQTT_PUB` + `HTTP_CLIENT`)** thực hiện thu thập và xuất bản dữ liệu từ PLC lên Broker/Server (mẫu tối đa 512B), phân hệ **MQTT Subscribe (`0x3400..0x37FF`)** đóng vai trò:
 1. Tiếp nhận các bản tin lệnh điều khiển từ xa (Remote Command / Setpoint) từ SCADA, MES, hoặc Cloud với kích thước bản tin nhận tối đa **480 bytes**.
 2. Trích xuất an toàn các trường dữ liệu (Tokens) từ chuỗi JSON hoặc chuỗi số thô (Raw string) với khóa JSON lên tới **32 ký tự ASCII**.
 3. Áp dụng giá trị vào bảng biến runtime (`g_tag_store`) theo nguyên tắc **Thread-Safe tại ranh giới chu kỳ quét (Scan Pass Boundary)** của Rule Engine PLC.
@@ -21,14 +21,14 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x2000..0x29FF`)** thực hiện thu
 ```
    ┌─────────────────────────────────────────────────────────────────┐
    │                    SynaptiX IDE / Studio                        │
-   │  - Logic Editor: Khối [MQTT SUB] Node (0x2A00..0x2DFF)          │
+   │  - Logic Editor: Khối [MQTT SUB] Node (0x3400..0x37FF)          │
    └──────────────────────────────┬──────────────────────────────────┘
                                   │ Modbus RTU FC16 Chunks
                                   ▼
    ┌─────────────────────────────────────────────────────────────────┐
    │                  MCU STM32 / ESP32 Firmware                     │
    │  ┌───────────────────────────────────────────────────────────┐  │
-   │  │ 0x2A00: 8x Subscribe Blocks (1024 regs / 2048 bytes)      │  │
+   │  │ 0x3400: 8x Subscribe Blocks (1024 regs / 2048 bytes)      │  │
    │  │ (Header 32 regs, 4x Pins x 24 regs = 96 regs, Key 32B)    │  │
    │  └───────────────────────────────────────────────────────────┘  │
    │                                                                 │
@@ -52,11 +52,11 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x2000..0x29FF`)** thực hiện thu
 
 ---
 
-## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS (`0x2A00..0x2DFF`)
+## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS (`0x3400..0x37FF`)
 
 ### 2.1. Địa chỉ và Phân vùng
-- **Dải địa chỉ Modbus:** `0x2A00 - 0x2DFF` (1024 Holding Registers = 2048 Bytes)
-- **Số lượng khối đăng ký:** 8 Blocks (Block 0: `0x2A00`, Block 1: `0x2A00`, ..., Block 7: `0x2D00`)
+- **Dải địa chỉ Modbus:** `0x3400 - 0x37FF` (1024 Holding Registers = 2048 Bytes)
+- **Số lượng khối đăng ký:** 8 Blocks (Block 0: `0x3400`, Block 1: `0x3480`, ..., Block 7: `0x3780`)
 - **Độ dài mỗi khối:** 128 Holding Registers = 256 Bytes
 - **Cơ chế ghi:** Modbus FC16 (Write Multiple Registers)
 - **Cơ chế đọc:** Modbus FC03 (Read Holding Registers)
@@ -95,7 +95,7 @@ Trong khi phân hệ **MQTT Telemetry PUB (`0x2000..0x29FF`)** thực hiện thu
 Được định nghĩa trong header [`simpleplc_protocol_v2_0.h`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Firmware/simpleplc_protocol_v2_0.h):
 
 ```c
-#define SPLC_ADDR_MQTT_SUBSCRIBE          0x2A00  /* 1024 regs: 8 Blocks * 128 regs (FC03/FC16, RW) */
+#define SPLC_ADDR_MQTT_SUBSCRIBE          0x3400  /* 1024 regs: 8 Blocks * 128 regs (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_SUBSCRIBE_TOTAL     1024
 #define SPLC_MQTT_MAX_SUBSCRIBE_BLOCKS    8
 #define SPLC_MQTT_REGS_PER_SUB_BLOCK      128
@@ -142,7 +142,7 @@ typedef struct SPLC_PACKED {
 
 ### 4.1. Khởi Tạo & Đăng Ký Topic Khi Có Kết Nối MQTT Broker
 Khi MQTT Client Task của MCU kết nối thành công với Broker:
-1. Duyệt qua 8 khối Subscribe tại `0x2A00`:
+1. Duyệt qua 8 khối Subscribe tại `0x3400`:
 2. Nếu `(block.control_flags & SPLC_MQTT_SUB_CTRL_ENABLED_BIT) != 0`:
    - Lấy chuỗi `block.topic`.
    - Lấy QoS từ `(block.control_flags & SPLC_MQTT_SUB_CTRL_QOS_MASK) >> 1`.

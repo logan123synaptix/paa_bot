@@ -38,9 +38,9 @@ Nhấp nút `[ Cấu hình HTTP Client... ]` (hoặc nhấp đúp vào khối) �
 | Tham số | Khóa Thuộc tính | Kiểu & Miền giá trị | Mặc định | Giới hạn Firmware & Hợp đồng Kiểm tra |
 | :--- | :--- | :--- | :---: | :--- |
 | Phương thức HTTP | `Method` | `"POST"` \| `"PUT"` | `"POST"` | `POST` để ghi nhận sự kiện/bản ghi mới; `PUT` để cập nhật trạng thái định danh. |
-| Địa chỉ Endpoint (`Url`) | `Url` | `String` (`<= 64 ký tự` ASCII) | `"http://api.myserver.com/telemetry"` | Bắt buộc bắt đầu bằng `http://` hoặc `https://`, không chứa khoảng trắng và tối đa `64` ký tự ASCII (`DtuEndpointValidator`). |
-| Tiêu đề HTTP (`CustomHeaders`) | `CustomHeaders` | `String` (`<= 56 ký tự` ASCII) | `"Content-Type: application/json"` | Chuỗi Header ASCII tùy chỉnh (`<= 56 ký tự`), ví dụ `X-Api-Key: synx-prod-98a1` (`DtuEndpointValidator`). |
-| Thời gian Chờ (`TimeoutSec`) | `TimeoutSec` | `UINT16` (`1..30 s`) | `5` s *(tối đa 30 s)* | Thời gian đợi phản hồi tối đa (`1..30` giây) trước khi hủy kết nối treo và bật cờ `Err = 1`. |
+| Địa chỉ Endpoint (`Url`) | `Url` | `String` (`<= 128 bytes` UTF-8) | `"http://api.myserver.com/telemetry"` | Bắt buộc bắt đầu bằng `http://` hoặc `https://`, không chứa khoảng trắng và tối đa `128` bytes UTF-8 (`DtuEndpointValidator`). |
+| Tiêu đề HTTP (`CustomHeaders`) | `CustomHeaders` | `String` (`<= 128 bytes` UTF-8) | `"Content-Type: application/json"` | Chuỗi Header tùy chỉnh (`<= 128 bytes`), ví dụ `X-Api-Key: synx-prod-98a1` (`DtuEndpointValidator`). |
+| Thời gian Chờ (`TimeoutSec`) | `TimeoutSec` | `UINT16` (`1..60 s`) | `10` s *(tối đa 60 s)* | Thời gian đợi phản hồi tối đa (`1..60` giây) trước khi hủy kết nối treo và bật cờ `Err = 1`. |
 | Chế độ Kích hoạt | `TriggerMode` | `"Event"` \| `"Cyclic"` | `"Event"` | `Event`: gửi khi có sườn lên chân `Trig` (`0 → 1`) · `Cyclic` (`Periodic`): tự động gửi định kỳ theo bộ đếm thời gian. |
 | Chu kỳ Gửi Định kỳ | `PeriodicIntervalSec` / `IntervalMs` | `UINT16` (`s` / `ms`) | `30` s (`5` s mặc định khối) | Khoảng thời gian lặp lại giữa 2 lần gửi khi chọn `TriggerMode = Cyclic`. |
 | Định dạng Tải trọng | `PayloadMode` | `"JSON"` \| `"Custom"` \| `"Raw"` | `"JSON"` | Chọn giữa bảng ghép trường JSON Visual Field Builder, Custom Template (`<= 128 ký tự`) hoặc giá trị thô Raw. |
@@ -63,9 +63,10 @@ Khối `HTTP_CLIENT` gửi yêu cầu REST Webhook ra máy chủ bên ngoài qua
 
 ## 5. Kiểm tra Hợp lệ, Xử lý Lỗi & Chẩn đoán Trực tuyến
 
-- **Bảo vệ Chặt chẽ Giới hạn Chuỗi Firmware (`DtuEndpointValidator`):**
-  - Trường `Url` giới hạn `<= 64 ký tự` ASCII (không khoảng trắng) và bắt buộc tiền tố `http://` hoặc `https://` (`HasUrlError`); `CustomHeaders` giới hạn `<= 56 ký tự` ASCII (`HasHeadersError`). Cả hai đều được kiểm tra trực tiếp trên giao diện và tại **Tiền Kiểm tra Nạp (`[DTU HTTP]`)**. Mẹo kỹ thuật: Với các dịch vụ đám mây có chuỗi đường dẫn dài, hãy định tuyến qua cổng API nội bộ ngắn gọn (ví dụ `http://10.0.10.50:8080/api/v1/ingest`) và đặt khóa xác thực gọn trong `CustomHeaders`.
-  - Trường `CustomTemplate` giới hạn `<= 128 ký tự` và được kiểm tra cú pháp tức thời bằng `JsonDocument.Parse` (`HasJsonError`), phát hiện ngay lập tức lỗi thiếu dấu ngoặc kép hoặc thừa dấu phẩy trước khi đóng hộp thoại.
+- **Bảo vệ Chặt chẽ Giới hạn Chuỗi & Dung lượng Firmware (Option A Unified Outbound):**
+  - Mỗi khối `HTTP_CLIENT` dùng chung cụm **16 Outbound slots (`0x2000..0x33FF`, `BlockKind = 1`)** với `MQTT_PUB` (tổng `MQTT_PUB + HTTP_CLIENT <= 16` khối), hỗ trợ tối đa **8 trường JSON** trong Visual Field Builder.
+  - Trường `Url` giới hạn `<= 128 bytes` UTF-8 (không khoảng trắng) và bắt buộc tiền tố `http://` hoặc `https://` (`HasUrlError`); `CustomHeaders` giới hạn `<= 128 bytes` (`HasHeadersError`). Cả hai đều được kiểm tra trực tiếp trên giao diện và tại **Tiền Kiểm tra Nạp (`[DTU HTTP]`)**.
+  - Trường `CustomTemplate` giới hạn `<= 128 bytes` và được kiểm tra cú pháp tức thời bằng `JsonDocument.Parse` (`HasJsonError`), phát hiện ngay lập tức lỗi thiếu dấu ngoặc kép hoặc thừa dấu phẩy trước khi đóng hộp thoại.
 - **Chống Chồng lấp Giao dịch (`Busy = 1`):** Trong lúc `Busy = 1`, các xung `Trig` phát sinh thêm sẽ được bỏ qua an toàn để bảo vệ tài nguyên Socket của vi điều khiển khi mạng WAN phản hồi chậm.
 - **Huy hiệu Trạng thái Trực tuyến (`F8`):** Hiển thị rõ ràng `SẴN SÀNG`, `ĐANG GỬI...`, `HTTP 200 (#14)` (mã HTTP gần nhất kèm tổng số lần gửi) hoặc `LỖI: <Chi tiết>`.
 

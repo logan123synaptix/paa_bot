@@ -1,7 +1,7 @@
-﻿# SimplePLC Platform Contract Changelog
+# SimplePLC Platform Contract Changelog
 
 ## [2.16.7 / Studio v2.15.19] - 2026-12-09 (DTU ROUTING +9..+12 TAGS, WI-FI HTTP/TCP SUPPORT & COM7/COM9 HILT E2E)
-- **DTU Routing Register Expansion (`0x1680..0x16BF`, `DtuConfigCodec`, `docs/03-firmware/12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md`, `99-splc_dtu_wire.h`):**
+- **DTU Routing Register Expansion (`0x1680..0x16BF`, `DtuConfigCodec`, `docs/03-firmware/12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md`, `99-splc_dtu_wire.h`):**
   - Allocated 4 tag index registers from the `reserved` area of `0x1680`: `HttpTrigTagIndex` (`+9`), `HttpStatusTagIndex` (`+10`), `TcpSendTagIndex` (`+11`), and `TcpConnectedTagIndex` (`+12`) (`0xFFFF` = unused).
   - Extended `CommunicationMacroLowering` to lower `HTTP_CLIENT.Trig`, `HTTP_CLIENT.Status`, `TCP_CLIENT.Send`, and `TCP_CLIENT.Conn` into deterministic ECA rules and VFLAG/VREG bindings, and preserved them in `DeployViewModel`.
 - **Rule-Commit-Before-DTU Ordering (`RuleTableWriter.cs`):**

@@ -3367,4 +3367,195 @@ public class RealCom7Com9HwHiltTests
             await transport.CloseAsync();
         }
     }
+
+    [Fact]
+    public async Task RealCom7Com9_Full16OutboundSlots_MixedMqttPubAndHttpClient_128ByteUtf8StringsAnd8Fields_DeploysAndUploadsCleanly()
+    {
+        if (!IsComPairAvailable()) return;
+
+        await using var mcu = new McuSerialHarness();
+        mcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.MQTT_SUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.WIFI);
+
+        var (transport, client) = await CreateHostClientAsync(timeoutMs: 12000);
+        try
+        {
+            var writer = new RuleTableWriter(client);
+            var reader = new RuleTableReader(client);
+
+            // 6 MQTT_PUB + 10 HTTP_CLIENT = 16 Outbound slots (exact max capacity)
+            var pubs = Enumerable.Range(0, 6)
+                .Select(i => new MqttTelemetryConfigDto
+                {
+                    Topic = $"line/pub{i}",
+                    PublishMode = "Periodic",
+                    IntervalMs = 2000,
+                    PayloadMode = "JSON"
+                })
+                .ToList();
+
+            string url128 = "https://iot.example.com/v3/" + new string('a', 128 - "https://iot.example.com/v3/".Length);
+            string hdr128 = "X-Auth: " + new string('k', 128 - "X-Auth: ".Length);
+            string tpl128 = "{\"m\":\"" + new string('z', 128 - "{\"m\":\"\",\"v\":{val}}".Length) + "\",\"v\":{val}}";
+            Assert.Equal(128, System.Text.Encoding.UTF8.GetByteCount(url128));
+            Assert.Equal(128, System.Text.Encoding.UTF8.GetByteCount(hdr128));
+            Assert.Equal(128, System.Text.Encoding.UTF8.GetByteCount(tpl128));
+
+            var max8Fields = Enumerable.Range(0, ModbusRegisterMap.HttpSlotMaxFields)
+                .Select(f => new HttpClientFieldSlotDto($"f{f}", "C", (ushort)(12 + f)))
+                .ToList();
+
+            var https = Enumerable.Range(0, 10)
+                .Select(i => new HttpClientSlotConfigDto
+                {
+                    BlockIndex = (byte)(6 + i),
+                    Enabled = true,
+                    Method = i % 2 == 0 ? DtuHttpMethod.Post : DtuHttpMethod.Put,
+                    TriggerMode = DtuHttpTriggerMode.Periodic,
+                    PayloadMode = i == 9 ? DtuPayloadMode.Custom : DtuPayloadMode.Standard,
+                    TimeoutSec = 15,
+                    PeriodicIntervalSec = 10,
+                    Url = url128,
+                    CustomHeaders = hdr128,
+                    CustomTemplate = i == 9 ? tpl128 : string.Empty,
+                    Fields = max8Fields
+                })
+                .ToList();
+
+            var broker = new MqttBrokerConfigDto { Enabled = true, Host = "broker.stress.local", Port = 1883, ClientId = "SYNX-16SLOT" };
+
+            var res = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                1,
+                Array.Empty<RuleRecordDto>(),
+                mqttConfigs: pubs,
+                brokerConfig: broker,
+                httpClientConfigs: https);
+            Assert.True(res.IsSuccess, res.ErrorMessage);
+
+            var counts = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, 2);
+            Assert.Equal((ushort)6, counts[0]); // Only BlockKind=0 MQTT_PUB
+
+            var uploaded = await reader.ReadFullDeviceConfigurationAsync(1);
+            Assert.Equal(6, uploaded.MqttTelemetries.Count);
+            Assert.Equal(10, uploaded.HttpClientConfigs.Count);
+
+            var lastHttp = uploaded.HttpClientConfigs[^1];
+            Assert.Equal(url128, lastHttp.Url);
+            Assert.Equal(hdr128, lastHttp.CustomHeaders);
+            Assert.Equal(tpl128, lastHttp.CustomTemplate);
+            Assert.Equal(ModbusRegisterMap.HttpSlotMaxFields, lastHttp.Fields.Count);
+            Assert.Equal("f7", lastHttp.Fields[7].Key);
+        }
+        finally
+        {
+            await transport.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RealCom7Com9_HttpFaultInjection_MidDeployCableDrop_And_GlobalCommitError0x38E2_FailSafelyWithoutCrash()
+    {
+        if (!IsComPairAvailable()) return;
+
+        // Axis 1: Global Commit error (0x38E2 != 0) when worst-case template exceeds 512 bytes
+        await using (var mcu = new McuSerialHarness())
+        {
+            mcu.Simulator.SetHardwareCapabilities(
+                SPLC_HardwareCapabilities.BASE_LOGIC |
+                SPLC_HardwareCapabilities.MQTT_PUB |
+                SPLC_HardwareCapabilities.HTTP_CLIENT |
+                SPLC_HardwareCapabilities.WIFI);
+
+            var (transport, client) = await CreateHostClientAsync(timeoutMs: 6000);
+            try
+            {
+                var writer = new RuleTableWriter(client);
+                var oversizedPub = new List<MqttTelemetryConfigDto>
+                {
+                    new()
+                    {
+                        Topic = "fault/oversized",
+                        PayloadMode = "Custom",
+                        CustomTemplate = new string('x', 505) + "{ts}" // 505 + 20 > 512 bytes worst-case
+                    }
+                };
+                var https = new List<HttpClientSlotConfigDto>
+                {
+                    new() { BlockIndex = 1, Enabled = true, Method = DtuHttpMethod.Post, Url = "https://fault.example.com/hook" }
+                };
+                var broker = new MqttBrokerConfigDto { Enabled = true, Host = "broker.fault.local", Port = 1883, ClientId = "SYNX-ERR" };
+
+                var failRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                    1,
+                    Array.Empty<RuleRecordDto>(),
+                    mqttConfigs: oversizedPub,
+                    brokerConfig: broker,
+                    httpClientConfigs: https);
+
+                Assert.False(failRes.IsSuccess);
+                Assert.Contains("512", failRes.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                await transport.CloseAsync();
+            }
+        }
+
+        // Axis 2: Mid-Deploy physical cable drop (dispose MCU harness during 16-slot HTTP transfer)
+        var cableMcu = new McuSerialHarness();
+        cableMcu.Simulator.SetHardwareCapabilities(
+            SPLC_HardwareCapabilities.BASE_LOGIC |
+            SPLC_HardwareCapabilities.MQTT_PUB |
+            SPLC_HardwareCapabilities.HTTP_CLIENT |
+            SPLC_HardwareCapabilities.WIFI);
+
+        var (dropTransport, dropClient) = await CreateHostClientAsync(timeoutMs: 600);
+            bool mcuDisposed = false;
+            try
+            {
+                var writer = new RuleTableWriter(dropClient);
+                var https = Enumerable.Range(0, 16)
+                    .Select(i => new HttpClientSlotConfigDto
+                    {
+                        BlockIndex = (byte)i,
+                        Enabled = true,
+                        Method = DtuHttpMethod.Post,
+                        Url = $"https://drop.example.com/slot/{i}"
+                    })
+                    .ToList();
+
+                var deployTask = ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+                    1,
+                    Array.Empty<RuleRecordDto>(),
+                    httpClientConfigs: https);
+
+                await Task.Delay(120);
+                mcuDisposed = true;
+                await cableMcu.DisposeAsync(); // Simulate sudden RS-485/USB cable pull mid-deploy
+
+                bool failedSafely = false;
+                try
+                {
+                    var dropRes = await deployTask;
+                    failedSafely = !dropRes.IsSuccess;
+                }
+                catch (Exception ex) when (ex is SimplePLC.Protocol.Exceptions.ModbusProtocolException or TimeoutException or System.IO.IOException)
+                {
+                    failedSafely = true;
+                }
+                Assert.True(failedSafely);
+            }
+            finally
+            {
+                if (!mcuDisposed)
+                {
+                    await cableMcu.DisposeAsync();
+                }
+                await dropTransport.CloseAsync();
+            }
+    }
 }

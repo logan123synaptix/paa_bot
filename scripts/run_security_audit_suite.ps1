@@ -35,10 +35,15 @@ Write-Host "====================================================================
 Write-Host "  SYNAPTIX COMPREHENSIVE SECURITY & ANTI-REVERSE-ENGINEERING AUDIT SUITE" -ForegroundColor Cyan
 Write-Host "================================================================================" -ForegroundColor Cyan
 
-# --- DOMAIN 1: .NET Unit & Integration Security Tests ---
-Write-Host "`n[DOMAIN 1] Running .NET Security Unit, Golden Vector & Anti-Clone Tests..." -ForegroundColor Yellow
-dotnet test SimplePLC.sln --filter "FullyQualifiedName~Security|FullyQualifiedName~ProjectEncryption" --verbosity minimal
-Report-Check "Domain 1: All .NET Security & Native P/Invoke Tests" ($LASTEXITCODE -eq 0)
+# --- DOMAIN 1: .NET Unit & Integration Security Tests (Debug + Release) ---
+Write-Host "`n[DOMAIN 1] Running .NET Security Unit, Golden Vector & Anti-Clone Tests (Debug & Release)..." -ForegroundColor Yellow
+dotnet test SimplePLC.sln -c Debug --filter "FullyQualifiedName~Security|FullyQualifiedName~ProjectEncryption" --verbosity minimal
+$debugOk = ($LASTEXITCODE -eq 0)
+Report-Check "Domain 1a: All .NET Security & Native P/Invoke Tests (Debug)" $debugOk
+
+dotnet test SimplePLC.sln -c Release --filter "FullyQualifiedName~Security|FullyQualifiedName~ProjectEncryption" --verbosity minimal
+$releaseOk = ($LASTEXITCODE -eq 0)
+Report-Check "Domain 1b: All .NET Security & Native P/Invoke Tests (Release)" $releaseOk
 
 # --- DOMAIN 2: Physical COM7 <-> COM9 (11 Cases incl. Native C++20 DLL) ---
 Write-Host "`n[DOMAIN 2] Running 11-Case Physical Serial Security Tests ($McuPort <-> $StudioPort)..." -ForegroundColor Yellow
@@ -79,6 +84,40 @@ Report-Check "Domain 3.3: Obfuscar HideStrings hid 'SPLC-SEC-V2-SESSION' in Prot
 $protoUtf8 = [System.Text.Encoding]::UTF8.GetString($protoBytes)
 $leakedMethodNames = $protoUtf8.Contains("ChaCha20Block") -or $protoUtf8.Contains("ComputePoly1305AeadTag") -or $protoUtf8.Contains("QuarterRound")
 Report-Check "Domain 3.4: Obfuscar renamed internal crypto methods in Protocol.dll metadata" (-not $leakedMethodNames)
+
+# 3.5: Verify obfuscated staging assemblies + NativeSecurity.dll execute SecureTunnelSession(null, null) cleanly in .NET 8
+$obfDir = Join-Path $env:TEMP ("SynaptixObfCheck_" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $obfDir -Force | Out-Null
+try {
+    @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SimplePLC.Domain"><HintPath>$stagingDir\SimplePLC.Domain.dll</HintPath></Reference>
+    <Reference Include="SimplePLC.Protocol"><HintPath>$stagingDir\SimplePLC.Protocol.dll</HintPath></Reference>
+    <Reference Include="SimplePLC.Infrastructure"><HintPath>$stagingDir\SimplePLC.Infrastructure.dll</HintPath></Reference>
+    <None Include="$stagingDir\SimplePLC.NativeSecurity.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+"@ | Set-Content (Join-Path $obfDir "ObfProbe.csproj") -Encoding UTF8
+    @"
+using System;
+using SimplePLC.Infrastructure.Security;
+if (!NativeSecureChannelProvider.VerifyAppIntegrity(allowDebugger: true)) return 2;
+var prov = NativeSecureChannelProvider.CreateBestAvailable(1);
+using var sess = new SecureTunnelSession(prov, null, null);
+var req = prov.BuildHandshakeRequest(ReadOnlySpan<byte>.Empty, out _, out _);
+return req.VendorToken.Length == 8 ? 0 : 3;
+"@ | Set-Content (Join-Path $obfDir "Program.cs") -Encoding UTF8
+    dotnet run --project (Join-Path $obfDir "ObfProbe.csproj") -c Release -v quiet | Out-Null
+    Report-Check "Domain 3.5: Obfuscated staging DLLs + NativeSecurity.dll build 92B HandshakeReq with null VendorSecret" ($LASTEXITCODE -eq 0)
+} finally {
+    Remove-Item $obfDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 # --- DOMAIN 4: Binary Tamper & Startup Anti-Debug Gate Test ---
 Write-Host "`n[DOMAIN 4] Testing Release SynaptixIDE.exe Integrity Gate (Intact vs Missing/Tampered Native DLL)..." -ForegroundColor Yellow

@@ -2955,3 +2955,22 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - `native\build-native.ps1`: **[PASS]** — Biên dịch lại `SimplePLC.NativeSecurity.dll` thành công.
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 2 files.
+
+---
+
+## 62. Phát Hành Phiên Bản v2.15.24 (Chuẩn Kiểm Thử 4-Gate & Golden Wire, Tái Cấu Trúc ICD Truyền Thông & Cải Tiến Codec/AI Prompt)
+
+### 62.1. Chuẩn Kiểm Thử 4-Gate, Codec & Tài Liệu ICD
+- **Quy chuẩn 4-Gate & Bộ Kiểm Thử Golden Wire (`AGENTS.md`, `synaptix-qa-tdd/SKILL.md`, `02-STANDARD_TESTING_PROCESS.md`):**
+  - Bổ sung quy chuẩn chống tự mock (`anti-self-mocking`), kiểm chứng raw wire bytes và đồng bộ Release/Obfuscar parity (`run_security_audit_suite.ps1`).
+  - Bổ sung [`GoldenWireTranscriptTests.cs`](file:///g:/HoaNV/Projects/SimplePLC/tests/SimplePLC.Infrastructure.Tests/Security/GoldenWireTranscriptTests.cs), [`MqttAndHttpGoldenWireTests.cs`](file:///g:/HoaNV/Projects/SimplePLC/tests/SimplePLC.Protocol.Tests/MqttAndHttpGoldenWireTests.cs), [`MqttAndHttpFourGateTests.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio.Tests/MqttAndHttpFourGateTests.cs) và mở rộng `RealCom7Com9HwHiltTests.cs`.
+- **Cập nhật Codec & AI Prompt (`SimplePLC.Protocol/`, `SimplePLC.Studio/`):**
+  - [`MqttPayloadLengthCalculator.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Utils/MqttPayloadLengthCalculator.cs): Hỗ trợ token `{unit}` (expanded length 16).
+  - [`DtuConfigCodec.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Codec/DtuConfigCodec.cs): Tự động `Trim()` `Url`, `CustomHeaders` và `RemoteHost` khi đóng gói.
+  - [`AiPromptBuilder.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/Services/AiPromptBuilder.cs): Đồng bộ giới hạn `HTTP_CLIENT` (`url<=128`, `headers<=128`, `template<=128`, tối đa 8 fields, `MQTT_PUBLISH+HTTP_CLIENT<=16` slot).
+- **Tái cấu trúc Tài liệu Firmware ICD & Portal (`docs/`, `docs-portal/`):**
+  - Chuẩn hóa bộ tài liệu [`02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md), [`12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md), [`16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md), [`02-STANDARD_TESTING_PROCESS.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/02-STANDARD_TESTING_PROCESS.md), đồng bộ mục lục `docs/README.md`, `docs/03-firmware/README.md` và `http-client.md` (EN/VI).
+
+### 62.2. Kiểm Định Trước Phát Hành v2.15.24
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 6 files.

@@ -88,6 +88,13 @@ public static class MqttPayloadLengthCalculator
             return true;
         }
 
+        // 3. {unit}
+        if (token == "unit")
+        {
+            expandedLength = 16;
+            return true;
+        }
+
         // 3. {ts}
         if (token == "ts")
         {

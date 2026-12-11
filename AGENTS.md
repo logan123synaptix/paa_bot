@@ -147,6 +147,12 @@ Every service or algorithmic logic must be tested across three axes:
 - Before declaring ANY multi-node or cross-cutting feature complete, the agent MUST assemble an explicit Traceability Matrix covering 100% of the nodes and views defined in the specification scope.
 - If even a single node in scope (e.g. `ComparatorNode` or `SimulatorView`) is left unverified, the task MUST NOT be closed.
 
+### 3.7. 4-Gate Standard, Anti-Self-Mocking & Release Parity (System-Wide)
+Full process: [`docs/04-testing/02-STANDARD_TESTING_PROCESS.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/02-STANDARD_TESTING_PROCESS.md).
+- **Independent Golden Wire & End-to-End Execution:** Never rely solely on software emulators written by the App team (`McuSecurityModule`, `McuReferenceSimulator`) mirroring App assumptions (circular self-mocking). Wire protocol tests (Modbus, DTU, MQTT, Security) MUST assert exact raw wire bytes (`GetCert 0B` = `5B RTU / 9B TCP`, `HandshakeReq 92B`, `HandshakeResp 148B`), use independent values differing from protocol constants (e.g. `McuHwRevision = 0x00 / 0x07 / 0xFF` while signing `162B` with `ProtocolVersionV2 = 0x02`), and FBD compiler tests must execute through simulator scan cycles rather than asserting rule counts alone.
+- **Realistic Transport & Negative Testing:** Cover chunked RX reads, timeouts (`2,500 ms` / `450 ms`), and silent drops — avoid relying solely on `0 ms` ideal single-chunk mocks or duplicate happy-path tests.
+- **Release & Obfuscation Parity:** Any change touching `#if !DEBUG` / `#if DEBUG` paths, P/Invoke (`SimplePLC.NativeSecurity.dll`), Obfuscar-sensitive reflection/bindings, or connection factories MUST be tested under **both** `-c Debug` and `-c Release` (including the `VendorSecret: null` Release path and `scripts/run_security_audit_suite.ps1` on obfuscated staging binaries).
+
 ---
 
 ## ⚡ 4. Mandatory Post-Edit Validation Commands

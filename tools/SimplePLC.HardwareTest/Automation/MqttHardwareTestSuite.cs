@@ -109,7 +109,7 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
         results.Add(await RunTestCaseAsync("TC04", "Capacity: Full 8 MQTT Blocks Concurrency (768 regs)", Test04_Full8BlocksConcurrencyAsync, ct));
         results.Add(await RunTestCaseAsync("TC05", "Lifecycle: Stale Block Invalidation on Redundancy Deploy", Test05_StaleBlockCleanupAsync, ct));
         results.Add(await RunTestCaseAsync("TC06", "Data Integrity: Special Characters & Complex JSON Escapes", Test06_SpecialJsonEscapesAsync, ct));
-        results.Add(await RunTestCaseAsync("TC07", "Memory Safety: Illegal Address Access Rejection (0x3000)", Test07_IllegalAddressAccessAsync, ct));
+        results.Add(await RunTestCaseAsync("TC07", "Memory Safety: Illegal Address Access Rejection (0x7000)", Test07_IllegalAddressAccessAsync, ct));
         results.Add(await RunTestCaseAsync("TC08", "Stress: Rapid Deploy Overwrite Cycles (5 back-to-back)", Test08_RapidStressOverwriteAsync, ct));
         results.Add(await RunTestCaseAsync("TC09", "Broker Config: Deploy & Verify 0x2D00 System Broker Settings", Test09_BrokerConfigDeployAndReadbackAsync, ct));
         results.Add(await RunTestCaseAsync("TC10", "End-to-End Coexistence: Rules + FBs + Telemetry + Broker Config", Test10_FullCoexistenceDeployAsync, ct));
@@ -344,16 +344,16 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
     }
 
     /// <summary>
-    /// TC07: Thử truy cập ngoài vùng nhớ (địa chỉ unmapped 0x3000) và xác minh MCU từ chối an toàn.
-    /// Lưu ý: 0x2000 là vùng MQTT Telemetry Table (0x2000..0x28FF). Vùng 0x3000 là ngoài toàn bộ bản đồ.
+    /// TC07: Thử truy cập ngoài vùng nhớ (địa chỉ unmapped 0x7000) và xác minh MCU từ chối an toàn.
+    /// Lưu ý: 0x2000..0x33FF là vùng 16 khối MQTT/Outbound Telemetry. Vùng 0x7000 là ngoài toàn bộ bản đồ.
     /// </summary>
     private async Task<string?> Test07_IllegalAddressAccessAsync(CancellationToken ct)
     {
         bool readBlocked = false;
         try
         {
-            // Vùng 0x3000 là ngoài toàn bộ bản đồ thanh ghi hợp lệ. Bắt buộc bị từ chối với Modbus Exception 0x02.
-            await _client!.ReadHoldingRegistersAsync(_slaveId, 0x3000, 10, ct);
+            // Vùng 0x7000 là ngoài toàn bộ bản đồ thanh ghi hợp lệ. Bắt buộc bị từ chối với Modbus Exception 0x02.
+            await _client!.ReadHoldingRegistersAsync(_slaveId, 0x7000, 10, ct);
         }
         catch
         {
@@ -362,10 +362,10 @@ public sealed class MqttHardwareTestSuite : IAsyncDisposable
 
         if (!readBlocked)
         {
-            throw new Exception("MCU cho phép đọc ngoài vùng địa chỉ hợp lệ (0x3000) mà không ném ngoại lệ Modbus!");
+            throw new Exception("MCU cho phép đọc ngoài vùng địa chỉ hợp lệ (0x7000) mà không ném ngoại lệ Modbus!");
         }
 
-        return "MCU bảo vệ bộ nhớ chuẩn xác: Khóa mọi truy cập ngoài vùng hợp lệ (0x3000).";
+        return "MCU bảo vệ bộ nhớ chuẩn xác: Khóa mọi truy cập ngoài vùng hợp lệ (0x7000).";
     }
 
     /// <summary>

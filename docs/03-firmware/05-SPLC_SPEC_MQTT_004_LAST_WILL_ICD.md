@@ -26,7 +26,7 @@ sequenceDiagram
     participant Broker as MQTT Broker / Cloud SCADA
 
     Note over App,MCU: GIAI ĐOẠN 1: NẠP CẤU HÌNH NHÁP (STAGING)
-    App->>MCU: FC16 Ghi 32 thanh ghi tại 0x2E60 (LWT Config)
+    App->>MCU: FC16 Ghi 32 thanh ghi tại 0x3860 (LWT Config)
     MCU-->>App: FC16 ACK (Lưu vào Shadow RAM Buffer)
     App->>MCU: FC16 Nạp bảng logic tại 0x9010 & CRC16 tại 0x9003
     App->>MCU: FC06 Ghi Magic 0xA5A5 vào 0xA000 (Commit)
@@ -48,8 +48,8 @@ sequenceDiagram
 ## 2. PHÂN BỔ BỘ NHỚ MODBUS HOLDING REGISTERS
 
 Phân vùng cấu hình MQTT Last Will & Testament được ánh xạ cố định trong không gian Modbus Holding Registers:
-- **Địa chỉ cơ sở (Base Address):** `0x2E60`
-- **Số lượng thanh ghi:** `32` Holding Registers (`0x2E60` – `0x2E7F`) = `64` Bytes.
+- **Địa chỉ cơ sở (Base Address):** `0x3860`
+- **Số lượng thanh ghi:** `32` Holding Registers (`0x3860` – `0x387F`) = `64` Bytes.
 - **Mã hàm Modbus hỗ trợ:** `FC03` (Read Holding Registers), `FC16` (Write Multiple Registers).
 - **Thứ tự byte:** Big-Endian (High Byte trước, Low Byte sau).
 
@@ -57,9 +57,9 @@ Phân vùng cấu hình MQTT Last Will & Testament được ánh xạ cố đị
 
 | Địa chỉ Modbus | Tên trường | Kiểu dữ liệu | Kích thước | Truy cập | Mô tả chi tiết & Quy ước kỹ thuật |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **`0x2E60`** (`+0`) | `WILL_CONTROL` | `UINT16` | 1 reg (2B) | R/W | **Thanh ghi điều khiển LWT:**<br>• **Bit 0 (`0x0001`):** `WILL_ENABLED` (`1` = Bật LWT, `0` = Tắt LWT).<br>• **Bit 1 (`0x0002`):** `WILL_RETAIN` (`1` = Bật Retain, `0` = Tắt Retain).<br>• **Bit 2..3 (`0x000C`):** `WILL_QOS` (Mức dịch vụ Will QoS):<br>&nbsp;&nbsp;- `00b` (`0`): QoS 0 (At most once)<br>&nbsp;&nbsp;- `01b` (`1`): QoS 1 (At least once - Khuyến nghị)<br>&nbsp;&nbsp;- `10b` (`2`): QoS 2 (Exactly once)<br>• **Bit 4..15:** Dự phòng (Reserved, luôn ghi `0`). |
-| **`0x2D61..0x2D70`** (`+1..+16`) | `WILL_TOPIC` | `char[32]` | 16 regs (32B) | R/W | **Chủ đề LWT (Topic):** Chuỗi ký tự ASCII Packed (2 ký tự / thanh ghi Big-Endian). Độ dài tối đa 32 ký tự, kết thúc bằng byte `0x00` hoặc đệm toàn bộ byte thừa bằng `0x00`. |
-| **`0x2D71..0x2E7F`** (`+17..+31`) | `WILL_PAYLOAD` | `char[30]` | 15 regs (30B) | R/W | **Nội dung bản tin LWT (Payload):** Chuỗi ký tự ASCII Packed (2 ký tự / thanh ghi Big-Endian). Độ dài tối đa 30 ký tự, kết thúc bằng byte `0x00` hoặc đệm toàn bộ byte thừa bằng `0x00`. |
+| **`0x3860`** (`+0`) | `WILL_CONTROL` | `UINT16` | 1 reg (2B) | R/W | **Thanh ghi điều khiển LWT:**<br>• **Bit 0 (`0x0001`):** `WILL_ENABLED` (`1` = Bật LWT, `0` = Tắt LWT).<br>• **Bit 1 (`0x0002`):** `WILL_RETAIN` (`1` = Bật Retain, `0` = Tắt Retain).<br>• **Bit 2..3 (`0x000C`):** `WILL_QOS` (Mức dịch vụ Will QoS):<br>&nbsp;&nbsp;- `00b` (`0`): QoS 0 (At most once)<br>&nbsp;&nbsp;- `01b` (`1`): QoS 1 (At least once - Khuyến nghị)<br>&nbsp;&nbsp;- `10b` (`2`): QoS 2 (Exactly once)<br>• **Bit 4..15:** Dự phòng (Reserved, luôn ghi `0`). |
+| **`0x3861..0x3870`** (`+1..+16`) | `WILL_TOPIC` | `char[32]` | 16 regs (32B) | R/W | **Chủ đề LWT (Topic):** Chuỗi ký tự ASCII Packed (2 ký tự / thanh ghi Big-Endian). Độ dài tối đa 32 ký tự, kết thúc bằng byte `0x00` hoặc đệm toàn bộ byte thừa bằng `0x00`. |
+| **`0x3871..0x387F`** (`+17..+31`) | `WILL_PAYLOAD` | `char[30]` | 15 regs (30B) | R/W | **Nội dung bản tin LWT (Payload):** Chuỗi ký tự ASCII Packed (2 ký tự / thanh ghi Big-Endian). Độ dài tối đa 30 ký tự, kết thúc bằng byte `0x00` hoặc đệm toàn bộ byte thừa bằng `0x00`. |
 
 ---
 
@@ -68,8 +68,8 @@ Phân vùng cấu hình MQTT Last Will & Testament được ánh xạ cố đị
 Khai báo chính thức trong firmware header `simpleplc_protocol_v2_0.h`:
 
 ```c
-/* --- 2.7.1 MQTT Last Will & Testament (LWT) (0x2E60 - 0x2E7F, SPLC-SPEC-MQTT-004) --- */
-#define SPLC_ADDR_MQTT_WILL               0x2E60  /* 32 regs (64 B): SPLC_MqttWillConfig_t (FC03/FC16, RW) */
+/* --- 2.7.1 MQTT Last Will & Testament (LWT) (0x3860 - 0x387F, SPLC-SPEC-MQTT-004) --- */
+#define SPLC_ADDR_MQTT_WILL               0x3860  /* 32 regs (64 B): SPLC_MqttWillConfig_t (FC03/FC16, RW) */
 #define SPLC_LEN_MQTT_WILL                32
 #define SPLC_MQTT_WILL_TOPIC_MAX_CHARS    32
 #define SPLC_MQTT_WILL_PAYLOAD_MAX_CHARS  30
@@ -96,13 +96,13 @@ _Static_assert(sizeof(SPLC_MqttWillConfig_t) == 64, "MqttWillConfig must be 64 b
 Nhằm đảm bảo an toàn tuyệt đối, phân hệ LWT tuân thủ nghiêm ngặt mô hình **Two-Phase Deploy**:
 
 ```
-[ App: Nạp nháp 0x2E60 ] ──> [ MCU: Giữ trong Shadow RAM ]
+[ App: Nạp nháp 0x3860 ] ──> [ MCU: Giữ trong Shadow RAM ]
                                          │
 [ App: Ghi Magic 0xA5A5 tại 0xA000 ] ──> [ MCU: Commit Flash & Restart MQTT ]
 ```
 
 1. **Pha 1 — Nạp vào vùng nhớ nháp (Shadow RAM Buffer):**
-   - Khi kỹ sư nhấn Deploy trên SynaptiX IDE, App phát lệnh Modbus FC16 ghi 32 thanh ghi vào địa chỉ `0x2E60`.
+   - Khi kỹ sư nhấn Deploy trên SynaptiX IDE, App phát lệnh Modbus FC16 ghi 32 thanh ghi vào địa chỉ `0x3860`.
    - Firmware MCU tiếp nhận và copy vào biến struct tạm thời trong RAM (`g_shadow_lwt_cfg`).
    - Tại thời điểm này, **chưa được ghi đè vào Flash** và **chưa thay đổi phiên kết nối MQTT đang chạy**.
 2. **Pha 2 — Xác thực & Chốt nguyên tử (Atomic Commit):**
@@ -120,7 +120,7 @@ Nhằm đảm bảo an toàn tuyệt đối, phân hệ LWT tuân thủ nghiêm 
 
 Khi người dùng bỏ chọn kích hoạt LWT trên SynaptiX IDE (`Enabled = false`):
 1. **Trách nhiệm của App:**
-   - App **bắt buộc phát lệnh ghi Modbus FC16** xuống `0x2E60` với:
+   - App **bắt buộc phát lệnh ghi Modbus FC16** xuống `0x3860` với:
      - `will_control = 0x0000` (Bit 0 = 0).
      - Toàn bộ 31 thanh ghi Topic và Payload được xóa sạch về `0x0000`.
 2. **Xử lý phía Firmware:**
@@ -144,7 +144,7 @@ Module Wi-Fi (ESP32/ST67W) nhận cấu hình MQTT từ MCU qua đường truy�
          │ (Chặn ký tự " và \, tự động gán Topic/Payload chuẩn)
          ▼
 [ App Resolve Token {device} -> Chuỗi Literal ]
-         │ (Ghi Modbus FC16 xuống 0x2E60)
+         │ (Ghi Modbus FC16 xuống 0x3860)
          ▼
 [ MCU Đọc Chuỗi Thô Literal ] ──> [ Ghép Lệnh AT Module Wi-Fi An Toàn 100% ]
 ```
@@ -152,7 +152,7 @@ Module Wi-Fi (ESP32/ST67W) nhận cấu hình MQTT từ MCU qua đường truy�
 1. **Bộ lọc an toàn phía App (Input Sanitization):**
    - **Chặn ký tự nguy hiểm:** Ô nhập `WillTopic` và `WillPayload` trên giao diện App chặn hoàn toàn dấu nháy kép `"`, dấu gạch chéo ngược `\` và các ký tự điều khiển không in được (`ASCII < 0x20` hoặc `> 0x7E`).
    - **Chuẩn hóa giá trị mặc định:** Nội dung Payload mặc định được thiết lập là chuỗi văn bản thuần túy: **`"offline"`** (hoặc `"0"`), loại bỏ hoàn toàn mẫu JSON chứa dấu nháy kép `{"status":"offline"}`.
-   - **Tự động phân giải Token:** Nếu người dùng sử dụng token macro `{device}`, App sẽ tự động thay thế bằng mã `CLIENT_ID` thực tế trước khi đóng gói nhị phân gửi xuống `0x2E60`.
+   - **Tự động phân giải Token:** Nếu người dùng sử dụng token macro `{device}`, App sẽ tự động thay thế bằng mã `CLIENT_ID` thực tế trước khi đóng gói nhị phân gửi xuống `0x3860`.
 2. **Trách nhiệm của Firmware:**
    - Firmware coi chuỗi nhận được tại `will_topic` và `will_payload` là **chuỗi thô cuối cùng (literal string)**.
    - Firmware **không cần parse hay replace token**, chỉ việc đọc chuỗi kết thúc bởi `\0` và truyền thẳng vào lệnh AT của module Wi-Fi.

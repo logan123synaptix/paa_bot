@@ -29,7 +29,7 @@ flowchart TD
         FW["01-MASTER_PROFILE_V2_0.md &bull; simpleplc_protocol_v2_0.h\n15 Hardware ICDs &bull; MCU Conformance Specs"]
     end
 
-    subgraph Tier3["TIER 3: OPERATIONS & USER WEB WIKI (docs-portal, 04-testing, 05-audit)"]
+    subgraph Tier3["TIER 3: OPERATIONS & USER WEB WIKI (docs-portal, 04-testing)"]
         Portal["VitePress Bilingual docs-portal (89 pages)\nHardware Test Plans &bull; Visual Audits"]
     end
 
@@ -42,7 +42,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Tier 1: Architecture & Dev Guides** | [`docs/01-architecture/`](file:///g:/HoaNV/Projects/SimplePLC/docs/01-architecture/) | C# / .NET 8 / WPF / Compiler Dev | Clean Architecture, chu trình hạ cấp mã FBD, Bad-Data Defense, hướng dẫn viết Unit Test hermetic. |
 | **Tier 2: Platform & Firmware Contracts** | [`docs/02-platform/`](file:///g:/HoaNV/Projects/SimplePLC/docs/02-platform/), [`docs/03-firmware/`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/) | Embedded STM32 / MCU / Hardware Dev | Khế ước nhị phân Modbus RTU V2.0, C struct `#pragma pack(push, 1)`, 15 tài liệu ICD, checklist nghiệm thu CHKL. |
-| **Tier 3: Operations, Testing & Portal** | [`docs-portal/`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/), [`docs/04-testing/`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/), [`docs/05-audit/`](file:///g:/HoaNV/Projects/SimplePLC/docs/05-audit/) | Kỹ sư Vận hành, Tích hợp Hiện trường (SI), QA | Cổng Web Wiki song ngữ 89 trang, kế hoạch kiểm thử phần cứng, báo cáo kiểm định UI/UX ANSI/ISA-101. |
+| **Tier 3: Operations, Testing & Portal** | [`docs-portal/`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/), [`docs/04-testing/`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/) | Kỹ sư Vận hành, Tích hợp Hiện trường (SI), QA | Cổng Web Wiki song ngữ, kế hoạch kiểm thử phần cứng 4-Gate & RS-485. |
 
 ---
 
@@ -135,9 +135,9 @@ Bảng ma trận truy xuất 1:1 kết nối tất cả các khía cạnh kỹ t
 | **Wi-Fi Module ST67** | `0x1300..0x13FF` | [`WifiConfigViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/WifiConfigViewModel.cs) | [`09-SPLC_SPEC_WIFI_004_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/09-SPLC_SPEC_WIFI_004_ICD.md) | [Network Configuration](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/network-configuration.md) | `WifiSubsystemIntegrationTests.cs` |
 | **Đa cổng RS-485 Router** | `0x1400..0x143F` | [`HardwareDevicePreset.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/Models/HardwareDevicePreset.cs) | [`05-SPLC_SPEC_HARDWARE_AWARE_RS485...`](file:///g:/HoaNV/Projects/SimplePLC/docs/01-architecture/05-SPLC_SPEC_HARDWARE_AWARE_RS485_AUTO_SYNC.md) | [RS-485 Configuration](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/rs485-and-scada-slave.md) | `MultiPortRs485RoutingTests.cs` |
 | **Modbus Slave Cố định** | `SLAVE-001` | [`ModbusRegisterMap.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Constants/ModbusRegisterMap.cs) | [`11-SPLC_SPEC_SLAVE_001_FIXED_MEMORY_MAP_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/11-SPLC_SPEC_SLAVE_001_FIXED_MEMORY_MAP_ICD.md) | [RS-485 & SCADA Slave](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/rs485-and-scada-slave.md) | `FixedSlaveMemoryMapTests.cs` |
-| **DTU Gateway (Net/Serial)**| `0x1600..0x16BF` | [`DtuGatewayViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/DtuGatewayViewModel.cs) | [`12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md) | [DTU Gateway Guide](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/dtu-gateway.md) | `DtuRoutingServiceTests.cs` |
+| **DTU Gateway (TCP/Serial)**| `0x1640..0x16BF` | [`DtuGatewayViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/DtuGatewayViewModel.cs) | [`12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md) | [DTU Gateway Guide](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/dtu-gateway.md) | `DtuRoutingServiceTests.cs` |
 | **Zigbee Wireless Mesh** | `0x1700..0x173F` | [`ZigbeeConfigViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/ZigbeeConfigViewModel.cs) | [`13-SPLC_SPEC_ZIGBEE_006_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/13-SPLC_SPEC_ZIGBEE_006_ICD.md) | [Zigbee Mesh Config](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/zigbee-mesh-config.md) | `ZigbeeStudioIntegrationTests.cs` |
-| **IIoT MQTT (Pub/Sub/TLS)**| `0x2000..0x2E65` | [`MqttBrokerConfigViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/MqttBrokerConfigViewModel.cs) | [`02-SPLC_SPEC_MQTT_001..004_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md) | [MQTT Edge Broker](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/mqtt-broker.md) | `Mqtt8Pub8SubArchitectureAcceptanceTests.cs` |
+| **Unified Outbound (MQTT/HTTP) & TLS**| `0x2000..0x38E5` | [`MqttBrokerConfigViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/MqttBrokerConfigViewModel.cs) | [`02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md) | [MQTT Edge Broker](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/mqtt-broker.md) | `RealCom7Com9HwHiltTests.cs` |
 | **Toán học & Biểu thức (Math)**| FBD Logic | [`MathMacroLowering.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Application/Logic/Compilation/MacroLowering/MathMacroLowering.cs) | [`14-SPLC_SPEC_MATH_007_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/14-SPLC_SPEC_MATH_007_ICD.md) | [Math Function Blocks](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/fbd-editor/math-blocks.md) | `MathNodeLoweringTests.cs` |
 | **Bảo mật & Chống sao chép** | `FC64 (0x40)` | [`SecureTunnelSession.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Security/SecureTunnelSession.cs) | [`15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md) | [Device Security & Password](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/vi/tools/device-security-password.md) | `SeniorQaSecurityTransportTests.cs` |
 
@@ -165,35 +165,33 @@ Bảng ma trận truy xuất 1:1 kết nối tất cả các khía cạnh kỹ t
 * [`05-DESKTOP_INSTALLER_AND_PACKAGING_SPEC.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/02-platform/05-DESKTOP_INSTALLER_AND_PACKAGING_SPEC.md): Đặc tả kiến trúc đóng gói Inno Setup 6, bộ cài đặt tự động 1-click và triển khai im lặng (/VERYSILENT).
 
 ### 4.3. [`docs/03-firmware/`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/) — Đặc tả Giao diện Kỹ thuật Firmware (ICDs)
-Tập hợp 15 Interface Control Documents (ICD) nhị phân chi tiết:
-* [`00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md): Tiêu chuẩn kiểm định và bảng đối soát nghiệm thu firmware MCU (Checklists CHKL-01..22).
+Tập hợp 17 Interface Control Documents (ICD) nhị phân chi tiết:
+* [`00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/00-MCU_CONFORMANCE_SPECIFICATION_V2_0.md): Tiêu chuẩn kiểm định và bảng đối soát nghiệm thu firmware MCU (Checklists CHKL-01..25).
 * [`01-SPLC_SPEC_SYSTEM_TAGS_006_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/01-SPLC_SPEC_SYSTEM_TAGS_006_ICD.md): 8 Thẻ Hệ thống thời gian thực `SYS_TAG_*` (`0x0820..0x0827`).
-* [`02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_MQTT_001_TELEMETRY_ICD.md): Phân hệ phát viễn trắc MQTT Telemetry (`0x2000..0x29FF`, `0x2E00`).
-* [`03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md): Phân hệ nhận bản tin Inbound MQTT Subscribe (`0x2A00..0x2DFF`).
-* [`04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md): Khế ước nạp phân đoạn chứng chỉ bảo mật X.509 Root CA & TLS Staging (`0x2E80..0x2EC6`).
-* [`05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md): Cấu hình bản tin di chúc Last Will & Testament (`0x2E60..0x2E7F`).
+* [`02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md): Phân hệ Unified Outbound 16 slot `MQTT_PUB` + `HTTP_CLIENT` (`0x2000..0x33FF`, `0x3800`, `0x38E0`).
+* [`03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/03-SPLC_SPEC_MQTT_002_SUBSCRIBE_ICD.md): Phân hệ nhận bản tin Inbound MQTT Subscribe (`0x3400..0x37FF`).
+* [`04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/04-SPLC_SPEC_MQTT_003_TLS_CERTIFICATE_WIRE_ICD.md): Khế ước nạp phân đoạn chứng chỉ bảo mật X.509 Root CA & TLS Staging (`0x3880..0x38C6`).
+* [`05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/05-SPLC_SPEC_MQTT_004_LAST_WILL_ICD.md): Cấu hình bản tin di chúc Last Will & Testament (`0x3860..0x387F`).
 * [`06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/06-SPLC_SPEC_MODBUS_MASTER_001_READ_ICD.md): Kênh Modbus RTU Master đọc cảm biến `MB_READ` (`0x1000..0x10FF`).
 * [`07-SPLC_SPEC_MODBUS_MASTER_002_WRITE_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/07-SPLC_SPEC_MODBUS_MASTER_002_WRITE_ICD.md): Kênh Modbus RTU Master điều khiển chấp hành `MB_WRITE` (`0x1100..0x11FF`).
 * [`08-SPLC_SPEC_DIRECT_WRITE_003_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/08-SPLC_SPEC_DIRECT_WRITE_003_ICD.md): Khối phát xung phần cứng và chấp hành trực tiếp ngõ ra số `PULSE_OUT` (`0x1200..0x12FF`).
 * [`09-SPLC_SPEC_WIFI_004_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/09-SPLC_SPEC_WIFI_004_ICD.md): Phân hệ Wi-Fi công nghiệp ST67W611M1 (`0x1300..0x13FF`).
 * [`10-SPLC_SPEC_MODBUS_TCP_005_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/10-SPLC_SPEC_MODBUS_TCP_005_ICD.md): Phân hệ Modbus TCP Master/Client qua mạng IP.
 * [`11-SPLC_SPEC_SLAVE_001_FIXED_MEMORY_MAP_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/11-SPLC_SPEC_SLAVE_001_FIXED_MEMORY_MAP_ICD.md): Bản đồ bộ nhớ cố định cho SCADA/HMI đọc/ghi trực tiếp RAM O(1).
-* [`12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/12-SPLC_SPEC_DTU_001_ROUTING_AND_GATEWAY_ICD.md): Phân hệ Gateway DTU chuyển đổi nối tiếp / mạng HTTP, TCP, MQTT (`0x1600..0x16BF`).
+* [`12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/12-SPLC_SPEC_DTU_TCP_AND_ROUTING_ICD.md): Phân hệ Gateway DTU TCP Client & Routing (`0x1640..0x16BF`, kèm legacy HTTP fallback `0x1600`).
 * [`13-SPLC_SPEC_ZIGBEE_006_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/13-SPLC_SPEC_ZIGBEE_006_ICD.md): Phân hệ truyền thông vô tuyến Zigbee Wireless Modbus Mesh (`0x1700..0x173F`).
 * [`14-SPLC_SPEC_MATH_007_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/14-SPLC_SPEC_MATH_007_ICD.md): Hạ cấp nhị phân và quy tắc xử lý số học cho các khối toán học FBD.
 * [`15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/15-SPLC_SPEC_SECURITY_001_SECURE_TRANSPORT_ICD.md): Tiêu chuẩn an ninh khép kín ChaCha20-Poly1305 và bắt tay ECDH P-256.
+* [`16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md): Đặc tả hợp nhất Option A 16-Slot Outbound (`MQTT_PUB` + `HTTP_CLIENT` <= 16) & bố trí vùng nhớ Flash MCU.
 * [`98-splc_secure_wire.h`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/98-splc_secure_wire.h): File định nghĩa cấu trúc C nhị phân bảo mật cho firmware MCU.
 * [`99-GOLDEN_VECTORS_V2_0.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/99-GOLDEN_VECTORS_V2_0.md): Bộ vector kiểm thử vàng cho các bản tin Modbus RTU và mã hóa nhị phân.
 
 ### 4.4. [`docs/04-testing/`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/) — Kế Hoạch & Kịch Bản Kiểm Thử Phần Cứng
 * [`01-HARDWARE_INTEGRATION_TEST_PLAN.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/01-HARDWARE_INTEGRATION_TEST_PLAN.md): Kế hoạch kiểm thử tích hợp phần cứng toàn diện giữa SynaptiX IDE và MCU qua RS-485.
-* [`02-HARDWARE_AWARE_RS485_TEST_PLAN.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/02-HARDWARE_AWARE_RS485_TEST_PLAN.md): Kịch bản kiểm thử tính năng tự động nhận diện phần cứng và cấu hình kênh truyền thông RS-485.
+* [`02-STANDARD_TESTING_PROCESS.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/02-STANDARD_TESTING_PROCESS.md): Quy trình kiểm thử chuẩn 4-Gate (Wire, Runtime, Negative, Release Parity).
+* [`03-HARDWARE_AWARE_RS485_TEST_PLAN.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/04-testing/03-HARDWARE_AWARE_RS485_TEST_PLAN.md): Kịch bản kiểm thử tính năng tự động nhận diện phần cứng và cấu hình kênh truyền thông RS-485.
 
-### 4.5. [`docs/05-audit/`](file:///g:/HoaNV/Projects/SimplePLC/docs/05-audit/) — Báo Cáo Kiểm Định UI/UX & Công Thái Học Công Nghiệp
-* [`01-VISUAL_DESIGN_AUDIT_REPORT.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/05-audit/01-VISUAL_DESIGN_AUDIT_REPORT.md): Báo cáo kiểm định thiết kế trực quan giao diện SynaptiX IDE theo tiêu chuẩn ANSI/ISA-101.
-* [`02-VERIFIED_INDUSTRIAL_PALETTE_RUBRIC.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/05-audit/02-VERIFIED_INDUSTRIAL_PALETTE_RUBRIC.md): Bộ tiêu chí và quy chuẩn bảng màu công nghiệp đã được kiểm định (Gray Principle 90/10).
-
-### 4.6. [`docs-portal/`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/) — Cổng Web Wiki Vận Hành Song Ngữ (VitePress)
+### 4.5. [`docs-portal/`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/) — Cổng Web Wiki Vận Hành Song Ngữ (VitePress)
 Chứa 89 trang wiki chia thành 6 chương tiêu chuẩn theo phong cách Sổ tay Kỹ sư Hiện trường:
 - `getting-started/`: Cài đặt, kết nối cáp, tạo dự án đầu tiên.
 - `concepts/`: Mô hình dữ liệu, kiểu dữ liệu IEC 61131-3, tổng quan hệ sinh thái.

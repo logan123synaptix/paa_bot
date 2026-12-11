@@ -45,8 +45,8 @@ public static class DtuConfigCodec
         destination[2] = config.PeriodicIntervalSec;
         destination[3] = (ushort)config.TriggerMode;
 
-        MqttTelemetryCodec.EncodePackedAscii(config.Url, destination.Slice(4, 32), ModbusRegisterMap.DtuHttpUrlMaxChars);
-        MqttTelemetryCodec.EncodePackedAscii(config.CustomHeaders, destination.Slice(36, 28), ModbusRegisterMap.DtuHttpHeadersMaxChars);
+        MqttTelemetryCodec.EncodePackedAscii(config.Url?.Trim() ?? string.Empty, destination.Slice(4, 32), ModbusRegisterMap.DtuHttpUrlMaxChars);
+        MqttTelemetryCodec.EncodePackedAscii(config.CustomHeaders?.Trim() ?? string.Empty, destination.Slice(36, 28), ModbusRegisterMap.DtuHttpHeadersMaxChars);
     }
 
     public static DtuHttpConfigDto DecodeHttp(ReadOnlySpan<ushort> source)
@@ -101,7 +101,7 @@ public static class DtuConfigCodec
         destination[6] = 0;
         destination[7] = 0;
 
-        MqttTelemetryCodec.EncodePackedAscii(config.RemoteHost, destination.Slice(8, 32), 64);
+        MqttTelemetryCodec.EncodePackedAscii(config.RemoteHost?.Trim() ?? string.Empty, destination.Slice(8, 32), 64);
         MqttTelemetryCodec.EncodePackedAscii(config.HeartbeatPayload, destination.Slice(40, 8), 16);
         MqttTelemetryCodec.EncodePackedAscii(config.RegistrationPayload, destination.Slice(48, 16), 32);
     }
