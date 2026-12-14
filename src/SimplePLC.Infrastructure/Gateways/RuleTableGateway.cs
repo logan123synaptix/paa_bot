@@ -97,7 +97,8 @@ public sealed class RuleTableGateway : IRuleTableGateway
         MqttTlsCertificatesDto? tlsCertificates = null,
         CancellationToken cancellationToken = default,
         Action<string>? progressLogger = null,
-        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null) =>
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null) =>
         _writer.DeployRulesAsync(
             slaveId,
             rules,
@@ -117,5 +118,6 @@ public sealed class RuleTableGateway : IRuleTableGateway
             tlsCertificates,
             cancellationToken,
             progressLogger,
-            httpClientConfigs);
+            httpClientConfigs,
+            tcpClientConfigs);
 }

@@ -319,8 +319,8 @@
                                      VerticalScrollBarVisibility="Auto" />
                         </StackPanel>
 
-                        <!-- MODE 3: PLAIN TEXT / RAW DATA (When Raw) -->
-                        <StackPanel Visibility="{Binding IsRawMode, Converter={StaticResource BoolToVis}}">
+                        <!-- DATA SOURCE TAG (When Raw or Custom) -->
+                        <StackPanel Visibility="{Binding IsDataTagVisible, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
                             <TextBlock Text="{Binding [HttpClientFieldDataTag], Source={x:Static services:LocalizationService.Instance}}" 
                                        FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
                             <ComboBox ItemsSource="{Binding AvailableDataTags}" 

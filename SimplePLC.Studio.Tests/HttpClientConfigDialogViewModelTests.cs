@@ -33,8 +33,9 @@ public class HttpClientConfigDialogViewModelTests
         Assert.Equal(_node.Method, _dialogVm.Method);
         Assert.Equal(_node.Url, _dialogVm.Url);
         Assert.NotEmpty(_dialogVm.PreviewPayloadText);
-        Assert.Contains("SPLC-DTU-01", _dialogVm.PreviewPayloadText);
-        Assert.DoesNotContain("\"\"SPLC-DTU-01\"\"", _dialogVm.PreviewPayloadText);
+        Assert.Contains("\"di0\"", _dialogVm.PreviewPayloadText);
+        Assert.DoesNotContain("\"device\"", _dialogVm.PreviewPayloadText);
+        Assert.DoesNotContain("\"ts\"", _dialogVm.PreviewPayloadText);
     }
 
     [Fact]

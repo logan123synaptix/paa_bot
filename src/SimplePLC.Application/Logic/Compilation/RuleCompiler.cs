@@ -142,7 +142,8 @@ public sealed class RuleCompiler : IRuleCompiler
                 slaveMapConfigs,
                 dtuTcpConfig: peripheralResult.DtuTcpConfig,
                 dtuConfig: peripheralResult.DtuConfig,
-                httpClientConfigs: peripheralResult.HttpClientConfigs);
+                httpClientConfigs: peripheralResult.HttpClientConfigs,
+                tcpClientConfigs: peripheralResult.TcpClientConfigs);
 
             return CompileResult.Success(telemetryOnlyProgram, diagnostics);
         }
@@ -414,7 +415,8 @@ public sealed class RuleCompiler : IRuleCompiler
             slaveMapConfigs,
             dtuTcpConfig: peripheralResult.DtuTcpConfig,
             dtuConfig: peripheralResult.DtuConfig,
-            httpClientConfigs: peripheralResult.HttpClientConfigs);
+            httpClientConfigs: peripheralResult.HttpClientConfigs,
+            tcpClientConfigs: peripheralResult.TcpClientConfigs);
 
         return CompileResult.Success(program, diagnostics);
     }

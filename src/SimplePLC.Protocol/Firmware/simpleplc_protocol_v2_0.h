@@ -267,6 +267,13 @@ extern "C" {
 #define SPLC_ADDR_MQTT_ACTIVE_PUB_COUNT   0x38E3  /* 1 reg: Active valid MQTT_PUB slots (0..16, BlockKind==0) */
 #define SPLC_ADDR_MQTT_ACTIVE_SUB_COUNT   0x38E4  /* 1 reg: Active valid MQTT_SUB blocks (0..8) */
 #define SPLC_ADDR_MQTT_ACTIVE_HTTP_COUNT  0x38E5  /* 1 reg: Active valid HTTP_CLIENT slots (0..16, BlockKind==1) */
+#define SPLC_ADDR_MQTT_ACTIVE_TCP_COUNT   0x38E6  /* 1 reg: Active valid TCP_CLIENT slots (0..4 at 0x3900..0x3B7F) */
+
+/* --- 2.9b Independent TCP_CLIENT Slots (0x3900 - 0x3B7F, 4 * 160 regs = 640 regs) --- */
+#define SPLC_ADDR_TCP_CLIENT_BASE         0x3900
+#define SPLC_TCP_CLIENT_MAX_SLOTS         4
+#define SPLC_TCP_CLIENT_REGS_PER_SLOT     160
+#define SPLC_TCP_CLIENT_TOTAL_REGS        640     /* 0x3900..0x3B7F */
 
 /* --- 2.9 Modbus RTU Master Poller Space (0x1000 - 0x10FF) --- */
 #define SPLC_ADDR_MODBUS_MASTER           0x1000  /* 256 regs: 4 Blocks * 64 regs (FC03/FC16, RW) */
@@ -1314,6 +1321,28 @@ typedef struct SPLC_PACKED {
     char     custom_template[128]; /* +160..+223: 127 bytes + NUL */
     SPLC_HttpFieldSlot_t fields[SPLC_HTTP_MAX_FIELDS]; /* +224..+319: 8 * 12 regs = 192 B */
 } SPLC_HttpClientSlot_t;
+
+/**
+ * @brief Independent TCP_CLIENT Slot Wire Record (160 registers = 320 bytes at 0x3900 + (idx * 160), idx = 0..3).
+ */
+typedef struct SPLC_PACKED {
+    uint16_t control_flags;        /* +0: b0=Enabled, b1..2=PayloadMode, b3..4=RegType, b5..6=DelimiterMode */
+    uint16_t remote_port;          /* +1: Remote TCP port (1..65535) */
+    uint16_t reconnect_delay_sec;  /* +2: Reconnect delay in seconds */
+    uint16_t heartbeat_interval_sec;/* +3: Heartbeat interval in seconds */
+    uint16_t send_tag_index;       /* +4: Send trigger tag index (0xFFFF = unused) */
+    uint16_t connected_tag_index;  /* +5: Connected status tag index (0xFFFF = unused) */
+    uint16_t done_tag_index;       /* +6: Done 1-scan pulse tag index (0xFFFF = unused) */
+    uint16_t err_tag_index;        /* +7: Error 1-scan pulse tag index (0xFFFF = unused) */
+    uint16_t data_tag_index;       /* +8: Data tag index for Raw/Custom mode (0xFFFF = unused) */
+    uint16_t reserved_header[7];   /* +9..+15 */
+    char     remote_host[64];      /* +16..+47:  63 bytes + NUL */
+    char     heartbeat_payload[16];/* +48..+55:  15 bytes + NUL */
+    char     registration_payload[32];/* +56..+71: 31 bytes + NUL */
+    char     custom_delimiter[16]; /* +72..+79:  15 bytes + NUL */
+    char     custom_template[128]; /* +80..+143: 127 bytes + NUL */
+    uint16_t reserved_tail[16];    /* +144..+159 */
+} SPLC_TcpClientSlot_t;
 
 /**
  * @brief [DEPRECATED on WireProfile V3] Legacy DTU HTTP REST Client Config Record (0x1600).

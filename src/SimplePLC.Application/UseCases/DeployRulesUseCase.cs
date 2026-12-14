@@ -94,7 +94,8 @@ public sealed class DeployRulesUseCase
         byte slaveId = 1,
         CancellationToken ct = default,
         Action<string>? progressLogger = null,
-        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null)
     {
         ArgumentNullException.ThrowIfNull(ruleTable);
 
@@ -137,7 +138,8 @@ public sealed class DeployRulesUseCase
                 tlsCertificates,
                 ct,
                 progressLogger,
-                httpClientConfigs).ConfigureAwait(false);
+                httpClientConfigs,
+                tcpClientConfigs).ConfigureAwait(false);
         }
         finally
         {

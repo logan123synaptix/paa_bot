@@ -114,16 +114,14 @@ public class DtuModularCompilerTests
         // Assert
         Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
         Assert.NotNull(result.Program);
-        Assert.NotNull(result.Program.DtuConfig);
-        Assert.NotNull(result.Program.DtuTcpConfig);
-        Assert.Equal(DtuUplinkMode.TcpClient, result.Program.DtuConfig.UplinkMode);
-        Assert.Equal("192.168.1.250", result.Program.DtuTcpConfig.RemoteHost);
-        Assert.Equal((ushort)9000, result.Program.DtuTcpConfig.RemotePort);
-        Assert.Equal((ushort)10, result.Program.DtuTcpConfig.ReconnectDelaySec);
-        Assert.Equal((ushort)60, result.Program.DtuTcpConfig.HeartbeatIntervalSec);
-        Assert.Equal("PING", result.Program.DtuTcpConfig.HeartbeatPayload);
-        Assert.Equal(DtuTcpRegistrationType.OnConnect, result.Program.DtuTcpConfig.RegistrationType);
-        Assert.Equal("DEVICE_ID_001", result.Program.DtuTcpConfig.RegistrationPayload);
+        var tcpSlot = Assert.Single(result.Program.TcpClientConfigs);
+        Assert.Equal("192.168.1.250", tcpSlot.RemoteHost);
+        Assert.Equal((ushort)9000, tcpSlot.RemotePort);
+        Assert.Equal((ushort)10, tcpSlot.ReconnectDelaySec);
+        Assert.Equal((ushort)60, tcpSlot.HeartbeatIntervalSec);
+        Assert.Equal("PING", tcpSlot.HeartbeatPayload);
+        Assert.Equal(DtuTcpRegistrationType.OnConnect, tcpSlot.RegistrationType);
+        Assert.Equal("DEVICE_ID_001", tcpSlot.RegistrationPayload);
     }
 
     [Fact]
@@ -151,5 +149,173 @@ public class DtuModularCompilerTests
 
         // Assert
         Assert.Contains(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("HTTP Client"));
+    }
+
+    [Fact]
+    public void HttpClientDialog_CyclicTriggerMode_CompilesBit3AndEncodes0x010B()
+    {
+        var httpNode = new HttpClientNodeViewModel("http://192.168.110.180:8000/in", "POST");
+        var dialogVm = new HttpClientConfigDialogViewModel(httpNode, _tagCatalog);
+        dialogVm.TriggerMode = "Cyclic";
+        dialogVm.PeriodicIntervalSecText = "5";
+        dialogVm.CommitPeriodicIntervalSec();
+        dialogVm.PayloadMode = "JSON";
+        dialogVm.Fields.Clear();
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        dialogVm.Fields.Add(new HttpPayloadFieldViewModel("di0", di0, string.Empty, dialogVm.UpdatePreview));
+        dialogVm.Apply();
+
+        _vm.Nodes.Add(httpNode);
+        var result = _compiler.Compile(_vm.Nodes, _vm.Connections, _tagCatalog);
+
+        Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.NotNull(result.Program);
+        var httpCfg = Assert.Single(result.Program.HttpClientConfigs);
+        Assert.Equal(DtuHttpTriggerMode.Periodic, httpCfg.TriggerMode);
+        Assert.Equal((ushort)5, httpCfg.PeriodicIntervalSec);
+
+        ushort[] regs = new ushort[SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttRegistersPerBlock];
+        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpBlock(httpCfg, regs);
+        Assert.Equal((ushort)0x010B, regs[0]);
+    }
+
+    [Fact]
+    public void HttpClientDialog_JsonFieldsPreview_DoesNotInjectDeviceOrTs()
+    {
+        var httpNode = new HttpClientNodeViewModel("http://192.168.110.180:8000/in", "POST");
+        var dialogVm = new HttpClientConfigDialogViewModel(httpNode, _tagCatalog);
+        dialogVm.PayloadMode = "JSON";
+        dialogVm.Fields.Clear();
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        dialogVm.Fields.Add(new HttpPayloadFieldViewModel("di0", di0, string.Empty, dialogVm.UpdatePreview));
+        dialogVm.UpdatePreview();
+
+        Assert.Contains("\"di0\"", dialogVm.PreviewPayloadText);
+        Assert.DoesNotContain("\"device\"", dialogVm.PreviewPayloadText);
+        Assert.DoesNotContain("\"ts\"", dialogVm.PreviewPayloadText);
+
+        dialogVm.PayloadMode = "Custom";
+        dialogVm.CustomTemplate = "{\"device\":\"{device}\",\"ts\":{ts}}";
+        dialogVm.UpdatePreview();
+        Assert.Contains("SPLC-DTU-01", dialogVm.PreviewPayloadText);
+        Assert.Contains("1714800000", dialogVm.PreviewPayloadText);
+    }
+
+    [Fact]
+    public void ReconstructFromFullConfig_HttpPeriodicSlot_RestoresCyclicTriggerMode()
+    {
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var fullConfig = new SimplePLC.Protocol.Dto.FullDeviceConfigurationDto
+        {
+            HttpClientConfigs = new[]
+            {
+                new SimplePLC.Protocol.Dto.HttpClientSlotConfigDto
+                {
+                    BlockIndex = 0,
+                    Enabled = true,
+                    Method = DtuHttpMethod.Post,
+                    TriggerMode = DtuHttpTriggerMode.Periodic,
+                    PeriodicIntervalSec = 5,
+                    TimeoutSec = 10,
+                    PayloadMode = DtuPayloadMode.Standard,
+                    Url = "http://192.168.110.180:8000/in",
+                    Fields = { new SimplePLC.Protocol.Dto.HttpClientFieldSlotDto("di0", string.Empty, (ushort)di0.Index) }
+                }
+            }
+        };
+
+        _vm.ReconstructFullGraphFromDevice(fullConfig, Array.Empty<SimplePLC.Studio.Models.RuleItemModel>());
+
+        var restored = Assert.Single(_vm.Nodes.OfType<HttpClientNodeViewModel>());
+        Assert.Equal("Cyclic", restored.TriggerMode);
+        Assert.True(restored.IsPeriodicMode);
+    }
+
+    [Fact]
+    public void ReconstructFromFullConfig_MqttPeriodicSlot_RestoresCyclicPublishMode()
+    {
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var fullConfig = new SimplePLC.Protocol.Dto.FullDeviceConfigurationDto
+        {
+            MqttTelemetries = new[]
+            {
+                new SimplePLC.Protocol.Dto.MqttTelemetryConfigDto
+                {
+                    Topic = "factory/line1/telemetry",
+                    PublishMode = "Periodic",
+                    IntervalMs = 5000,
+                    PayloadMode = "JSON",
+                    Fields = { new SimplePLC.Protocol.Dto.MqttPayloadFieldDto { Key = "di0", TagIndex = (ushort)di0.Index } }
+                }
+            }
+        };
+
+        _vm.ReconstructFullGraphFromDevice(fullConfig, Array.Empty<SimplePLC.Studio.Models.RuleItemModel>());
+
+        var restored = Assert.Single(_vm.Nodes.OfType<MqttPublishNodeViewModel>());
+        Assert.Equal("Cyclic", restored.PublishMode);
+        Assert.True(restored.IsPeriodicMode);
+    }
+
+    [Fact]
+    public void HttpClientDialog_IsDataTagVisible_TrueInBothRawAndCustomModes()
+    {
+        var httpNode = new HttpClientNodeViewModel("http://192.168.110.180:8000/in", "POST");
+        var dialogVm = new HttpClientConfigDialogViewModel(httpNode, _tagCatalog);
+
+        dialogVm.PayloadMode = "JSON";
+        Assert.False(dialogVm.IsDataTagVisible);
+
+        dialogVm.PayloadMode = "Custom";
+        Assert.True(dialogVm.IsDataTagVisible);
+
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        dialogVm.DataTag = di0;
+        dialogVm.Apply();
+
+        _vm.Nodes.Add(httpNode);
+        var result = _compiler.Compile(_vm.Nodes, _vm.Connections, _tagCatalog);
+        Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var httpCfg = Assert.Single(result.Program!.HttpClientConfigs);
+        Assert.Equal((ushort)di0.Index, httpCfg.DataTagIndex);
+
+        dialogVm.PayloadMode = "Raw";
+        Assert.True(dialogVm.IsDataTagVisible);
+    }
+
+    [Fact]
+    public void HttpClientNode_JsonFields_CreatesDynamicConnectorsAndCompilesWiredTag()
+    {
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var ai0 = _tagCatalog.AllTags.First(t => t.Name == "AI0");
+        var httpNode = new HttpClientNodeViewModel("http://192.168.110.180:8000/in", "POST")
+        {
+            PayloadMode = "JSON"
+        };
+
+        var f1 = new HttpPayloadFieldViewModel("temp", di0);
+        var f2 = new HttpPayloadFieldViewModel("hum", di0);
+        httpNode.Fields.Add(f1);
+        httpNode.Fields.Add(f2);
+
+        Assert.NotNull(f1.Connector);
+        Assert.NotNull(f2.Connector);
+        Assert.Contains(f1.Connector, httpNode.InputConnectors);
+        Assert.Contains(f2.Connector, httpNode.InputConnectors);
+        Assert.DoesNotContain(httpNode.DataConnector, httpNode.InputConnectors);
+
+        var inAi0 = new InputNodeViewModel(ai0);
+        _vm.Nodes.Add(inAi0);
+        _vm.Nodes.Add(httpNode);
+        _vm.Connections.Add(new ConnectionViewModel(inAi0.OutputConnectors[0], f1.Connector!));
+
+        var result = _compiler.Compile(_vm.Nodes, _vm.Connections, _tagCatalog);
+        Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var httpCfg = Assert.Single(result.Program!.HttpClientConfigs);
+        Assert.Equal(2, httpCfg.Fields.Count);
+        Assert.Equal("temp", httpCfg.Fields[0].Key);
+        Assert.Equal((ushort)ai0.Index, httpCfg.Fields[0].TagIndex);
+        Assert.Equal("hum", httpCfg.Fields[1].Key);
+        Assert.Equal((ushort)di0.Index, httpCfg.Fields[1].TagIndex);
     }
 }

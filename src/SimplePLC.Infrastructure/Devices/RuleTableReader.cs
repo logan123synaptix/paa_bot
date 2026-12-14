@@ -553,6 +553,8 @@ public sealed class RuleTableReader : IRuleTableReader
         bool canReadBroker = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
             (!hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_PUB | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_SUB)) != 0);
         bool canReadDtu = !hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
+        bool canReadTcpSlots = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
+            (!hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0);
 
         var rules = await ReadActiveRulesAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var timers = await ReadActiveTimersAsync(slaveId, cancellationToken).ConfigureAwait(false);
@@ -582,6 +584,9 @@ public sealed class RuleTableReader : IRuleTableReader
         var dtuConfig = canReadDtu
             ? await ReadActiveDtuConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
             : null;
+        var tcpClientConfigs = canReadTcpSlots
+            ? await ReadActiveTcpClientConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            : Array.Empty<TcpClientSlotConfigDto>();
         var wifiConfig = await ReadActiveWifiConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var zigbeeConfig = await ReadActiveZigbeeConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
         var modbusPorts = await ReadActiveModbusPortsAsync(slaveId, cancellationToken).ConfigureAwait(false);
@@ -598,6 +603,7 @@ public sealed class RuleTableReader : IRuleTableReader
             DirectWrites = directWrites,
             MqttTelemetries = mqttTelemetries,
             HttpClientConfigs = httpClientConfigs,
+            TcpClientConfigs = tcpClientConfigs,
             MqttSubscriptions = mqttSubs,
             BrokerConfig = brokerConfig,
             MqttWillConfig = willConfig,
@@ -608,5 +614,52 @@ public sealed class RuleTableReader : IRuleTableReader
             ModbusSlaveMaps = slaveMaps,
             TagDataTypes = tagDataTypes
         };
+    }
+
+    /// <summary>
+    /// Đọc 4 slot TCP_CLIENT độc lập tại <c>0x3900..0x3B7F</c>.
+    /// </summary>
+    public async Task<IReadOnlyList<TcpClientSlotConfigDto>> ReadActiveTcpClientConfigsAsync(
+        byte slaveId = 1,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            int totalRegs = ModbusRegisterMap.TcpClientTableTotalLength;
+            var buffer = new ushort[totalRegs];
+            var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.TcpClientTableBaseAddress, (ushort)totalRegs);
+            int offset = 0;
+            foreach (var (addr, count) in chunks)
+            {
+                var data = await _client.ReadHoldingRegistersAsync(slaveId, addr, count, cancellationToken).ConfigureAwait(false);
+                Array.Copy(data, 0, buffer, offset, count);
+                offset += count;
+            }
+
+            return DecodeTcpClientConfigs(buffer);
+        }
+        catch (ModbusProtocolException)
+        {
+            // Firmware chưa hỗ trợ phân vùng 0x3900..0x3B7F trả về 0x02: bỏ qua an toàn
+            return Array.Empty<TcpClientSlotConfigDto>();
+        }
+        catch (NotSupportedException)
+        {
+            return Array.Empty<TcpClientSlotConfigDto>();
+        }
+    }
+
+    private static List<TcpClientSlotConfigDto> DecodeTcpClientConfigs(ushort[] buffer)
+    {
+        var list = new List<TcpClientSlotConfigDto>();
+        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        {
+            var slotSpan = buffer.AsSpan(i * ModbusRegisterMap.TcpClientRegistersPerBlock, ModbusRegisterMap.TcpClientRegistersPerBlock);
+            if ((slotSpan[0] & 0x0001) != 0)
+            {
+                list.Add(TcpClientCodec.Decode(slotSpan, (byte)i));
+            }
+        }
+        return list;
     }
 }

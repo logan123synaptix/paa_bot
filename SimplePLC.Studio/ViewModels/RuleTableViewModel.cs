@@ -24,15 +24,19 @@ public partial class RuleTableViewModel : ObservableObject
     public ObservableCollection<FunctionBlockItemViewModel> FunctionBlocks { get; } = new();
     /// <summary>Option A HTTP Client service entries synchronized from the compiled program or device upload.</summary>
     public ObservableCollection<HttpServiceItemViewModel> HttpServices { get; } = new();
+    /// <summary>Independent TCP Client slot entries (0x3900..0x3B7F, up to 4 slots).</summary>
+    public ObservableCollection<TcpServiceItemViewModel> TcpServices { get; } = new();
 
     [ObservableProperty]
-    private int _selectedSubTabIndex = 0; // 0: Rules, 1: Modbus, 2: MQTT, 3: Function Blocks, 4: HTTP Client
+    private int _selectedSubTabIndex = 0; // 0: Rules, 1: Modbus, 2: MQTT, 3: Function Blocks, 4: HTTP Client, 5: TCP Client
 
     public int ModbusCommandCount => ModbusCommands.Count;
     public int MqttServiceCount => MqttServices.Count;
     public int FunctionBlockCount => FunctionBlocks.Count;
     /// <summary>Total number of active HTTP Client entries displayed in the HTTP Client sub-tab.</summary>
     public int HttpServiceCount => HttpServices.Count;
+    /// <summary>Total number of active TCP Client entries displayed in the TCP Client sub-tab.</summary>
+    public int TcpServiceCount => TcpServices.Count;
 
     [RelayCommand]
     public void SelectSubTab(object? param)
@@ -144,6 +148,8 @@ public partial class RuleTableViewModel : ObservableObject
     public Action<FunctionBlockItemViewModel>? OnDeleteFunctionBlockRequested { get; set; }
     /// <summary>Raised when the user deletes an HTTP Client row from the Rule Table view.</summary>
     public Action<HttpServiceItemViewModel>? OnDeleteHttpServiceRequested { get; set; }
+    /// <summary>Raised when the user deletes a TCP Client row from the Rule Table view.</summary>
+    public Action<TcpServiceItemViewModel>? OnDeleteTcpServiceRequested { get; set; }
 
     [RelayCommand]
     public void OpenModbusPortSettings()
@@ -163,6 +169,8 @@ public partial class RuleTableViewModel : ObservableObject
     public string SubTabFunctionBlocksLabel => $"{LocalizationService.Tr("RuleSubTabFunctionBlocks")} ({FunctionBlockCount})";
     /// <summary>Localized header label with live count for the HTTP Client sub-tab.</summary>
     public string SubTabHttpLabel => $"{LocalizationService.Tr("RuleSubTabHttp")} ({HttpServiceCount})";
+    /// <summary>Localized header label with live count for the TCP Client sub-tab.</summary>
+    public string SubTabTcpLabel => $"{LocalizationService.Tr("RuleSubTabTcp")} ({TcpServiceCount})";
 
     [RelayCommand]
     public async Task UploadFromDeviceAsync()
@@ -248,6 +256,19 @@ public partial class RuleTableViewModel : ObservableObject
         OnPropertyChanged(nameof(HttpServiceCount));
         OnPropertyChanged(nameof(SubTabHttpLabel));
         OnDeleteHttpServiceRequested?.Invoke(svc);
+    }
+
+    /// <summary>
+    /// Removes a TCP Client service row and notifies the Logic Canvas to delete the corresponding block.
+    /// </summary>
+    [RelayCommand]
+    public void DeleteTcpService(TcpServiceItemViewModel? svc)
+    {
+        if (svc == null) return;
+        TcpServices.Remove(svc);
+        OnPropertyChanged(nameof(TcpServiceCount));
+        OnPropertyChanged(nameof(SubTabTcpLabel));
+        OnDeleteTcpServiceRequested?.Invoke(svc);
     }
 
     [RelayCommand]
@@ -988,15 +1009,18 @@ public partial class RuleTableViewModel : ObservableObject
         }
 
         PopulateHttpServices(fullConfig.HttpClientConfigs, fullConfig.DtuConfig);
+        PopulateTcpServices(fullConfig.TcpClientConfigs);
 
         OnPropertyChanged(nameof(ModbusCommandCount));
         OnPropertyChanged(nameof(MqttServiceCount));
         OnPropertyChanged(nameof(FunctionBlockCount));
         OnPropertyChanged(nameof(HttpServiceCount));
+        OnPropertyChanged(nameof(TcpServiceCount));
         OnPropertyChanged(nameof(SubTabModbusLabel));
         OnPropertyChanged(nameof(SubTabMqttLabel));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
         OnPropertyChanged(nameof(SubTabHttpLabel));
+        OnPropertyChanged(nameof(SubTabTcpLabel));
     }
 
     /// <summary>
@@ -1008,15 +1032,18 @@ public partial class RuleTableViewModel : ObservableObject
         MqttServices.Clear();
         FunctionBlocks.Clear();
         HttpServices.Clear();
+        TcpServices.Clear();
 
         OnPropertyChanged(nameof(ModbusCommandCount));
         OnPropertyChanged(nameof(MqttServiceCount));
         OnPropertyChanged(nameof(FunctionBlockCount));
         OnPropertyChanged(nameof(HttpServiceCount));
+        OnPropertyChanged(nameof(TcpServiceCount));
         OnPropertyChanged(nameof(SubTabModbusLabel));
         OnPropertyChanged(nameof(SubTabMqttLabel));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
         OnPropertyChanged(nameof(SubTabHttpLabel));
+        OnPropertyChanged(nameof(SubTabTcpLabel));
     }
 
     /// <summary>
@@ -1182,15 +1209,48 @@ public partial class RuleTableViewModel : ObservableObject
         }
 
         PopulateHttpServices(program.HttpClientConfigs, program.DtuConfig);
+        PopulateTcpServices(program.TcpClientConfigs);
 
         OnPropertyChanged(nameof(ModbusCommandCount));
         OnPropertyChanged(nameof(MqttServiceCount));
         OnPropertyChanged(nameof(FunctionBlockCount));
         OnPropertyChanged(nameof(HttpServiceCount));
+        OnPropertyChanged(nameof(TcpServiceCount));
         OnPropertyChanged(nameof(SubTabModbusLabel));
         OnPropertyChanged(nameof(SubTabMqttLabel));
         OnPropertyChanged(nameof(SubTabFunctionBlocksLabel));
         OnPropertyChanged(nameof(SubTabHttpLabel));
+        OnPropertyChanged(nameof(SubTabTcpLabel));
+    }
+
+    private void PopulateTcpServices(IReadOnlyList<TcpClientSlotConfigDto>? tcpSlots)
+    {
+        TcpServices.Clear();
+        if (tcpSlots == null || tcpSlots.Count == 0) return;
+
+        bool isVi = LocalizationService.Instance.IsVietnamese;
+        for (int i = 0; i < tcpSlots.Count; i++)
+        {
+            var t = tcpSlots[i];
+            string hbText = t.HeartbeatIntervalSec > 0 ? $"{t.HeartbeatIntervalSec}s" : (isVi ? "Tắt" : "Off");
+            string regText = t.RegistrationType.ToString();
+            string payloadText = t.PayloadMode == DtuPayloadMode.Custom
+                ? (isVi ? "Mẫu tùy chỉnh (Custom)" : "Custom Template")
+                : (isVi ? "Dữ liệu thô (Raw)" : "Raw Payload");
+
+            TcpServices.Add(new TcpServiceItemViewModel
+            {
+                Id = $"TCP{i + 1}",
+                SlotDisplay = $"Slot #{t.BlockIndex}",
+                BlockIndex = i,
+                Endpoint = $"{t.RemoteHost}:{t.RemotePort}",
+                HeartbeatDisplay = hbText,
+                RegistrationDisplay = regText,
+                PayloadSummary = payloadText,
+                Status = t.Enabled ? "Active" : "Disabled",
+                IsActive = t.Enabled
+            });
+        }
     }
 
     private void PopulateHttpServices(IReadOnlyList<HttpClientSlotConfigDto>? httpSlots, DtuConfigDto? legacyDtu)

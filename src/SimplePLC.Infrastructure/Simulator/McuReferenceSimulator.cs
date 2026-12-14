@@ -75,6 +75,12 @@ public sealed class McuReferenceSimulator
     private readonly int[] _httpSlotPrevTrigVal = new int[ModbusRegisterMap.MqttMaxBlocks];
     private readonly bool[] _httpSlotDonePulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
     private readonly bool[] _httpSlotErrorPulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
+    private readonly bool[] _tcpSlotConnected = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
+    private readonly bool[] _tcpSlotRegisteredOnConnect = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
+    private readonly ulong[] _tcpSlotHeartbeatElapsedMs = new ulong[ModbusRegisterMap.TcpClientMaxBlocks];
+    private readonly int[] _tcpSlotPrevSendVal = new int[ModbusRegisterMap.TcpClientMaxBlocks];
+    private readonly bool[] _tcpSlotDonePulseActive = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
+    private readonly bool[] _tcpSlotErrorPulseActive = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
 
     /// <summary>
     /// Trình vận chuyển mạng DTU (mặc định <see cref="SimulatedDtuTransport"/>).
@@ -1872,11 +1878,42 @@ public sealed class McuReferenceSimulator
             }
         }
 
+        ushort activeTcpCount = 0;
+        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        {
+            ushort slotAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (i * ModbusRegisterMap.TcpClientRegistersPerBlock));
+            ushort control = _memory.InternalRead(slotAddr);
+            if ((control & 0x0001) != 0)
+            {
+                var slotRegs = _memory.ReadRegisters(slotAddr, ModbusRegisterMap.TcpClientRegistersPerBlock);
+                var tcpSlot = TcpClientCodec.Decode(slotRegs, (byte)i);
+                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(tcpSlot.RemoteHost, out _) || tcpSlot.RemotePort == 0)
+                {
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
+                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                    return;
+                }
+                activeTcpCount++;
+            }
+        }
+
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, activePubCount);
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveSubCountAddress, activeSubCount);
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveHttpCountAddress, activeHttpCount);
+        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress, activeTcpCount);
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 0); // OK
         _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2); // SUCCESS (READY)
+
+        // Reset runtime state for TCP Client slots so OnConnect registration runs with full committed config
+        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        {
+            _tcpSlotConnected[i] = false;
+            _tcpSlotRegisteredOnConnect[i] = false;
+            _tcpSlotHeartbeatElapsedMs[i] = 0;
+            _tcpSlotPrevSendVal[i] = 0;
+            _tcpSlotDonePulseActive[i] = false;
+            _tcpSlotErrorPulseActive[i] = false;
+        }
     }
 
     private void ExecuteCommitProcess()
@@ -1963,6 +2000,24 @@ public sealed class McuReferenceSimulator
             // CRC SAI LỆCH: Giữ nguyên Active table cũ, không tăng version, báo lỗi
             _memory.InternalWrite(ModbusRegisterMap.ConfigStatusAddress, 4); // ERROR
             _memory.InternalWrite(ModbusRegisterMap.ConfigErrorCodeAddress, (ushort)SPLC_ErrorCode.CRC_MISMATCH);
+            return;
+        }
+
+        for (int k = 0; k < ModbusRegisterMap.TcpClientMaxBlocks; k++)
+        {
+            _tcpSlotConnected[k] = false;
+            _tcpSlotRegisteredOnConnect[k] = false;
+            _tcpSlotHeartbeatElapsedMs[k] = 0;
+            ushort sAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (k * ModbusRegisterMap.TcpClientRegistersPerBlock));
+            if ((_memory.InternalRead(sAddr) & 0x0001) != 0)
+            {
+                var sRegs = _memory.ReadRegisters(sAddr, ModbusRegisterMap.TcpClientRegistersPerBlock);
+                var sDto = TcpClientCodec.Decode(sRegs, (byte)k);
+                if (sDto.ConnectedTagIndex.HasValue)
+                {
+                    WriteTagValue(sDto.ConnectedTagIndex.Value, 0);
+                }
+            }
         }
     }
 
@@ -2669,6 +2724,7 @@ public sealed class McuReferenceSimulator
     private void ExecuteDtuStep(uint deltaMs)
     {
         bool hasOptionAHttpSlots = ExecuteOptionAHttpSlotsStep(deltaMs);
+        ExecuteIndependentTcpSlotsStep(deltaMs);
 
         var routingSpan = _memory.InternalMutableSpan(
             ModbusRegisterMap.DtuRoutingConfigBaseAddress,
@@ -2919,6 +2975,178 @@ public sealed class McuReferenceSimulator
         return anyActive;
     }
 
+    private void ExecuteIndependentTcpSlotsStep(uint deltaMs)
+    {
+        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        {
+            ushort slotAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (i * ModbusRegisterMap.TcpClientRegistersPerBlock));
+            var slotSpan = _memory.InternalMutableSpan(slotAddr, ModbusRegisterMap.TcpClientRegistersPerBlock);
+            if ((slotSpan[0] & 0x0001) == 0)
+            {
+                _tcpSlotConnected[i] = false;
+                _tcpSlotRegisteredOnConnect[i] = false;
+                _tcpSlotHeartbeatElapsedMs[i] = 0;
+                _tcpSlotPrevSendVal[i] = 0;
+                _tcpSlotDonePulseActive[i] = false;
+                _tcpSlotErrorPulseActive[i] = false;
+                continue;
+            }
+
+            var slot = TcpClientCodec.Decode(slotSpan, (byte)i);
+
+            if (_tcpSlotDonePulseActive[i] && slot.DoneTagIndex.HasValue)
+            {
+                WriteTagValue(slot.DoneTagIndex.Value, 0);
+                _tcpSlotDonePulseActive[i] = false;
+            }
+            if (_tcpSlotErrorPulseActive[i] && slot.ErrorTagIndex.HasValue)
+            {
+                WriteTagValue(slot.ErrorTagIndex.Value, 0);
+                _tcpSlotErrorPulseActive[i] = false;
+            }
+
+            bool sendRising = false;
+            if (slot.SendTagIndex.HasValue)
+            {
+                int sendVal = ReadTagValue(slot.SendTagIndex.Value);
+                if (_tcpSlotPrevSendVal[i] == 0 && sendVal != 0)
+                {
+                    sendRising = true;
+                }
+                _tcpSlotPrevSendVal[i] = sendVal;
+            }
+            else
+            {
+                _tcpSlotPrevSendVal[i] = 0;
+            }
+
+            var tcpCfg = new DtuTcpConfigDto
+            {
+                Enabled = true,
+                SocketMode = DtuTcpSocketMode.Client,
+                RemoteHost = slot.RemoteHost,
+                RemotePort = slot.RemotePort,
+                ReconnectDelaySec = slot.ReconnectDelaySec,
+                HeartbeatIntervalSec = slot.HeartbeatIntervalSec,
+                HeartbeatPayload = slot.HeartbeatPayload,
+                RegistrationType = slot.RegistrationType,
+                RegistrationPayload = slot.RegistrationPayload
+            };
+
+            if (!_tcpSlotConnected[i])
+            {
+                var connRes = DtuTransport.EnsureTcpConnected(tcpCfg);
+                _tcpSlotConnected[i] = connRes.IsSuccess;
+                if (connRes.IsSuccess)
+                {
+                    DtuLastError = string.Empty;
+                    if (!_tcpSlotRegisteredOnConnect[i] &&
+                        slot.RegistrationType == DtuTcpRegistrationType.OnConnect &&
+                        !string.IsNullOrEmpty(slot.RegistrationPayload))
+                    {
+                        var regRes = DtuTransport.SendTcp(tcpCfg, slot.RegistrationPayload + "\r\n");
+                        if (regRes.IsSuccess)
+                        {
+                            _tcpSlotRegisteredOnConnect[i] = true;
+                            DtuTcpSendCount++;
+                        }
+                    }
+                }
+                else
+                {
+                    DtuLastError = connRes.ErrorMessage ?? "TCP connect failed";
+                    if (slot.ErrorTagIndex.HasValue)
+                    {
+                        WriteTagValue(slot.ErrorTagIndex.Value, 1);
+                        _tcpSlotErrorPulseActive[i] = true;
+                    }
+                }
+            }
+
+            if (slot.ConnectedTagIndex.HasValue)
+            {
+                WriteTagValue(slot.ConnectedTagIndex.Value, _tcpSlotConnected[i] ? 1 : 0);
+            }
+
+            if (_tcpSlotConnected[i] && slot.HeartbeatIntervalSec > 0 && !string.IsNullOrEmpty(slot.HeartbeatPayload))
+            {
+                _tcpSlotHeartbeatElapsedMs[i] += deltaMs;
+                ulong hbMs = (ulong)slot.HeartbeatIntervalSec * 1000UL;
+                if (_tcpSlotHeartbeatElapsedMs[i] >= hbMs)
+                {
+                    _tcpSlotHeartbeatElapsedMs[i] %= hbMs;
+                    var hbRes = DtuTransport.SendTcp(tcpCfg, slot.HeartbeatPayload + "\r\n");
+                    DtuTcpSendCount++;
+                    if (hbRes.IsSuccess && slot.DoneTagIndex.HasValue)
+                    {
+                        WriteTagValue(slot.DoneTagIndex.Value, 1);
+                        _tcpSlotDonePulseActive[i] = true;
+                    }
+                    else if (!hbRes.IsSuccess && slot.ErrorTagIndex.HasValue)
+                    {
+                        WriteTagValue(slot.ErrorTagIndex.Value, 1);
+                        _tcpSlotErrorPulseActive[i] = true;
+                    }
+                }
+            }
+
+            if (!sendRising)
+            {
+                continue;
+            }
+
+            string payload = BuildSimulatedTcpSlotPayload(slot);
+            var sendRes = DtuTransport.SendTcp(tcpCfg, payload);
+            DtuTcpSendCount++;
+            if (sendRes.IsSuccess)
+            {
+                DtuLastError = string.Empty;
+                if (slot.DoneTagIndex.HasValue)
+                {
+                    WriteTagValue(slot.DoneTagIndex.Value, 1);
+                    _tcpSlotDonePulseActive[i] = true;
+                }
+            }
+            else
+            {
+                DtuLastError = sendRes.ErrorMessage ?? "TCP send failed";
+                if (slot.ErrorTagIndex.HasValue)
+                {
+                    WriteTagValue(slot.ErrorTagIndex.Value, 1);
+                    _tcpSlotErrorPulseActive[i] = true;
+                }
+            }
+        }
+    }
+
+    private string BuildSimulatedTcpSlotPayload(TcpClientSlotConfigDto slot)
+    {
+        string body;
+        if (slot.PayloadMode == DtuPayloadMode.Custom && !string.IsNullOrEmpty(slot.CustomTemplate))
+        {
+            string valStr = slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : "0";
+            body = slot.CustomTemplate.Replace("{val}", valStr, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            body = slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : (DtuPayloadSpec.TcpCustomTemplate ?? "DATA");
+        }
+
+        string delim = slot.FramingDelimiterMode switch
+        {
+            1 => "\r\n",
+            2 => "\n",
+            3 => slot.CustomDelimiterText ?? string.Empty,
+            _ => string.Empty
+        };
+
+        string prefix = slot.RegistrationType == DtuTcpRegistrationType.PrependToEveryPacket && !string.IsNullOrEmpty(slot.RegistrationPayload)
+            ? slot.RegistrationPayload
+            : string.Empty;
+
+        return prefix + body + delim;
+    }
+
     private bool IsTagFloat32(ushort tagIndex)
     {
         if (tagIndex >= ModbusRegisterMap.MaxRuntimeTags) return false;
@@ -2977,9 +3205,7 @@ public sealed class McuReferenceSimulator
             return slot.DataTagIndex.HasValue ? dataValText : (slot.CustomTemplate ?? string.Empty);
         }
 
-        return slot.DataTagIndex.HasValue
-            ? $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs},\"val\":{dataValText}}}"
-            : $"{{\"device\":\"SYNX_SIM\",\"ts\":{_totalElapsedMs}}}";
+        return "{}";
     }
 
     private string BuildSimulatedHttpPayload()

@@ -32,6 +32,8 @@ public sealed class CompiledProgram
     public DtuConfigDto? DtuConfig { get; }
     /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
     public IReadOnlyList<HttpClientSlotConfigDto> HttpClientConfigs { get; }
+    /// <summary>Independent TCP_CLIENT slot configurations (0x3900..0x3B7F, up to 4 slots).</summary>
+    public IReadOnlyList<TcpClientSlotConfigDto> TcpClientConfigs { get; }
 
     public CompiledProgram(
         string programId,
@@ -48,7 +50,8 @@ public sealed class CompiledProgram
         IReadOnlyList<ModbusSlaveMapEntryDto>? modbusSlaveMapConfigs = null,
         DtuTcpConfigDto? dtuTcpConfig = null,
         DtuConfigDto? dtuConfig = null,
-        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null)
     {
         ProgramId = programId ?? Guid.NewGuid().ToString("N");
         Rules = rules ?? Array.Empty<Rule>();
@@ -65,6 +68,7 @@ public sealed class CompiledProgram
         DtuTcpConfig = dtuTcpConfig;
         DtuConfig = dtuConfig;
         HttpClientConfigs = httpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>();
+        TcpClientConfigs = tcpClientConfigs ?? Array.Empty<TcpClientSlotConfigDto>();
     }
 
     public RuleTable ToRuleTable()
@@ -296,6 +300,27 @@ public sealed class CompiledProgram
                 bw.Write(f.Unit ?? string.Empty);
                 bw.Write(f.TagIndex);
             }
+        }
+
+        // 10. TcpClientConfigs (0x3900..0x3B7F, up to 4 slots)
+        bw.Write(TcpClientConfigs.Count);
+        foreach (var t in TcpClientConfigs)
+        {
+            bw.Write(t.BlockIndex);
+            bw.Write(t.Enabled);
+            bw.Write(t.RemoteHost ?? string.Empty);
+            bw.Write(t.RemotePort);
+            bw.Write(t.ReconnectDelaySec);
+            bw.Write(t.HeartbeatIntervalSec);
+            bw.Write(t.HeartbeatPayload ?? string.Empty);
+            bw.Write((int)t.RegistrationType);
+            bw.Write(t.RegistrationPayload ?? string.Empty);
+            bw.Write((int)t.PayloadMode);
+            bw.Write(t.CustomTemplate ?? string.Empty);
+            bw.Write(t.FramingDelimiterMode);
+            bw.Write(t.CustomDelimiterText ?? string.Empty);
+            bw.Write(t.SendTagIndex ?? 0xFFFF);
+            bw.Write(t.DataTagIndex ?? 0xFFFF);
         }
 
         bw.Flush();

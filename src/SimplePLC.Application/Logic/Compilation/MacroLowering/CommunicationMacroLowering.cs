@@ -91,6 +91,45 @@ public static class CommunicationMacroLowering
                 "HTTP", usedTags, candidateRules, diagnostics, useVirtualRegister: true);
         }
 
+        for (int i = 0; i < tcpNodes.Count; i++)
+        {
+            var tcpNode = tcpNodes[i];
+            var tcpSlot = i < peripheralResult.TcpClientConfigs.Count ? peripheralResult.TcpClientConfigs[i] : null;
+            if (tcpSlot == null) continue;
+
+            if (!tcpSlot.SendTagIndex.HasValue && tcpNode.TcpClientData?.SendTagIndex != null)
+            {
+                tcpSlot.SendTagIndex = tcpNode.TcpClientData.SendTagIndex;
+            }
+
+            LowerDtuTriggerPin(graph, product, nodeMap, tcpNode, new[] { "Send" },
+                () => tcpSlot.SendTagIndex,
+                v =>
+                {
+                    tcpSlot.SendTagIndex = v;
+                    if (tcpNode.TcpClientData != null) tcpNode.TcpClientData.SendTagIndex = v;
+                },
+                "TCP", usedTags, candidateRules, diagnostics);
+
+            if (!tcpSlot.ConnectedTagIndex.HasValue && tcpNode.TcpClientData?.ConnectedTagIndex != null)
+            {
+                tcpSlot.ConnectedTagIndex = tcpNode.TcpClientData.ConnectedTagIndex;
+            }
+
+            LowerStatusOutputPin(graph, product, nodeMap, tcpNode, new[] { "Conn", "Connected" }, TriggerKind.OnRise,
+                () => tcpSlot.ConnectedTagIndex,
+                v =>
+                {
+                    tcpSlot.ConnectedTagIndex = v;
+                    if (tcpNode.TcpClientData != null) tcpNode.TcpClientData.ConnectedTagIndex = v;
+                },
+                "TCP", usedTags, candidateRules, diagnostics);
+            LowerStatusOutputPin(graph, product, nodeMap, tcpNode, new[] { "Done" }, TriggerKind.OnRise,
+                () => tcpSlot.DoneTagIndex, v => tcpSlot.DoneTagIndex = v, "TCP", usedTags, candidateRules, diagnostics);
+            LowerStatusOutputPin(graph, product, nodeMap, tcpNode, new[] { "Err", "Error" }, TriggerKind.OnRise,
+                () => tcpSlot.ErrorTagIndex, v => tcpSlot.ErrorTagIndex = v, "TCP", usedTags, candidateRules, diagnostics);
+        }
+
         if (peripheralResult.DtuConfig != null)
         {
             var dtu = peripheralResult.DtuConfig;
@@ -104,40 +143,13 @@ public static class CommunicationMacroLowering
                 dtu.HttpStatusTagIndex = firstSlot.StatusCodeTagIndex;
             }
 
-            var firstTcp = tcpNodes.FirstOrDefault();
-            if (firstTcp != null)
+            var firstTcpSlot = peripheralResult.TcpClientConfigs.FirstOrDefault();
+            if (firstTcpSlot != null)
             {
-                if (!dtu.TcpSendTagIndex.HasValue && firstTcp.TcpClientData?.SendTagIndex != null)
-                {
-                    dtu.TcpSendTagIndex = firstTcp.TcpClientData.SendTagIndex;
-                }
-
-                LowerDtuTriggerPin(graph, product, nodeMap, firstTcp, new[] { "Send" },
-                    () => dtu.TcpSendTagIndex,
-                    v =>
-                    {
-                        dtu.TcpSendTagIndex = v;
-                        if (firstTcp.TcpClientData != null) firstTcp.TcpClientData.SendTagIndex = v;
-                    },
-                    "TCP", usedTags, candidateRules, diagnostics);
-
-                if (!dtu.TcpConnectedTagIndex.HasValue && firstTcp.TcpClientData?.ConnectedTagIndex != null)
-                {
-                    dtu.TcpConnectedTagIndex = firstTcp.TcpClientData.ConnectedTagIndex;
-                }
-
-                LowerStatusOutputPin(graph, product, nodeMap, firstTcp, new[] { "Conn", "Connected" }, TriggerKind.OnRise,
-                    () => dtu.TcpConnectedTagIndex,
-                    v =>
-                    {
-                        dtu.TcpConnectedTagIndex = v;
-                        if (firstTcp.TcpClientData != null) firstTcp.TcpClientData.ConnectedTagIndex = v;
-                    },
-                    "TCP", usedTags, candidateRules, diagnostics);
-                LowerStatusOutputPin(graph, product, nodeMap, firstTcp, new[] { "Done" }, TriggerKind.OnRise,
-                    () => dtu.TcpDoneTagIndex, v => dtu.TcpDoneTagIndex = v, "TCP", usedTags, candidateRules, diagnostics);
-                LowerStatusOutputPin(graph, product, nodeMap, firstTcp, new[] { "Err", "Error" }, TriggerKind.OnRise,
-                    () => dtu.TcpErrorTagIndex, v => dtu.TcpErrorTagIndex = v, "TCP", usedTags, candidateRules, diagnostics);
+                dtu.TcpSendTagIndex = firstTcpSlot.SendTagIndex;
+                dtu.TcpConnectedTagIndex = firstTcpSlot.ConnectedTagIndex;
+                dtu.TcpDoneTagIndex = firstTcpSlot.DoneTagIndex;
+                dtu.TcpErrorTagIndex = firstTcpSlot.ErrorTagIndex;
             }
         }
     }

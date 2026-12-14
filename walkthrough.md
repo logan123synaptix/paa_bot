@@ -3022,3 +3022,21 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`).
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 11 files.
+
+---
+
+## 65. Phát Hành Phiên Bản v2.15.27 (Phân Vùng 4 Slot `TCP_CLIENT` Độc Lập `0x3900..0x3B7F` & Hoàn Thiện Outbound V3)
+
+### 65.1. Kiến Trúc 4 Slot `TCP_CLIENT` Phase 2 & Tái Tạo `F6`
+- **[`16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md) (Mục 7), [`ModbusRegisterMap.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Constants/ModbusRegisterMap.cs) & [`simpleplc_protocol_v2_0.h`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Firmware/simpleplc_protocol_v2_0.h):**
+  - Bổ sung 4 slot `TCP_CLIENT` độc lập tại `0x3900..0x3B7F` (`4 × 160` thanh ghi) tách khỏi `0x2000..0x33FF` và cầu nối DTU `0x1640..0x16BF`, kèm thanh ghi đếm toàn cục `ActiveTcpCount` (`0x38E6`).
+- **[`TcpClientSlotConfigDto.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Dto/TcpClientSlotConfigDto.cs) & [`TcpClientCodec.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Codec/TcpClientCodec.cs):**
+  - Mã hóa/giải mã `SPLC_TcpClientSlot_t` với chuỗi `N-1 + NUL` (`remote_host[64]`, `heartbeat_payload[16]`, `registration_payload[32]`, `custom_delimiter[16]`, `custom_template[128]`).
+- **Tích hợp Toàn Tuyến (`Application`, `Infrastructure`, `Studio` & Kiểm Thử):**
+  - Cập nhật `RuleCompiler`, `CommunicationMacroLowering`, `PeripheralConfigExtractor`, `RuleTableReader`/`RuleTableWriter`/`RuleTableGateway`, `McuReferenceSimulator`, `DeployViewModel`, `LogicEditorViewModel.Reconstruct`, `HttpClientConfigDialogViewModel`, `RuleTableViewModel` & 3 XAML (`HttpClientConfigControl.xaml`, `TcpClientConfigControl.xaml`, `RuleTableView.xaml`).
+  - Bổ sung [`TcpClientSlotGoldenWireTests.cs`](file:///g:/HoaNV/Projects/SimplePLC/tests/SimplePLC.Protocol.Tests/TcpClientSlotGoldenWireTests.cs), [`OutboundV3TcpHttpAdversarialTests.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio.Tests/OutboundV3TcpHttpAdversarialTests.cs) và mở rộng HILT/E2E (`RealCom7Com9HwHiltTests`, `DtuHttpTcpSimulatorE2ETests`).
+
+### 65.2. Kiểm Định Trước Phát Hành v2.15.27
+- `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`, `TcpClientConfigControl.xaml`, `RuleTableView.xaml`).
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 31 files.

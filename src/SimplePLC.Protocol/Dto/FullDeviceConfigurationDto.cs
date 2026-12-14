@@ -16,6 +16,8 @@ public sealed class FullDeviceConfigurationDto
     public IReadOnlyList<MqttTelemetryConfigDto> MqttTelemetries { get; init; } = Array.Empty<MqttTelemetryConfigDto>();
     /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
     public IReadOnlyList<HttpClientSlotConfigDto> HttpClientConfigs { get; init; } = Array.Empty<HttpClientSlotConfigDto>();
+    /// <summary>Independent TCP_CLIENT slot configurations (0x3900..0x3B7F, up to 4 slots).</summary>
+    public IReadOnlyList<TcpClientSlotConfigDto> TcpClientConfigs { get; init; } = Array.Empty<TcpClientSlotConfigDto>();
     public IReadOnlyList<MqttSubscriptionConfigDto> MqttSubscriptions { get; init; } = Array.Empty<MqttSubscriptionConfigDto>();
     public MqttBrokerConfigDto? BrokerConfig { get; init; }
     public MqttWillConfigDto? MqttWillConfig { get; init; }

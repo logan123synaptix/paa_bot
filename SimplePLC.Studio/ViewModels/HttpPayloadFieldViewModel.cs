@@ -43,6 +43,11 @@ public partial class HttpPayloadFieldViewModel : ObservableObject
     public string DataTypeText => Tag?.DataTypeText ?? "—";
 
     /// <summary>
+    /// Chân kết nối động tương ứng với trường dữ liệu này trên sơ đồ FBD (chế độ JSON Fields).
+    /// </summary>
+    public ConnectorViewModel? Connector { get; set; }
+
+    /// <summary>
     /// Khởi tạo một đối tượng trường dữ liệu HTTP Payload.
     /// </summary>
     /// <param name="key">Tên trường JSON.</param>

@@ -113,8 +113,8 @@ public sealed class SimulatorRegisterMemoryPartitionTests : IDisposable
     [InlineData(0x2000, 5121)]     // Vượt quá độ dài vùng Unified Outbound (5120)
     [InlineData(0x3400, 1025)]     // Vượt quá độ dài vùng Subscribe (1024)
     [InlineData(0x38C7, 1)]        // Vùng Reserved Gap (0x38C7..0x38DF)
-    [InlineData(0x38E6, 1)]        // Ngay sau vùng Global Commit
-    [InlineData(0x3A00, 10)]       // Vùng nhớ không định nghĩa
+    [InlineData(0x38E7, 1)]        // Ngay sau vùng Global Commit (0x38E0..0x38E6)
+    [InlineData(0x3C00, 10)]       // Vùng nhớ không định nghĩa sau 4 TCP slots (0x3900..0x3B7F)
     public void FaultInjection_UnmappedOrOverflowAddress_IsRejected(ushort address, ushort count)
     {
         Assert.False(SimulatorRegisterMemory.IsReadableRange(address, count));

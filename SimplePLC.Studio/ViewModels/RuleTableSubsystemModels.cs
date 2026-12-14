@@ -134,3 +134,36 @@ public partial class HttpServiceItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActive = true;
 }
+
+/// <summary>
+/// ViewModel cho từng dòng TCP Client trong tab TCP Client của RuleTableView.
+/// </summary>
+public partial class TcpServiceItemViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private string _id = string.Empty;
+
+    [ObservableProperty]
+    private string _slotDisplay = string.Empty;
+
+    [ObservableProperty]
+    private int _blockIndex;
+
+    [ObservableProperty]
+    private string _endpoint = string.Empty;
+
+    [ObservableProperty]
+    private string _heartbeatDisplay = string.Empty;
+
+    [ObservableProperty]
+    private string _registrationDisplay = string.Empty;
+
+    [ObservableProperty]
+    private string _payloadSummary = string.Empty;
+
+    [ObservableProperty]
+    private string _status = "Active";
+
+    [ObservableProperty]
+    private bool _isActive = true;
+}

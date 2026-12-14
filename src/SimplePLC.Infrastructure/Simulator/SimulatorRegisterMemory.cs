@@ -63,7 +63,9 @@ public sealed class SimulatorRegisterMemory : IDisposable
                 IsWithin(startAddress, endAddress, ModbusRegisterMap.ZigbeeConfigBaseAddress, ModbusRegisterMap.ZigbeeConfigRegisters) ||
                 IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttCertStagingBaseAddress, ModbusRegisterMap.MqttCertChunkRegisters) ||
                 IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttCertAckAddress, 7) ||
-                IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttGlobalCommitBaseAddress, ModbusRegisterMap.MqttGlobalCommitRegisters);
+                IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttGlobalCommitBaseAddress, ModbusRegisterMap.MqttGlobalCommitRegisters) ||
+                IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress, 1) ||
+                IsWithin(startAddress, endAddress, ModbusRegisterMap.TcpClientTableBaseAddress, ModbusRegisterMap.TcpClientTableTotalLength);
     }
 
     /// <summary>
@@ -103,7 +105,8 @@ public sealed class SimulatorRegisterMemory : IDisposable
                 IsWithin(startAddress, endAddress, ModbusRegisterMap.ZigbeeConfigBaseAddress, ModbusRegisterMap.ZigbeeConfigRegisters) ||
                 IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttCertStagingBaseAddress, ModbusRegisterMap.MqttCertChunkRegisters) ||
                 IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttCertCommitAddress, 1) ||
-                IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttGlobalCommitCmdAddress, 1);
+                IsWithin(startAddress, endAddress, ModbusRegisterMap.MqttGlobalCommitCmdAddress, 1) ||
+                IsWithin(startAddress, endAddress, ModbusRegisterMap.TcpClientTableBaseAddress, ModbusRegisterMap.TcpClientTableTotalLength);
     }
 
     private static bool IsWithin(int start, int end, int rangeStart, int rangeLength)

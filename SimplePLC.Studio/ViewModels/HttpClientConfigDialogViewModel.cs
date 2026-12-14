@@ -134,6 +134,7 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsCustomMode))]
     [NotifyPropertyChangedFor(nameof(IsRawMode))]
     [NotifyPropertyChangedFor(nameof(IsJsonMode))]
+    [NotifyPropertyChangedFor(nameof(IsDataTagVisible))]
     [NotifyPropertyChangedFor(nameof(SummaryContentType))]
     private string _payloadMode = "JSON";
 
@@ -151,6 +152,11 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
     /// Cờ chỉ báo chế độ dữ liệu thô từ chân Data / Tag.
     /// </summary>
     public bool IsRawMode => string.Equals(PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Cờ chỉ báo hiển thị bộ chọn Data Source Tag (dùng cho cả chế độ Raw và Custom Template).
+    /// </summary>
+    public bool IsDataTagVisible => IsRawMode || IsCustomMode;
 
     /// <summary>
     /// Cờ chỉ báo đang ở một trong các chế độ JSON (Fields hoặc Custom Template).
@@ -504,8 +510,6 @@ public partial class HttpClientConfigDialogViewModel : ObservableObject
         if (IsFieldsMode)
         {
             var dict = new Dictionary<string, object>();
-            dict["device"] = "SPLC-DTU-01";
-            dict["ts"] = 1714800000;
 
             foreach (var f in Fields)
             {

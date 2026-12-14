@@ -75,7 +75,8 @@ public sealed class DisplayDpiResponsivenessTests
 
         string tcpXaml = File.ReadAllText(Path.Combine(studioDir, "Controls", "TcpClientConfigControl.xaml"));
         Assert.DoesNotContain("{0}/48", tcpXaml);
-        Assert.Contains("{0}/64", tcpXaml);
+        Assert.Contains("{0}/63", tcpXaml);
+        Assert.Contains("{0}/127", tcpXaml);
         Assert.Contains("DockPanel.Dock=\"Right\"", tcpXaml);
 
         var tcpDoc = XDocument.Parse(tcpXaml);
@@ -109,7 +110,7 @@ public sealed class DisplayDpiResponsivenessTests
 
         var ruleDoc = XDocument.Load(Path.Combine(studioDir, "Views", "RuleTableView.xaml"));
         var ruleGrids = ruleDoc.Descendants().Where(e => e.Name.LocalName == "DataGrid").ToList();
-        Assert.Equal(5, ruleGrids.Count);
+        Assert.Equal(6, ruleGrids.Count);
         foreach (var dg in ruleGrids)
         {
             var hScroll = dg.Attributes().FirstOrDefault(a => a.Name.LocalName == "HorizontalScrollBarVisibility")?.Value;

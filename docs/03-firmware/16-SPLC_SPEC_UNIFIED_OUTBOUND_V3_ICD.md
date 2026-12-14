@@ -109,3 +109,15 @@ IDE đã mở `HTTP_CLIENT` (và `TCP_CLIENT`) cho cả 4 dòng Wi-Fi/IP (`SYNX-
 | **2** | `BlockKind` tại `+0` Bit `8..10` | `0 = MQTT_PUB`, `1 = HTTP_CLIENT`, `2..7 = Reserved` (`TCP` giữ nguyên ở `0x1640`) | `[x] Đã chốt` |
 | **3** | Commit Counts (`0x38E3..0x38E5`) | `0x38E3 = ActivePub`, `0x38E4 = ActiveSub`, `0x38E5 = ActiveHttp` | `[x] Đã chốt` |
 | **4** | Version Map tại `0x0020` & Caps `0x0A08` | Nâng `WireProfile = 3` (`0x0020`); bật `HTTP_CLIENT` (`1<<12`), `TRANSPARENT_STREAM` (`1<<13`) | `[ ] Firmware cập nhật` |
+
+---
+
+## 7. Đề xuất Phân vùng 4 Slot `TCP_CLIENT` Độc lập (`0x3900..0x3B7F`) — Phase 2
+
+Để tách bạch hoàn toàn khối FBD `TCP_CLIENT` khỏi `0x2000..0x33FF` (MQTT/HTTP) và khỏi cầu nối Serial DTU (`0x1640..0x16BF`), **4 slot TCP Client** (`SPLC_TcpClientSlot_t`) được bố trí tại dải trống `0x3900..0x3B7F` (`4 × 160` thanh ghi = `640` thanh ghi = `1,280` bytes):
+
+- **Địa chỉ Slot `k` (`k = 0..3`):** `0x3900 + k × 0x00A0` (`0x3900`, `0x39A0`, `0x3A40`, `0x3AE0`).
+- **Global Commit Counter:** `0x38E6` (`ActiveTcpCount`, `0..4`), xác thực khi ghi `0xA5A5` vào `0x38E0`.
+- **Chuỗi `N-1 + NUL`:** `remote_host[64]` (`63+NUL` @ `+16..+47`), `heartbeat_payload[16]` (`15+NUL` @ `+48..+55`), `registration_payload[32]` (`31+NUL` @ `+56..+71`), `custom_delimiter[16]` (`15+NUL` @ `+72..+79`), `custom_template[128]` (`127+NUL` @ `+80..+143`).
+- **Control & Tags (`+0..+8`):** `+0` `control_flags` (`b0=Enabled`, `b1..2=PayloadMode`, `b3..4=RegType`, `b5..6=DelimiterMode`), `+1` `remote_port`, `+2` `reconnect_delay_sec`, `+3` `heartbeat_interval_sec`, `+4` `send_tag_index`, `+5` `connected_tag_index`, `+6` `done_tag_index` (1-scan pulse), `+7` `err_tag_index` (1-scan pulse), `+8` `data_tag_index`.
+

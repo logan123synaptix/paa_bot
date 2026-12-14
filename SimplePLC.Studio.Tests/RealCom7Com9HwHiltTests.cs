@@ -2279,7 +2279,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs, tcpClientConfigs: compileRes.Program.TcpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             // Trigger DI0 = 1 via simulator -> McuSerialHarness steps scan -> fires HTTP POST
@@ -2384,7 +2384,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs, tcpClientConfigs: compileRes.Program.TcpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             mcu.Simulator.Control.SetTagValue((ushort)di0.Index, 1);
@@ -2501,7 +2501,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs, tcpClientConfigs: compileRes.Program.TcpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             // Wait for TCP OnConnect & DO2 == 1 over COM9 before triggering Send
@@ -2595,7 +2595,7 @@ public class RealCom7Com9HwHiltTests
             var ruleDtos = compileRes.Program!.Rules.Select(SimplePLC.Application.Mapping.RuleMapper.ToDto).ToList();
             var writer = new RuleTableWriter(client);
             var deployRes = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer)
-                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs);
+                .DeployRulesAsync(1, ruleDtos, dtuConfig: compileRes.Program.DtuConfig, httpClientConfigs: compileRes.Program.HttpClientConfigs, tcpClientConfigs: compileRes.Program.TcpClientConfigs);
             Assert.True(deployRes.IsSuccess, deployRes.ErrorMessage);
 
             // Windows loopback SYN retry takes ~2s before WSAECONNREFUSED; wait up to 6s over COM9

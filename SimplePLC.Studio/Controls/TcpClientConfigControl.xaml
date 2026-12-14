@@ -59,7 +59,7 @@
 
                             <!-- Row 0: Labels -->
                             <DockPanel Grid.Row="0" Grid.Column="0" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding RemoteHost.Length, StringFormat='{}{0}/64'}" 
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding RemoteHost.Length, StringFormat='{}{0}/63'}" 
                                            FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [TcpClientFieldHost], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [TcpClientFieldHost], Source={x:Static services:LocalizationService.Instance}}"
@@ -84,7 +84,7 @@
                             <!-- Row 1: Controls -->
                             <TextBox Grid.Row="1" Grid.Column="0" 
                                      Text="{Binding RemoteHost, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuTcpHostMaxChars}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.TcpSlotRemoteHostMaxChars}" 
                                      ToolTip="{Binding [TcpClientFieldHostTip], Source={x:Static services:LocalizationService.Instance}}" 
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
 
@@ -153,9 +153,10 @@
                                         <ComboBoxItem Content="{Binding [TcpClientOptFramingCustom], Source={x:Static services:LocalizationService.Instance}}" Tag="Custom" />
                                     </ComboBox>
                                     <TextBox Grid.Column="1" Text="{Binding CustomDelimiterText, UpdateSourceTrigger=PropertyChanged}" 
+                                             MaxLength="{x:Static proto:ModbusRegisterMap.TcpSlotDelimiterMaxChars}"
                                              Visibility="{Binding IsCustomDelimiter, Converter={StaticResource BoolToVis}}" 
                                              Width="75" Height="28" Margin="6,0,0,0" Padding="6,2" FontSize="11.5" VerticalContentAlignment="Center"
-                                             ToolTip="Ký tự ngắt khung tùy chọn (ví dụ: ; hoặc | hoặc \0)" />
+                                             ToolTip="{Binding [TcpClientCustomDelimiterTip], Source={x:Static services:LocalizationService.Instance}}" />
                                 </Grid>
                             </StackPanel>
                         </Grid>
@@ -182,18 +183,21 @@
                                 <TextBlock DockPanel.Dock="Left" Text="{Binding [TcpClientFieldTemplate], Source={x:Static services:LocalizationService.Instance}}" 
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="{}{val}" Click="InsertToken_Click" Tag="{}{val}" ToolTip="Chèn giá trị dữ liệu đo lường ({val})" 
+                                    <TextBlock Text="{Binding CustomTemplate.Length, StringFormat='{}{0}/127'}"
+                                               FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Content="{}{val}" Click="InsertToken_Click" Tag="{}{val}" ToolTip="{Binding [TokenValTip], Source={x:Static services:LocalizationService.Instance}}" 
                                             Style="{StaticResource TiaTactileBtnStyle}" Padding="6,2" Height="22" FontSize="10" Margin="0,0,4,0" />
-                                    <Button Content="{}{tag}" Click="InsertToken_Click" Tag="{}{tag}" ToolTip="Chèn tên biến Tag ({tag})" 
+                                    <Button Content="{}{tag}" Click="InsertToken_Click" Tag="{}{tag}" ToolTip="{Binding [TokenTagTip], Source={x:Static services:LocalizationService.Instance}}" 
                                             Style="{StaticResource TiaTactileBtnStyle}" Padding="6,2" Height="22" FontSize="10" Margin="0,0,4,0" />
-                                    <Button Content="{}{device}" Click="InsertToken_Click" Tag="{}{device}" ToolTip="Chèn mã định danh thiết bị ({device})" 
+                                    <Button Content="{}{device}" Click="InsertToken_Click" Tag="{}{device}" ToolTip="{Binding [TokenDeviceTip], Source={x:Static services:LocalizationService.Instance}}" 
                                             Style="{StaticResource TiaTactileBtnStyle}" Padding="6,2" Height="22" FontSize="10" Margin="0,0,4,0" />
-                                    <Button Content="{}{ts}" Click="InsertToken_Click" Tag="{}{ts}" ToolTip="Chèn timestamp UTC ({ts})" 
+                                    <Button Content="{}{ts}" Click="InsertToken_Click" Tag="{}{ts}" ToolTip="{Binding [TokenTsTip], Source={x:Static services:LocalizationService.Instance}}" 
                                             Style="{StaticResource TiaTactileBtnStyle}" Padding="6,2" Height="22" FontSize="10" />
                                 </StackPanel>
                             </DockPanel>
                             <TextBox x:Name="TxtCustomTemplate" 
                                      Text="{Binding CustomTemplate, UpdateSourceTrigger=PropertyChanged}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.TcpSlotTemplateMaxChars}"
                                      ToolTip="{Binding [TcpClientFieldTemplateTip], Source={x:Static services:LocalizationService.Instance}}"
                                      AcceptsReturn="True" AcceptsTab="True" MinLines="3" MaxLines="6"
                                      FontFamily="Consolas" FontSize="11" Padding="8,6"
@@ -262,7 +266,7 @@
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
                                      Text="{Binding RegistrationPayload, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuTcpRegistrationMaxChars}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.TcpSlotRegistrationMaxChars}" 
                                      IsEnabled="{Binding IsRegistrationEnabled}"
                                      ToolTip="{Binding [TcpClientFieldRegPayloadTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
@@ -314,7 +318,7 @@
 
                             <TextBox Grid.Row="1" Grid.Column="2" 
                                      Text="{Binding HeartbeatPayload, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.DtuTcpHeartbeatMaxChars}" 
+                                     MaxLength="{x:Static proto:ModbusRegisterMap.TcpSlotHeartbeatMaxChars}" 
                                      IsEnabled="{Binding IsHeartbeatEnabled}"
                                      ToolTip="{Binding [TcpClientFieldHeartbeatPayloadTip], Source={x:Static services:LocalizationService.Instance}}"
                                      FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />

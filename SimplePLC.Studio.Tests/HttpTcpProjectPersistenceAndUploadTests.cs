@@ -219,7 +219,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
         Assert.Equal("Authorization: Bearer abc", httpNode.CustomHeaders);
         Assert.Equal((ushort)20, httpNode.TimeoutSec);
         Assert.Equal((ushort)15, httpNode.PeriodicIntervalSec);
-        Assert.Equal("Periodic", httpNode.TriggerMode);
+        Assert.Equal("Cyclic", httpNode.TriggerMode);
 
         var tcpNode = Assert.Single(logicEditor.Nodes.OfType<TcpClientNodeViewModel>());
         Assert.Equal("192.168.10.20", tcpNode.RemoteHost);
@@ -488,13 +488,13 @@ public class HttpTcpProjectPersistenceAndUploadTests
             Assert.Equal(hdr56, readHttp[0].CustomHeaders);
             Assert.Equal(DtuHttpMethod.Put, readHttp[0].Method);
 
-            var readDtu = await reader.ReadActiveDtuConfigAsync(1);
-            Assert.NotNull(readDtu);
-            Assert.Equal(host64, readDtu!.TcpConfig!.RemoteHost);
-            Assert.Equal((ushort)9500, readDtu.TcpConfig.RemotePort);
-            Assert.Equal(hb16, readDtu.TcpConfig.HeartbeatPayload);
-            Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readDtu.TcpConfig.RegistrationType);
-            Assert.Equal(reg32, readDtu.TcpConfig.RegistrationPayload);
+            var readTcp = await reader.ReadActiveTcpClientConfigsAsync(1);
+            Assert.Single(readTcp);
+            Assert.Equal(host64[..63], readTcp[0].RemoteHost);
+            Assert.Equal((ushort)9500, readTcp[0].RemotePort);
+            Assert.Equal(hb16[..15], readTcp[0].HeartbeatPayload);
+            Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readTcp[0].RegistrationType);
+            Assert.Equal(reg32[..31], readTcp[0].RegistrationPayload);
         }
         finally
         {
@@ -1174,5 +1174,66 @@ public class HttpTcpProjectPersistenceAndUploadTests
         Assert.Single(decoded.Fields);
         Assert.Equal("123456789012345", decoded.Fields[0].Key);
         Assert.Equal("12345", decoded.Fields[0].Unit);
+    }
+
+    [Fact]
+    public void RuleCompiler_TcpClientNodes_Allows4AndRejects5thWithCapacityError()
+    {
+        bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.GATEWAY, 1, 2, 3, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var gatewayProduct, out string? buildErr,
+            hardwareCapabilities: SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        Assert.True(built, buildErr);
+
+        var tagCatalog = new TagCatalogViewModel();
+        var logicEditor = new LogicEditorViewModel(tagCatalog) { DebounceDelayMs = 0 };
+        logicEditor.Nodes.Clear();
+        logicEditor.Connections.Clear();
+
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+
+        for (int i = 0; i < 4; i++)
+        {
+            logicEditor.Nodes.Add(new TcpClientNodeViewModel($"192.168.1.{100 + i}", (ushort)(9000 + i)));
+        }
+
+        var okResult = compiler.Compile(logicEditor.Nodes, logicEditor.Connections, tagCatalog, gatewayProduct!);
+        Assert.DoesNotContain(okResult.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+        Assert.NotNull(okResult.Program);
+        Assert.Equal(4, okResult.Program!.TcpClientConfigs.Count);
+
+        logicEditor.Nodes.Add(new TcpClientNodeViewModel("192.168.1.104", 9004));
+        var failResult = compiler.Compile(logicEditor.Nodes, logicEditor.Connections, tagCatalog, gatewayProduct!);
+        Assert.Contains(failResult.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void RuleTableViewModel_PopulatesTcpServicesTab_FromCompiledProgramAndUpload()
+    {
+        bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SPLC_DeviceClass.GATEWAY, 1, 2, 3, 100, 124,
+            new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
+            out var gatewayProduct, out string? buildErr,
+            hardwareCapabilities: SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        Assert.True(built, buildErr);
+
+        var tagCatalog = new TagCatalogViewModel();
+        var ruleTable = new RuleTableViewModel(tagCatalog);
+        var logicEditor = new LogicEditorViewModel(tagCatalog, ruleTable) { DebounceDelayMs = 0 };
+        logicEditor.Nodes.Clear();
+        logicEditor.Connections.Clear();
+
+        logicEditor.Nodes.Add(new TcpClientNodeViewModel("10.10.0.1", 7001));
+        logicEditor.Nodes.Add(new TcpClientNodeViewModel("10.10.0.2", 7002));
+
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        var compileRes = compiler.Compile(logicEditor.Nodes, logicEditor.Connections, tagCatalog, gatewayProduct!);
+        Assert.NotNull(compileRes.Program);
+
+        ruleTable.UpdateSubsystemsFromProgram(compileRes.Program!);
+        Assert.Equal(2, ruleTable.TcpServiceCount);
+        Assert.Equal("10.10.0.1:7001", ruleTable.TcpServices[0].Endpoint);
+        Assert.Equal("Slot #1", ruleTable.TcpServices[1].SlotDisplay);
     }
 }

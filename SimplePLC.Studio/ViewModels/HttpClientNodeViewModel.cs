@@ -1,5 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using SimplePLC.Studio.Models;
 using SimplePLC.Studio.Services;
@@ -234,5 +237,123 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
         OutputConnectors.Add(DoneConnector);
         OutputConnectors.Add(ErrorConnector);
         OutputConnectors.Add(StatusCodeConnector);
+
+        Fields.CollectionChanged += OnFieldsCollectionChanged;
+    }
+
+    partial void OnPayloadModeChanged(string value) => SynchronizeConnectors();
+
+    private void OnFieldsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems != null)
+        {
+            foreach (HttpPayloadFieldViewModel oldField in e.OldItems)
+            {
+                oldField.PropertyChanged -= OnFieldPropertyChanged;
+                if (oldField.Connector != null)
+                {
+                    InputConnectors.Remove(oldField.Connector);
+                }
+            }
+        }
+
+        if (e.NewItems != null)
+        {
+            foreach (HttpPayloadFieldViewModel newField in e.NewItems)
+            {
+                newField.PropertyChanged += OnFieldPropertyChanged;
+            }
+        }
+
+        SynchronizeConnectors();
+    }
+
+    private void OnFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is HttpPayloadFieldViewModel field && e.PropertyName == nameof(HttpPayloadFieldViewModel.Key) && field.Connector != null)
+        {
+            string key = string.IsNullOrWhiteSpace(field.Key) ? "val" : field.Key;
+            field.Connector.Title = key;
+            field.Connector.SetBilingualDescription(
+                $"Trường dữ liệu JSON '{key}' đóng gói vào bản tin HTTP",
+                $"JSON payload field '{key}' to be sent via HTTP");
+        }
+    }
+
+    /// <summary>
+    /// Đồng bộ hệ thống chân kết nối đầu vào trên khối FBD:
+    /// ở chế độ JSON Fields (khi có trường), hiển thị chân động theo từng Field;
+    /// ở chế độ Raw/Custom hoặc khi Fields rỗng, hiển thị chân Data mặc định.
+    /// </summary>
+    public void SynchronizeConnectors()
+    {
+        if (!InputConnectors.Contains(TrigConnector))
+        {
+            InputConnectors.Insert(0, TrigConnector);
+        }
+
+        if (IsFieldsMode && Fields.Count > 0)
+        {
+            if (InputConnectors.Contains(DataConnector))
+            {
+                InputConnectors.Remove(DataConnector);
+            }
+
+            var activeConnectors = new List<ConnectorViewModel>(Fields.Count);
+            foreach (var field in Fields)
+            {
+                string key = string.IsNullOrWhiteSpace(field.Key) ? "val" : field.Key;
+                if (field.Connector == null)
+                {
+                    field.Connector = new ConnectorViewModel
+                    {
+                        Title = key,
+                        IsInput = true,
+                        IsEvent = false,
+                        Node = this
+                    };
+                }
+                else
+                {
+                    field.Connector.Title = key;
+                }
+
+                field.Connector.SetBilingualDescription(
+                    $"Trường dữ liệu JSON '{key}' đóng gói vào bản tin HTTP",
+                    $"JSON payload field '{key}' to be sent via HTTP");
+                activeConnectors.Add(field.Connector);
+            }
+
+            var obsolete = InputConnectors
+                .Where(c => c != TrigConnector && !activeConnectors.Contains(c))
+                .ToList();
+            foreach (var c in obsolete)
+            {
+                InputConnectors.Remove(c);
+            }
+
+            foreach (var c in activeConnectors)
+            {
+                if (!InputConnectors.Contains(c))
+                {
+                    InputConnectors.Add(c);
+                }
+            }
+        }
+        else
+        {
+            var dynamicFields = InputConnectors
+                .Where(c => c != TrigConnector && c != DataConnector)
+                .ToList();
+            foreach (var c in dynamicFields)
+            {
+                InputConnectors.Remove(c);
+            }
+
+            if (!InputConnectors.Contains(DataConnector))
+            {
+                InputConnectors.Add(DataConnector);
+            }
+        }
     }
 }

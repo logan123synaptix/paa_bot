@@ -186,7 +186,7 @@ public partial class LogicEditorViewModel
                 var mqttPubNode = new MqttPublishNodeViewModel(dataTag, mq.Topic)
                 {
                     Qos = mq.Qos,
-                    PublishMode = mq.PublishMode,
+                    PublishMode = string.Equals(mq.PublishMode, "Periodic", StringComparison.OrdinalIgnoreCase) ? "Cyclic" : mq.PublishMode,
                     IntervalMs = mq.IntervalMs,
                     PayloadMode = mq.PayloadMode,
                     Deadband = mq.Deadband,
@@ -382,7 +382,7 @@ public partial class LogicEditorViewModel
                     CustomHeaders = h.CustomHeaders ?? string.Empty,
                     TimeoutSec = h.TimeoutSec > 0 ? h.TimeoutSec : (ushort)10,
                     PeriodicIntervalSec = h.PeriodicIntervalSec > 0 ? h.PeriodicIntervalSec : (ushort)5,
-                    TriggerMode = h.TriggerMode == DtuHttpTriggerMode.Periodic ? "Periodic" : "OnDataReceived",
+                    TriggerMode = h.TriggerMode == DtuHttpTriggerMode.Periodic ? "Cyclic" : "Event",
                     PayloadMode = payloadMode,
                     CustomTemplate = h.CustomTemplate ?? string.Empty,
                     DataTag = dataTag,
@@ -447,8 +447,84 @@ public partial class LogicEditorViewModel
             }
         }
 
-        // 5.4. Dựng lại khối DTU TCP Client từ DtuConfig nếu thiết bị đang bật DTU (HTTP Client dùng 5.3 Option A)
-        if (config.DtuConfig != null && config.DtuConfig.Enabled)
+        // 5.4. Dựng lại tối đa 4 khối TCP Client độc lập từ 0x3900..0x3B7F
+        if (config.TcpClientConfigs != null && config.TcpClientConfigs.Count > 0)
+        {
+            foreach (var t in config.TcpClientConfigs)
+            {
+                var dataTag = t.DataTagIndex.HasValue
+                    ? TagCatalog.AllTags.FirstOrDefault(tag => tag.Kind != TagKind.None && tag.Index == t.DataTagIndex.Value)
+                    : null;
+
+                string delimStr = t.FramingDelimiterMode switch
+                {
+                    0 => "None",
+                    1 => "CRLF",
+                    2 => "LF",
+                    3 => "Custom",
+                    _ => "CRLF"
+                };
+
+                var tcpNode = new TcpClientNodeViewModel(
+                    string.IsNullOrWhiteSpace(t.RemoteHost) ? "192.168.1.100" : t.RemoteHost,
+                    t.RemotePort > 0 ? t.RemotePort : (ushort)8888)
+                {
+                    ReconnectDelaySec = t.ReconnectDelaySec,
+                    HeartbeatIntervalSec = t.HeartbeatIntervalSec,
+                    HeartbeatPayload = t.HeartbeatPayload ?? string.Empty,
+                    RegistrationType = t.RegistrationType.ToString(),
+                    RegistrationPayload = t.RegistrationPayload ?? string.Empty,
+                    PayloadMode = t.PayloadMode == DtuPayloadMode.Custom ? "Custom" : "Raw",
+                    CustomTemplate = t.CustomTemplate ?? string.Empty,
+                    FramingDelimiter = delimStr,
+                    CustomDelimiterText = t.CustomDelimiterText ?? ";",
+                    DataTag = dataTag,
+                    Location = new Point(560, currentY)
+                };
+                Nodes.Add(tcpNode);
+
+                if (t.SendTagIndex.HasValue)
+                {
+                    var sendTag = TagCatalog.AllTags.FirstOrDefault(tag => tag.Kind != TagKind.None && tag.Index == t.SendTagIndex.Value);
+                    if (sendTag != null)
+                    {
+                        var inSend = new InputNodeViewModel(sendTag) { Location = new Point(260, currentY) };
+                        Nodes.Add(inSend);
+                        Connect(inSend.OutputConnectors[0], tcpNode.SendConnector);
+                    }
+                }
+
+                void WireTcpOutput(ushort? tagIndex, ConnectorViewModel sourceConn, int yOffset)
+                {
+                    if (!tagIndex.HasValue) return;
+                    var matchedRules = ruleList.Where(r => r.TriggerTag?.Index == tagIndex.Value).ToList();
+                    foreach (var mr in matchedRules)
+                    {
+                        consumedRuleIds.Add(mr.Id);
+                    }
+
+                    var outTag = matchedRules.FirstOrDefault()?.ActionTag
+                        ?? TagCatalog.AllTags.FirstOrDefault(tag => tag.Kind != TagKind.None && tag.Index == tagIndex.Value);
+                    if (outTag == null) return;
+                    var actOut = new ActionNodeViewModel(outTag)
+                    {
+                        ActionType = ActionType.SET_TAG,
+                        ActionParam = 1,
+                        Location = new Point(880, currentY + yOffset)
+                    };
+                    Nodes.Add(actOut);
+                    Connect(sourceConn, actOut.InputConnectors[0]);
+                }
+
+                WireTcpOutput(t.ConnectedTagIndex, tcpNode.ConnectedConnector, -40);
+                WireTcpOutput(t.DoneTagIndex, tcpNode.DoneConnector, 30);
+                WireTcpOutput(t.ErrorTagIndex, tcpNode.ErrorConnector, 100);
+
+                currentY += 220;
+            }
+        }
+        // 5.4b. Fallback Dựng lại khối DTU TCP Client từ DtuConfig nếu thiết bị đang bật DTU Serial Bridge
+        else if (config.DtuConfig != null && config.DtuConfig.Enabled)
         {
             var dtu = config.DtuConfig;
             if (dtu.TcpConfig != null && (dtu.UplinkMode == DtuUplinkMode.TcpClient || dtu.UplinkMode == DtuUplinkMode.TcpServer || dtu.TcpConfig.Enabled))
@@ -458,7 +534,7 @@ public partial class LogicEditorViewModel
                     string.IsNullOrWhiteSpace(t.RemoteHost) ? "192.168.1.100" : t.RemoteHost,
                     t.RemotePort > 0 ? t.RemotePort : (ushort)8888)
                 {
-                    ReconnectDelaySec = t.ReconnectDelaySec > 0 ? t.ReconnectDelaySec : (ushort)5,
+                    ReconnectDelaySec = t.ReconnectDelaySec,
                     HeartbeatIntervalSec = t.HeartbeatIntervalSec > 0 ? t.HeartbeatIntervalSec : (ushort)30,
                     HeartbeatPayload = t.HeartbeatPayload ?? string.Empty,
                     RegistrationType = t.RegistrationType.ToString(),

@@ -1125,6 +1125,26 @@ public sealed class RuleCompiler : IRuleCompiler
                     break;
 
                 case HttpClientNodeViewModel http:
+                    ushort? ResolveConnectedSourceTag(ConnectionViewModel? conn)
+                    {
+                        if (conn?.Source?.Node is InputNodeViewModel srcIn && srcIn.Tag != null)
+                            return ResolveTagIndex(srcIn.Tag, targetProduct);
+                        if (conn?.Source?.Node is ScaleNodeViewModel srcScl && srcScl.OutputTag != null)
+                            return ResolveTagIndex(srcScl.OutputTag, targetProduct);
+                        if (conn?.Source?.Node is MathNodeViewModel srcMth && srcMth.OutputTag != null)
+                            return ResolveTagIndex(srcMth.OutputTag, targetProduct);
+                        if (conn?.Source?.Node is ModbusReadNodeViewModel srcMb)
+                        {
+                            var mbPin = srcMb.Pins.FirstOrDefault(p =>
+                                p.Connector == conn.Source ||
+                                string.Equals(p.Label, conn.Source.Title, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(p.DisplayTitle, conn.Source.Title, StringComparison.OrdinalIgnoreCase));
+                            if (mbPin?.TargetTag != null)
+                                return ResolveTagIndex(mbPin.TargetTag, targetProduct);
+                        }
+                        return null;
+                    }
+
                     ushort? httpDataTag = http.DataTag != null && http.DataTag.Kind != TagKind.None
                         ? ResolveTagIndex(http.DataTag, targetProduct)
                         : null;
@@ -1132,27 +1152,31 @@ public sealed class RuleCompiler : IRuleCompiler
                     {
                         var httpDataConn = connectionList.FirstOrDefault(c => c.Target?.Node == http &&
                             (c.Target == http.DataConnector || string.Equals(c.Target.Title, "Data", StringComparison.OrdinalIgnoreCase)));
-                        if (httpDataConn?.Source?.Node is InputNodeViewModel hIn && hIn.Tag != null)
+                        httpDataTag = ResolveConnectedSourceTag(httpDataConn);
+                    }
+
+                    var compiledHttpFields = new List<SimplePLC.Protocol.Dto.MqttPayloadFieldDto>();
+                    foreach (var f in http.Fields)
+                    {
+                        var fConn = connectionList.FirstOrDefault(c => c.Target?.Node == http &&
+                            (c.Target == f.Connector || (!string.IsNullOrEmpty(f.Key) && string.Equals(c.Target.Title, f.Key, StringComparison.OrdinalIgnoreCase))));
+                        ushort? resolvedFieldTag = ResolveConnectedSourceTag(fConn);
+                        if (!resolvedFieldTag.HasValue && f.Tag != null && f.Tag.Kind != TagKind.None)
                         {
-                            httpDataTag = ResolveTagIndex(hIn.Tag, targetProduct);
+                            resolvedFieldTag = ResolveTagIndex(f.Tag, targetProduct);
                         }
-                        else if (httpDataConn?.Source?.Node is ScaleNodeViewModel hScl && hScl.OutputTag != null)
+
+                        if (resolvedFieldTag.HasValue)
                         {
-                            httpDataTag = ResolveTagIndex(hScl.OutputTag, targetProduct);
-                        }
-                        else if (httpDataConn?.Source?.Node is MathNodeViewModel hMth && hMth.OutputTag != null)
-                        {
-                            httpDataTag = ResolveTagIndex(hMth.OutputTag, targetProduct);
-                        }
-                        else if (httpDataConn?.Source?.Node is ModbusReadNodeViewModel hMb)
-                        {
-                            var mbPin = hMb.Pins.FirstOrDefault(p => p.Connector == httpDataConn.Source);
-                            if (mbPin?.TargetTag != null)
+                            compiledHttpFields.Add(new SimplePLC.Protocol.Dto.MqttPayloadFieldDto
                             {
-                                httpDataTag = ResolveTagIndex(mbPin.TargetTag, targetProduct);
-                            }
+                                Key = f.Key ?? string.Empty,
+                                Unit = f.Unit ?? string.Empty,
+                                TagIndex = resolvedFieldTag.Value
+                            });
                         }
                     }
+
                     graph.Nodes.Add(new LogicNode
                     {
                         Id = http.Id,
@@ -1169,15 +1193,7 @@ public sealed class RuleCompiler : IRuleCompiler
                             PeriodicIntervalSec = http.PeriodicIntervalSec,
                             PayloadMode = http.PayloadMode,
                             CustomTemplate = http.CustomTemplate,
-                            Fields = http.Fields
-                                .Where(f => f.Tag != null && f.Tag.Kind != TagKind.None)
-                                .Select(f => new SimplePLC.Protocol.Dto.MqttPayloadFieldDto
-                                {
-                                    Key = f.Key ?? string.Empty,
-                                    Unit = f.Unit ?? string.Empty,
-                                    TagIndex = ResolveTagIndex(f.Tag!, targetProduct)
-                                })
-                                .ToList()
+                            Fields = compiledHttpFields
                         }
                     });
                     break;
@@ -1406,7 +1422,19 @@ public sealed class RuleCompiler : IRuleCompiler
             }
         }
 
-        foreach (var tcp in nodeList.OfType<TcpClientNodeViewModel>())
+        var tcpNodesList = nodeList.OfType<TcpClientNodeViewModel>().ToList();
+        if (tcpNodesList.Count > SimplePLC.Protocol.Constants.ModbusRegisterMap.TcpClientMaxBlocks)
+        {
+            string msg = isVi
+                ? $"Số lượng khối TCP Client ({tcpNodesList.Count}) vượt quá giới hạn tối đa {SimplePLC.Protocol.Constants.ModbusRegisterMap.TcpClientMaxBlocks} slot của phần cứng."
+                : $"TCP Client count ({tcpNodesList.Count}) exceeds maximum hardware limit of {SimplePLC.Protocol.Constants.ModbusRegisterMap.TcpClientMaxBlocks} slots.";
+            studioDiagnostics.Add(new SimplePLC.Studio.Models.Diagnostic(
+                SimplePLC.Studio.Models.DiagnosticSeverity.Error,
+                msg,
+                NodeId: tcpNodesList[SimplePLC.Protocol.Constants.ModbusRegisterMap.TcpClientMaxBlocks].Id));
+        }
+
+        foreach (var tcp in tcpNodesList)
         {
             if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(tcp.RemoteHost, out string hostErr))
             {

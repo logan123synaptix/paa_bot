@@ -851,8 +851,7 @@ public partial class DeployViewModel : ObservableObject
                                  (product?.SupportsTransparentStream == true);
             var fbdHttpNode = _logicEditorVM?.Nodes.OfType<HttpClientNodeViewModel>().FirstOrDefault();
             var fbdTcpNode = _logicEditorVM?.Nodes.OfType<TcpClientNodeViewModel>().FirstOrDefault();
-            bool hasDtuCanvasNodes = fbdTcpNode != null;
-            bool isDtuEnabled = isDtuHardware && ((meta?.DtuConfig != null && meta.DtuConfig.Enabled) || hasDtuCanvasNodes);
+            bool isDtuEnabled = isDtuHardware && meta?.DtuConfig != null && meta.DtuConfig.Enabled;
             bool hasModbusPortConfig = meta?.ModbusPorts != null && meta.ModbusPorts.Any(p => p.Enabled);
 
             if (ruleTable.Count == 0)
@@ -1196,56 +1195,7 @@ public partial class DeployViewModel : ObservableObject
                     : $"[DTU Gateway] Detected DTU configuration (Serial: {dtuConfigDto.SerialMode}, Uplink: {dtuConfigDto.UplinkMode}, Port: {dtuConfigDto.PortIndex + 1}) -> Deploying to MCU partition 0x1640..0x16BF.");
             }
 
-            // Synthesis from FBD Canvas (TcpClientNodeViewModel -> DTU 0x1640..0x16BF; HttpClientNodeViewModel uses Option A 0x2000+)
-            if (isDtuHardware && fbdTcpNode != null)
-            {
-                dtuConfigDto ??= new DtuConfigDto
-                {
-                    Enabled = true,
-                    PortIndex = 0,
-                    SerialMode = DtuSerialMode.Transference
-                };
-
-                dtuConfigDto.Enabled = true;
-                dtuConfigDto.UplinkMode = DtuUplinkMode.TcpClient;
-                dtuConfigDto.PayloadMode = fbdTcpNode.IsRawMode ? DtuPayloadMode.Raw : DtuPayloadMode.Custom;
-                dtuConfigDto.TcpConfig = new DtuTcpConfigDto
-                {
-                    Enabled = true,
-                    SocketMode = DtuTcpSocketMode.Client,
-                    RemoteHost = fbdTcpNode.RemoteHost ?? string.Empty,
-                    RemotePort = fbdTcpNode.RemotePort,
-                    ReconnectDelaySec = fbdTcpNode.ReconnectDelaySec,
-                    HeartbeatIntervalSec = fbdTcpNode.HeartbeatIntervalSec,
-                    HeartbeatPayload = fbdTcpNode.HeartbeatPayload ?? string.Empty,
-                    RegistrationType = fbdTcpNode.RegistrationType switch
-                    {
-                        "OnConnect" => DtuTcpRegistrationType.OnConnect,
-                        "PrependToEveryPacket" => DtuTcpRegistrationType.PrependToEveryPacket,
-                        _ => DtuTcpRegistrationType.None
-                    },
-                    RegistrationPayload = fbdTcpNode.RegistrationPayload ?? string.Empty
-                };
-
-                var compiledDtu = _logicEditorVM?.CurrentProgram?.DtuConfig;
-                if (compiledDtu != null)
-                {
-                    dtuConfigDto.HttpTrigTagIndex = compiledDtu.HttpTrigTagIndex;
-                    dtuConfigDto.HttpBusyTagIndex = compiledDtu.HttpBusyTagIndex;
-                    dtuConfigDto.HttpDoneTagIndex = compiledDtu.HttpDoneTagIndex;
-                    dtuConfigDto.HttpErrorTagIndex = compiledDtu.HttpErrorTagIndex;
-                    dtuConfigDto.HttpStatusTagIndex = compiledDtu.HttpStatusTagIndex;
-                    dtuConfigDto.TcpSendTagIndex = compiledDtu.TcpSendTagIndex;
-                    dtuConfigDto.TcpConnectedTagIndex = compiledDtu.TcpConnectedTagIndex;
-                    dtuConfigDto.TcpDoneTagIndex = compiledDtu.TcpDoneTagIndex;
-                    dtuConfigDto.TcpErrorTagIndex = compiledDtu.TcpErrorTagIndex;
-                }
-
-                bool isVi = LocalizationService.Instance.IsVietnamese;
-                AppendLog(isVi
-                    ? $"[DTU Gateway FBD] Tự động tổng hợp cấu hình từ khối Canvas ({fbdTcpNode.Title}) -> Nạp xuống MCU."
-                    : $"[DTU Gateway FBD] Synthesized configuration from Canvas block ({fbdTcpNode.Title}) -> Deploying to MCU.");
-            }
+            // TcpClientNodeViewModel uses independent TCP slots (0x3900..0x3B7F); 0x1640..0x16BF is reserved for DTU Serial Bridge (meta.DtuConfig).
 
             // MQTT TLS / mTLS Certificates (SPLC-SPEC-MQTT-003)
             MqttTlsCertificatesDto? tlsCertificates = null;
@@ -1349,7 +1299,8 @@ public partial class DeployViewModel : ObservableObject
                 slaveId: 1,
                 ct: default,
                 progressLogger: AppendLog,
-                httpClientConfigs: _logicEditorVM?.CurrentProgram?.HttpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>()).ConfigureAwait(true);
+                httpClientConfigs: _logicEditorVM?.CurrentProgram?.HttpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>(),
+                tcpClientConfigs: _logicEditorVM?.CurrentProgram?.TcpClientConfigs ?? Array.Empty<TcpClientSlotConfigDto>()).ConfigureAwait(true);
 
             if (deployResult.IsSuccess)
             {

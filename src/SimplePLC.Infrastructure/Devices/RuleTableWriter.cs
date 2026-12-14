@@ -90,7 +90,8 @@ public sealed class RuleTableWriter : IRuleTableWriter
         MqttTlsCertificatesDto? tlsCertificates = null,
         CancellationToken cancellationToken = default,
         Action<string>? progressLogger = null,
-        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null)
+        IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null)
     {
         // 0. Nạp bảng kiểu dữ liệu Tag Catalog (0x0080..0x00BF, 64 thanh ghi = 128 bytes)
         if (tagDataTypes != null && tagDataTypes.Count > 0)
@@ -152,6 +153,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
         // 3. Nạp cấu hình MQTT Telemetry & Broker (0x2000, 0x2300, 0x2500) nếu thiết bị có năng lực MQTT tương ứng (0x0A08)
         bool hasHttpOutboundWork = httpClientConfigs != null && httpClientConfigs.Count > 0;
         bool hasHttpSlotWork = httpClientConfigs != null;
+        bool hasTcpSlotWork = tcpClientConfigs != null && tcpClientConfigs.Count > 0;
         bool hasMqttPub = mqttConfigs != null && mqttConfigs.Count > 0;
         bool hasMqttSub = mqttSubConfigs != null && mqttSubConfigs.Count > 0;
         bool hasBroker = brokerConfig != null && brokerConfig.Enabled;
@@ -170,11 +172,12 @@ public sealed class RuleTableWriter : IRuleTableWriter
         bool isMqttSubSupported = false;
         bool isMqttTlsSupported = false;
         bool isHttpCapSupported = false;
+        bool isTcpCapSupported = false;
         SPLC_HardwareCapabilities caps = SPLC_HardwareCapabilities.NONE;
         Exception? capsReadException = null;
 
         bool hasCapabilitiesChecked = false;
-        if (hasMqttWork || hasModbusWork || hasDtuWork || hasHttpSlotWork || mqttConfigs != null || brokerConfig != null || mqttSubConfigs != null)
+        if (hasMqttWork || hasModbusWork || hasDtuWork || hasHttpSlotWork || hasTcpSlotWork || mqttConfigs != null || brokerConfig != null || mqttSubConfigs != null || tcpClientConfigs != null)
         {
             hasCapabilitiesChecked = true;
             try
@@ -194,7 +197,8 @@ public sealed class RuleTableWriter : IRuleTableWriter
                     isMqttSubSupported = (caps & SPLC_HardwareCapabilities.MQTT_SUB) != 0;
                     isMqttTlsSupported = (caps & SPLC_HardwareCapabilities.MQTT_TLS_CERT) != 0;
                     isHttpCapSupported = (caps & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
-                    progressLogger?.Invoke($"[CAPS] MCU capabilities: 0x{(uint)caps:X8} (MQTT_PUB: {isMqttPubSupported}, MQTT_SUB: {isMqttSubSupported}, MQTT_TLS: {isMqttTlsSupported}, HTTP: {isHttpCapSupported})");
+                    isTcpCapSupported = (caps & SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
+                    progressLogger?.Invoke($"[CAPS] MCU capabilities: 0x{(uint)caps:X8} (MQTT_PUB: {isMqttPubSupported}, MQTT_SUB: {isMqttSubSupported}, MQTT_TLS: {isMqttTlsSupported}, HTTP: {isHttpCapSupported}, TCP: {isTcpCapSupported})");
                 }
                 else
                 {
@@ -236,6 +240,16 @@ public sealed class RuleTableWriter : IRuleTableWriter
                         SPLC_ErrorCode.UNSUPPORTED,
                         0,
                         $"Device does not support HTTP Client (Reported caps: 0x{(uint)caps:X8}, missing HTTP_CLIENT 0x1000 at 0x0A08). Deployment aborted for safety.");
+                }
+
+                if (hasTcpSlotWork && !isTcpCapSupported)
+                {
+                    return new RuleDeployResult(
+                        false,
+                        (ushort)SPLC_CommandStatus.ERROR,
+                        SPLC_ErrorCode.UNSUPPORTED,
+                        0,
+                        $"Device does not support TCP Client (Reported caps: 0x{(uint)caps:X8}, missing TRANSPARENT_STREAM 0x2000 at 0x0A08). Deployment aborted for safety.");
                 }
 
                 if (hasMqttPub && !isMqttPubSupported)
@@ -655,55 +669,51 @@ public sealed class RuleTableWriter : IRuleTableWriter
 
         if ((hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported)) || hasHttpOutboundDeployment || hasOutboundWrite)
         {
-            progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{ModbusRegisterMap.MqttGlobalCommitCmdAddress:X04}...");
-            await _client.WriteSingleRegisterAsync(
-                slaveId,
-                ModbusRegisterMap.MqttGlobalCommitCmdAddress,
-                ModbusRegisterMap.MqttGlobalCommitMagic,
-                cancellationToken).ConfigureAwait(false);
-
-            var commitStatusRegs = await _client.ReadHoldingRegistersAsync(
-                slaveId,
-                ModbusRegisterMap.MqttGlobalCommitStatusAddress,
-                2,
-                cancellationToken).ConfigureAwait(false);
-
-            ushort commitStatus = commitStatusRegs[0];
-            ushort commitErrorCode = commitStatusRegs[1];
-
-            if (commitStatus == 3 || commitErrorCode != 0) // 3 = ERROR; ErrorCode == 7 (FLASH) also must alert user even if Status == SUCCESS
+            var commitFailResult = await CommitGlobalCommunicationAsync(slaveId, progressLogger, cancellationToken).ConfigureAwait(false);
+            if (commitFailResult != null)
             {
-                string errMsg = commitErrorCode switch
-                {
-                    1 => "MQTT Pub block is enabled with an empty topic (TOPIC_EMPTY).",
-                    2 => "MQTT Broker or Last Will configuration was rejected (BROKER_INVALID).",
-                    3 => "MQTT Pub template has invalid syntax or token (JSON_SYNTAX).",
-                    4 => "MQTT Pub payload exceeds 512 bytes worst-case buffer limit (TOO_LONG).",
-                    5 => "Communication block has non-zero reserved registers (RESERVED_NONZERO).",
-                    6 => "Outbound slot has invalid field or unsupported configuration (INVALID_FIELD).",
-                    7 => "Configuration is active in RAM, but failed to save to Flash and will be lost on reboot. Please Deploy again (ERR_FLASH).",
-                    8 => "HTTP Client URL is empty or invalid (URL_INVALID).",
-                    _ => $"MQTT/HTTP Global Commit failed with error code 0x{commitErrorCode:X04}."
-                };
-
-                progressLogger?.Invoke($"[MQTT COMMIT ERROR] {errMsg}");
-                return new RuleDeployResult(
-                    false,
-                    (ushort)SPLC_CommandStatus.ERROR,
-                    (SPLC_ErrorCode)commitErrorCode,
-                    0,
-                    $"MQTT Global Commit failed: {errMsg}");
+                return commitFailResult;
             }
-
-            progressLogger?.Invoke($"[MQTT COMMIT OK] Global MQTT configuration committed successfully (Status={commitStatus}).");
         }
 
-        // 5. Tiến hành Staging và Commit Rule Table trước khi kích hoạt DTU Routing (0x1680)
+        // 5. Tiến hành Staging và Commit Rule Table trước khi kích hoạt TCP Client (0x3900) & DTU Routing (0x1680)
         // để đảm bảo Rule Engine đã sẵn sàng bắt cạnh lên (ON_RISE) của các cờ trạng thái TCP/HTTP ngay từ chu kỳ quét đầu tiên.
         var ruleResult = await DeployRulesAsync(slaveId, rules, cancellationToken).ConfigureAwait(false);
         if (!ruleResult.IsSuccess)
         {
             return ruleResult;
+        }
+
+        // 5.5 Nạp 4 slot TCP Client độc lập (0x3900..0x3B7F) & xác thực qua 0x38E0 sau khi Rule Table đã sẵn sàng
+        bool hasTcpSlotWrite = isTcpCapSupported && tcpClientConfigs != null;
+        if (hasTcpSlotWrite)
+        {
+            int tcpCount = Math.Min(tcpClientConfigs!.Count, ModbusRegisterMap.TcpClientMaxBlocks);
+            for (int i = 0; i < tcpCount; i++)
+            {
+                var blockRegs = new ushort[ModbusRegisterMap.TcpClientRegistersPerBlock];
+                TcpClientCodec.Encode(tcpClientConfigs[i], blockRegs);
+
+                ushort blockStartAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (i * ModbusRegisterMap.TcpClientRegistersPerBlock));
+                progressLogger?.Invoke($"[TCP CLIENT] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (TCP Slot {i})...");
+                var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(blockStartAddr, blockRegs.AsMemory());
+                foreach (var (chunkAddress, chunkMemory) in chunks)
+                {
+                    await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            for (int j = tcpCount; j < ModbusRegisterMap.TcpClientMaxBlocks; j++)
+            {
+                ushort staleBlockAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (j * ModbusRegisterMap.TcpClientRegistersPerBlock));
+                await _client.WriteSingleRegisterAsync(slaveId, staleBlockAddr, 0, cancellationToken).ConfigureAwait(false);
+            }
+
+            var tcpCommitFail = await CommitGlobalCommunicationAsync(slaveId, progressLogger, cancellationToken).ConfigureAwait(false);
+            if (tcpCommitFail != null)
+            {
+                return tcpCommitFail;
+            }
         }
 
         // 6. Nạp hoặc xóa sạch cấu hình DTU Gateway (0x1640 - 0x16BF) nếu phần cứng hỗ trợ (SPLC-SPEC-DTU-001)
@@ -1133,5 +1143,54 @@ public sealed class RuleTableWriter : IRuleTableWriter
 
         progressLogger?.Invoke($"[MQTT TLS OK] {certName} committed successfully to MCU Flash (CRC-16: 0x{localCrc:X04}).");
         return new RuleDeployResult(true, 0, SPLC_ErrorCode.NONE, 0);
+    }
+
+    private async Task<RuleDeployResult?> CommitGlobalCommunicationAsync(
+        byte slaveId,
+        Action<string>? progressLogger,
+        CancellationToken cancellationToken)
+    {
+        progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{ModbusRegisterMap.MqttGlobalCommitCmdAddress:X04}...");
+        await _client.WriteSingleRegisterAsync(
+            slaveId,
+            ModbusRegisterMap.MqttGlobalCommitCmdAddress,
+            ModbusRegisterMap.MqttGlobalCommitMagic,
+            cancellationToken).ConfigureAwait(false);
+
+        var commitStatusRegs = await _client.ReadHoldingRegistersAsync(
+            slaveId,
+            ModbusRegisterMap.MqttGlobalCommitStatusAddress,
+            2,
+            cancellationToken).ConfigureAwait(false);
+
+        ushort commitStatus = commitStatusRegs[0];
+        ushort commitErrorCode = commitStatusRegs[1];
+
+        if (commitStatus == 3 || commitErrorCode != 0) // 3 = ERROR; ErrorCode == 7 (FLASH) also must alert user even if Status == SUCCESS
+        {
+            string errMsg = commitErrorCode switch
+            {
+                1 => "MQTT Pub block is enabled with an empty topic (TOPIC_EMPTY).",
+                2 => "MQTT Broker or Last Will configuration was rejected (BROKER_INVALID).",
+                3 => "MQTT Pub template has invalid syntax or token (JSON_SYNTAX).",
+                4 => "MQTT Pub payload exceeds 512 bytes worst-case buffer limit (TOO_LONG).",
+                5 => "Communication block has non-zero reserved registers (RESERVED_NONZERO).",
+                6 => "Outbound slot has invalid field or unsupported configuration (INVALID_FIELD).",
+                7 => "Configuration is active in RAM, but failed to save to Flash and will be lost on reboot. Please Deploy again (ERR_FLASH).",
+                8 => "HTTP Client URL is empty or invalid (URL_INVALID).",
+                _ => $"MQTT/HTTP Global Commit failed with error code 0x{commitErrorCode:X04}."
+            };
+
+            progressLogger?.Invoke($"[MQTT COMMIT ERROR] {errMsg}");
+            return new RuleDeployResult(
+                false,
+                (ushort)SPLC_CommandStatus.ERROR,
+                (SPLC_ErrorCode)commitErrorCode,
+                0,
+                $"MQTT Global Commit failed: {errMsg}");
+        }
+
+        progressLogger?.Invoke($"[MQTT COMMIT OK] Global MQTT configuration committed successfully (Status={commitStatus}).");
+        return null;
     }
 }

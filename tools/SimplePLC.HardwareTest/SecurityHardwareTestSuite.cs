@@ -220,6 +220,11 @@ internal static class SecurityHardwareTestSuite
             bool blocked = false;
             try { await client.ReadHoldingRegistersAsync(slaveId, ModbusRegisterMap.RuleCountStagedAddress, 1, ct); }
             catch (InvalidOperationException) { blocked = true; }
+            catch (SimplePLC.Protocol.Exceptions.ModbusProtocolException ex)
+                when (ex.ExceptionCode == SimplePLC.Protocol.Enums.ModbusExceptionCode.SlaveDeviceFailure)
+            {
+                blocked = true;
+            }
             AssertTrue(blocked, "Register read should be blocked while locked.");
 
             AssertTrue(!await client.UnlockPlcAsync("WrongPwd", ct), "Wrong password must fail.");

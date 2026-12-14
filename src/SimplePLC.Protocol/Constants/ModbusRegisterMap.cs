@@ -376,8 +376,33 @@ public static class ModbusRegisterMap
     public const ushort MqttGlobalCommitActivePubCountAddress = 0x38E3;
     public const ushort MqttGlobalCommitActiveSubCountAddress = 0x38E4;
     public const ushort MqttGlobalCommitActiveHttpCountAddress = 0x38E5;
+    public const ushort MqttGlobalCommitActiveTcpCountAddress = 0x38E6;
     public const ushort MqttGlobalCommitReservedAddress = MqttGlobalCommitActiveHttpCountAddress;
     public const ushort MqttGlobalCommitMagic = 0xA5A5;
+
+    // ==========================================
+    // 2.5.2 PHÂN VÙNG TCP CLIENT SLOTS ĐỘC LẬP (0x3900 - 0x3B7F)
+    // 4 Slots * 160 Registers (320 Bytes) = 640 Registers
+    // ==========================================
+    public const ushort TcpClientTableBaseAddress = 0x3900;
+    public const int TcpClientMaxBlocks = 4;
+    public const int TcpClientRegistersPerBlock = 160;
+    public const ushort TcpClientTableTotalLength = TcpClientMaxBlocks * TcpClientRegistersPerBlock; // 640 registers (0x3900..0x3B7F)
+    public const int TcpSlotRemoteHostOffsetRegisters = 16;
+    public const int TcpSlotRemoteHostRegisters = 32;
+    public const int TcpSlotRemoteHostMaxChars = 63;       // 63 bytes + NUL in 64B
+    public const int TcpSlotHeartbeatOffsetRegisters = 48;
+    public const int TcpSlotHeartbeatRegisters = 8;
+    public const int TcpSlotHeartbeatMaxChars = 15;        // 15 bytes + NUL in 16B
+    public const int TcpSlotRegistrationOffsetRegisters = 56;
+    public const int TcpSlotRegistrationRegisters = 16;
+    public const int TcpSlotRegistrationMaxChars = 31;     // 31 bytes + NUL in 32B
+    public const int TcpSlotDelimiterOffsetRegisters = 72;
+    public const int TcpSlotDelimiterRegisters = 8;
+    public const int TcpSlotDelimiterMaxChars = 15;        // 15 bytes + NUL in 16B
+    public const int TcpSlotTemplateOffsetRegisters = 80;
+    public const int TcpSlotTemplateRegisters = 64;
+    public const int TcpSlotTemplateMaxChars = 127;        // 127 bytes + NUL in 128B
 
     public const ushort MqttCertCommitMagic = 0xA5A5;
 

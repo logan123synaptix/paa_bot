@@ -18,6 +18,8 @@ public sealed class PeripheralExtractionResult
     public List<DirectWriteConfigDto> DirectWriteConfigs { get; } = new();
     /// <summary>Option A unified Outbound HTTP_CLIENT slot configurations (BlockKind = 1).</summary>
     public List<HttpClientSlotConfigDto> HttpClientConfigs { get; } = new();
+    /// <summary>Independent TCP_CLIENT slot configurations (0x3900..0x3B7F, up to 4 slots).</summary>
+    public List<TcpClientSlotConfigDto> TcpClientConfigs { get; } = new();
     public DtuTcpConfigDto? DtuTcpConfig { get; set; }
     public DtuConfigDto? DtuConfig { get; set; }
     public List<CompileDiagnostic> Diagnostics { get; } = new();
@@ -411,7 +413,10 @@ public static class PeripheralConfigExtractor
                     BlockIndex = (byte)Math.Min(mqttNodes.Count + i, ModbusRegisterMap.MqttMaxBlocks - 1),
                     Enabled = true,
                     Method = string.Equals(hData.Method, "PUT", StringComparison.OrdinalIgnoreCase) ? DtuHttpMethod.Put : DtuHttpMethod.Post,
-                    TriggerMode = string.Equals(hData.TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase) ? DtuHttpTriggerMode.Periodic : DtuHttpTriggerMode.OnDataReceived,
+                    TriggerMode = (string.Equals(hData.TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase)
+                                   || string.Equals(hData.TriggerMode, "Cyclic", StringComparison.OrdinalIgnoreCase))
+                        ? DtuHttpTriggerMode.Periodic
+                        : DtuHttpTriggerMode.OnDataReceived,
                     PayloadMode = payloadMode,
                     TimeoutSec = hData.TimeoutSec,
                     PeriodicIntervalSec = hData.PeriodicIntervalSec,
@@ -442,34 +447,59 @@ public static class PeripheralConfigExtractor
                     : DtuPayloadMode.Custom;
             }
 
-            var firstTcp = tcpNodes.FirstOrDefault();
-            if (firstTcp?.TcpClientData != null)
+            if (tcpNodes.Count > ModbusRegisterMap.TcpClientMaxBlocks)
             {
-                var tData = firstTcp.TcpClientData;
-                compiledDtu.Enabled = true;
-                compiledDtu.UplinkMode = DtuUplinkMode.TcpClient;
-                compiledDtu.PayloadMode = string.Equals(tData.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase)
+                result.Diagnostics.Add(new CompileDiagnostic(
+                    RuleCompiler.ErrCapacityExceeded,
+                    DiagnosticSeverity.Error,
+                    $"TCP Client count ({tcpNodes.Count}) exceeds maximum hardware limit ({ModbusRegisterMap.TcpClientMaxBlocks} slots at 0x3900..0x3B7F).",
+                    NodeId: tcpNodes[ModbusRegisterMap.TcpClientMaxBlocks].Id));
+            }
+
+            int tcpCount = Math.Min(tcpNodes.Count, ModbusRegisterMap.TcpClientMaxBlocks);
+            for (int i = 0; i < tcpCount; i++)
+            {
+                var tNode = tcpNodes[i];
+                var tData = tNode.TcpClientData ?? new TcpClientNodeData();
+                var payloadMode = string.Equals(tData.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase)
                     ? DtuPayloadMode.Custom
                     : DtuPayloadMode.Raw;
-
-                result.DtuTcpConfig = new DtuTcpConfigDto
+                var regType = tData.RegistrationType switch
                 {
+                    "OnConnect" => DtuTcpRegistrationType.OnConnect,
+                    "PrependToEveryPacket" => DtuTcpRegistrationType.PrependToEveryPacket,
+                    _ => DtuTcpRegistrationType.None
+                };
+                byte delimMode = tData.FramingDelimiter switch
+                {
+                    "None" => 0,
+                    "CRLF" => 1,
+                    "LF" => 2,
+                    "Custom" => 3,
+                    _ => 1
+                };
+
+                result.TcpClientConfigs.Add(new TcpClientSlotConfigDto
+                {
+                    BlockIndex = (byte)i,
                     Enabled = true,
-                    SocketMode = DtuTcpSocketMode.Client,
                     RemoteHost = tData.RemoteHost ?? string.Empty,
-                    RemotePort = tData.RemotePort,
+                    RemotePort = tData.RemotePort > 0 ? tData.RemotePort : (ushort)8888,
                     ReconnectDelaySec = tData.ReconnectDelaySec,
                     HeartbeatIntervalSec = tData.HeartbeatIntervalSec,
                     HeartbeatPayload = tData.HeartbeatPayload ?? string.Empty,
-                    RegistrationType = tData.RegistrationType switch
-                    {
-                        "OnConnect" => DtuTcpRegistrationType.OnConnect,
-                        "PrependToEveryPacket" => DtuTcpRegistrationType.PrependToEveryPacket,
-                        _ => DtuTcpRegistrationType.None
-                    },
-                    RegistrationPayload = tData.RegistrationPayload ?? string.Empty
-                };
-                compiledDtu.TcpConfig = result.DtuTcpConfig;
+                    RegistrationType = regType,
+                    RegistrationPayload = tData.RegistrationPayload ?? string.Empty,
+                    PayloadMode = payloadMode,
+                    CustomTemplate = tData.CustomTemplate ?? string.Empty,
+                    FramingDelimiterMode = delimMode,
+                    CustomDelimiterText = tData.CustomDelimiterText ?? string.Empty,
+                    SendTagIndex = tData.SendTagIndex,
+                    DataTagIndex = tData.DataInTagIndex,
+                    ConnectedTagIndex = tData.ConnectedTagIndex,
+                    DoneTagIndex = tData.DoneTagIndex,
+                    ErrorTagIndex = tData.ErrorTagIndex
+                });
             }
 
             result.DtuConfig = compiledDtu;

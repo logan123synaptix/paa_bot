@@ -1259,4 +1259,114 @@ public class DtuHttpTcpSimulatorE2ETests
             return _inner.WriteMultipleRegistersAsync(slaveId, startAddress, values, cancellationToken);
         }
     }
+
+    [Fact]
+    public void TcpClientCodec_RoundTrip_EnforcesNulTerminatorsOnAllStringFields()
+    {
+        var dto = new TcpClientSlotConfigDto
+        {
+            BlockIndex = 2,
+            Enabled = true,
+            RemoteHost = new string('h', 64),
+            RemotePort = 9001,
+            ReconnectDelaySec = 7,
+            HeartbeatIntervalSec = 45,
+            HeartbeatPayload = new string('p', 16),
+            RegistrationType = DtuTcpRegistrationType.PrependToEveryPacket,
+            RegistrationPayload = new string('r', 32),
+            PayloadMode = DtuPayloadMode.Custom,
+            FramingDelimiterMode = 3,
+            CustomDelimiterText = new string('d', 16),
+            CustomTemplate = new string('t', 128),
+            SendTagIndex = 10,
+            ConnectedTagIndex = 11,
+            DoneTagIndex = 12,
+            ErrorTagIndex = 13,
+            DataTagIndex = 14
+        };
+
+        var regs = new ushort[ModbusRegisterMap.TcpClientRegistersPerBlock];
+        TcpClientCodec.Encode(dto, regs);
+
+        Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotRemoteHostOffsetRegisters + ModbusRegisterMap.TcpSlotRemoteHostRegisters - 1] & 0x00FF);
+        Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotHeartbeatOffsetRegisters + ModbusRegisterMap.TcpSlotHeartbeatRegisters - 1] & 0x00FF);
+        Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotRegistrationOffsetRegisters + ModbusRegisterMap.TcpSlotRegistrationRegisters - 1] & 0x00FF);
+        Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotDelimiterOffsetRegisters + ModbusRegisterMap.TcpSlotDelimiterRegisters - 1] & 0x00FF);
+        Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotTemplateOffsetRegisters + ModbusRegisterMap.TcpSlotTemplateRegisters - 1] & 0x00FF);
+
+        var decoded = TcpClientCodec.Decode(regs, 2);
+        Assert.Equal(63, decoded.RemoteHost.Length);
+        Assert.Equal(15, decoded.HeartbeatPayload.Length);
+        Assert.Equal(31, decoded.RegistrationPayload.Length);
+        Assert.Equal(15, decoded.CustomDelimiterText.Length);
+        Assert.Equal(127, decoded.CustomTemplate.Length);
+        Assert.Equal((ushort)9001, decoded.RemotePort);
+        Assert.Equal((ushort?)10, decoded.SendTagIndex);
+        Assert.Equal((ushort?)14, decoded.DataTagIndex);
+    }
+
+    [Fact]
+    public async Task DeployRulesAsync_FourIndependentTcpSlots_Writes0x3900To0x3B7F_ExecutesAll4OnSimulator_AndUploadsSymmetrically()
+    {
+        var innerClient = new FakeModbusClient();
+        await innerClient.ConnectAsync("SIMULATOR");
+        innerClient.Simulator.SetHardwareCapabilities(SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        var simTransport = new SimulatedDtuTransport();
+        innerClient.Simulator.DtuTransport = simTransport;
+        var writer = new RuleTableWriter(innerClient);
+
+        var tcpSlots = Enumerable.Range(0, 4).Select(i => new TcpClientSlotConfigDto
+        {
+            BlockIndex = (byte)i,
+            Enabled = true,
+            RemoteHost = $"10.0.0.{i + 10}",
+            RemotePort = (ushort)(9100 + i),
+            PayloadMode = DtuPayloadMode.Custom,
+            CustomTemplate = $"CH{i}={{val}}",
+            FramingDelimiterMode = 2, // LF
+            SendTagIndex = (ushort)(20 + i),
+            DataTagIndex = (ushort)(30 + i),
+            ConnectedTagIndex = (ushort)(40 + i),
+            DoneTagIndex = (ushort)(50 + i),
+            ErrorTagIndex = (ushort)(60 + i)
+        }).ToList();
+
+        var deployResult = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+            1,
+            Array.Empty<RuleRecordDto>(),
+            tcpClientConfigs: tcpSlots);
+
+        Assert.True(deployResult.IsSuccess, deployResult.ErrorMessage);
+        Assert.Equal((ushort)4, innerClient.Simulator.Memory.InternalRead(ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress));
+
+        // Seed data tags and trigger rising-edge Send on all 4 slots
+        for (int i = 0; i < 4; i++)
+        {
+            innerClient.Simulator.Control.SetTagValue((ushort)(30 + i), 100 + i);
+            innerClient.Simulator.Control.SetTagValue((ushort)(20 + i), 1);
+        }
+        innerClient.Simulator.ExecuteScanPass(10);
+
+        Assert.Equal(4, simTransport.TcpFrames.Count);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.Equal(1, ReadRuntimeTag(innerClient.Simulator, (ushort)(40 + i))); // Connected
+            Assert.Equal(1, ReadRuntimeTag(innerClient.Simulator, (ushort)(50 + i))); // Done pulse
+            Assert.Contains($"CH{i}={100 + i}\n", simTransport.TcpFrames);
+        }
+
+        // Next scan -> Done pulses reset to 0
+        innerClient.Simulator.ExecuteScanPass(10);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.Equal(0, ReadRuntimeTag(innerClient.Simulator, (ushort)(50 + i)));
+        }
+
+        // Upload symmetry
+        var reader = new RuleTableReader(innerClient);
+        var fullConfig = await reader.ReadFullDeviceConfigurationAsync(1);
+        Assert.Equal(4, fullConfig.TcpClientConfigs.Count);
+        Assert.Equal("10.0.0.13", fullConfig.TcpClientConfigs[3].RemoteHost);
+        Assert.Equal((ushort)9103, fullConfig.TcpClientConfigs[3].RemotePort);
+    }
 }
