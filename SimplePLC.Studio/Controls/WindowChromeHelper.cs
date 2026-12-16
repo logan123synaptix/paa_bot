@@ -97,8 +97,16 @@ public static class WindowChromeHelper
             if (System.Windows.Application.Current?.MainWindow != null && System.Windows.Application.Current.MainWindow.IsVisible)
             {
                 var main = System.Windows.Application.Current.MainWindow;
-                double targetLeft = main.Left + (main.Width - window.Width) / 2;
-                double targetTop = main.Top + (main.Height - window.Height) / 2;
+                double hostLeft = main.WindowState == WindowState.Maximized ? SystemParameters.WorkArea.Left : main.Left;
+                double hostTop = main.WindowState == WindowState.Maximized ? SystemParameters.WorkArea.Top : main.Top;
+                double hostWidth = main.WindowState == WindowState.Maximized ? SystemParameters.WorkArea.Width : (main.ActualWidth > 0 ? main.ActualWidth : main.Width);
+                double hostHeight = main.WindowState == WindowState.Maximized ? SystemParameters.WorkArea.Height : (main.ActualHeight > 0 ? main.ActualHeight : main.Height);
+
+                double w = window.ActualWidth > 0 ? window.ActualWidth : (double.IsNaN(window.Width) ? window.MinWidth : window.Width);
+                double h = window.ActualHeight > 0 ? window.ActualHeight : (double.IsNaN(window.Height) ? window.MinHeight : window.Height);
+
+                double targetLeft = hostLeft + (hostWidth - w) / 2;
+                double targetTop = hostTop + (hostHeight - h) / 2;
 
                 if (targetLeft < SystemParameters.VirtualScreenLeft) targetLeft = SystemParameters.VirtualScreenLeft;
                 if (targetTop < SystemParameters.VirtualScreenTop) targetTop = SystemParameters.VirtualScreenTop;
@@ -140,6 +148,7 @@ public static class WindowChromeHelper
             else
             {
                 window.SourceInitialized += (s, args) => ApplyIndependentMinimize(window);
+                window.Loaded += (s, args) => CenterOverMainWindow(window);
             }
         }
     }

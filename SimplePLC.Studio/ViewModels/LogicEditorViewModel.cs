@@ -69,12 +69,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
         var dialogVm = new MqttConfigDialogViewModel(targetNode, TagCatalog);
         dialogVm.OnOpenDeviceBrokerSettings = () => OpenDeviceMqttBrokerConfig?.Invoke();
-        var dialog = new Views.MqttConfigDialogView(dialogVm);
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -90,12 +85,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
         var dialogVm = new MqttSubConfigDialogViewModel(targetNode, TagCatalog);
         dialogVm.OnOpenDeviceBrokerSettings = () => OpenDeviceMqttBrokerConfig?.Invoke();
-        var dialog = new Views.MqttSubConfigDialogView(dialogVm);
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -119,14 +109,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             if (meta != null)
             {
                 var portVm = new ModbusPortConfigViewModel(meta, TagCatalog);
-                var activeWindow = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive);
-                var portDlg = new Views.ModbusPortConfigDialogView(portVm)
-                {
-                    Owner = activeWindow
-                };
                 try
                 {
-                    if (portDlg.ShowDialog() == true)
+                    if (AppServices.Instance.DialogService.ShowDialog(portVm, preferActiveWindowOwner: true) == true)
                     {
                         NotifyProjectMetadataChanged?.Invoke();
                         NotifyGraphModified();
@@ -144,12 +129,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             var refreshedMeta = GetProjectMetadata?.Invoke();
             dialogVm.RefreshAvailablePorts(refreshedMeta?.ModbusPorts, refreshedMeta?.ZigbeeConfig);
         };
-        var dialog = new Views.ModbusReadConfigDialogView(dialogVm);
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -174,14 +154,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             if (meta != null)
             {
                 var portVm = new ModbusPortConfigViewModel(meta, TagCatalog);
-                var activeWindow = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive);
-                var portDlg = new Views.ModbusPortConfigDialogView(portVm)
-                {
-                    Owner = activeWindow
-                };
                 try
                 {
-                    if (portDlg.ShowDialog() == true)
+                    if (AppServices.Instance.DialogService.ShowDialog(portVm, preferActiveWindowOwner: true) == true)
                     {
                         NotifyProjectMetadataChanged?.Invoke();
                         NotifyGraphModified();
@@ -199,12 +174,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             var refreshedMeta = GetProjectMetadata?.Invoke();
             dialogVm.RefreshAvailablePorts(refreshedMeta?.ModbusPorts, refreshedMeta?.ZigbeeConfig);
         };
-        var dialog = new Views.ModbusWriteConfigDialogView(dialogVm);
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -224,12 +194,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             ?? 8;
 
         var dialogVm = new DirectWriteConfigDialogViewModel(targetNode, availableDos);
-        var dialog = new Views.DirectWriteConfigDialogView(dialogVm);
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -244,16 +209,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         if (targetNode == null) return;
 
         var dialogVm = new HttpClientConfigDialogViewModel(targetNode, TagCatalog);
-        var dialog = new Views.HttpClientConfigDialogView(dialogVm);
-        if (System.Windows.Application.Current?.MainWindow != null)
-        {
-            dialog.Owner = System.Windows.Application.Current.MainWindow;
-        }
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -268,16 +224,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         if (targetNode == null) return;
 
         var dialogVm = new TcpClientConfigDialogViewModel(targetNode, TagCatalog);
-        var dialog = new Views.TcpClientConfigDialogView(dialogVm);
-        if (System.Windows.Application.Current?.MainWindow != null)
-        {
-            dialog.Owner = System.Windows.Application.Current.MainWindow;
-        }
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
@@ -292,20 +239,19 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         if (targetNode == null) return;
 
         var dialogVm = new MathConfigDialogViewModel(targetNode, TagCatalog);
-        var dialog = new Views.MathConfigDialogView(dialogVm);
-        if (System.Windows.Application.Current?.MainWindow != null)
-        {
-            dialog.Owner = System.Windows.Application.Current.MainWindow;
-        }
-        bool? result;
-        using (BeginModalNodeConfig())
-        {
-            result = dialog.ShowDialog();
-        }
+        bool? result = ShowModalNodeConfigDialog(dialogVm);
         if (result == true)
         {
             ReconcileNodeConnectionsAfterConfig(targetNode);
             NotifyGraphModified();
+        }
+    }
+
+    private bool? ShowModalNodeConfigDialog<TViewModel>(TViewModel dialogVm) where TViewModel : class
+    {
+        using (BeginModalNodeConfig())
+        {
+            return AppServices.Instance.DialogService.ShowDialog(dialogVm);
         }
     }
 
@@ -981,7 +927,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            if (e.PropertyName != null && SemanticNodeProperties.Contains(e.PropertyName))
+            if (e.PropertyName != null && (SemanticNodeProperties.Contains(e.PropertyName) ||
+                e.PropertyName == nameof(GraphNodeViewModel.HasInputValidationError)))
             {
                 OnPropertyChanged(nameof(SelectedInputTag));
                 OnPropertyChanged(nameof(SelectedInputTagOption));
@@ -993,8 +940,9 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(NarrativePreview));
 
-        // Only notify graph modified for actual semantic configuration changes!
-        if (e.PropertyName != null && SemanticNodeProperties.Contains(e.PropertyName))
+        // Only notify graph modified for actual semantic configuration changes or input validation state transitions!
+        if (e.PropertyName != null && (SemanticNodeProperties.Contains(e.PropertyName) ||
+            e.PropertyName == nameof(GraphNodeViewModel.HasInputValidationError)))
         {
             NotifyGraphModified();
         }
@@ -1162,6 +1110,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         CompileState.Valid => LocalizationService.Tr("CompileStateValid"),
         CompileState.Stale => LocalizationService.Tr("CompileStateStale"),
+        CompileState.NotCompiled => LocalizationService.Tr("CompileStateStale"),
         _ => LocalizationService.Tr("CompileStateInvalid")
     };
 
@@ -1169,6 +1118,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         CompileState.Valid => "#107C41",      // Forest Green
         CompileState.Stale => "#C05621",      // Safety Amber
+        CompileState.NotCompiled => "#475569",// Neutral Industrial Slate
         _ => "#B91C1C"                       // Safety Red
     };
 
@@ -1176,6 +1126,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
     {
         CompileState.Valid => "#F1F5F9",     // Green soft light
         CompileState.Stale => "#FFFBEB",     // Amber soft light
+        CompileState.NotCompiled => "#F8FAFC",// Neutral soft inset
         _ => "#FEE2E2"                       // Red soft light
     };
 
@@ -2911,11 +2862,11 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             PropagateSimPinState(httpNode, httpNode.ErrorConnector, "Err", httpNode.IsErrorActive);
         }
 
-        // 15. TCP Client Nodes: Cập nhật Send, trạng thái Conn/Done/Err và truyền xuống downstream
+        // 15. TCP Client Nodes: Cập nhật Trig, trạng thái Conn/Busy/Done/Err và truyền xuống downstream
         foreach (var tcpNode in Nodes.OfType<TcpClientNodeViewModel>())
         {
             var sendConn = Connections.FirstOrDefault(c => c.Target?.Node == tcpNode &&
-                (c.Target == tcpNode.SendConnector || string.Equals(c.Target.Title, "Send", StringComparison.OrdinalIgnoreCase) || string.Equals(c.Target.Title, "Trig", StringComparison.OrdinalIgnoreCase)));
+                (c.Target == tcpNode.TrigConnector || string.Equals(c.Target.Title, "Trig", StringComparison.OrdinalIgnoreCase) || string.Equals(c.Target.Title, "Send", StringComparison.OrdinalIgnoreCase)));
             bool sendActive = IsIncomingCommWireActive(sendConn);
 
             bool hasConfigErr = tcpNode.HasHostError || tcpNode.HasHeartbeatError || tcpNode.HasRegistrationError;
@@ -2949,6 +2900,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             }
 
             PropagateSimPinState(tcpNode, tcpNode.ConnectedConnector, "Conn", tcpNode.IsConnectedActive);
+            PropagateSimPinState(tcpNode, tcpNode.BusyConnector, "Busy", tcpNode.IsBusyActive);
             PropagateSimPinState(tcpNode, tcpNode.DoneConnector, "Done", tcpNode.IsDoneActive);
             PropagateSimPinState(tcpNode, tcpNode.ErrorConnector, "Err", tcpNode.IsErrorActive);
         }
@@ -3579,20 +3531,56 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 });
             }
         }
-        // 11. Target: HttpClientNodeViewModel (Data pin)
+        // 11. Target: HttpClientNodeViewModel (Data pin & dynamic JSON field pins)
         else if (target.Node is HttpClientNodeViewModel httpNode)
         {
             if (target == httpNode.DataConnector || string.Equals(target.Title, "Data", StringComparison.OrdinalIgnoreCase))
             {
                 ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, httpNode.DataTag, t => httpNode.DataTag = t);
             }
+            else if (target != httpNode.TrigConnector && !string.Equals(target.Title, "Trig", StringComparison.OrdinalIgnoreCase))
+            {
+                if (httpNode.CustomConnectors.Contains(target) ||
+                    httpNode.CustomConnectors.Any(c => string.Equals(c.Title, target.Title, StringComparison.OrdinalIgnoreCase)))
+                {
+                    ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, httpNode.GetCustomConnectorTag(target.Title), t => httpNode.SetCustomConnectorTag(target.Title, t));
+                }
+                else
+                {
+                    var matchedField = httpNode.Fields.FirstOrDefault(f => f.Connector == target || string.Equals(f.Key, target.Title, StringComparison.OrdinalIgnoreCase));
+                    if (matchedField != null)
+                    {
+                        ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, matchedField.Tag, t => matchedField.Tag = t);
+                    }
+                }
+            }
         }
-        // 12. Target: TcpClientNodeViewModel (DataIn pin)
+        // 12. Target: TcpClientNodeViewModel (Data pin & dynamic JSON field pins)
         else if (target.Node is TcpClientNodeViewModel tcpNode)
         {
-            if (target == tcpNode.DataInConnector || string.Equals(target.Title, "DataIn", StringComparison.OrdinalIgnoreCase))
+            if (target == tcpNode.DataConnector || string.Equals(target.Title, "Data", StringComparison.OrdinalIgnoreCase) || string.Equals(target.Title, "DataIn", StringComparison.OrdinalIgnoreCase))
             {
                 ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, tcpNode.DataTag, t => tcpNode.DataTag = t);
+            }
+            else if (target != tcpNode.TrigConnector && !string.Equals(target.Title, "Trig", StringComparison.OrdinalIgnoreCase) && !string.Equals(target.Title, "Send", StringComparison.OrdinalIgnoreCase))
+            {
+                if (tcpNode.CustomConnectors.Contains(target) ||
+                    tcpNode.CustomConnectors.Any(c => string.Equals(c.Title, target.Title, StringComparison.OrdinalIgnoreCase)))
+                {
+                    ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, tcpNode.GetCustomConnectorTag(target.Title), t =>
+                    {
+                        tcpNode.SetCustomConnectorTag(target.Title, t);
+                        if (tcpNode.CustomConnectors.Count <= 1) tcpNode.DataTag = t;
+                    });
+                }
+                else
+                {
+                    var matchedField = tcpNode.Fields.FirstOrDefault(f => f.Connector == target || string.Equals(f.Key, target.Title, StringComparison.OrdinalIgnoreCase));
+                    if (matchedField != null)
+                    {
+                        ApplyWireTagSync(source, sourceTag, isForwardPropagationOnly, matchedField.Tag, t => matchedField.Tag = t);
+                    }
+                }
             }
         }
 
@@ -3802,7 +3790,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             MqttPublishNodeViewModel mqtt => c == mqtt.TriggerConnector || c == mqtt.DefaultValConnector,
             DirectWriteNodeViewModel dw => c == dw.TrigConnector || c == dw.ChannelConnector || c == dw.ParamConnector,
             HttpClientNodeViewModel http => c == http.TrigConnector || c == http.DataConnector,
-            TcpClientNodeViewModel tcp => c == tcp.SendConnector || c == tcp.DataInConnector,
+            TcpClientNodeViewModel tcp => c == tcp.TrigConnector || c == tcp.DataConnector,
             _ => false
         };
     }
@@ -3911,8 +3899,13 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             Connections.Remove(conn);
             conn.Source.IsConnected = Connections.Any(c => c.Source == conn.Source || c.Target == conn.Source);
             conn.Target.IsConnected = Connections.Any(c => c.Source == conn.Target || c.Target == conn.Target);
+            CleanupDisconnectedConnectionTags(conn);
+        }
+    }
 
-            if (conn.Target?.Node is TriggerNodeViewModel trigTarget)
+    private void CleanupDisconnectedConnectionTags(ConnectionViewModel conn)
+    {
+        if (conn.Target?.Node is TriggerNodeViewModel trigTarget)
             {
                 trigTarget.InputTag = null;
             }
@@ -3990,12 +3983,34 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 {
                     httpTarget.DataTag = null;
                 }
+                else if (conn.Target != httpTarget.TrigConnector && !string.Equals(conn.Target.Title, "Trig", StringComparison.OrdinalIgnoreCase))
+                {
+                    var matchedField = httpTarget.Fields.FirstOrDefault(f => f.Connector == conn.Target || string.Equals(f.Key, conn.Target.Title, StringComparison.OrdinalIgnoreCase));
+                    if (matchedField != null)
+                    {
+                        matchedField.Tag = null;
+                    }
+                }
             }
             else if (conn.Target?.Node is TcpClientNodeViewModel tcpTarget)
             {
-                if (conn.Target == tcpTarget.DataInConnector || string.Equals(conn.Target.Title, "DataIn", StringComparison.OrdinalIgnoreCase))
+                if (conn.Target == tcpTarget.DataConnector || string.Equals(conn.Target.Title, "Data", StringComparison.OrdinalIgnoreCase) || string.Equals(conn.Target.Title, "DataIn", StringComparison.OrdinalIgnoreCase))
                 {
                     tcpTarget.DataTag = null;
+                }
+                else if (tcpTarget.CustomConnectors.Contains(conn.Target) ||
+                         tcpTarget.CustomConnectors.Any(c => string.Equals(c.Title, conn.Target.Title, StringComparison.OrdinalIgnoreCase)))
+                {
+                    tcpTarget.SetCustomConnectorTag(conn.Target.Title, null);
+                    if (tcpTarget.CustomConnectors.Count <= 1) tcpTarget.DataTag = null;
+                }
+                else
+                {
+                    var matchedField = tcpTarget.Fields.FirstOrDefault(f => f.Connector == conn.Target || string.Equals(f.Key, conn.Target.Title, StringComparison.OrdinalIgnoreCase));
+                    if (matchedField != null)
+                    {
+                        matchedField.Tag = null;
+                    }
                 }
             }
 
@@ -4033,7 +4048,6 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             {
                 RefreshSelectedInputTagOptions();
             }
-        }
     }
 
     public void DeselectAllConnections()
@@ -4925,6 +4939,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             Connections.Remove(c);
             c.Source.IsConnected = Connections.Any(x => x.Source == c.Source || x.Target == c.Source);
             c.Target.IsConnected = Connections.Any(x => x.Source == c.Target || x.Target == c.Target);
+            CleanupDisconnectedConnectionTags(c);
         }
         CompileAndSaveRules(true);
         OnPropertyChanged(nameof(HasSelection));
@@ -5204,8 +5219,6 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             pNode.TcpRegistrationPayload = tcp.RegistrationPayload;
             pNode.TcpPayloadMode = tcp.PayloadMode;
             pNode.TcpCustomTemplate = tcp.CustomTemplate;
-            pNode.TcpFramingDelimiter = tcp.FramingDelimiter;
-            pNode.TcpCustomDelimiterText = tcp.CustomDelimiterText;
             pNode.TagName = tcp.DataTag?.Name ?? string.Empty;
         }
         else if (node is MathNodeViewModel math)
@@ -5612,8 +5625,12 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 TimeoutSec = pNode.HttpTimeoutSec == 0 ? (ushort)10 : pNode.HttpTimeoutSec,
                 TriggerMode = string.IsNullOrWhiteSpace(pNode.HttpTriggerMode) ? "OnDataReceived" : pNode.HttpTriggerMode,
                 PeriodicIntervalSec = pNode.HttpIntervalSec == 0 ? (ushort)5 : pNode.HttpIntervalSec,
-                PayloadMode = string.IsNullOrWhiteSpace(pNode.HttpPayloadMode) ? "Custom" : pNode.HttpPayloadMode,
-                CustomTemplate = string.IsNullOrWhiteSpace(pNode.HttpCustomTemplate) ? "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val\": {val}\n}" : pNode.HttpCustomTemplate
+                PayloadMode = string.IsNullOrWhiteSpace(pNode.HttpPayloadMode)
+                    ? "Custom"
+                    : (string.Equals(pNode.HttpPayloadMode, "Raw", StringComparison.OrdinalIgnoreCase) ? "Custom" : pNode.HttpPayloadMode),
+                CustomTemplate = string.Equals(pNode.HttpPayloadMode, "Raw", StringComparison.OrdinalIgnoreCase)
+                    ? (string.IsNullOrWhiteSpace(pNode.HttpCustomTemplate) ? "{val1}" : pNode.HttpCustomTemplate)
+                    : (string.IsNullOrWhiteSpace(pNode.HttpCustomTemplate) ? "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val1\": {val1}\n}" : pNode.HttpCustomTemplate)
             };
             if (pNode.HttpFields != null && pNode.HttpFields.Count > 0)
             {
@@ -5649,10 +5666,8 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 HeartbeatPayload = pNode.TcpHeartbeatPayload ?? string.Empty,
                 RegistrationType = string.IsNullOrWhiteSpace(pNode.TcpRegistrationType) ? "None" : pNode.TcpRegistrationType,
                 RegistrationPayload = pNode.TcpRegistrationPayload ?? string.Empty,
-                PayloadMode = string.IsNullOrWhiteSpace(pNode.TcpPayloadMode) ? "Raw" : pNode.TcpPayloadMode,
-                CustomTemplate = string.IsNullOrWhiteSpace(pNode.TcpCustomTemplate) ? "{val}" : pNode.TcpCustomTemplate,
-                FramingDelimiter = string.IsNullOrWhiteSpace(pNode.TcpFramingDelimiter) ? "CRLF" : pNode.TcpFramingDelimiter,
-                CustomDelimiterText = string.IsNullOrEmpty(pNode.TcpCustomDelimiterText) ? ";" : pNode.TcpCustomDelimiterText
+                PayloadMode = string.IsNullOrWhiteSpace(pNode.TcpPayloadMode) || string.Equals(pNode.TcpPayloadMode, "Raw", StringComparison.OrdinalIgnoreCase) ? "JSON" : pNode.TcpPayloadMode,
+                CustomTemplate = string.IsNullOrWhiteSpace(pNode.TcpCustomTemplate) ? "{val}" : pNode.TcpCustomTemplate
             };
             if (!string.IsNullOrEmpty(pNode.TagName))
             {
@@ -6296,8 +6311,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                 HttpPayloadMode = string.IsNullOrWhiteSpace(dn.HttpPayloadMode) ? "JSON" : dn.HttpPayloadMode,
                 TcpRemoteHost = dn.TcpRemoteHost,
                 TcpRemotePort = (ushort)(dn.TcpRemotePort > 0 && dn.TcpRemotePort <= 65535 ? dn.TcpRemotePort : 8888),
-                TcpFramingDelimiter = string.IsNullOrWhiteSpace(dn.TcpFramingDelimiter) ? "CRLF" : dn.TcpFramingDelimiter,
-                TcpPayloadMode = string.IsNullOrWhiteSpace(dn.TcpPayloadMode) ? "Raw" : dn.TcpPayloadMode,
+                TcpPayloadMode = string.IsNullOrWhiteSpace(dn.TcpPayloadMode) || string.Equals(dn.TcpPayloadMode, "Raw", StringComparison.OrdinalIgnoreCase) ? "JSON" : dn.TcpPayloadMode,
                 ModbusPortIndex = (byte)dn.ModbusPortIndex,
                 ModbusSlaveId = dn.ModbusSlaveId > 0 ? (byte)dn.ModbusSlaveId : (byte)1,
                 ModbusStartAddress = (ushort)dn.ModbusAddress,
@@ -7060,8 +7074,17 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             // Nếu toàn bộ mạch đã hoàn chỉnh và hợp lệ: tự động cập nhật Program để sẵn sàng
             if (result.IsValid && totalDeployable > 0)
             {
-                Diagnostics = Array.Empty<Diagnostic>();
+                var warnings = result.Diagnostics?
+                    .Where(d => d.Severity == DiagnosticSeverity.Warning)
+                    .ToList();
+                Diagnostics = warnings != null && warnings.Count > 0
+                    ? warnings
+                    : Array.Empty<Diagnostic>();
                 OnPropertyChanged(nameof(Diagnostics));
+                if (warnings != null && warnings.Count > 0)
+                {
+                    ApplyNodeDiagnostics(warnings);
+                }
                 CompileState = CompileState.Valid;
                 CurrentProgram = result.Program;
                 LastSuccessfulProgram = result.Program;
@@ -7076,7 +7099,13 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
                     IsGraphDeployed = true;
                 }
                 IsSaved = true;
+                SaveStatusDetail = string.Empty;
                 UpdateCompileStatusMessage(result, totalDeployable);
+                if (warnings != null && warnings.Count > 0)
+                {
+                    SaveStatusDetail = $"⚠ {warnings[0].Message}";
+                    SaveStatusTooltip = warnings[0].Message;
+                }
                 if (result.Program != null)
                 {
                     _ruleTable?.UpdateSubsystemsFromProgram(result.Program);
@@ -7202,6 +7231,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         UpdateNetworkNumbersOnNodes();
 
         IsSaved = true;
+        SaveStatusDetail = string.Empty;
         UpdateCompileStatusMessage(result, totalDeployableExplicit);
 
         if (!isAutoSync && totalDeployableExplicit > 0)

@@ -1,5 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using SimplePLC.Studio.Models;
 using SimplePLC.Studio.Services;
@@ -12,6 +16,9 @@ namespace SimplePLC.Studio.ViewModels;
 /// </summary>
 public partial class TcpClientNodeViewModel : GraphNodeViewModel
 {
+    private static SimplePLC.Domain.Models.BlockProtocolLimits Limits =>
+        Services.AppServices.Instance.CurrentProduct?.BlockLimits
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]
@@ -32,7 +39,7 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     {
         get
         {
-            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(RemoteHost, out string err);
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(RemoteHost, out string err, Services.LocalizationService.Instance.IsVietnamese, Limits.TcpHostMaxChars);
             return err;
         }
     }
@@ -73,13 +80,13 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     {
         get
         {
-            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(HeartbeatPayload, out string err);
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(HeartbeatPayload, out string err, Services.LocalizationService.Instance.IsVietnamese, Limits.TcpHeartbeatMaxChars);
             return err;
         }
     }
 
     [ObservableProperty]
-    private string _registrationType = "None"; // "None", "OnConnect", "PrependToEveryPacket"
+    private string _registrationType = "None"; // "None", "OnConnect"
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RegistrationValidationError))]
@@ -98,36 +105,94 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     {
         get
         {
-            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(RegistrationPayload, out string err);
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(RegistrationPayload, out string err, Services.LocalizationService.Instance.IsVietnamese, Limits.TcpRegistrationMaxChars);
             return err;
         }
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRawMode))]
-    [NotifyPropertyChangedFor(nameof(IsCustomMode))]
-    private string _payloadMode = "Raw"; // "Raw", "Custom"
+    [NotifyPropertyChangedFor(nameof(IsPeriodicMode))]
+    [NotifyPropertyChangedFor(nameof(IsEventMode))]
+    [NotifyPropertyChangedFor(nameof(TriggerModeName))]
+    private string _triggerMode = "Event"; // "Event", "Cyclic"
 
-    public bool IsRawMode => string.Equals(PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase);
-    public bool IsCustomMode => string.Equals(PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Cho biết khối đang ở chế độ gửi định kỳ hay không.
+    /// </summary>
+    public bool IsPeriodicMode => string.Equals(TriggerMode, "Cyclic", StringComparison.OrdinalIgnoreCase) || string.Equals(TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Cho biết khối đang ở chế độ gửi theo xung kích hoạt hay không.
+    /// </summary>
+    public bool IsEventMode => !IsPeriodicMode;
+
+    /// <summary>
+    /// Nhãn mô tả chế độ kích gửi hiển thị trên node.
+    /// </summary>
+    public string TriggerModeName => IsPeriodicMode
+        ? (LocalizationService.Instance.IsVietnamese ? $"Định kỳ ({PeriodicIntervalSec}s)" : $"Cyclic ({PeriodicIntervalSec}s)")
+        : (LocalizationService.Instance.IsVietnamese ? "Theo xung / Dữ liệu" : "On Trigger / Data");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TriggerModeName))]
+    private ushort _periodicIntervalSec = 5;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFieldsMode))]
+    [NotifyPropertyChangedFor(nameof(IsCustomTemplateVisible))]
+    [NotifyPropertyChangedFor(nameof(IsCustomMode))]
+    [NotifyPropertyChangedFor(nameof(NodeInfoSummary))]
+    private string _payloadMode = "JSON"; // "JSON" (Fields Builder), "Custom"
+
+    partial void OnPayloadModeChanged(string value) => SynchronizeConnectors();
+
+    /// <summary>
+    /// Cho biết khối đang dùng chế độ JSON Fields Builder hay không.
+    /// </summary>
+    public bool IsFieldsMode => string.Equals(PayloadMode, "JSON", StringComparison.OrdinalIgnoreCase) || string.Equals(PayloadMode, "Fields", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Cho biết khối đang dùng chế độ Custom Template hay không.
+    /// </summary>
+    public bool IsCustomTemplateVisible => string.Equals(PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsCustomMode => IsCustomTemplateVisible;
 
     /// <summary>
     /// Bản mẫu định dạng chuỗi tùy biến khi PayloadMode = Custom.
     /// </summary>
     [ObservableProperty]
-    private string _customTemplate = "{val}";
+    private string _customTemplate = "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val1\": {val1}\n}";
+
+    partial void OnCustomTemplateChanged(string value)
+    {
+        if (IsCustomTemplateVisible)
+        {
+            SynchronizeConnectors();
+        }
+    }
 
     /// <summary>
-    /// Kiểu ký tự kết thúc khung truyền (Framing Delimiter): "CRLF", "LF", "None", "Custom".
+    /// Danh sách chân dữ liệu động sinh từ các token trong CustomTemplate.
     /// </summary>
-    [ObservableProperty]
-    private string _framingDelimiter = "CRLF";
+    public List<ConnectorViewModel> CustomConnectors { get; } = new();
+    private readonly Dictionary<string, TagModel?> _customTagMap = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Ký tự ngắt khung tùy biến khi FramingDelimiter = Custom.
+    /// Gán Tag cho một chân động trong chế độ Custom Template.
     /// </summary>
-    [ObservableProperty]
-    private string _customDelimiterText = ";";
+    public void SetCustomConnectorTag(string tokenOrTitle, TagModel? tag) => _customTagMap[tokenOrTitle] = tag;
+
+    /// <summary>
+    /// Lấy Tag đã gán cho một chân động trong chế độ Custom Template.
+    /// </summary>
+    public TagModel? GetCustomConnectorTag(string tokenOrTitle) =>
+        _customTagMap.TryGetValue(tokenOrTitle, out var tag) ? tag : null;
+
+    /// <summary>
+    /// Danh sách các trường dữ liệu được gán ghép trong bảng Visual Field Builder.
+    /// </summary>
+    public ObservableCollection<HttpPayloadFieldViewModel> Fields { get; } = new();
 
     [ObservableProperty]
     private TagModel? _dataTag;
@@ -136,6 +201,10 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusPillText))]
     private bool _isConnectedActive;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusPillText))]
+    private bool _isBusyActive;
 
     [ObservableProperty]
     private bool _isDoneActive;
@@ -157,12 +226,14 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
     private string _lastErrorMessage = string.Empty;
 
     // Connectors
-    public ConnectorViewModel SendConnector { get; }
-    public ConnectorViewModel DataInConnector { get; }
+    public ConnectorViewModel TrigConnector { get; }
+    public ConnectorViewModel DataConnector { get; }
+    public ConnectorViewModel SendConnector => TrigConnector;
+    public ConnectorViewModel DataInConnector => DataConnector;
     public ConnectorViewModel ConnectedConnector { get; }
+    public ConnectorViewModel BusyConnector { get; }
     public ConnectorViewModel DoneConnector { get; }
     public ConnectorViewModel ErrorConnector { get; }
-    public ConnectorViewModel DataOutConnector { get; }
 
     public string StatusPillText
     {
@@ -170,6 +241,8 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
         {
             if (IsErrorActive || !string.IsNullOrWhiteSpace(LastErrorMessage))
                 return LocalizationService.Instance.IsVietnamese ? $"LỖI: {LastErrorMessage}" : $"ERR: {LastErrorMessage}";
+            if (IsBusyActive)
+                return LocalizationService.Instance.IsVietnamese ? "ĐANG GỬI..." : "TX...";
             if (IsConnectedActive)
                 return SendCount > 0
                     ? (LocalizationService.Instance.IsVietnamese ? $"KẾT NỐI (TX:{SendCount})" : $"CONN (TX:{SendCount})")
@@ -191,25 +264,25 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
         RemoteHost = remoteHost;
         RemotePort = remotePort;
 
-        SendConnector = new ConnectorViewModel
+        TrigConnector = new ConnectorViewModel
         {
-            Title = "Send",
+            Title = "Trig",
             TooltipKey = "PinTooltipTcpClientSend",
             IsInput = true,
             IsEvent = true,
             Node = this
         };
-        SendConnector.SetBilingualDescription("Xung kích hoạt đẩy dữ liệu lên TCP Server", "Rising edge triggers TCP data dispatch");
+        TrigConnector.SetBilingualDescription("Xung kích hoạt đẩy dữ liệu lên TCP Server", "Rising edge triggers TCP data dispatch");
 
-        DataInConnector = new ConnectorViewModel
+        DataConnector = new ConnectorViewModel
         {
-            Title = "DataIn",
+            Title = "Data",
             TooltipKey = "PinTooltipTcpClientDataIn",
             IsInput = true,
             IsEvent = false,
             Node = this
         };
-        DataInConnector.SetBilingualDescription("Dữ liệu thô (Bytes) hoặc chuỗi gửi đi", "Raw bytes or string payload to send");
+        DataConnector.SetBilingualDescription("Dữ liệu payload đầu vào (cho chế độ Single-Wire)", "Input payload data (for Single-Wire mode)");
 
         ConnectedConnector = new ConnectorViewModel
         {
@@ -219,6 +292,15 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
             Node = this
         };
         ConnectedConnector.SetBilingualDescription("Trạng thái socket TCP đang mở và duy trì kết nối", "High (1) when TCP connection is active and established");
+
+        BusyConnector = new ConnectorViewModel
+        {
+            Title = "Busy",
+            TooltipKey = "PinTooltipTcpClientBusy",
+            IsInput = false,
+            Node = this
+        };
+        BusyConnector.SetBilingualDescription("Trạng thái đang truyền gói tin qua socket TCP", "Active while TCP packet transmission is in progress");
 
         DoneConnector = new ConnectorViewModel
         {
@@ -240,20 +322,198 @@ public partial class TcpClientNodeViewModel : GraphNodeViewModel
         };
         ErrorConnector.SetBilingualDescription("Cờ báo lỗi kết nối hoặc mất liên lạc socket", "Active when TCP socket error or connection drops");
 
-        DataOutConnector = new ConnectorViewModel
-        {
-            Title = "DataOut",
-            TooltipKey = "PinTooltipTcpClientDataOut",
-            IsInput = false,
-            Node = this
-        };
-        DataOutConnector.SetBilingualDescription("Dữ liệu nhận về từ TCP Server", "Data packet received from TCP Server");
-
-        InputConnectors.Add(SendConnector);
-        InputConnectors.Add(DataInConnector);
+        InputConnectors.Add(TrigConnector);
+        InputConnectors.Add(DataConnector);
         OutputConnectors.Add(ConnectedConnector);
+        OutputConnectors.Add(BusyConnector);
         OutputConnectors.Add(DoneConnector);
         OutputConnectors.Add(ErrorConnector);
-        OutputConnectors.Add(DataOutConnector);
+
+        Fields.CollectionChanged += OnFieldsCollectionChanged;
+    }
+
+    private void OnFieldsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems != null)
+        {
+            foreach (HttpPayloadFieldViewModel oldField in e.OldItems)
+            {
+                oldField.PropertyChanged -= OnFieldPropertyChanged;
+                if (oldField.Connector != null)
+                {
+                    InputConnectors.Remove(oldField.Connector);
+                }
+            }
+        }
+
+        if (e.NewItems != null)
+        {
+            foreach (HttpPayloadFieldViewModel newField in e.NewItems)
+            {
+                newField.PropertyChanged += OnFieldPropertyChanged;
+            }
+        }
+
+        SynchronizeConnectors();
+    }
+
+    private void OnFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is HttpPayloadFieldViewModel field && e.PropertyName == nameof(HttpPayloadFieldViewModel.Key) && field.Connector != null)
+        {
+            string key = string.IsNullOrWhiteSpace(field.Key) ? "val" : field.Key;
+            field.Connector.Title = key;
+            field.Connector.SetBilingualDescription(
+                $"Trường dữ liệu JSON '{key}' đóng gói vào bản tin TCP",
+                $"JSON payload field '{key}' to be sent via TCP");
+        }
+    }
+
+    /// <summary>
+    /// Đồng bộ hệ thống chân kết nối đầu vào trên khối FBD theo chuẩn HTTP_CLIENT / MQTT_PUB.
+    /// </summary>
+    public void SynchronizeConnectors()
+    {
+        if (!InputConnectors.Contains(TrigConnector))
+        {
+            InputConnectors.Insert(0, TrigConnector);
+        }
+
+        if (IsCustomTemplateVisible)
+        {
+            if (InputConnectors.Contains(DataConnector))
+            {
+                InputConnectors.Remove(DataConnector);
+            }
+
+            var tokens = MqttPublishNodeViewModel.ExtractCustomTokens(CustomTemplate);
+            if (tokens.Count == 0)
+            {
+                var toRemoveAll = InputConnectors.Where(c => c != TrigConnector && c != DataConnector).ToList();
+                foreach (var c in toRemoveAll) InputConnectors.Remove(c);
+                if (!InputConnectors.Contains(DataConnector))
+                {
+                    InputConnectors.Add(DataConnector);
+                }
+                CustomConnectors.Clear();
+                return;
+            }
+
+            var currentCustomByTitle = CustomConnectors.ToDictionary(c => c.Title, StringComparer.OrdinalIgnoreCase);
+            var updatedCustom = new List<ConnectorViewModel>();
+
+            foreach (var token in tokens)
+            {
+                string title = string.Equals(token, "val", StringComparison.OrdinalIgnoreCase) ? "Val" : token;
+                if (currentCustomByTitle.TryGetValue(title, out var existing))
+                {
+                    updatedCustom.Add(existing);
+                }
+                else
+                {
+                    var newConn = new ConnectorViewModel
+                    {
+                        Title = title,
+                        IsInput = true,
+                        IsEvent = false,
+                        Node = this
+                    };
+                    newConn.SetBilingualDescription(
+                        $"Ngõ vào dữ liệu cho biến '{{{token}}}' trong TCP template",
+                        $"Data input for token '{{{token}}}' in TCP template");
+                    updatedCustom.Add(newConn);
+                }
+            }
+
+            var obsoleteCustom = InputConnectors.Where(c => c != TrigConnector && !updatedCustom.Contains(c)).ToList();
+            foreach (var c in obsoleteCustom)
+            {
+                InputConnectors.Remove(c);
+            }
+
+            CustomConnectors.Clear();
+            foreach (var c in updatedCustom)
+            {
+                CustomConnectors.Add(c);
+                if (!InputConnectors.Contains(c))
+                {
+                    InputConnectors.Add(c);
+                }
+            }
+            return;
+        }
+
+        if (CustomConnectors.Count > 0)
+        {
+            foreach (var c in CustomConnectors)
+            {
+                InputConnectors.Remove(c);
+            }
+            CustomConnectors.Clear();
+        }
+
+        if (IsFieldsMode && Fields.Count > 0)
+        {
+            if (InputConnectors.Contains(DataConnector))
+            {
+                InputConnectors.Remove(DataConnector);
+            }
+
+            var activeConnectors = new List<ConnectorViewModel>(Fields.Count);
+            foreach (var field in Fields)
+            {
+                string key = string.IsNullOrWhiteSpace(field.Key) ? "val" : field.Key;
+                if (field.Connector == null)
+                {
+                    field.Connector = new ConnectorViewModel
+                    {
+                        Title = key,
+                        IsInput = true,
+                        IsEvent = false,
+                        Node = this
+                    };
+                }
+                else
+                {
+                    field.Connector.Title = key;
+                }
+
+                field.Connector.SetBilingualDescription(
+                    $"Trường dữ liệu JSON '{key}' đóng gói vào bản tin TCP",
+                    $"JSON payload field '{key}' to be sent via TCP");
+                activeConnectors.Add(field.Connector);
+            }
+
+            var obsolete = InputConnectors
+                .Where(c => c != TrigConnector && !activeConnectors.Contains(c))
+                .ToList();
+            foreach (var c in obsolete)
+            {
+                InputConnectors.Remove(c);
+            }
+
+            foreach (var c in activeConnectors)
+            {
+                if (!InputConnectors.Contains(c))
+                {
+                    InputConnectors.Add(c);
+                }
+            }
+        }
+        else
+        {
+            var dynamicFields = InputConnectors
+                .Where(c => c != TrigConnector && c != DataConnector)
+                .ToList();
+            foreach (var c in dynamicFields)
+            {
+                InputConnectors.Remove(c);
+            }
+
+            if (!InputConnectors.Contains(DataConnector))
+            {
+                InputConnectors.Add(DataConnector);
+            }
+        }
     }
 }

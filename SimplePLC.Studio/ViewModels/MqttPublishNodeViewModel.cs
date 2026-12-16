@@ -40,8 +40,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     [NotifyPropertyChangedFor(nameof(PreviewPayloadText))]
     [NotifyPropertyChangedFor(nameof(IsCustomTemplateVisible))]
     [NotifyPropertyChangedFor(nameof(IsJsonMode))]
-    [NotifyPropertyChangedFor(nameof(IsRawMode))]
-    private string _payloadMode = "JSON"; // "JSON", "Raw", "Custom"
+    private string _payloadMode = "JSON"; // "JSON", "Custom"
 
     partial void OnPayloadModeChanged(string value)
     {
@@ -50,7 +49,6 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
 
     public bool IsCustomTemplateVisible => string.Equals(PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase);
     public bool IsJsonMode => string.Equals(PayloadMode, "JSON", StringComparison.OrdinalIgnoreCase);
-    public bool IsRawMode => string.Equals(PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PreviewPayloadText))]
@@ -76,8 +74,13 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
         }
     }
 
+    private int EffectiveTagCountForLength =>
+        IsCustomTemplateVisible
+            ? Math.Clamp(CustomConnectors.Count > 0 ? CustomConnectors.Count : 1, 1, 8)
+            : Math.Clamp(Fields.Count > 0 ? Fields.Count : 1, 1, 8);
+
     public int CustomTemplateLength => CustomTemplate?.Length ?? 0;
-    public int CustomTemplateWorstCaseLength => SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate).WorstCaseLength;
+    public int CustomTemplateWorstCaseLength => SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate, EffectiveTagCountForLength).WorstCaseLength;
     public string CustomTemplateCounterText => Services.LocalizationService.Instance.IsVietnamese
         ? $"{CustomTemplateLength} ký tự (Tối đa: {CustomTemplateWorstCaseLength}/512 B)"
         : $"{CustomTemplateLength} chars (Max: {CustomTemplateWorstCaseLength}/512 B)";
@@ -94,7 +97,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
                 return vi
                     ? "Bản mẫu JSON vượt quá giới hạn 512 ký tự (256 registers) của firmware MCU."
                     : "JSON template exceeds the 512-character (256 registers) MCU firmware limit.";
-            var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate);
+            var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate, EffectiveTagCountForLength);
             if (calc.IsExceeded)
                 return vi
                     ? $"Độ dài dự phòng xấu nhất của bản mẫu ({calc.WorstCaseLength} bytes) vượt quá dung lượng đệm 512 bytes của MCU."
@@ -106,7 +109,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
             foreach (System.Text.RegularExpressions.Match match in matches)
             {
                 string token = match.Groups[1].Value;
-                if (token is "val" or "tag" or "device" or "ts" or "unit" or "vals")
+                if (token is "val" or "tag" or "device" or "ts" or "vals")
                     continue;
                 if (System.Text.RegularExpressions.Regex.IsMatch(token, @"^val[1-8](:[0-3])?$"))
                     continue;
@@ -169,15 +172,15 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     private double _deadband = 0.5;
 
     [ObservableProperty]
+    private bool _hasDeadbandError;
+
+    [ObservableProperty]
+    private string _deadbandErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _deadbandText = "0.5";
 
-    partial void OnDeadbandTextChanged(string value)
-    {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(Deadband - parsed) > 1e-9) Deadband = parsed;
-        }
-    }
+    partial void OnDeadbandTextChanged(string value) => ValidateDeadband(normalizeIfValid: false);
 
     partial void OnDeadbandChanged(double value)
     {
@@ -187,11 +190,71 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
         }
     }
 
+    private void ValidateDeadband(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(DeadbandText, Deadband, 0.0, 1_000_000.0);
+        HasDeadbandError = !res.IsValid;
+        DeadbandErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            if (Math.Abs(Deadband - res.Value) > 1e-9) Deadband = res.Value;
+            if (normalizeIfValid && DeadbandText != res.DisplayText) DeadbandText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitDeadband() => ValidateDeadband(normalizeIfValid: true);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
     [NotifyPropertyChangedFor(nameof(PublishModeSummaryText))]
     private uint _intervalMs = 1000;
+
+    [ObservableProperty]
+    private bool _hasIntervalMsError;
+
+    [ObservableProperty]
+    private string _intervalMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _intervalMsText = "1000";
+
+    partial void OnIntervalMsTextChanged(string value) => ValidateIntervalMs(normalizeIfValid: false);
+
+    partial void OnIntervalMsChanged(uint value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (IntervalMsText != text) IntervalMsText = text;
+    }
+
+    private void ValidateIntervalMs(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedUInt(IntervalMsText, IntervalMs, 50, 86_400_000);
+        HasIntervalMsError = !res.IsValid;
+        IntervalMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            IntervalMs = res.Value;
+            if (normalizeIfValid && IntervalMsText != res.DisplayText) IntervalMsText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitIntervalMs() => ValidateIntervalMs(normalizeIfValid: true);
+
+    public override System.Collections.Generic.IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        bool isCov = string.Equals(PublishMode, "COV", StringComparison.OrdinalIgnoreCase);
+        bool isCyclic = string.Equals(PublishMode, "Cyclic", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(PublishMode, "Periodic", StringComparison.OrdinalIgnoreCase);
+        if (isCov && HasDeadbandError)
+            yield return new NodeInputValidationError("Deadband", DeadbandText, DeadbandErrorMessage);
+        if (isCyclic && HasIntervalMsError)
+            yield return new NodeInputValidationError("IntervalMs", IntervalMsText, IntervalMsErrorMessage);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]
@@ -310,13 +373,20 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
         ? $"{Fields.Count} Tags"
         : (DataTag != null ? DataTag.Name : "—");
 
-    public bool HasTopicError => !MqttTopicValidator.Validate(Topic, out _);
+    private SimplePLC.Domain.Models.BlockProtocolLimits Limits =>
+        Services.AppServices.Instance.CurrentProduct?.BlockLimits
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
+
+    public int MaxPubTopicChars => Limits.MqttPubTopicMaxChars;
+    public int MaxTemplateChars => Limits.MqttTemplateMaxChars;
+
+    public bool HasTopicError => !MqttTopicValidator.Validate(Topic, out _, MaxPubTopicChars);
 
     public string TopicValidationError
     {
         get
         {
-            MqttTopicValidator.Validate(Topic, out string err);
+            MqttTopicValidator.Validate(Topic, out string err, MaxPubTopicChars, Services.LocalizationService.Instance.IsVietnamese);
             return err;
         }
     }
@@ -360,7 +430,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
         foreach (System.Text.RegularExpressions.Match match in matches)
         {
             string token = match.Groups[1].Value;
-            if (token is "device" or "ts" or "tag" or "unit" or "vals")
+            if (token is "device" or "ts" or "tag" or "vals")
                 continue;
             if (System.Text.RegularExpressions.Regex.IsMatch(token, @"^tag[1-8]$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 continue;
@@ -588,8 +658,8 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
             CustomConnectors.Clear();
         }
 
-        // 3. Chế độ JSON / Raw
-        if (Fields.Count == 0 || IsRawMode)
+        // 3. Chế độ JSON mặc định khi chưa có trường
+        if (Fields.Count == 0)
         {
             var toRemove = InputConnectors.Where(c => c != TriggerConnector && c != DefaultValConnector).ToList();
             foreach (var c in toRemove)
@@ -678,7 +748,6 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
                 .Replace("{val}", value.ToString("0.##", CultureInfo.InvariantCulture))
                 .Replace("{tag}", tagName)
                 .Replace("{device}", deviceName)
-                .Replace("{unit}", Unit ?? string.Empty)
                 .Replace("{ts}", nowMillis.ToString());
 
             // Hỗ trợ token {vals} (mảng JSON của các giá trị đã định dạng theo kiểu dữ liệu Tag)
@@ -868,7 +937,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     [RelayCommand]
     public void AddField(TagModel? defaultTag = null)
     {
-        if (Fields.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttMaxTagsPerBlock) return;
+        if (Fields.Count >= Limits.MaxMqttPubTagsPerBlock) return;
         string defaultKey = defaultTag != null ? defaultTag.Name.ToLowerInvariant() : $"field_{Fields.Count + 1}";
         var newField = new MqttPayloadFieldViewModel(defaultKey, defaultTag, string.Empty, () => OnPropertyChanged(nameof(PreviewPayloadText)));
         Fields.Add(newField);
@@ -883,7 +952,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     [RelayCommand]
     public void RemoveField(MqttPayloadFieldViewModel? field)
     {
-        if (field != null && Fields.Contains(field))
+        if (field != null && !field.IsWiredFromCanvas && Fields.Contains(field))
         {
             Fields.Remove(field);
         }
@@ -913,7 +982,7 @@ public partial class MqttPublishNodeViewModel : GraphNodeViewModel, ILiveTagBoun
     [RelayCommand]
     public void SanitizeTopic()
     {
-        Topic = MqttTopicValidator.Sanitize(Topic);
+        Topic = MqttTopicValidator.Sanitize(Topic, MaxPubTopicChars);
     }
 
     [RelayCommand]

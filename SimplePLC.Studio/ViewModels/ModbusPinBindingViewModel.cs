@@ -211,8 +211,57 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     [ObservableProperty]
     private string _label = "Val";
 
+    private bool _isSyncingRegOffset;
+
     [ObservableProperty]
     private ushort _regOffset = 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPinValidationError))]
+    private bool _hasRegOffsetError;
+
+    [ObservableProperty]
+    private string _regOffsetErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _regOffsetText = "0";
+
+    partial void OnRegOffsetChanged(ushort value)
+    {
+        if (_isSyncingRegOffset) return;
+        _isSyncingRegOffset = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (RegOffsetText != s) RegOffsetText = s;
+            HasRegOffsetError = false;
+            RegOffsetErrorMessage = string.Empty;
+        }
+        finally { _isSyncingRegOffset = false; }
+    }
+
+    partial void OnRegOffsetTextChanged(string value) => ValidateRegOffset(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitRegOffset() => ValidateRegOffset(normalizeIfValid: true);
+
+    private void ValidateRegOffset(bool normalizeIfValid)
+    {
+        if (_isSyncingRegOffset) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(RegOffsetText, RegOffset, 0, 65535);
+        HasRegOffsetError = !res.IsValid;
+        RegOffsetErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingRegOffset = true;
+            try
+            {
+                RegOffset = res.Value;
+                if (normalizeIfValid && RegOffsetText != res.DisplayText) RegOffsetText = res.DisplayText;
+            }
+            finally { _isSyncingRegOffset = false; }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AvailableTags))]
@@ -369,11 +418,63 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     [ObservableProperty]
     private ModbusEndianness _endianness = ModbusEndianness.BigEndian_ABCD;
 
+    private bool _isSyncingMultiplier;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMultiplierWarning))]
     [NotifyPropertyChangedFor(nameof(MultiplierWarningText))]
     [NotifyPropertyChangedFor(nameof(MultiplierBorderBrush))]
     private float _multiplier = 1.0f;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPinValidationError))]
+    [NotifyPropertyChangedFor(nameof(MultiplierBorderBrush))]
+    private bool _hasMultiplierError;
+
+    [ObservableProperty]
+    private string _multiplierErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _multiplierText = "1";
+
+    public bool HasPinValidationError => HasRegOffsetError || HasMultiplierError;
+
+    partial void OnMultiplierChanged(float value)
+    {
+        if (_isSyncingMultiplier) return;
+        _isSyncingMultiplier = true;
+        try
+        {
+            string s = value.ToString("G", System.Globalization.CultureInfo.InvariantCulture);
+            if (MultiplierText != s) MultiplierText = s;
+            HasMultiplierError = false;
+            MultiplierErrorMessage = string.Empty;
+        }
+        finally { _isSyncingMultiplier = false; }
+    }
+
+    partial void OnMultiplierTextChanged(string value) => ValidateMultiplier(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitMultiplier() => ValidateMultiplier(normalizeIfValid: true);
+
+    private void ValidateMultiplier(bool normalizeIfValid)
+    {
+        if (_isSyncingMultiplier) return;
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(MultiplierText, Multiplier, -1e9, 1e9);
+        HasMultiplierError = !res.IsValid;
+        MultiplierErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingMultiplier = true;
+            try
+            {
+                Multiplier = (float)res.Value;
+                if (normalizeIfValid && MultiplierText != res.DisplayText) MultiplierText = res.DisplayText;
+            }
+            finally { _isSyncingMultiplier = false; }
+        }
+    }
 
     private TagModel? _subscribedTargetTag;
 
@@ -497,7 +598,7 @@ public partial class ModbusPinBindingViewModel : ObservableObject
         TargetTag.DataType == SimplePLC.Domain.Enums.TagDataType.Int32 &&
         Math.Abs(Multiplier - Math.Round(Multiplier)) > 1e-5;
 
-    public string MultiplierBorderBrush => HasMultiplierWarning ? "#C05621" : "#E2E8F0";
+    public string MultiplierBorderBrush => HasMultiplierError ? "#B91C1C" : (HasMultiplierWarning ? "#C05621" : "#E2E8F0");
 
     public string? MultiplierWarningText => HasMultiplierWarning
         ? (Services.LocalizationService.Instance.IsVietnamese
@@ -512,6 +613,25 @@ public partial class ModbusPinBindingViewModel : ObservableObject
     /// Tham chiếu tới Connector trên Canvas để cập nhật nhãn khi đổi tên.
     /// </summary>
     public ConnectorViewModel? Connector { get; set; }
+
+    /// <summary>
+    /// Cho biết chân này trên Logic Graph đang được nối dây hay không.
+    /// </summary>
+    public bool IsWiredFromCanvas => Connector?.IsConnected == true;
+
+    /// <summary>
+    /// Cho phép chỉnh sửa Tag / xóa chân khi chưa bị khóa bởi dây nối trên Logic Graph.
+    /// </summary>
+    public bool CanDelete => !IsWiredFromCanvas;
+
+    /// <summary>
+    /// Cập nhật lại trạng thái khóa UI theo dây nối trên Logic Graph.
+    /// </summary>
+    public void RefreshWiredState()
+    {
+        OnPropertyChanged(nameof(IsWiredFromCanvas));
+        OnPropertyChanged(nameof(CanDelete));
+    }
 
     partial void OnLabelChanged(string? oldValue, string newValue)
     {

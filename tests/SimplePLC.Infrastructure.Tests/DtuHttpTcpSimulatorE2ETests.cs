@@ -501,7 +501,8 @@ public class DtuHttpTcpSimulatorE2ETests
                 Url = $"http://127.0.0.1:{port}/fields",
                 TimeoutSec = 5,
                 TriggerMode = DtuHttpTriggerMode.OnDataReceived,
-                PayloadMode = DtuPayloadMode.Standard,
+                PayloadMode = DtuPayloadMode.Custom,
+                CustomTemplate = "{\"temp\":{val1},\"batch\":{val2}}",
                 Fields =
                 {
                     new HttpClientFieldSlotDto("temp", "C", ai0),
@@ -653,10 +654,11 @@ public class DtuHttpTcpSimulatorE2ETests
                 Enabled = true,
                 Method = DtuHttpMethod.Post,
                 TriggerMode = DtuHttpTriggerMode.OnDataReceived,
-                PayloadMode = DtuPayloadMode.Standard,
+                PayloadMode = DtuPayloadMode.Custom,
                 TimeoutSec = 5,
                 Url = $"http://127.0.0.1:{port1}/hook1",
                 CustomHeaders = "Content-Type: application/json",
+                CustomTemplate = "{\"temp\":{val1}}",
                 TrigTagIndex = trig1,
                 DoneTagIndex = done1,
                 Fields = new List<HttpClientFieldSlotDto> { new("temp", "C", vregTemp) }
@@ -670,7 +672,7 @@ public class DtuHttpTcpSimulatorE2ETests
                 PayloadMode = DtuPayloadMode.Custom,
                 TimeoutSec = 5,
                 Url = $"http://127.0.0.1:{port2}/hook2",
-                CustomHeaders = "Authorization: Bearer tok_" + new string('z', 80),
+                CustomHeaders = "Authorization: Bearer tok_" + new string('z', 37),
                 CustomTemplate = "{\"pressure\":{val}}",
                 DataTagIndex = vregPress,
                 TrigTagIndex = trig2,
@@ -706,8 +708,10 @@ public class DtuHttpTcpSimulatorE2ETests
         var full = await reader.ReadFullDeviceConfigurationAsync(1);
         Assert.Equal(2, full.MqttTelemetries.Count);
         Assert.Equal(2, full.HttpClientConfigs.Count);
-        Assert.Equal("temp", full.HttpClientConfigs[0].Fields[0].Key);
+        Assert.Equal("{\"temp\":{val1}}", full.HttpClientConfigs[0].CustomTemplate);
+        Assert.Equal(vregTemp, full.HttpClientConfigs[0].Fields[0].TagIndex);
         Assert.Equal("{\"pressure\":{val}}", full.HttpClientConfigs[1].CustomTemplate);
+        Assert.Equal("Content-Type: application/json\nAuthorization: Bearer tok_" + new string('z', 37), full.HttpClientConfigs[1].CustomHeaders);
     }
 
     [Fact]
@@ -884,9 +888,9 @@ public class DtuHttpTcpSimulatorE2ETests
         var slotRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
         slotRegs[0] = invalidControlFlags;
         MqttTelemetryCodec.EncodePackedAscii(
-            "https://valid.example.com/v1",
-            slotRegs.AsSpan(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters),
-            ModbusRegisterMap.HttpSlotUrlMaxChars);
+            "http://valid.example.com/v1",
+            slotRegs.AsSpan(20, 44),
+            87);
 
         foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), slotRegs.AsMemory()))
         {
@@ -909,11 +913,13 @@ public class DtuHttpTcpSimulatorE2ETests
         await client.ConnectAsync("SIMULATOR (VIRTUAL)");
 
         var slotRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
-        slotRegs[0] = 0x0103; // Enabled=1, Method=POST(1), BlockKind=1
+        slotRegs[0] = 0x0123; // Enabled=1, Method=POST(1), PayloadMode=Custom(2), BlockKind=1
+        for (int t = 0; t < ModbusRegisterMap.MqttMaxTagsPerBlock; t++)
+            slotRegs[7 + t] = ModbusRegisterMap.TagIndexNone;
         MqttTelemetryCodec.EncodePackedAscii(
             badUrl,
-            slotRegs.AsSpan(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters),
-            ModbusRegisterMap.HttpSlotUrlMaxChars);
+            slotRegs.AsSpan(20, 44),
+            87);
 
         foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), slotRegs.AsMemory()))
         {
@@ -1277,9 +1283,10 @@ public class DtuHttpTcpSimulatorE2ETests
             PayloadMode = DtuPayloadMode.Custom,
             FramingDelimiterMode = 3,
             CustomDelimiterText = new string('d', 16),
-            CustomTemplate = new string('t', 128),
+            CustomTemplate = new string('t', 260),
             SendTagIndex = 10,
             ConnectedTagIndex = 11,
+            BusyTagIndex = 15,
             DoneTagIndex = 12,
             ErrorTagIndex = 13,
             DataTagIndex = 14
@@ -1291,31 +1298,30 @@ public class DtuHttpTcpSimulatorE2ETests
         Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotRemoteHostOffsetRegisters + ModbusRegisterMap.TcpSlotRemoteHostRegisters - 1] & 0x00FF);
         Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotHeartbeatOffsetRegisters + ModbusRegisterMap.TcpSlotHeartbeatRegisters - 1] & 0x00FF);
         Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotRegistrationOffsetRegisters + ModbusRegisterMap.TcpSlotRegistrationRegisters - 1] & 0x00FF);
-        Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotDelimiterOffsetRegisters + ModbusRegisterMap.TcpSlotDelimiterRegisters - 1] & 0x00FF);
         Assert.Equal(0, regs[ModbusRegisterMap.TcpSlotTemplateOffsetRegisters + ModbusRegisterMap.TcpSlotTemplateRegisters - 1] & 0x00FF);
 
-        var decoded = TcpClientCodec.Decode(regs, 2);
+        var decoded = TcpClientCodec.Decode(regs, 1);
         Assert.Equal(63, decoded.RemoteHost.Length);
         Assert.Equal(15, decoded.HeartbeatPayload.Length);
         Assert.Equal(31, decoded.RegistrationPayload.Length);
-        Assert.Equal(15, decoded.CustomDelimiterText.Length);
-        Assert.Equal(127, decoded.CustomTemplate.Length);
+        Assert.Equal(255, decoded.CustomTemplate.Length);
         Assert.Equal((ushort)9001, decoded.RemotePort);
         Assert.Equal((ushort?)10, decoded.SendTagIndex);
         Assert.Equal((ushort?)14, decoded.DataTagIndex);
+        Assert.Equal((ushort?)15, decoded.BusyTagIndex);
     }
 
     [Fact]
-    public async Task DeployRulesAsync_FourIndependentTcpSlots_Writes0x3900To0x3B7F_ExecutesAll4OnSimulator_AndUploadsSymmetrically()
+    public async Task DeployRulesAsync_TwoIndependentTcpSlots_Writes0x3C00To0x3D9F_ExecutesBothOnSimulator_AndUploadsSymmetrically()
     {
         var innerClient = new FakeModbusClient();
         await innerClient.ConnectAsync("SIMULATOR");
-        innerClient.Simulator.SetHardwareCapabilities(SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+        innerClient.Simulator.SetHardwareCapabilities(SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.TRANSPARENT_STREAM | SPLC_HardwareCapabilities.TCP_CLIENT);
         var simTransport = new SimulatedDtuTransport();
         innerClient.Simulator.DtuTransport = simTransport;
         var writer = new RuleTableWriter(innerClient);
 
-        var tcpSlots = Enumerable.Range(0, 4).Select(i => new TcpClientSlotConfigDto
+        var tcpSlots = Enumerable.Range(0, 2).Select(i => new TcpClientSlotConfigDto
         {
             BlockIndex = (byte)i,
             Enabled = true,
@@ -1323,9 +1329,8 @@ public class DtuHttpTcpSimulatorE2ETests
             RemotePort = (ushort)(9100 + i),
             PayloadMode = DtuPayloadMode.Custom,
             CustomTemplate = $"CH{i}={{val}}",
-            FramingDelimiterMode = 2, // LF
             SendTagIndex = (ushort)(20 + i),
-            DataTagIndex = (ushort)(30 + i),
+            TagIndices = new ushort[] { (ushort)(30 + i) },
             ConnectedTagIndex = (ushort)(40 + i),
             DoneTagIndex = (ushort)(50 + i),
             ErrorTagIndex = (ushort)(60 + i)
@@ -1337,27 +1342,27 @@ public class DtuHttpTcpSimulatorE2ETests
             tcpClientConfigs: tcpSlots);
 
         Assert.True(deployResult.IsSuccess, deployResult.ErrorMessage);
-        Assert.Equal((ushort)4, innerClient.Simulator.Memory.InternalRead(ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress));
+        Assert.Equal((ushort)2, innerClient.Simulator.Memory.InternalRead(ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress));
 
-        // Seed data tags and trigger rising-edge Send on all 4 slots
-        for (int i = 0; i < 4; i++)
+        // Seed data tags and trigger rising-edge Send on both slots
+        for (int i = 0; i < 2; i++)
         {
             innerClient.Simulator.Control.SetTagValue((ushort)(30 + i), 100 + i);
             innerClient.Simulator.Control.SetTagValue((ushort)(20 + i), 1);
         }
         innerClient.Simulator.ExecuteScanPass(10);
 
-        Assert.Equal(4, simTransport.TcpFrames.Count);
-        for (int i = 0; i < 4; i++)
+        Assert.Equal(2, simTransport.TcpFrames.Count);
+        for (int i = 0; i < 2; i++)
         {
             Assert.Equal(1, ReadRuntimeTag(innerClient.Simulator, (ushort)(40 + i))); // Connected
             Assert.Equal(1, ReadRuntimeTag(innerClient.Simulator, (ushort)(50 + i))); // Done pulse
-            Assert.Contains($"CH{i}={100 + i}\n", simTransport.TcpFrames);
+            Assert.Contains($"CH{i}={100 + i}", simTransport.TcpFrames);
         }
 
         // Next scan -> Done pulses reset to 0
         innerClient.Simulator.ExecuteScanPass(10);
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 2; i++)
         {
             Assert.Equal(0, ReadRuntimeTag(innerClient.Simulator, (ushort)(50 + i)));
         }
@@ -1365,8 +1370,333 @@ public class DtuHttpTcpSimulatorE2ETests
         // Upload symmetry
         var reader = new RuleTableReader(innerClient);
         var fullConfig = await reader.ReadFullDeviceConfigurationAsync(1);
-        Assert.Equal(4, fullConfig.TcpClientConfigs.Count);
-        Assert.Equal("10.0.0.13", fullConfig.TcpClientConfigs[3].RemoteHost);
-        Assert.Equal((ushort)9103, fullConfig.TcpClientConfigs[3].RemotePort);
+        Assert.Equal(2, fullConfig.TcpClientConfigs.Count);
+        Assert.Equal("10.0.0.11", fullConfig.TcpClientConfigs[1].RemoteHost);
+        Assert.Equal((ushort)9101, fullConfig.TcpClientConfigs[1].RemotePort);
+    }
+
+    [Fact]
+    public async Task GlobalCommit_HttpClientV3_TagCount0StaticWebhookAndErrorCodes_EnforcedOnSimulator()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        // 1. Valid static webhook: tag_count = 0, tag_indices[0..7] = 0xFFFF, PayloadMode = 2
+        var validRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        validRegs[0] = 0x0123; // Enabled=1, Method=POST(1), PayloadMode=2(Custom), BlockKind=1
+        validRegs[6] = 0;      // tag_count = 0
+        for (int t = 0; t < 8; t++) validRegs[7 + t] = 0xFFFF;
+        MqttTelemetryCodec.EncodePackedAscii("http://api.local/hook", validRegs.AsSpan(20, 44), 87);
+        MqttTelemetryCodec.EncodePackedAscii("{\"status\":\"online\"}", validRegs.AsSpan(64, 256), 512);
+
+        foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), validRegs.AsMemory()))
+            await client.WriteMultipleRegistersAsync(1, addr, mem);
+
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var okStatus = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)2, okStatus[0]); // SUCCESS
+
+        // 2. tag_count = 0 with non-0xFFFF tag_indices[0] => error code 6
+        await client.WriteSingleRegisterAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 7), 10);
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var err6TagStatus = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)3, err6TagStatus[0]);
+        Assert.Equal((ushort)6, err6TagStatus[1]);
+
+        // 3. Restore 0xFFFF, set PayloadMode = 0 => error code 6
+        await client.WriteSingleRegisterAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 7), 0xFFFF);
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.GetMqttBlockAddress(0), 0x0103);
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var err6Status = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)3, err6Status[0]);
+        Assert.Equal((ushort)6, err6Status[1]);
+
+        // 4. Restore PayloadMode = 2, write worst-case > 512B template => error code 4
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.GetMqttBlockAddress(0), 0x0123);
+        var bigTemplate = new ushort[256];
+        string oversized = string.Join(",", Enumerable.Repeat("{val}", 45)); // 45*12 + 44 > 512
+        MqttTelemetryCodec.EncodePackedAscii(oversized, bigTemplate, 512);
+        foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>((ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 64), bigTemplate.AsMemory()))
+            await client.WriteMultipleRegistersAsync(1, addr, mem);
+
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var err4Status = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)3, err4Status[0]);
+        Assert.Equal((ushort)4, err4Status[1]);
+
+        // 5. Non-zero header on disabled slot 1 => error code 5 (RESERVED_NONZERO)
+        await client.WriteSingleRegisterAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 64), 0x7B7D); // "{}"
+        await client.WriteSingleRegisterAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 65), 0);
+        await client.WriteSingleRegisterAsync(1, (ushort)(0x3900 + 48 + 5), 0x1234); // non-zero in disabled slot 1 header window
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var err5HdrStatus = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)3, err5HdrStatus[0]);
+        Assert.Equal((ushort)5, err5HdrStatus[1]);
+    }
+
+    [Fact]
+    public async Task GlobalCommit_HttpClientV3_Url87CharsAccepted_Url88CharsRejectedAndReservedAt18To19()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        // 1. Exact 87-char http:// URL at +20..+63 (44 regs) -> SUCCESS + F6 Upload round-trip
+        string url87 = "http://192.168.100.55:8080/api/v1/telemetry/devices/0123456789abcdef0123456789abcdefxyz";
+        Assert.Equal(87, url87.Length);
+
+        var regs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+        regs[0] = 0x0123; // Enabled=1, Method=POST(1), PayloadMode=2(Custom), BlockKind=1
+        regs[6] = 0;      // tag_count = 0
+        for (int t = 0; t < 8; t++) regs[7 + t] = 0xFFFF;
+        MqttTelemetryCodec.EncodePackedAscii(url87, regs.AsSpan(20, 44), 87);
+        MqttTelemetryCodec.EncodePackedAscii("{\"ok\":1}", regs.AsSpan(64, 256), 512);
+
+        foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.GetMqttBlockAddress(0), regs.AsMemory()))
+            await client.WriteMultipleRegistersAsync(1, addr, mem);
+
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var okStatus = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)2, okStatus[0]); // SUCCESS
+
+        var reader = new RuleTableReader(client);
+        var uploaded = await reader.ReadFullDeviceConfigurationAsync(1);
+        Assert.Single(uploaded.HttpClientConfigs);
+        Assert.Equal(url87, uploaded.HttpClientConfigs[0].Url);
+
+        // 2. Non-zero at +18 (Reserved) -> ERROR = 5 (RESERVED_NONZERO)
+        await client.WriteSingleRegisterAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 18), 0x0001);
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var err5Status = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)3, err5Status[0]);
+        Assert.Equal((ushort)5, err5Status[1]);
+
+        // 3. Restore +18 = 0, write 88-char URL (no NUL in 44 regs) -> ERROR = 8 (URL_INVALID)
+        await client.WriteSingleRegisterAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 18), 0);
+        string url88 = url87 + "z";
+        Assert.Equal(88, url88.Length);
+        var url88Regs = new ushort[44];
+        for (int i = 0; i < 44; i++)
+        {
+            byte hi = (byte)url88[i * 2];
+            byte lo = (byte)url88[i * 2 + 1];
+            url88Regs[i] = (ushort)((hi << 8) | lo);
+        }
+        await client.WriteMultipleRegistersAsync(1, (ushort)(ModbusRegisterMap.GetMqttBlockAddress(0) + 20), url88Regs);
+        await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+        var err8Status = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+        Assert.Equal((ushort)3, err8Status[0]);
+        Assert.Equal((ushort)8, err8Status[1]);
+    }
+
+    [Fact]
+    public async Task GlobalCommit_TcpClientV4_ErrorCodes1_4_5_6_8AndDisabledSlotSkip_EnforcedOnSimulator()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+
+        // Helper to build a valid 208-reg TCP slot at 0x3C00
+        ushort[] BuildValidTcpRegs()
+        {
+            var r = new ushort[ModbusRegisterMap.TcpClientRegistersPerBlock];
+            var dto = new TcpClientSlotConfigDto
+            {
+                BlockIndex = 0,
+                Enabled = true,
+                RemoteHost = "192.168.1.100",
+                RemotePort = 8888,
+                ReconnectDelaySec = 5,
+                HeartbeatIntervalSec = 30,
+                HeartbeatPayload = "PING",
+                RegistrationType = DtuTcpRegistrationType.OnConnect,
+                RegistrationPayload = "GW_01",
+                PayloadMode = DtuPayloadMode.Custom,
+                CustomTemplate = "{\"v\":1}"
+            };
+            TcpClientCodec.Encode(dto, r);
+            return r;
+        }
+
+        async Task<(ushort status, ushort errCode)> CommitTcpAsync(ushort[] regs)
+        {
+            foreach (var (addr, mem) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.TcpClientTableBaseAddress, regs.AsMemory()))
+                await client.WriteMultipleRegistersAsync(1, addr, mem);
+            await client.WriteSingleRegisterAsync(1, ModbusRegisterMap.MqttGlobalCommitCmdAddress, ModbusRegisterMap.MqttGlobalCommitMagic);
+            var st = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2);
+            return (st[0], st[1]);
+        }
+
+        // 1. Valid slot -> Status=2, Err=0, ActiveTcp=1
+        var valid = BuildValidTcpRegs();
+        Assert.Equal(((ushort)2, (ushort)0), await CommitTcpAsync(valid));
+        var activeTcp = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress, 1);
+        Assert.Equal((ushort)1, activeTcp[0]);
+
+        // 2. Empty RemoteHost -> ErrorCode = 1
+        var emptyHost = BuildValidTcpRegs();
+        Array.Clear(emptyHost, 20, 32);
+        Assert.Equal(((ushort)3, (ushort)1), await CommitTcpAsync(emptyHost));
+
+        // 3. Invalid RemoteHost (contains ':') -> ErrorCode = 8
+        var badHost = BuildValidTcpRegs();
+        Array.Clear(badHost, 20, 32);
+        MqttTelemetryCodec.EncodePackedAscii("10.0.0.1:8888", badHost.AsSpan(20, 32), 63);
+        Assert.Equal(((ushort)3, (ushort)8), await CommitTcpAsync(badHost));
+
+        // 4. Non-zero reserved_0 (+19) -> ErrorCode = 5
+        var badRes = BuildValidTcpRegs();
+        badRes[19] = 0x0001;
+        Assert.Equal(((ushort)3, (ushort)5), await CommitTcpAsync(badRes));
+
+        // 5. Cyclic with IntervalSec = 0 -> ErrorCode = 6
+        var badCyclic = BuildValidTcpRegs();
+        badCyclic[0] |= 0x0002; // TriggerMode = Cyclic
+        badCyclic[4] = 0;       // IntervalSec = 0
+        Assert.Equal(((ushort)3, (ushort)6), await CommitTcpAsync(badCyclic));
+
+        // 6. OnConnect with empty RegistrationPayload -> ErrorCode = 6
+        var badReg = BuildValidTcpRegs();
+        Array.Clear(badReg, 60, 16);
+        Assert.Equal(((ushort)3, (ushort)6), await CommitTcpAsync(badReg));
+
+        // 7. HeartbeatIntervalSec > 0 with empty HeartbeatPayload -> ErrorCode = 6
+        var badHb = BuildValidTcpRegs();
+        Array.Clear(badHb, 52, 8);
+        Assert.Equal(((ushort)3, (ushort)6), await CommitTcpAsync(badHb));
+
+        // 8. Template > 255 bytes -> ErrorCode = 4
+        var tooLong = BuildValidTcpRegs();
+        MqttTelemetryCodec.EncodePackedAscii(new string('A', 250) + "{val}", tooLong.AsSpan(80, 128), 255);
+        Assert.Equal(((ushort)3, (ushort)4), await CommitTcpAsync(tooLong));
+
+        // 9. Disabled slot (Enable=0) with stale bad data -> skipped (Status=2, ActiveTcp=0)
+        tooLong[0] = 0x0000;
+        Assert.Equal(((ushort)2, (ushort)0), await CommitTcpAsync(tooLong));
+        activeTcp = await client.ReadHoldingRegistersAsync(1, ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress, 1);
+        Assert.Equal((ushort)0, activeTcp[0]);
+    }
+
+    private sealed class CountingFailoverTcpTransport : IDtuNetworkTransport
+    {
+        public bool FailConnect { get; set; }
+        public int ConnectAttempts { get; private set; }
+        public List<string> SentFrames { get; } = new();
+
+        public DtuHttpResponse SendHttp(HttpClientSlotConfigDto config, string payload) => new(true, 200);
+        public DtuTcpResult EnsureTcpConnected(DtuTcpConfigDto config)
+        {
+            ConnectAttempts++;
+            return FailConnect ? new DtuTcpResult(false, "Simulated connect failure") : new DtuTcpResult(true, null);
+        }
+        public DtuTcpResult SendTcp(DtuTcpConfigDto config, string payload)
+        {
+            SentFrames.Add(payload);
+            return new DtuTcpResult(true, null);
+        }
+        public void DisconnectTcp() { }
+    }
+
+    [Fact]
+    public async Task TcpClientV4_ReconnectDelayZero_FollowsFirmwareRulesForEventCyclicAndOnConnect()
+    {
+        var client = new FakeModbusClient();
+        await client.ConnectAsync("SIMULATOR (VIRTUAL)");
+        var transport = new CountingFailoverTcpTransport();
+        client.Simulator.DtuTransport = transport;
+        var writer = new RuleTableWriter(client);
+
+        // Case (iii-a): Pure Event (delay=0, no OnConnect, no Heartbeat) -> waits for first Trig
+        var eventOnly = new TcpClientSlotConfigDto
+        {
+            BlockIndex = 0,
+            Enabled = true,
+            RemoteHost = "10.0.0.5",
+            RemotePort = 8888,
+            ReconnectDelaySec = 0,
+            HeartbeatIntervalSec = 0,
+            RegistrationType = DtuTcpRegistrationType.None,
+            PayloadMode = DtuPayloadMode.Custom,
+            CustomTemplate = "EVT={val}",
+            SendTagIndex = 20,
+            TagIndices = new ushort[] { 30 },
+            ConnectedTagIndex = 40,
+            ErrorTagIndex = 60
+        };
+        var res1 = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+            1, Array.Empty<RuleRecordDto>(), tcpClientConfigs: new[] { eventOnly });
+        Assert.True(res1.IsSuccess, res1.ErrorMessage);
+
+        client.Simulator.Control.SetTagValue(30, 42);
+        client.Simulator.ExecuteScanPass(500);
+        client.Simulator.ExecuteScanPass(500);
+        Assert.Equal(0, transport.ConnectAttempts);
+        Assert.Equal(0, ReadRuntimeTag(client.Simulator, 40));
+
+        // First Trig rising edge -> connects and sends
+        client.Simulator.Control.SetTagValue(20, 1);
+        client.Simulator.ExecuteScanPass(10);
+        Assert.Equal(1, transport.ConnectAttempts);
+        Assert.Equal(1, ReadRuntimeTag(client.Simulator, 40));
+        Assert.Single(transport.SentFrames);
+
+        // Case (iii-b): OnConnect with delay=0 -> connects once immediately after COMMIT
+        var onConnectSlot = new TcpClientSlotConfigDto
+        {
+            BlockIndex = 0,
+            Enabled = true,
+            RemoteHost = "10.0.0.6",
+            RemotePort = 8888,
+            ReconnectDelaySec = 0,
+            HeartbeatIntervalSec = 0,
+            RegistrationType = DtuTcpRegistrationType.OnConnect,
+            RegistrationPayload = "HELLO",
+            PayloadMode = DtuPayloadMode.Custom,
+            CustomTemplate = "DATA",
+            ConnectedTagIndex = 40
+        };
+        transport.SentFrames.Clear();
+        var res2 = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+            1, Array.Empty<RuleRecordDto>(), tcpClientConfigs: new[] { onConnectSlot });
+        Assert.True(res2.IsSuccess, res2.ErrorMessage);
+        client.Simulator.ExecuteScanPass(10);
+        Assert.Equal(2, transport.ConnectAttempts);
+        Assert.Equal(1, ReadRuntimeTag(client.Simulator, 40));
+        Assert.Contains("HELLO\r\n", transport.SentFrames);
+
+        // Case (i) & (ii): Cyclic with delay=0 and failing connect -> retries only on interval_sec tick & pulses Err=1 for 1 scan
+        transport.FailConnect = true;
+        var cyclicSlot = new TcpClientSlotConfigDto
+        {
+            BlockIndex = 0,
+            Enabled = true,
+            RemoteHost = "10.0.0.7",
+            RemotePort = 8888,
+            ReconnectDelaySec = 0,
+            HeartbeatIntervalSec = 0,
+            IsCyclicTrigger = true,
+            IntervalSec = 2,
+            RegistrationType = DtuTcpRegistrationType.None,
+            PayloadMode = DtuPayloadMode.Custom,
+            CustomTemplate = "CYC",
+            ConnectedTagIndex = 40,
+            ErrorTagIndex = 60
+        };
+        var res3 = await ((SimplePLC.Application.Abstractions.IRuleTableWriter)writer).DeployRulesAsync(
+            1, Array.Empty<RuleRecordDto>(), tcpClientConfigs: new[] { cyclicSlot });
+        Assert.True(res3.IsSuccess, res3.ErrorMessage);
+
+        int attemptsBeforeCyclic = transport.ConnectAttempts;
+        client.Simulator.ExecuteScanPass(500);
+        client.Simulator.ExecuteScanPass(500);
+        client.Simulator.ExecuteScanPass(500);
+        Assert.Equal(attemptsBeforeCyclic, transport.ConnectAttempts); // Not yet 2000ms
+
+        // Cross 2000ms boundary -> 1 connect attempt, fails -> Err=1 pulse
+        client.Simulator.ExecuteScanPass(500);
+        Assert.Equal(attemptsBeforeCyclic + 1, transport.ConnectAttempts);
+        Assert.Equal(1, ReadRuntimeTag(client.Simulator, 60));
+
+        // Next scan -> Err pulse resets to 0
+        client.Simulator.ExecuteScanPass(100);
+        Assert.Equal(0, ReadRuntimeTag(client.Simulator, 60));
     }
 }

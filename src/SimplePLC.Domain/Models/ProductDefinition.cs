@@ -19,6 +19,8 @@ public sealed class ProductDefinition
     public ushort MaxRules { get; }
     public ushort WireProfile { get; }
     public ProductResourceProfile Resources { get; }
+    public BlockProtocolLimits BlockLimits { get; }
+    public WireBlockLayout WireLayout { get; }
     public IReadOnlyList<TagDefinition> Tags { get; }
 
     /// <summary>
@@ -112,6 +114,11 @@ public sealed class ProductDefinition
     public bool SupportsTransparentStream => (HardwareCapabilities & SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
 
     /// <summary>
+    /// Năng lực khối TCP Client V4 độc lập (0x3C00..0x3D9F).
+    /// </summary>
+    public bool SupportsTcpClient => (HardwareCapabilities & SPLC_HardwareCapabilities.TCP_CLIENT) != 0;
+
+    /// <summary>
     /// Thiết bị có thể hoạt động ở vai trò DTU Gateway (hoặc là thiết bị thuần DTU, hoặc thiết bị có RS-485 và truyền thông mạng).
     /// </summary>
     public bool IsDtuCapable => DeviceClass == (ushort)SPLC_DeviceClass.DTU || (PhysicalRs485PortCount > 0 && SupportsNetwork);
@@ -136,7 +143,9 @@ public sealed class ProductDefinition
         IEnumerable<TagDefinition> tags,
         ushort wireProfile = 1,
         SPLC_HardwareCapabilities hardwareCapabilities = SPLC_HardwareCapabilities.NONE,
-        ushort? physicalRs485PortCount = null)
+        ushort? physicalRs485PortCount = null,
+        BlockProtocolLimits? blockLimits = null,
+        WireBlockLayout? wireLayout = null)
     {
         ProductName = productName ?? "Default";
         DeviceClass = deviceClass;
@@ -144,6 +153,8 @@ public sealed class ProductDefinition
         MaxRules = maxRules;
         WireProfile = wireProfile;
         Resources = resources ?? ProductResourceProfile.DefaultRemoteIo;
+        BlockLimits = blockLimits ?? BlockProtocolLimits.Default;
+        WireLayout = wireLayout ?? WireBlockLayout.Default;
         HardwareCapabilities = hardwareCapabilities != SPLC_HardwareCapabilities.NONE
             ? hardwareCapabilities
             : GetDefaultFallbackCapabilities(wireProfile);
@@ -300,7 +311,8 @@ public sealed class ProductDefinition
                SPLC_HardwareCapabilities.MQTT_SUB |
                SPLC_HardwareCapabilities.MODBUS_MASTER |
                SPLC_HardwareCapabilities.HTTP_CLIENT |
-               SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+               SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+               SPLC_HardwareCapabilities.TCP_CLIENT);
 
         return new ProductDefinition(
             "SynaptiX DTU Gateway (RS-485)",

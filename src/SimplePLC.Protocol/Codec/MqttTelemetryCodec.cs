@@ -216,23 +216,38 @@ public static class MqttTelemetryCodec
         => (controlFlags & ModbusRegisterMap.OutboundBlockKindMask) >> ModbusRegisterMap.OutboundBlockKindShift;
 
     /// <summary>
-    /// Encodes an Option A <see cref="HttpClientSlotConfigDto"/> into a 320-register Outbound slot (<c>BlockKind = 1</c>).
+    /// Encodes an <see cref="HttpClientSlotConfigDto"/> into an Outbound slot (<c>BlockKind = 1</c>)
+    /// using the unified MQTT Pub layout (URL + 8 TagIndices + 512-char CustomTemplate).
     /// </summary>
-    /// <param name="config">HTTP client slot configuration DTO.</param>
-    /// <param name="destination">Destination span of at least 320 registers.</param>
-    public static void EncodeHttpBlock(HttpClientSlotConfigDto config, Span<ushort> destination)
+    public static void EncodeHttpBlock(
+        HttpClientSlotConfigDto config,
+        Span<ushort> destination,
+        int? strideRegisters = null,
+        int? httpBodyMaxChars = null,
+        int? httpUrlMaxChars = null)
     {
         ArgumentNullException.ThrowIfNull(config);
-        if (destination.Length < ModbusRegisterMap.MqttRegistersPerBlock)
-            throw new ArgumentException($"Destination span must be at least {ModbusRegisterMap.MqttRegistersPerBlock} registers.", nameof(destination));
+        int stride = strideRegisters ?? ModbusRegisterMap.MqttRegistersPerBlock;
+        if (destination.Length < stride)
+            throw new ArgumentException($"Destination span must be at least {stride} registers.", nameof(destination));
 
-        destination.Slice(0, ModbusRegisterMap.MqttRegistersPerBlock).Fill(0);
+        destination.Slice(0, stride).Fill(0);
+
+        const int urlOffset = 20;
+        int templateOffset = ModbusRegisterMap.MqttHeaderRegisters; // +64
+        int templateRegs = Math.Max(0, stride - templateOffset);
+        int bodyMaxChars = httpBodyMaxChars ?? Math.Min(ModbusRegisterMap.MqttTemplateMaxChars, templateRegs * 2);
+        int urlMaxChars = httpUrlMaxChars ?? 87;
+        int urlRegs = Math.Min(templateOffset - urlOffset, (urlMaxChars + 2) / 2);
+
+        // Firmware V3 HTTP Client strictly accepts PayloadMode = 2 (Custom) at bits 4..5; codes 0 & 1 are rejected with error 6.
+        const ushort wirePayloadMode = 2;
 
         ushort flags = (ushort)(
             (config.Enabled ? 0x0001 : 0x0000)
             | (((int)config.Method & 0x03) << 1)
             | (((int)config.TriggerMode & 0x01) << 3)
-            | (((int)config.PayloadMode & 0x03) << 4)
+            | ((wirePayloadMode & 0x03) << 4)
             | (config.UseMtls ? 0x0040 : 0x0000)
             | ((config.CaSource & 0x01) << 7)
             | ((ModbusRegisterMap.OutboundBlockKindHttpClient << ModbusRegisterMap.OutboundBlockKindShift) & ModbusRegisterMap.OutboundBlockKindMask));
@@ -244,69 +259,129 @@ public static class MqttTelemetryCodec
         destination[4] = config.BusyTagIndex ?? 0xFFFF;
         destination[5] = config.StatusCodeTagIndex ?? 0xFFFF;
 
-        int fieldCount = Math.Min(config.Fields.Count, ModbusRegisterMap.HttpSlotMaxFields);
-        destination[6] = (ushort)fieldCount;
-        // +7..+14 (TagIndices[8]) left unused (0xFFFF) for HTTP_CLIENT to avoid duplicating Fields[0..7] (+224..+319) or DataTagIndex (+17).
+        int tagCount = Math.Clamp(
+            config.Fields.Count > 0 ? config.Fields.Count : (config.DataTagIndex.HasValue ? 1 : 0),
+            0,
+            ModbusRegisterMap.MqttMaxTagsPerBlock);
+        destination[6] = (ushort)tagCount;
+
         for (int i = 0; i < ModbusRegisterMap.MqttMaxTagsPerBlock; i++)
         {
-            destination[7 + i] = ModbusRegisterMap.TagIndexNone;
+            if (i < config.Fields.Count)
+                destination[7 + i] = config.Fields[i].TagIndex;
+            else if (i == 0 && config.DataTagIndex.HasValue)
+                destination[7 + i] = config.DataTagIndex.Value;
+            else
+                destination[7 + i] = ModbusRegisterMap.TagIndexNone;
         }
 
         destination[ModbusRegisterMap.MqttPubDoneTagOffset] = config.DoneTagIndex ?? 0xFFFF;
         destination[ModbusRegisterMap.MqttPubErrTagOffset] = config.ErrorTagIndex ?? 0xFFFF;
-        destination[17] = config.DataTagIndex ?? 0xFFFF;
+        destination[17] = 0; // tag_decimals (matching MQTT_PUB; reserved 0)
 
-        EncodePackedAscii(config.Url?.Trim() ?? string.Empty, destination.Slice(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters), ModbusRegisterMap.HttpSlotUrlMaxChars);
-        EncodePackedAscii(config.CustomHeaders?.Trim() ?? string.Empty, destination.Slice(ModbusRegisterMap.HttpSlotHeadersOffsetRegisters, ModbusRegisterMap.HttpSlotHeadersRegisters), ModbusRegisterMap.HttpSlotHeadersMaxChars);
-        EncodePackedAscii(config.CustomTemplate, destination.Slice(ModbusRegisterMap.HttpSlotTemplateOffsetRegisters, ModbusRegisterMap.HttpSlotTemplateRegisters), ModbusRegisterMap.HttpSlotTemplateMaxChars);
+        EncodePackedAscii(config.Url?.Trim() ?? string.Empty, destination.Slice(urlOffset, urlRegs), urlMaxChars);
+        EncodePackedAscii(config.CustomTemplate, destination.Slice(templateOffset, templateRegs), bodyMaxChars);
+    }
 
-        for (int i = 0; i < fieldCount; i++)
+    /// <summary>
+    /// Encodes an HTTP slot's Custom Headers into the dedicated HTTP Headers register window (0x3900..0x3BFF).
+    /// Omits default <c>Content-Type: application/json</c> so Firmware auto-adds it, preserving 95 chars for other headers.
+    /// </summary>
+    public static void EncodeHttpHeadersWindow(string? headers, Span<ushort> destination, int maxChars = 95)
+    {
+        destination.Fill(0);
+        if (string.IsNullOrWhiteSpace(headers))
+            return;
+
+        var keptLines = new List<string>();
+        foreach (string rawLine in headers.Replace("\r\n", "\n").Split('\n'))
         {
-            var field = config.Fields[i];
-            int fieldBase = ModbusRegisterMap.HttpSlotFieldsOffsetRegisters + (i * ModbusRegisterMap.HttpSlotRegistersPerField);
-            EncodePackedAscii(field.Key, destination.Slice(fieldBase, 8), ModbusRegisterMap.HttpSlotFieldKeyMaxChars);
-            EncodePackedAscii(field.Unit, destination.Slice(fieldBase + 8, 3), ModbusRegisterMap.HttpSlotFieldUnitMaxChars);
-            destination[fieldBase + 11] = field.TagIndex;
+            string line = rawLine.Trim();
+            if (line.Length == 0)
+                continue;
+
+            if (line.StartsWith("Content-Type:", StringComparison.OrdinalIgnoreCase))
+            {
+                string ctVal = line.Substring("Content-Type:".Length).Trim();
+                if (string.Equals(ctVal, "application/json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+            }
+
+            keptLines.Add(line);
+        }
+
+        if (keptLines.Count > 0)
+        {
+            EncodePackedAscii(string.Join("\n", keptLines), destination, maxChars);
         }
     }
 
     /// <summary>
-    /// Decodes a 320-register Outbound slot (<c>BlockKind = 1</c>) into an <see cref="HttpClientSlotConfigDto"/>.
+    /// Decodes an HTTP slot's Custom Headers from the dedicated HTTP Headers register window (0x3900..0x3BFF).
+    /// Restores <c>Content-Type: application/json</c> when no <c>Content-Type:</c> line is present on wire.
     /// </summary>
-    /// <param name="source">Source span of at least 320 registers.</param>
-    /// <param name="blockIndex">Zero-based Outbound slot index (0..15).</param>
-    /// <returns>Decoded HTTP client slot configuration.</returns>
-    public static HttpClientSlotConfigDto DecodeHttpBlock(ReadOnlySpan<ushort> source, byte blockIndex = 0)
+    public static string DecodeHttpHeadersWindow(ReadOnlySpan<ushort> source)
     {
-        if (source.Length < ModbusRegisterMap.MqttRegistersPerBlock)
-            throw new ArgumentException($"Source span must be at least {ModbusRegisterMap.MqttRegistersPerBlock} registers.", nameof(source));
+        string decoded = DecodePackedAscii(source).Trim();
+        if (string.IsNullOrEmpty(decoded))
+            return "Content-Type: application/json";
+
+        bool hasContentType = false;
+        foreach (string rawLine in decoded.Replace("\r\n", "\n").Split('\n'))
+        {
+            if (rawLine.TrimStart().StartsWith("Content-Type:", StringComparison.OrdinalIgnoreCase))
+            {
+                hasContentType = true;
+                break;
+            }
+        }
+
+        return hasContentType
+            ? decoded
+            : $"Content-Type: application/json\n{decoded}";
+    }
+
+    /// <summary>
+    /// Decodes an Outbound slot (<c>BlockKind = 1</c>) into an <see cref="HttpClientSlotConfigDto"/>.
+    /// </summary>
+    public static HttpClientSlotConfigDto DecodeHttpBlock(ReadOnlySpan<ushort> source, byte blockIndex = 0, int? strideRegisters = null)
+    {
+        int stride = strideRegisters ?? ModbusRegisterMap.MqttRegistersPerBlock;
+        if (source.Length < stride)
+            throw new ArgumentException($"Source span must be at least {stride} registers.", nameof(source));
+
+        int templateOffset = ModbusRegisterMap.MqttHeaderRegisters; // +64
+        int templateRegs = Math.Max(0, stride - templateOffset);
 
         ushort flags = source[0];
         bool enabled = (flags & 0x0001) != 0;
         var method = (SimplePLC.Protocol.Enums.DtuHttpMethod)((flags >> 1) & 0x03);
         var triggerMode = (SimplePLC.Protocol.Enums.DtuHttpTriggerMode)((flags >> 3) & 0x01);
-        var payloadMode = (SimplePLC.Protocol.Enums.DtuPayloadMode)((flags >> 4) & 0x03);
+        ushort wirePayloadMode = (ushort)((flags >> 4) & 0x03);
+        var payloadMode = wirePayloadMode switch
+        {
+            1 => SimplePLC.Protocol.Enums.DtuPayloadMode.Raw,
+            2 => SimplePLC.Protocol.Enums.DtuPayloadMode.Custom,
+            _ => SimplePLC.Protocol.Enums.DtuPayloadMode.Standard
+        };
         bool useMtls = (flags & 0x0040) != 0;
         byte caSource = (byte)((flags >> 7) & 0x01);
 
         static ushort? OptionalTag(ReadOnlySpan<ushort> regs, int offset) => regs[offset] != 0xFFFF ? regs[offset] : null;
 
-        int fieldCount = Math.Min((int)source[6], ModbusRegisterMap.HttpSlotMaxFields);
-        var fields = new List<HttpClientFieldSlotDto>(fieldCount);
-        for (int i = 0; i < fieldCount; i++)
+        int tagCount = Math.Min((int)source[6], ModbusRegisterMap.MqttMaxTagsPerBlock);
+        var fields = new List<HttpClientFieldSlotDto>(tagCount);
+        for (int i = 0; i < tagCount; i++)
         {
-            int fieldBase = ModbusRegisterMap.HttpSlotFieldsOffsetRegisters + (i * ModbusRegisterMap.HttpSlotRegistersPerField);
-            string key = DecodePackedAscii(source.Slice(fieldBase, 8));
-            string unit = DecodePackedAscii(source.Slice(fieldBase + 8, 3));
-            ushort tagIdx = source[fieldBase + 11];
-            if (tagIdx == 0 && source[7 + i] != 0xFFFF)
-                tagIdx = source[7 + i];
-            fields.Add(new HttpClientFieldSlotDto(key, unit, tagIdx));
+            ushort tagIdx = source[7 + i];
+            if (tagIdx != ModbusRegisterMap.TagIndexNone)
+            {
+                fields.Add(new HttpClientFieldSlotDto($"tag_{tagIdx}", string.Empty, tagIdx));
+            }
         }
 
-        ushort? dataTag = OptionalTag(source, 17);
-        if (!dataTag.HasValue && fieldCount == 0)
-            dataTag = OptionalTag(source, 7);
+        // +17 is tag_decimals (always 0 in V3); derive legacy DataTagIndex from fields[0] if present.
+        ushort? dataTag = fields.Count > 0 ? fields[0].TagIndex : null;
 
         if (method != SimplePLC.Protocol.Enums.DtuHttpMethod.Post && method != SimplePLC.Protocol.Enums.DtuHttpMethod.Put)
             method = SimplePLC.Protocol.Enums.DtuHttpMethod.Post;
@@ -328,9 +403,9 @@ public static class MqttTelemetryCodec
             DoneTagIndex = OptionalTag(source, ModbusRegisterMap.MqttPubDoneTagOffset),
             ErrorTagIndex = OptionalTag(source, ModbusRegisterMap.MqttPubErrTagOffset),
             DataTagIndex = dataTag,
-            Url = DecodePackedAscii(source.Slice(ModbusRegisterMap.HttpSlotUrlOffsetRegisters, ModbusRegisterMap.HttpSlotUrlRegisters)),
-            CustomHeaders = DecodePackedAscii(source.Slice(ModbusRegisterMap.HttpSlotHeadersOffsetRegisters, ModbusRegisterMap.HttpSlotHeadersRegisters)),
-            CustomTemplate = DecodePackedAscii(source.Slice(ModbusRegisterMap.HttpSlotTemplateOffsetRegisters, ModbusRegisterMap.HttpSlotTemplateRegisters)),
+            Url = DecodePackedAscii(source.Slice(20, 44)),
+            CustomHeaders = string.Empty,
+            CustomTemplate = DecodePackedAscii(source.Slice(templateOffset, templateRegs)),
             Fields = fields
         };
     }

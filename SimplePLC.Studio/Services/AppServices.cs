@@ -51,6 +51,7 @@ public sealed class AppServices
     public RuntimeMonitorService MonitorService { get; private set; } = null!;
     public RuntimeStateStore StateStore { get; } = new();
     public IToastNotificationService Toast => ToastNotificationService.Instance;
+    public IDialogService DialogService { get; set; } = new WpfDialogService();
     public SimplePLC.Studio.Services.Security.ICredentialProtectionService Security => SimplePLC.Studio.Services.Security.CredentialProtectionService.Instance;
 
     public AppServices()

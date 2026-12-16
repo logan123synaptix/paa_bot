@@ -1,4 +1,5 @@
 using SimplePLC.Application.Abstractions;
+using SimplePLC.Domain.Models;
 using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Infrastructure.Transport;
 using SimplePLC.Protocol.Codec;
@@ -91,8 +92,13 @@ public sealed class RuleTableWriter : IRuleTableWriter
         CancellationToken cancellationToken = default,
         Action<string>? progressLogger = null,
         IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
-        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null)
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null,
+        WireBlockLayout? wireLayout = null,
+        BlockProtocolLimits? blockLimits = null)
     {
+        var layout = wireLayout ?? WireBlockLayout.Default;
+        var limits = blockLimits ?? BlockProtocolLimits.Default;
+
         // 0. Nạp bảng kiểu dữ liệu Tag Catalog (0x0080..0x00BF, 64 thanh ghi = 128 bytes)
         if (tagDataTypes != null && tagDataTypes.Count > 0)
         {
@@ -197,7 +203,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
                     isMqttSubSupported = (caps & SPLC_HardwareCapabilities.MQTT_SUB) != 0;
                     isMqttTlsSupported = (caps & SPLC_HardwareCapabilities.MQTT_TLS_CERT) != 0;
                     isHttpCapSupported = (caps & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
-                    isTcpCapSupported = (caps & SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
+                    isTcpCapSupported = (caps & SPLC_HardwareCapabilities.TCP_CLIENT) != 0;
                     progressLogger?.Invoke($"[CAPS] MCU capabilities: 0x{(uint)caps:X8} (MQTT_PUB: {isMqttPubSupported}, MQTT_SUB: {isMqttSubSupported}, MQTT_TLS: {isMqttTlsSupported}, HTTP: {isHttpCapSupported}, TCP: {isTcpCapSupported})");
                 }
                 else
@@ -249,7 +255,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
                         (ushort)SPLC_CommandStatus.ERROR,
                         SPLC_ErrorCode.UNSUPPORTED,
                         0,
-                        $"Device does not support TCP Client (Reported caps: 0x{(uint)caps:X8}, missing TRANSPARENT_STREAM 0x2000 at 0x0A08). Deployment aborted for safety.");
+                        $"Device does not support TCP Client (Reported caps: 0x{(uint)caps:X8}, missing TCP_CLIENT 0x00020000 at 0x0A08). Deployment aborted for safety.");
                 }
 
                 if (hasMqttPub && !isMqttPubSupported)
@@ -408,65 +414,92 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 3.1 Nạp cấu hình 16 Outbound Communication slots (0x2000..0x33FF): MQTT_PUB (BlockKind=0) + HTTP_CLIENT (BlockKind=1)
+        // 3.1 Nạp cấu hình Outbound Communication slots (MQTT_PUB BlockKind=0 + HTTP_CLIENT BlockKind=1)
         bool isHttpSupported = (caps & SPLC_HardwareCapabilities.HTTP_CLIENT) != 0;
         bool hasOutboundWrite = (isMqttPubSupported && mqttConfigs != null) || (isHttpSupported && httpClientConfigs != null);
         if (hasOutboundWrite)
         {
             int pubCount = (isMqttPubSupported && mqttConfigs != null)
-                ? Math.Min(mqttConfigs.Count, ModbusRegisterMap.MqttMaxBlocks)
+                ? Math.Min(mqttConfigs.Count, layout.Outbound.Count)
                 : 0;
             int httpCount = (isHttpSupported && httpClientConfigs != null)
-                ? Math.Min(httpClientConfigs.Count, ModbusRegisterMap.MqttMaxBlocks - pubCount)
+                ? Math.Min(httpClientConfigs.Count, layout.Outbound.Count - pubCount)
                 : 0;
 
             int slotIdx = 0;
+            var zeroHeaderRegs = new ushort[layout.HttpHeaders.Stride];
             for (int i = 0; i < pubCount; i++, slotIdx++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
+                var blockRegs = new ushort[layout.Outbound.Stride];
                 MqttTelemetryCodec.EncodeBlock(mqttConfigs![i], blockRegs);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetMqttBlockAddress(slotIdx);
+                ushort blockStartAddr = layout.Outbound.GetBlockAddress(slotIdx);
                 progressLogger?.Invoke($"[MQTT PUB] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Outbound Slot {slotIdx}, BlockKind=0)...");
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(blockStartAddr, blockRegs.AsMemory());
                 foreach (var (chunkAddress, chunkMemory) in chunks)
                 {
                     await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
                 }
+
+                // Non-HTTP slot must zero all 48 registers of its HTTP Headers window (else Firmware COMMIT returns error 5)
+                if (slotIdx < layout.HttpHeaders.Count)
+                {
+                    ushort hdrAddr = layout.HttpHeaders.GetBlockAddress(slotIdx);
+                    await _client.WriteMultipleRegistersAsync(slaveId, hdrAddr, zeroHeaderRegs.AsMemory(), cancellationToken).ConfigureAwait(false);
+                }
             }
 
             for (int i = 0; i < httpCount; i++, slotIdx++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
-                MqttTelemetryCodec.EncodeHttpBlock(httpClientConfigs![i], blockRegs);
+                var blockRegs = new ushort[layout.Outbound.Stride];
+                MqttTelemetryCodec.EncodeHttpBlock(httpClientConfigs![i], blockRegs, layout.Outbound.Stride, limits.HttpBodyMaxChars, limits.HttpUrlMaxChars);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetMqttBlockAddress(slotIdx);
+                ushort blockStartAddr = layout.Outbound.GetBlockAddress(slotIdx);
                 progressLogger?.Invoke($"[HTTP CLIENT] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Outbound Slot {slotIdx}, BlockKind=1)...");
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(blockStartAddr, blockRegs.AsMemory());
                 foreach (var (chunkAddress, chunkMemory) in chunks)
                 {
                     await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
                 }
+
+                if (slotIdx < layout.HttpHeaders.Count)
+                {
+                    var hdrRegs = new ushort[layout.HttpHeaders.Stride];
+                    if (httpClientConfigs[i].Enabled)
+                    {
+                        MqttTelemetryCodec.EncodeHttpHeadersWindow(httpClientConfigs[i].CustomHeaders, hdrRegs, limits.HttpHeadersMaxChars);
+                    }
+                    ushort hdrAddr = layout.HttpHeaders.GetBlockAddress(slotIdx);
+                    var hdrChunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(hdrAddr, hdrRegs.AsMemory());
+                    foreach (var (chunkAddress, chunkMemory) in hdrChunks)
+                    {
+                        await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
+                    }
+                }
             }
 
-            // Vô hiệu hóa (disable) các slot Outbound cũ không còn nằm trong cấu hình triển khai
-            for (int j = slotIdx; j < ModbusRegisterMap.MqttMaxBlocks; j++)
+            // Vô hiệu hóa (disable) các slot Outbound cũ không còn nằm trong cấu hình triển khai và xóa trắng 48 reg Headers
+            for (int j = slotIdx; j < layout.Outbound.Count; j++)
             {
-                ushort staleBlockAddr = ModbusRegisterMap.GetMqttBlockAddress(j);
+                ushort staleBlockAddr = layout.Outbound.GetBlockAddress(j);
                 await _client.WriteSingleRegisterAsync(slaveId, staleBlockAddr, 0, cancellationToken).ConfigureAwait(false);
+                if (j < layout.HttpHeaders.Count)
+                {
+                    await _client.WriteMultipleRegistersAsync(slaveId, layout.HttpHeaders.GetBlockAddress(j), zeroHeaderRegs.AsMemory(), cancellationToken).ConfigureAwait(false);
+                }
             }
         }
 
-        // 3.2 Nạp cấu hình MQTT Inbound Subscribe blocks (0x2300) nếu thiết bị hỗ trợ SUB (SPLC-SPEC-MQTT-002)
+        // 3.2 Nạp cấu hình MQTT Inbound Subscribe blocks nếu thiết bị hỗ trợ SUB (SPLC-SPEC-MQTT-002)
         if (isMqttSubSupported && mqttSubConfigs != null)
         {
-            int blockCount = Math.Min(mqttSubConfigs.Count, ModbusRegisterMap.MqttSubscribeMaxBlocks);
+            int blockCount = Math.Min(mqttSubConfigs.Count, layout.MqttSubscribe.Count);
             for (int i = 0; i < blockCount; i++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.MqttSubscribeRegistersPerBlock];
+                var blockRegs = new ushort[layout.MqttSubscribe.Stride];
                 MqttSubscriptionCodec.EncodeBlock(mqttSubConfigs[i], blockRegs);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetMqttSubscribeBlockAddress(i);
+                ushort blockStartAddr = layout.MqttSubscribe.GetBlockAddress(i);
                 progressLogger?.Invoke($"[MQTT SUB] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Block {i})...");
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
                     blockStartAddr,
@@ -479,22 +512,22 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
 
             // Vô hiệu hóa (disable) các khối MQTT SUB cũ không còn nằm trong cấu hình triển khai
-            for (int j = blockCount; j < ModbusRegisterMap.MqttSubscribeMaxBlocks; j++)
+            for (int j = blockCount; j < layout.MqttSubscribe.Count; j++)
             {
-                ushort staleBlockAddr = ModbusRegisterMap.GetMqttSubscribeBlockAddress(j);
+                ushort staleBlockAddr = layout.MqttSubscribe.GetBlockAddress(j);
                 await _client.WriteSingleRegisterAsync(slaveId, staleBlockAddr, 0, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        // 3.3 Nạp cấu hình MQTT Broker (0x2500) nếu thiết bị hỗ trợ ít nhất một phân hệ MQTT
+        // 3.3 Nạp cấu hình MQTT Broker nếu thiết bị hỗ trợ ít nhất một phân hệ MQTT
         if ((isMqttPubSupported || isMqttSubSupported) && brokerConfig != null)
         {
-            var brokerRegs = new ushort[ModbusRegisterMap.MqttBrokerConfigRegisters];
+            var brokerRegs = new ushort[layout.MqttBroker.Stride];
             MqttBrokerConfigCodec.Encode(brokerConfig, brokerRegs);
 
-            progressLogger?.Invoke($"[MQTT Broker] Writing {brokerRegs.Length} registers to 0x{ModbusRegisterMap.MqttBrokerConfigBaseAddress:X04} (Host: {brokerConfig.Host}, Port: {brokerConfig.Port})...");
+            progressLogger?.Invoke($"[MQTT Broker] Writing {brokerRegs.Length} registers to 0x{layout.MqttBroker.BaseAddress:X04} (Host: {brokerConfig.Host}, Port: {brokerConfig.Port})...");
             var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                ModbusRegisterMap.MqttBrokerConfigBaseAddress,
+                layout.MqttBroker.BaseAddress,
                 brokerRegs.AsMemory());
 
             foreach (var (chunkAddress, chunkMemory) in chunks)
@@ -519,16 +552,16 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 4.1 Nạp cấu hình Modbus RTU Master blocks (0x1000) nếu có
+        // 4.1 Nạp cấu hình Modbus RTU Master blocks nếu có
         if (modbusMasterConfigs != null && modbusMasterConfigs.Count > 0)
         {
-            int blockCount = Math.Min(modbusMasterConfigs.Count, ModbusRegisterMap.ModbusMasterMaxBlocks);
+            int blockCount = Math.Min(modbusMasterConfigs.Count, layout.ModbusRead.Count);
             for (int i = 0; i < blockCount; i++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.ModbusMasterRegistersPerBlock];
-                ModbusMasterCodec.EncodeBlock(modbusMasterConfigs[i], blockRegs);
+                var blockRegs = new ushort[layout.ModbusRead.Stride];
+                ModbusMasterCodec.EncodeBlock(modbusMasterConfigs[i], blockRegs, layout.ModbusRead.Stride, layout.ModbusRead.MaxPins);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetModbusMasterBlockAddress(i);
+                ushort blockStartAddr = layout.ModbusRead.GetBlockAddress(i);
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
                     blockStartAddr,
                     blockRegs.AsMemory());
@@ -540,23 +573,23 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
 
             // Vô hiệu hóa (disable) các khối Modbus Master cũ không còn trong cấu hình
-            for (int j = blockCount; j < ModbusRegisterMap.ModbusMasterMaxBlocks; j++)
+            for (int j = blockCount; j < layout.ModbusRead.Count; j++)
             {
-                ushort staleBlockAddr = ModbusRegisterMap.GetModbusMasterBlockAddress(j);
+                ushort staleBlockAddr = layout.ModbusRead.GetBlockAddress(j);
                 await _client.WriteSingleRegisterAsync(slaveId, staleBlockAddr, 0, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        // 4.2 Nạp cấu hình Modbus RTU Master Write blocks (0x1100) nếu có
+        // 4.2 Nạp cấu hình Modbus RTU Master Write blocks nếu có
         if (modbusMasterWriteConfigs != null && modbusMasterWriteConfigs.Count > 0)
         {
-            int blockCount = Math.Min(modbusMasterWriteConfigs.Count, ModbusRegisterMap.ModbusMasterWriteMaxBlocks);
+            int blockCount = Math.Min(modbusMasterWriteConfigs.Count, layout.ModbusWrite.Count);
             for (int i = 0; i < blockCount; i++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.ModbusMasterRegistersPerBlock];
-                ModbusMasterCodec.EncodeWriteBlock(modbusMasterWriteConfigs[i], blockRegs);
+                var blockRegs = new ushort[layout.ModbusWrite.Stride];
+                ModbusMasterCodec.EncodeWriteBlock(modbusMasterWriteConfigs[i], blockRegs, layout.ModbusWrite.Stride, layout.ModbusWrite.MaxPins);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetModbusMasterWriteBlockAddress(i);
+                ushort blockStartAddr = layout.ModbusWrite.GetBlockAddress(i);
                 progressLogger?.Invoke($"[MB WRITE] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Block {i})...");
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
                     blockStartAddr,
@@ -568,11 +601,11 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 }
             }
 
-            // Vô hiệu hóa các khối Modbus Master Write cũ không còn trong cấu hình (xóa sạch 64 thanh ghi về 0)
-            var zeroMmwBlock = new ushort[ModbusRegisterMap.ModbusMasterWriteRegistersPerBlock];
-            for (int j = blockCount; j < ModbusRegisterMap.ModbusMasterWriteMaxBlocks; j++)
+            // Vô hiệu hóa các khối Modbus Master Write cũ không còn trong cấu hình (xóa sạch stride thanh ghi về 0)
+            var zeroMmwBlock = new ushort[layout.ModbusWrite.Stride];
+            for (int j = blockCount; j < layout.ModbusWrite.Count; j++)
             {
-                ushort staleBlockAddr = ModbusRegisterMap.GetModbusMasterWriteBlockAddress(j);
+                ushort staleBlockAddr = layout.ModbusWrite.GetBlockAddress(j);
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(staleBlockAddr, zeroMmwBlock.AsMemory());
                 foreach (var (chunkAddress, chunkMemory) in chunks)
                 {
@@ -581,16 +614,16 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 4.3 Nạp cấu hình PULSE_OUT / Direct Write blocks (0x1200) nếu có
+        // 4.3 Nạp cấu hình PULSE_OUT / Direct Write blocks nếu có
         if (directWriteConfigs != null && directWriteConfigs.Count > 0)
         {
-            int blockCount = Math.Min(directWriteConfigs.Count, ModbusRegisterMap.DirectWriteMaxBlocks);
+            int blockCount = Math.Min(directWriteConfigs.Count, layout.DirectWrite.Count);
             for (int i = 0; i < blockCount; i++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.DirectWriteRegistersPerBlock];
+                var blockRegs = new ushort[layout.DirectWrite.Stride];
                 DirectWriteCodec.EncodeBlock(directWriteConfigs[i], blockRegs);
 
-                ushort blockStartAddr = ModbusRegisterMap.GetDirectWriteBlockAddress(i);
+                ushort blockStartAddr = layout.DirectWrite.GetBlockAddress(i);
                 progressLogger?.Invoke($"[PULSE_OUT] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (Block {i})...");
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
                     blockStartAddr,
@@ -602,24 +635,24 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 }
             }
 
-            // Vô hiệu hóa các khối PULSE_OUT cũ không còn trong cấu hình (xóa sạch 16 thanh ghi về 0)
-            var zeroPulseBlock = new ushort[ModbusRegisterMap.DirectWriteRegistersPerBlock];
-            for (int j = blockCount; j < ModbusRegisterMap.DirectWriteMaxBlocks; j++)
+            // Vô hiệu hóa các khối PULSE_OUT cũ không còn trong cấu hình (xóa sạch stride thanh ghi về 0)
+            var zeroPulseBlock = new ushort[layout.DirectWrite.Stride];
+            for (int j = blockCount; j < layout.DirectWrite.Count; j++)
             {
-                ushort staleBlockAddr = ModbusRegisterMap.GetDirectWriteBlockAddress(j);
+                ushort staleBlockAddr = layout.DirectWrite.GetBlockAddress(j);
                 await _client.WriteMultipleRegistersAsync(slaveId, staleBlockAddr, zeroPulseBlock, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        // 4.4 Nạp cấu hình Cổng RS-485 Modbus Master (0x1400) nếu có (SPLC-SPEC-MBM-003)
+        // 4.4 Nạp cấu hình Cổng RS-485 Modbus Master nếu có (SPLC-SPEC-MBM-003)
         if (modbusPortConfigs != null && modbusPortConfigs.Count > 0)
         {
-            var portRegs = new ushort[ModbusRegisterMap.ModbusPortConfigTableTotalLength];
+            var portRegs = new ushort[layout.Rs485Ports.Count * layout.Rs485Ports.Stride];
             ModbusPortConfigCodec.EncodeAllPorts(modbusPortConfigs, portRegs);
 
-            progressLogger?.Invoke($"[RS-485 Ports] Writing {portRegs.Length} registers to 0x{ModbusRegisterMap.ModbusPortConfigBaseAddress:X04} (Multi-Port Config)...");
+            progressLogger?.Invoke($"[RS-485 Ports] Writing {portRegs.Length} registers to 0x{layout.Rs485Ports.BaseAddress:X04} (Multi-Port Config)...");
             var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                ModbusRegisterMap.ModbusPortConfigBaseAddress,
+                layout.Rs485Ports.BaseAddress,
                 portRegs.AsMemory());
 
             foreach (var (chunkAddress, chunkMemory) in chunks)
@@ -631,15 +664,15 @@ public sealed class RuleTableWriter : IRuleTableWriter
         // 4.4.1 Bảng Ánh Xạ Modbus Slave (0x1500 cũ) đã bị hủy bỏ theo kiến trúc Fixed Memory Map v2.12.0 (Zero Legacy)
         // Firmware sử dụng bản đồ cố định được nạp sẵn từ nhà máy (O(1) direct dispatch), không còn nạp bảng 0x1500.
 
-        // 4.5 Nạp cấu hình MQTT Will Message (0x2560) nếu có
+        // 4.5 Nạp cấu hình MQTT Will Message nếu có
         var effectiveWill = mqttWillConfig ?? dtuConfig?.MqttWillConfig;
         if (effectiveWill != null && effectiveWill.Enabled)
         {
-            var willRegs = new ushort[ModbusRegisterMap.MqttWillConfigRegisters];
+            var willRegs = new ushort[layout.MqttWill.Stride];
             MqttWillConfigCodec.Encode(effectiveWill, willRegs);
-            progressLogger?.Invoke($"[MQTT LWT] Writing {willRegs.Length} registers to 0x{ModbusRegisterMap.MqttWillConfigBaseAddress:X04} (Will Topic: {effectiveWill.Topic})...");
+            progressLogger?.Invoke($"[MQTT LWT] Writing {willRegs.Length} registers to 0x{layout.MqttWill.BaseAddress:X04} (Will Topic: {effectiveWill.Topic})...");
             var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                ModbusRegisterMap.MqttWillConfigBaseAddress,
+                layout.MqttWill.BaseAddress,
                 willRegs.AsMemory());
             foreach (var (chunkAddress, chunkMemory) in chunks)
             {
@@ -648,11 +681,11 @@ public sealed class RuleTableWriter : IRuleTableWriter
         }
         else if (effectiveWill != null && !effectiveWill.Enabled)
         {
-            // Vô hiệu hóa (disable) an toàn theo SPLC-SPEC-MQTT-004: ghi 32 registers về 0 (will_control = 0)
-            var zeroWillRegs = new ushort[ModbusRegisterMap.MqttWillConfigRegisters];
-            progressLogger?.Invoke($"[MQTT LWT] Disabling LWT: clearing {zeroWillRegs.Length} registers at 0x{ModbusRegisterMap.MqttWillConfigBaseAddress:X04}...");
+            // Vô hiệu hóa (disable) an toàn theo SPLC-SPEC-MQTT-004: ghi stride registers về 0 (will_control = 0)
+            var zeroWillRegs = new ushort[layout.MqttWill.Stride];
+            progressLogger?.Invoke($"[MQTT LWT] Disabling LWT: clearing {zeroWillRegs.Length} registers at 0x{layout.MqttWill.BaseAddress:X04}...");
             var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                ModbusRegisterMap.MqttWillConfigBaseAddress,
+                layout.MqttWill.BaseAddress,
                 zeroWillRegs.AsMemory());
             foreach (var (chunkAddress, chunkMemory) in chunks)
             {
@@ -660,7 +693,7 @@ public sealed class RuleTableWriter : IRuleTableWriter
             }
         }
 
-        // 4.5.1 Nạp & xác thực toàn cục cấu hình MQTT/HTTP IIoT qua Magic 0xA5A5 tại 0x38E0 (Option A V3)
+        // 4.5.1 Nạp & xác thực toàn cục cấu hình MQTT/HTTP IIoT qua Magic 0xA5A5
         bool hasMqttDeployment = (isMqttPubSupported && mqttConfigs != null) ||
                                  (isMqttSubSupported && mqttSubConfigs != null) ||
                                  brokerConfig != null ||
@@ -669,14 +702,14 @@ public sealed class RuleTableWriter : IRuleTableWriter
 
         if ((hasMqttDeployment && (isMqttPubSupported || isMqttSubSupported)) || hasHttpOutboundDeployment || hasOutboundWrite)
         {
-            var commitFailResult = await CommitGlobalCommunicationAsync(slaveId, progressLogger, cancellationToken).ConfigureAwait(false);
+            var commitFailResult = await CommitGlobalCommunicationAsync(slaveId, progressLogger, layout, cancellationToken).ConfigureAwait(false);
             if (commitFailResult != null)
             {
                 return commitFailResult;
             }
         }
 
-        // 5. Tiến hành Staging và Commit Rule Table trước khi kích hoạt TCP Client (0x3900) & DTU Routing (0x1680)
+        // 5. Tiến hành Staging và Commit Rule Table trước khi kích hoạt TCP Client & DTU Routing
         // để đảm bảo Rule Engine đã sẵn sàng bắt cạnh lên (ON_RISE) của các cờ trạng thái TCP/HTTP ngay từ chu kỳ quét đầu tiên.
         var ruleResult = await DeployRulesAsync(slaveId, rules, cancellationToken).ConfigureAwait(false);
         if (!ruleResult.IsSuccess)
@@ -684,17 +717,17 @@ public sealed class RuleTableWriter : IRuleTableWriter
             return ruleResult;
         }
 
-        // 5.5 Nạp 4 slot TCP Client độc lập (0x3900..0x3B7F) & xác thực qua 0x38E0 sau khi Rule Table đã sẵn sàng
+        // 5.5 Nạp TCP Client độc lập & xác thực qua Global Commit sau khi Rule Table đã sẵn sàng
         bool hasTcpSlotWrite = isTcpCapSupported && tcpClientConfigs != null;
         if (hasTcpSlotWrite)
         {
-            int tcpCount = Math.Min(tcpClientConfigs!.Count, ModbusRegisterMap.TcpClientMaxBlocks);
+            int tcpCount = Math.Min(tcpClientConfigs!.Count, layout.TcpClient.Count);
             for (int i = 0; i < tcpCount; i++)
             {
-                var blockRegs = new ushort[ModbusRegisterMap.TcpClientRegistersPerBlock];
+                var blockRegs = new ushort[layout.TcpClient.Stride];
                 TcpClientCodec.Encode(tcpClientConfigs[i], blockRegs);
 
-                ushort blockStartAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (i * ModbusRegisterMap.TcpClientRegistersPerBlock));
+                ushort blockStartAddr = layout.TcpClient.GetBlockAddress(i);
                 progressLogger?.Invoke($"[TCP CLIENT] Writing {blockRegs.Length} registers to 0x{blockStartAddr:X04} (TCP Slot {i})...");
                 var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(blockStartAddr, blockRegs.AsMemory());
                 foreach (var (chunkAddress, chunkMemory) in chunks)
@@ -703,13 +736,13 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 }
             }
 
-            for (int j = tcpCount; j < ModbusRegisterMap.TcpClientMaxBlocks; j++)
+            for (int j = tcpCount; j < layout.TcpClient.Count; j++)
             {
-                ushort staleBlockAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (j * ModbusRegisterMap.TcpClientRegistersPerBlock));
+                ushort staleBlockAddr = layout.TcpClient.GetBlockAddress(j);
                 await _client.WriteSingleRegisterAsync(slaveId, staleBlockAddr, 0, cancellationToken).ConfigureAwait(false);
             }
 
-            var tcpCommitFail = await CommitGlobalCommunicationAsync(slaveId, progressLogger, cancellationToken).ConfigureAwait(false);
+            var tcpCommitFail = await CommitGlobalCommunicationAsync(slaveId, progressLogger, layout, cancellationToken).ConfigureAwait(false);
             if (tcpCommitFail != null)
             {
                 return tcpCommitFail;
@@ -754,11 +787,11 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 bool hasActiveTcp = dtuConfig.TcpConfig != null && (dtuConfig.UplinkMode == DtuUplinkMode.TcpClient || dtuConfig.UplinkMode == DtuUplinkMode.TcpServer || dtuConfig.TcpConfig.Enabled);
                 if (hasActiveTcp)
                 {
-                    var tcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
+                    var tcpRegs = new ushort[layout.DtuTcp.Stride];
                     DtuConfigCodec.EncodeTcp(dtuConfig.TcpConfig!, tcpRegs);
-                    progressLogger?.Invoke($"[DTU TCP] Writing {tcpRegs.Length} registers to 0x{ModbusRegisterMap.DtuTcpConfigBaseAddress:X04} ({dtuConfig.TcpConfig!.SocketMode} Port: {dtuConfig.TcpConfig.RemotePort})...");
+                    progressLogger?.Invoke($"[DTU TCP] Writing {tcpRegs.Length} registers to 0x{layout.DtuTcp.BaseAddress:X04} ({dtuConfig.TcpConfig!.SocketMode} Port: {dtuConfig.TcpConfig.RemotePort})...");
                     var chunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                        ModbusRegisterMap.DtuTcpConfigBaseAddress,
+                        layout.DtuTcp.BaseAddress,
                         tcpRegs.AsMemory());
                     foreach (var (chunkAddress, chunkMemory) in chunks)
                     {
@@ -767,9 +800,9 @@ public sealed class RuleTableWriter : IRuleTableWriter
                 }
                 else
                 {
-                    var zeroTcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
+                    var zeroTcpRegs = new ushort[layout.DtuTcp.Stride];
                     var zeroTcpChunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                        ModbusRegisterMap.DtuTcpConfigBaseAddress,
+                        layout.DtuTcp.BaseAddress,
                         zeroTcpRegs.AsMemory());
                     foreach (var (chunkAddress, chunkMemory) in zeroTcpChunks)
                     {
@@ -777,12 +810,12 @@ public sealed class RuleTableWriter : IRuleTableWriter
                     }
                 }
 
-                // C. Routing & Serial Mode (0x1680)
-                var routingRegs = new ushort[ModbusRegisterMap.DtuRoutingConfigRegisters];
+                // C. Routing & Serial Mode
+                var routingRegs = new ushort[layout.DtuRouting.Stride];
                 DtuConfigCodec.EncodeRouting(dtuConfig, routingRegs);
-                progressLogger?.Invoke($"[DTU ROUTING] Writing {routingRegs.Length} registers to 0x{ModbusRegisterMap.DtuRoutingConfigBaseAddress:X04} (Serial: {dtuConfig.SerialMode}, Uplink: {dtuConfig.UplinkMode})...");
+                progressLogger?.Invoke($"[DTU ROUTING] Writing {routingRegs.Length} registers to 0x{layout.DtuRouting.BaseAddress:X04} (Serial: {dtuConfig.SerialMode}, Uplink: {dtuConfig.UplinkMode})...");
                 var routingChunks = ModbusChunkPlanner.PlanWriteChunks<ushort>(
-                    ModbusRegisterMap.DtuRoutingConfigBaseAddress,
+                    layout.DtuRouting.BaseAddress,
                     routingRegs.AsMemory());
                 foreach (var (chunkAddress, chunkMemory) in routingChunks)
                 {
@@ -792,15 +825,15 @@ public sealed class RuleTableWriter : IRuleTableWriter
         }
         else if (isDtuSupported)
         {
-            // Dọn sạch DTU TCP (0x1640) & Routing (0x1680) khi user xóa hết TCP/HTTP DTU khỏi project
-            var zeroTcpRegs = new ushort[ModbusRegisterMap.DtuTcpConfigRegisters];
-            foreach (var (chunkAddress, chunkMemory) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.DtuTcpConfigBaseAddress, zeroTcpRegs.AsMemory()))
+            // Dọn sạch DTU TCP & Routing khi user xóa hết TCP/HTTP DTU khỏi project
+            var zeroTcpRegs = new ushort[layout.DtuTcp.Stride];
+            foreach (var (chunkAddress, chunkMemory) in ModbusChunkPlanner.PlanWriteChunks<ushort>(layout.DtuTcp.BaseAddress, zeroTcpRegs.AsMemory()))
             {
                 await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
             }
 
-            var zeroRoutingRegs = new ushort[ModbusRegisterMap.DtuRoutingConfigRegisters];
-            foreach (var (chunkAddress, chunkMemory) in ModbusChunkPlanner.PlanWriteChunks<ushort>(ModbusRegisterMap.DtuRoutingConfigBaseAddress, zeroRoutingRegs.AsMemory()))
+            var zeroRoutingRegs = new ushort[layout.DtuRouting.Stride];
+            foreach (var (chunkAddress, chunkMemory) in ModbusChunkPlanner.PlanWriteChunks<ushort>(layout.DtuRouting.BaseAddress, zeroRoutingRegs.AsMemory()))
             {
                 await _client.WriteMultipleRegistersAsync(slaveId, chunkAddress, chunkMemory, cancellationToken).ConfigureAwait(false);
             }
@@ -1148,18 +1181,21 @@ public sealed class RuleTableWriter : IRuleTableWriter
     private async Task<RuleDeployResult?> CommitGlobalCommunicationAsync(
         byte slaveId,
         Action<string>? progressLogger,
+        WireBlockLayout layout,
         CancellationToken cancellationToken)
     {
-        progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{ModbusRegisterMap.MqttGlobalCommitCmdAddress:X04}...");
+        ushort commitCmdAddr = layout.MqttCommit.BaseAddress;
+        ushort commitStatusAddr = (ushort)(layout.MqttCommit.BaseAddress + 1);
+        progressLogger?.Invoke($"[MQTT COMMIT] Emitting Global Commit magic 0xA5A5 to 0x{commitCmdAddr:X04}...");
         await _client.WriteSingleRegisterAsync(
             slaveId,
-            ModbusRegisterMap.MqttGlobalCommitCmdAddress,
+            commitCmdAddr,
             ModbusRegisterMap.MqttGlobalCommitMagic,
             cancellationToken).ConfigureAwait(false);
 
         var commitStatusRegs = await _client.ReadHoldingRegistersAsync(
             slaveId,
-            ModbusRegisterMap.MqttGlobalCommitStatusAddress,
+            commitStatusAddr,
             2,
             cancellationToken).ConfigureAwait(false);
 
@@ -1170,15 +1206,15 @@ public sealed class RuleTableWriter : IRuleTableWriter
         {
             string errMsg = commitErrorCode switch
             {
-                1 => "MQTT Pub block is enabled with an empty topic (TOPIC_EMPTY).",
+                1 => "Outbound block is enabled with an empty required target (MQTT topic or TCP remote_host) (TOPIC_EMPTY).",
                 2 => "MQTT Broker or Last Will configuration was rejected (BROKER_INVALID).",
-                3 => "MQTT Pub template has invalid syntax or token (JSON_SYNTAX).",
-                4 => "MQTT Pub payload exceeds 512 bytes worst-case buffer limit (TOO_LONG).",
+                3 => "Outbound template has invalid syntax or token (JSON_SYNTAX).",
+                4 => "Outbound payload exceeds worst-case buffer limit (512B MQTT/HTTP or 255B TCP) (TOO_LONG).",
                 5 => "Communication block has non-zero reserved registers (RESERVED_NONZERO).",
                 6 => "Outbound slot has invalid field or unsupported configuration (INVALID_FIELD).",
                 7 => "Configuration is active in RAM, but failed to save to Flash and will be lost on reboot. Please Deploy again (ERR_FLASH).",
-                8 => "HTTP Client URL is empty or invalid (URL_INVALID).",
-                _ => $"MQTT/HTTP Global Commit failed with error code 0x{commitErrorCode:X04}."
+                8 => "HTTP Client URL or TCP remote_host is empty or invalid (URL_INVALID / HOST_INVALID).",
+                _ => $"Outbound Global Commit failed with error code 0x{commitErrorCode:X04}."
             };
 
             progressLogger?.Invoke($"[MQTT COMMIT ERROR] {errMsg}");

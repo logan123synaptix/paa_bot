@@ -19,7 +19,9 @@ namespace SimplePLC.Infrastructure.Simulator;
 /// </summary>
 public sealed class McuReferenceSimulator
 {
-    private readonly SimulatorRegisterMemory _memory = new();
+    private readonly WireBlockLayout _wireLayout;
+    private readonly BlockProtocolLimits _blockLimits;
+    private readonly SimulatorRegisterMemory _memory;
     private readonly SimulatorFlash _flash = new();
     private readonly SimulatorClock _clock = new();
     private readonly RuntimeTagGenerator _tagGenerator;
@@ -71,16 +73,22 @@ public sealed class McuReferenceSimulator
     private string? _dtuTcpManualPayload = null;
     private bool _dtuTcpDonePulseActive = false;
     private int _dtuPrevTcpSendVal = 0;
-    private readonly ulong[] _httpSlotElapsedMs = new ulong[ModbusRegisterMap.MqttMaxBlocks];
-    private readonly int[] _httpSlotPrevTrigVal = new int[ModbusRegisterMap.MqttMaxBlocks];
-    private readonly bool[] _httpSlotDonePulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
-    private readonly bool[] _httpSlotErrorPulseActive = new bool[ModbusRegisterMap.MqttMaxBlocks];
-    private readonly bool[] _tcpSlotConnected = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
-    private readonly bool[] _tcpSlotRegisteredOnConnect = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
-    private readonly ulong[] _tcpSlotHeartbeatElapsedMs = new ulong[ModbusRegisterMap.TcpClientMaxBlocks];
-    private readonly int[] _tcpSlotPrevSendVal = new int[ModbusRegisterMap.TcpClientMaxBlocks];
-    private readonly bool[] _tcpSlotDonePulseActive = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
-    private readonly bool[] _tcpSlotErrorPulseActive = new bool[ModbusRegisterMap.TcpClientMaxBlocks];
+    private readonly ulong[] _httpSlotElapsedMs;
+    private readonly int[] _httpSlotPrevTrigVal;
+    private readonly bool[] _httpSlotDonePulseActive;
+    private readonly bool[] _httpSlotErrorPulseActive;
+    private readonly bool[] _tcpSlotConnected;
+    private readonly bool[] _tcpSlotRegisteredOnConnect;
+    private readonly bool[] _tcpSlotInitialConnectPending;
+    private readonly ulong[] _tcpSlotReconnectElapsedMs;
+    private readonly ulong[] _tcpSlotHeartbeatElapsedMs;
+    private readonly ulong[] _tcpSlotCyclicElapsedMs;
+    private readonly int[] _tcpSlotPrevSendVal;
+    private readonly bool[] _tcpSlotDonePulseActive;
+    private readonly bool[] _tcpSlotErrorPulseActive;
+    private readonly RuleRecordDto _scratchRule = new();
+    private readonly FbTimerRecordDto _scratchTimer = new();
+    private readonly FbCounterRecordDto _scratchCounter = new();
 
     /// <summary>
     /// Trình vận chuyển mạng DTU (mặc định <see cref="SimulatedDtuTransport"/>).
@@ -156,9 +164,33 @@ public sealed class McuReferenceSimulator
             res.CounterCount);
     }
 
-    public McuReferenceSimulator(ushort wireProfile = ModbusRegisterMap.WireProfileV3)
+    public McuReferenceSimulator(
+        ushort wireProfile = ModbusRegisterMap.WireProfileV3,
+        WireBlockLayout? wireLayout = null,
+        BlockProtocolLimits? blockLimits = null)
     {
         _wireProfile = wireProfile;
+        _wireLayout = wireLayout ?? WireBlockLayout.Default;
+        _blockLimits = blockLimits ?? BlockProtocolLimits.Default;
+        _memory = new SimulatorRegisterMemory(_wireLayout);
+
+        int outboundCap = Math.Max(ModbusRegisterMap.MqttMaxBlocks, _wireLayout.Outbound.Count);
+        _httpSlotElapsedMs = new ulong[outboundCap];
+        _httpSlotPrevTrigVal = new int[outboundCap];
+        _httpSlotDonePulseActive = new bool[outboundCap];
+        _httpSlotErrorPulseActive = new bool[outboundCap];
+
+        int tcpCap = Math.Max(ModbusRegisterMap.TcpClientMaxBlocks, _wireLayout.TcpClient.Count);
+        _tcpSlotConnected = new bool[tcpCap];
+        _tcpSlotRegisteredOnConnect = new bool[tcpCap];
+        _tcpSlotInitialConnectPending = new bool[tcpCap];
+        _tcpSlotReconnectElapsedMs = new ulong[tcpCap];
+        _tcpSlotHeartbeatElapsedMs = new ulong[tcpCap];
+        _tcpSlotCyclicElapsedMs = new ulong[tcpCap];
+        _tcpSlotPrevSendVal = new int[tcpCap];
+        _tcpSlotDonePulseActive = new bool[tcpCap];
+        _tcpSlotErrorPulseActive = new bool[tcpCap];
+
         _tagGenerator = new RuntimeTagGenerator(_memory);
         Control = new SimulatorControl(this, _faults, _flash, _clock, _tagGenerator);
 
@@ -219,7 +251,8 @@ public sealed class McuReferenceSimulator
                        SPLC_HardwareCapabilities.MODBUS_SLAVE |
                        SPLC_HardwareCapabilities.MATH_ALU |
                        SPLC_HardwareCapabilities.HTTP_CLIENT |
-                       SPLC_HardwareCapabilities.TRANSPARENT_STREAM;
+                       SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+                       SPLC_HardwareCapabilities.TCP_CLIENT;
             Span<ushort> capsRegs = stackalloc ushort[2];
             RegisterCodec.EncodeHardwareCapabilities(caps, capsRegs);
             _memory.InternalWrite(ModbusRegisterMap.HardwareCapabilitiesAddress, capsRegs[0]);
@@ -297,13 +330,14 @@ public sealed class McuReferenceSimulator
         Array.Clear(_ruleDwellElapsedMs, 0, _ruleDwellElapsedMs.Length);
         Array.Clear(_ruleIntervalElapsedMs, 0, _ruleIntervalElapsedMs.Length);
 
-        // Phân vùng Wi-Fi (0x1300..0x13FF)
-        _memory.InternalWrite(ModbusRegisterMap.WifiConfigBaseAddress, (ushort)(ModbusRegisterMap.WifiControlBitEnable | ModbusRegisterMap.WifiControlBitDhcp | ModbusRegisterMap.WifiControlBitAutoReconnect));
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 57), ModbusRegisterMap.WifiConnDisconnected);
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 58), unchecked((ushort)(short)-100));
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 61), 0x0080);
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 62), 0xE101);
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 63), 0x0203);
+        // Phân vùng Wi-Fi
+        ushort wifiBase = _wireLayout.Wifi.BaseAddress;
+        _memory.InternalWrite(wifiBase, (ushort)(ModbusRegisterMap.WifiControlBitEnable | ModbusRegisterMap.WifiControlBitDhcp | ModbusRegisterMap.WifiControlBitAutoReconnect));
+        _memory.InternalWrite((ushort)(wifiBase + 57), ModbusRegisterMap.WifiConnDisconnected);
+        _memory.InternalWrite((ushort)(wifiBase + 58), unchecked((ushort)(short)-100));
+        _memory.InternalWrite((ushort)(wifiBase + 61), 0x0080);
+        _memory.InternalWrite((ushort)(wifiBase + 62), 0xE101);
+        _memory.InternalWrite((ushort)(wifiBase + 63), 0x0203);
     }
 
     private void UpdateRtcRegisters()
@@ -460,7 +494,8 @@ public sealed class McuReferenceSimulator
             {
                 ushort baseAddr = ModbusRegisterMap.GetFbTimerAddress(i);
             Span<ushort> timerRegs = _memory.InternalMutableSpan(baseAddr, ModbusRegisterMap.FbRegistersPerBlock);
-            var timer = FunctionBlockCodec.DecodeTimer(timerRegs);
+            FunctionBlockCodec.DecodeTimerInto(timerRegs, _scratchTimer);
+            var timer = _scratchTimer;
 
             if (timer.Mode == SPLC_TimerMode.DISABLED)
                 continue;
@@ -592,7 +627,8 @@ public sealed class McuReferenceSimulator
             {
                 ushort baseAddr = ModbusRegisterMap.GetFbCounterAddress(i);
                 Span<ushort> counterRegs = _memory.InternalMutableSpan(baseAddr, ModbusRegisterMap.FbRegistersPerBlock);
-                var counter = FunctionBlockCodec.DecodeCounter(counterRegs);
+                FunctionBlockCodec.DecodeCounterInto(counterRegs, _scratchCounter);
+                var counter = _scratchCounter;
 
                 if (counter.Mode == SPLC_CounterMode.DISABLED)
                     continue;
@@ -720,7 +756,8 @@ public sealed class McuReferenceSimulator
             {
                 ushort ruleAddr = (ushort)(ModbusRegisterMap.ActiveRuleTableBaseAddress + r * ModbusRegisterMap.RegistersPerRule);
                 Span<ushort> memSpan = _memory.InternalMutableSpan(ruleAddr, ModbusRegisterMap.RegistersPerRule);
-                var rule = RegisterCodec.DecodeRuleRecord(memSpan);
+                RegisterCodec.DecodeRuleRecordInto(memSpan, _scratchRule);
+                var rule = _scratchRule;
                 if (!rule.Enabled)
                 {
                     _ruleDwellElapsedMs[r] = 0;
@@ -880,7 +917,8 @@ public sealed class McuReferenceSimulator
         {
             ushort baseAddr = ModbusRegisterMap.GetFbTimerAddress(i);
             Span<ushort> timerRegs = _memory.InternalMutableSpan(baseAddr, ModbusRegisterMap.FbRegistersPerBlock);
-            var timer = FunctionBlockCodec.DecodeTimer(timerRegs);
+            FunctionBlockCodec.DecodeTimerInto(timerRegs, _scratchTimer);
+            var timer = _scratchTimer;
 
             if (timer.Mode == SPLC_TimerMode.DISABLED || timer.RuleRef == 0 || timer.RuleRef > activeRuleCount || timer.RuleRef > ModbusRegisterMap.MaxRules)
                 continue;
@@ -888,7 +926,8 @@ public sealed class McuReferenceSimulator
             int r = timer.RuleRef - 1;
             ushort ruleAddr = (ushort)(ModbusRegisterMap.ActiveRuleTableBaseAddress + r * ModbusRegisterMap.RegistersPerRule);
             Span<ushort> ruleSpan = _memory.InternalMutableSpan(ruleAddr, ModbusRegisterMap.RegistersPerRule);
-            var rule = RegisterCodec.DecodeRuleRecord(ruleSpan);
+            RegisterCodec.DecodeRuleRecordInto(ruleSpan, _scratchRule);
+            var rule = _scratchRule;
 
             uint dwellMs = _ruleDwellElapsedMs[r];
             bool qNow = rule.ActionTag < ModbusRegisterMap.MaxRuntimeTags && ReadTagValue(rule.ActionTag) != 0;
@@ -927,7 +966,8 @@ public sealed class McuReferenceSimulator
         {
             ushort baseAddr = ModbusRegisterMap.GetFbCounterAddress(i);
             Span<ushort> counterRegs = _memory.InternalMutableSpan(baseAddr, ModbusRegisterMap.FbRegistersPerBlock);
-            var counter = FunctionBlockCodec.DecodeCounter(counterRegs);
+            FunctionBlockCodec.DecodeCounterInto(counterRegs, _scratchCounter);
+            var counter = _scratchCounter;
 
             if (counter.Mode == SPLC_CounterMode.DISABLED ||
                 counter.RetainTagIndex == ModbusRegisterMap.FbCounterRetainNone ||
@@ -1351,8 +1391,8 @@ public sealed class McuReferenceSimulator
             return Task.CompletedTask;
         }
 
-        // Xử lý lệnh Commit toàn cục MQTT qua FC16 ghi 0x2E60
-        if (startAddress == ModbusRegisterMap.MqttGlobalCommitCmdAddress)
+        // Xử lý lệnh Commit toàn cục MQTT qua FC16
+        if (startAddress == _wireLayout.MqttCommit.BaseAddress)
         {
             HandleMqttGlobalCommit(span[0]);
             return Task.CompletedTask;
@@ -1442,7 +1482,7 @@ public sealed class McuReferenceSimulator
             return Task.CompletedTask;
         }
 
-        if (address == ModbusRegisterMap.MqttGlobalCommitCmdAddress)
+        if (address == _wireLayout.MqttCommit.BaseAddress)
         {
             HandleMqttGlobalCommit(value);
             return Task.CompletedTask;
@@ -1460,7 +1500,7 @@ public sealed class McuReferenceSimulator
             return Task.CompletedTask;
         }
 
-        if (address == ModbusRegisterMap.WifiControlAddress)
+        if (address == (ushort)(_wireLayout.Wifi.BaseAddress + 0x0040))
         {
             ExecuteWifiCommand(value);
             return Task.CompletedTask;
@@ -1561,12 +1601,14 @@ public sealed class McuReferenceSimulator
 
     private void ExecuteWifiCommand(ushort command)
     {
-        _memory.InternalWrite(ModbusRegisterMap.WifiControlAddress, command);
+        ushort wifiBase = _wireLayout.Wifi.BaseAddress;
+        ushort wifiCtrl = (ushort)(wifiBase + 0x0040);
+        _memory.InternalWrite(wifiCtrl, command);
 
         switch (command)
         {
             case ModbusRegisterMap.WifiCmdStartScan:
-                _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiControlAddress + 1), ModbusRegisterMap.WifiScanStateScanning);
+                _memory.InternalWrite((ushort)(wifiCtrl + 1), ModbusRegisterMap.WifiScanStateScanning);
 
                 _ = Task.Run(async () =>
                 {
@@ -1576,26 +1618,28 @@ public sealed class McuReferenceSimulator
                 break;
 
             case ModbusRegisterMap.WifiCmdConnect:
-                _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 57), ModbusRegisterMap.WifiConnConnecting);
+                _memory.InternalWrite((ushort)(wifiBase + 57), ModbusRegisterMap.WifiConnConnecting);
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(500).ConfigureAwait(false);
-                    _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 57), ModbusRegisterMap.WifiConnGotIp);
-                    _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 58), unchecked((ushort)(short)-52));
-                    _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 59), 0xC0A8);
-                    _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 60), 0x0164);
+                    _memory.InternalWrite((ushort)(wifiBase + 57), ModbusRegisterMap.WifiConnGotIp);
+                    _memory.InternalWrite((ushort)(wifiBase + 58), unchecked((ushort)(short)-52));
+                    _memory.InternalWrite((ushort)(wifiBase + 59), 0xC0A8);
+                    _memory.InternalWrite((ushort)(wifiBase + 60), 0x0164);
                 });
                 break;
 
             case ModbusRegisterMap.WifiCmdDisconnect:
-                _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 57), ModbusRegisterMap.WifiConnDisconnected);
-                _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiConfigBaseAddress + 58), unchecked((ushort)(short)-100));
+                _memory.InternalWrite((ushort)(wifiBase + 57), ModbusRegisterMap.WifiConnDisconnected);
+                _memory.InternalWrite((ushort)(wifiBase + 58), unchecked((ushort)(short)-100));
                 break;
         }
     }
 
     private void PopulateSimulatedScanResults()
     {
+        ushort wifiCtrl = (ushort)(_wireLayout.Wifi.BaseAddress + 0x0040);
+        ushort wifiScanBase = (ushort)(_wireLayout.Wifi.BaseAddress + 0x0050);
         var simulatedAps = new (string Ssid, short Rssi, byte Auth, byte Chan, string Mac)[]
         {
             ("Factory_Cell_5G", -45, 3, 1, "00:80:E1:01:02:01"),
@@ -1611,7 +1655,7 @@ public sealed class McuReferenceSimulator
         for (int i = 0; i < simulatedAps.Length; i++)
         {
             var ap = simulatedAps[i];
-            ushort apBase = (ushort)(ModbusRegisterMap.WifiScanTableBaseAddress + i * ModbusRegisterMap.WifiRegistersPerAp);
+            ushort apBase = (ushort)(wifiScanBase + i * ModbusRegisterMap.WifiRegistersPerAp);
             var apSpan = _memory.InternalMutableSpan(apBase, ModbusRegisterMap.WifiRegistersPerAp);
             apSpan.Fill(0);
 
@@ -1628,9 +1672,9 @@ public sealed class McuReferenceSimulator
             }
         }
 
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiControlAddress + 2), (ushort)simulatedAps.Length);
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiControlAddress + 3), 0);
-        _memory.InternalWrite((ushort)(ModbusRegisterMap.WifiControlAddress + 1), ModbusRegisterMap.WifiScanStateCompleted);
+        _memory.InternalWrite((ushort)(wifiCtrl + 2), (ushort)simulatedAps.Length);
+        _memory.InternalWrite((ushort)(wifiCtrl + 3), 0);
+        _memory.InternalWrite((ushort)(wifiCtrl + 1), ModbusRegisterMap.WifiScanStateCompleted);
     }
 
     private void ProcessWriteFaults(ushort address)
@@ -1766,39 +1810,47 @@ public sealed class McuReferenceSimulator
 
     private void HandleMqttGlobalCommit(ushort commitCommand)
     {
+        ushort commitBase = _wireLayout.MqttCommit.BaseAddress;
+        ushort statusAddr = (ushort)(commitBase + 1);
+        ushort errAddr = (ushort)(commitBase + 2);
+        ushort activePubAddr = (ushort)(commitBase + 3);
+        ushort activeSubAddr = (ushort)(commitBase + 4);
+        ushort activeHttpAddr = (ushort)(commitBase + 5);
+        ushort activeTcpAddr = (ushort)(commitBase + 6);
+
         if (commitCommand != ModbusRegisterMap.MqttGlobalCommitMagic)
         {
-            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+            _memory.InternalWrite(statusAddr, 3); // ERROR
+            _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
             return;
         }
 
         // Chuyển sang VERIFYING (1)
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 1);
+        _memory.InternalWrite(statusAddr, 1);
 
         ushort activePubCount = 0;
         ushort activeHttpCount = 0;
-        // Kiểm tra 16 Outbound slots (MQTT_PUB BlockKind=0 + HTTP_CLIENT BlockKind=1)
+        // Kiểm tra Outbound slots (MQTT_PUB BlockKind=0 + HTTP_CLIENT BlockKind=1)
         // Lưu ý: Slot Enabled == 0 không bị kiểm (cho phép xóa trắng 0x0000).
-        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        for (int i = 0; i < _wireLayout.Outbound.Count; i++)
         {
-            ushort blockAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
+            ushort blockAddr = _wireLayout.Outbound.GetBlockAddress(i);
             ushort control = _memory.InternalRead(blockAddr);
             if ((control & ModbusRegisterMap.MqttControlBitEnabled) != 0)
             {
                 // Slot dispatcher guard: bit 11..15 phải bằng 0; BlockKind 2..7 dành riêng (không hợp lệ)
                 if ((control & 0xF800) != 0)
                 {
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                    _memory.InternalWrite(statusAddr, 3); // ERROR
+                    _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
                     return;
                 }
 
                 int blockKind = MqttTelemetryCodec.ReadOutboundBlockKind(control);
                 if (blockKind >= 2)
                 {
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                    _memory.InternalWrite(statusAddr, 3); // ERROR
+                    _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
                     return;
                 }
 
@@ -1807,22 +1859,82 @@ public sealed class McuReferenceSimulator
                     ushort methodVal = (ushort)((control >> 1) & 0x03);
                     ushort payloadModeVal = (ushort)((control >> 4) & 0x03);
                     bool useMtls = (control & 0x0040) != 0;
+                    bool caSource = (control & 0x0080) != 0;
 
-                    if (methodVal == 0 || methodVal == 3 || payloadModeVal == 3 || useMtls)
+                    // Firmware V3 HTTP Client strictly accepts PayloadMode = 2 (Custom); 0 & 1 rejected with error 6.
+                    if (methodVal == 0 || methodVal == 3 || payloadModeVal != 2 || useMtls || caSource)
                     {
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
                         return;
                     }
 
-                    var urlRegs = _memory.ReadRegisters(
-                        (ushort)(blockAddr + ModbusRegisterMap.HttpSlotUrlOffsetRegisters),
-                        ModbusRegisterMap.HttpSlotUrlRegisters);
-                    string url = MqttTelemetryCodec.DecodePackedAscii(urlRegs);
-                    if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(url, out _))
+                    ushort tagCount = _memory.InternalRead((ushort)(blockAddr + 6));
+                    if (tagCount > ModbusRegisterMap.MqttMaxTagsPerBlock)
                     {
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 8); // URL_INVALID
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
+                        return;
+                    }
+
+                    for (int t = 0; t < ModbusRegisterMap.MqttMaxTagsPerBlock; t++)
+                    {
+                        ushort tagIdx = _memory.InternalRead((ushort)(blockAddr + 7 + t));
+                        if (t < tagCount)
+                        {
+                            if (tagIdx == ModbusRegisterMap.TagIndexNone)
+                            {
+                                _memory.InternalWrite(statusAddr, 3); // ERROR
+                                _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
+                                return;
+                            }
+                        }
+                        else if (tagIdx != ModbusRegisterMap.TagIndexNone)
+                        {
+                            _memory.InternalWrite(statusAddr, 3); // ERROR
+                            _memory.InternalWrite(errAddr, 6); // INVALID_FIELD (when tag_count==0, all tag_indices must be 0xFFFF)
+                            return;
+                        }
+                    }
+
+                    // +17 (tag_decimals) and +18..+23 (reserved) must be 0
+                    // Verify reserved registers (+17 tag_decimals, +18..+19 Reserved = 0)
+                    for (int r = 17; r <= 19; r++)
+                    {
+                        if (_memory.InternalRead((ushort)(blockAddr + r)) != 0)
+                        {
+                            _memory.InternalWrite(statusAddr, 3); // ERROR
+                            _memory.InternalWrite(errAddr, 5); // RESERVED_NONZERO
+                            return;
+                        }
+                    }
+
+                    int urlRegsCount = Math.Min(44, (_blockLimits.HttpUrlMaxChars + 2) / 2);
+                    var urlRegs = _memory.ReadRegisters(
+                        (ushort)(blockAddr + 20),
+                        (ushort)urlRegsCount);
+                    string url = MqttTelemetryCodec.DecodePackedAscii(urlRegs);
+                    if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(url, out _, _blockLimits.HttpUrlMaxChars))
+                    {
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 8); // URL_INVALID
+                        return;
+                    }
+
+                    var httpTemplateRegs = _memory.ReadRegisters((ushort)(blockAddr + ModbusRegisterMap.MqttHeaderRegisters), ModbusRegisterMap.MqttTemplateRegisters);
+                    string httpTemplate = MqttTelemetryCodec.DecodePackedAscii(httpTemplateRegs);
+                    if (httpTemplate.Contains("{unit}", StringComparison.Ordinal))
+                    {
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 6); // INVALID_FIELD (unsupported token)
+                        return;
+                    }
+
+                    var httpCalc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(httpTemplate, tagCount);
+                    if (httpCalc.WorstCaseLength > _blockLimits.HttpBodyMaxChars || httpCalc.IsExceeded)
+                    {
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 4); // SPLC_ERROR_MQTT_TOO_LONG (4)
                         return;
                     }
 
@@ -1831,16 +1943,24 @@ public sealed class McuReferenceSimulator
                 else if (blockKind == ModbusRegisterMap.OutboundBlockKindMqttPub)
                 {
                     activePubCount++;
+                    ushort pubTagCount = _memory.InternalRead((ushort)(blockAddr + 6));
+                    if (pubTagCount > ModbusRegisterMap.MqttMaxTagsPerBlock)
+                    {
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 6); // INVALID_FIELD
+                        return;
+                    }
+
                     ushort payloadModeVal = (ushort)((control & ModbusRegisterMap.MqttControlPayloadModeMask) >> ModbusRegisterMap.MqttControlPayloadModeShift);
                     if (payloadModeVal == 2) // Custom
                     {
                         var templateRegs = _memory.ReadRegisters((ushort)(blockAddr + ModbusRegisterMap.MqttHeaderRegisters), ModbusRegisterMap.MqttTemplateRegisters);
                         string template = MqttTelemetryCodec.DecodePackedAscii(templateRegs);
-                        var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(template);
+                        var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(template, Math.Max(1, (int)pubTagCount));
                         if (calc.IsExceeded)
                         {
-                            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                            _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 4); // SPLC_ERROR_MQTT_TOO_LONG (4)
+                            _memory.InternalWrite(statusAddr, 3); // ERROR
+                            _memory.InternalWrite(errAddr, 4); // SPLC_ERROR_MQTT_TOO_LONG (4)
                             return;
                         }
                     }
@@ -1848,11 +1968,33 @@ public sealed class McuReferenceSimulator
             }
         }
 
-        ushort activeSubCount = 0;
-        // Kiểm tra 8 khối Sub
-        for (int i = 0; i < ModbusRegisterMap.MqttSubscribeMaxBlocks; i++)
+        // Kiểm tra cửa sổ HTTP Headers (0x3900..0x3BFF): slot không phải HTTP hoặc đang tắt phải có toàn bộ 48 regs == 0 (lỗi 5 RESERVED_NONZERO)
+        for (int i = 0; i < _wireLayout.HttpHeaders.Count && i < _wireLayout.Outbound.Count; i++)
         {
-            ushort blockAddr = ModbusRegisterMap.GetMqttSubscribeBlockAddress(i);
+            ushort blockAddr = _wireLayout.Outbound.GetBlockAddress(i);
+            ushort control = _memory.InternalRead(blockAddr);
+            bool isEnabledHttp = (control & ModbusRegisterMap.MqttControlBitEnabled) != 0 &&
+                                 MqttTelemetryCodec.ReadOutboundBlockKind(control) == ModbusRegisterMap.OutboundBlockKindHttpClient;
+            if (!isEnabledHttp)
+            {
+                ushort hdrAddr = _wireLayout.HttpHeaders.GetBlockAddress(i);
+                for (int r = 0; r < _wireLayout.HttpHeaders.Stride; r++)
+                {
+                    if (_memory.InternalRead((ushort)(hdrAddr + r)) != 0)
+                    {
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 5); // RESERVED_NONZERO
+                        return;
+                    }
+                }
+            }
+        }
+
+        ushort activeSubCount = 0;
+        // Kiểm tra các khối Sub
+        for (int i = 0; i < _wireLayout.MqttSubscribe.Count; i++)
+        {
+            ushort blockAddr = _wireLayout.MqttSubscribe.GetBlockAddress(i);
             ushort control = _memory.InternalRead(blockAddr);
             if ((control & ModbusRegisterMap.MqttSubControlBitEnabled) != 0)
             {
@@ -1861,8 +2003,8 @@ public sealed class McuReferenceSimulator
                 if (_memory.InternalRead((ushort)(blockAddr + 1)) != 0 ||
                     _memory.InternalRead((ushort)(blockAddr + 7)) != 0)
                 {
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 2); // SPLC_ERROR_MQTT_INVALID_CONFIG
+                    _memory.InternalWrite(statusAddr, 3); // ERROR
+                    _memory.InternalWrite(errAddr, 2); // SPLC_ERROR_MQTT_INVALID_CONFIG
                     return;
                 }
 
@@ -1870,8 +2012,8 @@ public sealed class McuReferenceSimulator
                 {
                     if (_memory.InternalRead((ushort)(blockAddr + r)) != 0)
                     {
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 2); // SPLC_ERROR_MQTT_INVALID_CONFIG
+                        _memory.InternalWrite(statusAddr, 3); // ERROR
+                        _memory.InternalWrite(errAddr, 2); // SPLC_ERROR_MQTT_INVALID_CONFIG
                         return;
                     }
                 }
@@ -1879,41 +2021,101 @@ public sealed class McuReferenceSimulator
         }
 
         ushort activeTcpCount = 0;
-        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        for (int i = 0; i < _wireLayout.TcpClient.Count; i++)
         {
-            ushort slotAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (i * ModbusRegisterMap.TcpClientRegistersPerBlock));
+            ushort slotAddr = _wireLayout.TcpClient.GetBlockAddress(i);
             ushort control = _memory.InternalRead(slotAddr);
             if ((control & 0x0001) != 0)
             {
-                var slotRegs = _memory.ReadRegisters(slotAddr, ModbusRegisterMap.TcpClientRegistersPerBlock);
-                var tcpSlot = TcpClientCodec.Decode(slotRegs, (byte)i);
-                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(tcpSlot.RemoteHost, out _) || tcpSlot.RemotePort == 0)
+                var slotRegs = _memory.ReadRegisters(slotAddr, (ushort)_wireLayout.TcpClient.Stride);
+                ushort commitErr = ValidateTcpClientSlotForCommit(slotRegs, (byte)i);
+                if (commitErr != 0)
                 {
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 3); // ERROR
-                    _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 6); // INVALID_FIELD
+                    _memory.InternalWrite(statusAddr, 3); // ERROR
+                    _memory.InternalWrite(errAddr, commitErr);
                     return;
                 }
                 activeTcpCount++;
             }
         }
 
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress, activePubCount);
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveSubCountAddress, activeSubCount);
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveHttpCountAddress, activeHttpCount);
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress, activeTcpCount);
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress, 0); // OK
-        _memory.InternalWrite(ModbusRegisterMap.MqttGlobalCommitStatusAddress, 2); // SUCCESS (READY)
+        _memory.InternalWrite(activePubAddr, activePubCount);
+        _memory.InternalWrite(activeSubAddr, activeSubCount);
+        _memory.InternalWrite(activeHttpAddr, activeHttpCount);
+        _memory.InternalWrite(activeTcpAddr, activeTcpCount);
+        _memory.InternalWrite(errAddr, 0); // OK
+        _memory.InternalWrite(statusAddr, 2); // SUCCESS (READY)
 
         // Reset runtime state for TCP Client slots so OnConnect registration runs with full committed config
         for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
         {
             _tcpSlotConnected[i] = false;
             _tcpSlotRegisteredOnConnect[i] = false;
+            _tcpSlotInitialConnectPending[i] = true;
+            _tcpSlotReconnectElapsedMs[i] = 0;
             _tcpSlotHeartbeatElapsedMs[i] = 0;
+            _tcpSlotCyclicElapsedMs[i] = 0;
             _tcpSlotPrevSendVal[i] = 0;
             _tcpSlotDonePulseActive[i] = false;
             _tcpSlotErrorPulseActive[i] = false;
         }
+    }
+
+    private static ushort ValidateTcpClientSlotForCommit(ushort[] slotRegs, byte blockIndex)
+    {
+        ushort control = slotRegs[0];
+        if ((control & 0xFFC0) != 0 || slotRegs[19] != 0)
+            return 5; // RESERVED_NONZERO
+
+        for (int r = 76; r <= 79; r++)
+        {
+            if (slotRegs[r] != 0)
+                return 5; // RESERVED_NONZERO
+        }
+
+        int regModeBits = (control >> 2) & 0x03;
+        int payloadModeBits = (control >> 4) & 0x03;
+        if (payloadModeBits != 2 || regModeBits > 1)
+            return 6; // INVALID_FIELD
+
+        ushort tagCount = slotRegs[10];
+        if (tagCount > ModbusRegisterMap.MqttMaxTagsPerBlock)
+            return 6;
+
+        if (tagCount == 0)
+        {
+            for (int t = 0; t < ModbusRegisterMap.MqttMaxTagsPerBlock; t++)
+            {
+                if (slotRegs[11 + t] != 0xFFFF)
+                    return 6;
+            }
+        }
+
+        var tcpSlot = TcpClientCodec.Decode(slotRegs, blockIndex);
+        if (string.IsNullOrWhiteSpace(tcpSlot.RemoteHost))
+            return 1; // EMPTY_REQUIRED_HOST
+
+        if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(tcpSlot.RemoteHost, out _))
+            return 8; // HOST_INVALID
+
+        if (tcpSlot.RemotePort == 0 ||
+            (tcpSlot.IsCyclicTrigger && tcpSlot.IntervalSec == 0) ||
+            (tcpSlot.RegistrationType == DtuTcpRegistrationType.OnConnect && string.IsNullOrWhiteSpace(tcpSlot.RegistrationPayload)) ||
+            (tcpSlot.HeartbeatIntervalSec > 0 && string.IsNullOrWhiteSpace(tcpSlot.HeartbeatPayload)) ||
+            tcpSlot.CustomTemplate.Contains("{unit}", StringComparison.Ordinal))
+        {
+            return 6; // INVALID_FIELD
+        }
+
+        var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(tcpSlot.CustomTemplate, tagCount);
+        if (System.Text.Encoding.UTF8.GetByteCount(tcpSlot.CustomTemplate) > ModbusRegisterMap.TcpSlotTemplateMaxChars ||
+            calc.WorstCaseLength > ModbusRegisterMap.TcpSlotTemplateMaxChars ||
+            calc.IsExceeded)
+        {
+            return 4; // TOO_LONG
+        }
+
+        return 0;
     }
 
     private void ExecuteCommitProcess()
@@ -2007,7 +2209,10 @@ public sealed class McuReferenceSimulator
         {
             _tcpSlotConnected[k] = false;
             _tcpSlotRegisteredOnConnect[k] = false;
+            _tcpSlotInitialConnectPending[k] = true;
+            _tcpSlotReconnectElapsedMs[k] = 0;
             _tcpSlotHeartbeatElapsedMs[k] = 0;
+            _tcpSlotCyclicElapsedMs[k] = 0;
             ushort sAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (k * ModbusRegisterMap.TcpClientRegistersPerBlock));
             if ((_memory.InternalRead(sAddr) & 0x0001) != 0)
             {
@@ -2185,8 +2390,8 @@ public sealed class McuReferenceSimulator
     private void ValidateSlavePort(byte portIndex, byte slaveId)
     {
         var portBuffer = _memory.ReadRegisters(
-            ModbusRegisterMap.ModbusPortConfigBaseAddress,
-            ModbusRegisterMap.ModbusPortConfigTableTotalLength);
+            _wireLayout.Rs485Ports.BaseAddress,
+            (ushort)(_wireLayout.Rs485Ports.Count * _wireLayout.Rs485Ports.Stride));
         var ports = ModbusPortConfigCodec.DecodeAllPorts(portBuffer);
 
         var targetPort = ports.FirstOrDefault(p => p.PortIndex == portIndex);
@@ -2727,8 +2932,8 @@ public sealed class McuReferenceSimulator
         ExecuteIndependentTcpSlotsStep(deltaMs);
 
         var routingSpan = _memory.InternalMutableSpan(
-            ModbusRegisterMap.DtuRoutingConfigBaseAddress,
-            ModbusRegisterMap.DtuRoutingConfigRegisters);
+            _wireLayout.DtuRouting.BaseAddress,
+            _wireLayout.DtuRouting.Stride);
 
         // Zero-allocation fast path when DTU is disabled
         if ((routingSpan[0] & DtuConfigCodec.RoutingControlBitEnabled) == 0)
@@ -2740,8 +2945,8 @@ public sealed class McuReferenceSimulator
         DtuConfigCodec.DecodeRouting(routingSpan, dtu);
 
         var tcpSpan = _memory.InternalMutableSpan(
-            ModbusRegisterMap.DtuTcpConfigBaseAddress,
-            ModbusRegisterMap.DtuTcpConfigRegisters);
+            _wireLayout.DtuTcp.BaseAddress,
+            _wireLayout.DtuTcp.Stride);
         dtu.TcpConfig = DtuConfigCodec.DecodeTcp(tcpSpan);
 
         if (_dtuTcpDonePulseActive && dtu.TcpDoneTagIndex.HasValue)
@@ -2867,9 +3072,9 @@ public sealed class McuReferenceSimulator
         bool anyActive = false;
         bool manualTrig = _dtuHttpManualTriggerPending;
 
-        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        for (int i = 0; i < _wireLayout.Outbound.Count; i++)
         {
-            ushort blockAddr = ModbusRegisterMap.GetMqttBlockAddress(i);
+            ushort blockAddr = _wireLayout.Outbound.GetBlockAddress(i);
             ushort control = _memory.InternalRead(blockAddr);
             if ((control & ModbusRegisterMap.MqttControlBitEnabled) == 0
                 || MqttTelemetryCodec.ReadOutboundBlockKind(control) != ModbusRegisterMap.OutboundBlockKindHttpClient)
@@ -2882,8 +3087,13 @@ public sealed class McuReferenceSimulator
             }
 
             anyActive = true;
-            var slotSpan = _memory.InternalMutableSpan(blockAddr, ModbusRegisterMap.MqttRegistersPerBlock);
-            var slot = MqttTelemetryCodec.DecodeHttpBlock(slotSpan, (byte)i);
+            var slotSpan = _memory.InternalMutableSpan(blockAddr, _wireLayout.Outbound.Stride);
+            var slot = MqttTelemetryCodec.DecodeHttpBlock(slotSpan, (byte)i, _wireLayout.Outbound.Stride);
+            if (i < _wireLayout.HttpHeaders.Count)
+            {
+                var hdrSpan = _memory.InternalSpan(_wireLayout.HttpHeaders.GetBlockAddress(i), _wireLayout.HttpHeaders.Stride);
+                slot.CustomHeaders = MqttTelemetryCodec.DecodeHttpHeadersWindow(hdrSpan);
+            }
 
             if (_httpSlotDonePulseActive[i] && slot.DoneTagIndex.HasValue)
             {
@@ -2977,15 +3187,18 @@ public sealed class McuReferenceSimulator
 
     private void ExecuteIndependentTcpSlotsStep(uint deltaMs)
     {
-        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        for (int i = 0; i < _wireLayout.TcpClient.Count; i++)
         {
-            ushort slotAddr = (ushort)(ModbusRegisterMap.TcpClientTableBaseAddress + (i * ModbusRegisterMap.TcpClientRegistersPerBlock));
-            var slotSpan = _memory.InternalMutableSpan(slotAddr, ModbusRegisterMap.TcpClientRegistersPerBlock);
+            ushort slotAddr = _wireLayout.TcpClient.GetBlockAddress(i);
+            var slotSpan = _memory.InternalMutableSpan(slotAddr, _wireLayout.TcpClient.Stride);
             if ((slotSpan[0] & 0x0001) == 0)
             {
                 _tcpSlotConnected[i] = false;
                 _tcpSlotRegisteredOnConnect[i] = false;
+                _tcpSlotInitialConnectPending[i] = false;
+                _tcpSlotReconnectElapsedMs[i] = 0;
                 _tcpSlotHeartbeatElapsedMs[i] = 0;
+                _tcpSlotCyclicElapsedMs[i] = 0;
                 _tcpSlotPrevSendVal[i] = 0;
                 _tcpSlotDonePulseActive[i] = false;
                 _tcpSlotErrorPulseActive[i] = false;
@@ -3033,32 +3246,68 @@ public sealed class McuReferenceSimulator
                 RegistrationPayload = slot.RegistrationPayload
             };
 
+            bool cyclicDue = false;
+            if (slot.IsCyclicTrigger && slot.IntervalSec > 0)
+            {
+                _tcpSlotCyclicElapsedMs[i] += deltaMs;
+                ulong cycMs = (ulong)slot.IntervalSec * 1000UL;
+                if (_tcpSlotCyclicElapsedMs[i] >= cycMs)
+                {
+                    _tcpSlotCyclicElapsedMs[i] %= cycMs;
+                    cyclicDue = true;
+                }
+            }
+
             if (!_tcpSlotConnected[i])
             {
-                var connRes = DtuTransport.EnsureTcpConnected(tcpCfg);
-                _tcpSlotConnected[i] = connRes.IsSuccess;
-                if (connRes.IsSuccess)
+                bool shouldAttemptConnect;
+                if (slot.ReconnectDelaySec > 0)
                 {
-                    DtuLastError = string.Empty;
-                    if (!_tcpSlotRegisteredOnConnect[i] &&
-                        slot.RegistrationType == DtuTcpRegistrationType.OnConnect &&
-                        !string.IsNullOrEmpty(slot.RegistrationPayload))
+                    _tcpSlotReconnectElapsedMs[i] += deltaMs;
+                    ulong delayMs = (ulong)slot.ReconnectDelaySec * 1000UL;
+                    shouldAttemptConnect = _tcpSlotInitialConnectPending[i] || _tcpSlotReconnectElapsedMs[i] >= delayMs;
+                    if (_tcpSlotReconnectElapsedMs[i] >= delayMs)
                     {
-                        var regRes = DtuTransport.SendTcp(tcpCfg, slot.RegistrationPayload + "\r\n");
-                        if (regRes.IsSuccess)
-                        {
-                            _tcpSlotRegisteredOnConnect[i] = true;
-                            DtuTcpSendCount++;
-                        }
+                        _tcpSlotReconnectElapsedMs[i] %= delayMs;
                     }
                 }
                 else
                 {
-                    DtuLastError = connRes.ErrorMessage ?? "TCP connect failed";
-                    if (slot.ErrorTagIndex.HasValue)
+                    shouldAttemptConnect = _tcpSlotInitialConnectPending[i]
+                        ? (slot.RegistrationType == DtuTcpRegistrationType.OnConnect || slot.HeartbeatIntervalSec > 0)
+                        : (sendRising || cyclicDue);
+                }
+
+                _tcpSlotInitialConnectPending[i] = false;
+
+                if (shouldAttemptConnect)
+                {
+                    var connRes = DtuTransport.EnsureTcpConnected(tcpCfg);
+                    _tcpSlotConnected[i] = connRes.IsSuccess;
+                    if (connRes.IsSuccess)
                     {
-                        WriteTagValue(slot.ErrorTagIndex.Value, 1);
-                        _tcpSlotErrorPulseActive[i] = true;
+                        _tcpSlotReconnectElapsedMs[i] = 0;
+                        DtuLastError = string.Empty;
+                        if (!_tcpSlotRegisteredOnConnect[i] &&
+                            slot.RegistrationType == DtuTcpRegistrationType.OnConnect &&
+                            !string.IsNullOrEmpty(slot.RegistrationPayload))
+                        {
+                            var regRes = DtuTransport.SendTcp(tcpCfg, slot.RegistrationPayload + "\r\n");
+                            if (regRes.IsSuccess)
+                            {
+                                _tcpSlotRegisteredOnConnect[i] = true;
+                                DtuTcpSendCount++;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        DtuLastError = connRes.ErrorMessage ?? "TCP connect failed";
+                        if (slot.ErrorTagIndex.HasValue)
+                        {
+                            WriteTagValue(slot.ErrorTagIndex.Value, 1);
+                            _tcpSlotErrorPulseActive[i] = true;
+                        }
                     }
                 }
             }
@@ -3090,14 +3339,24 @@ public sealed class McuReferenceSimulator
                 }
             }
 
-            if (!sendRising)
+            if ((!sendRising && !cyclicDue) || !_tcpSlotConnected[i])
             {
                 continue;
+            }
+
+            if (slot.BusyTagIndex.HasValue)
+            {
+                WriteTagValue(slot.BusyTagIndex.Value, 1);
             }
 
             string payload = BuildSimulatedTcpSlotPayload(slot);
             var sendRes = DtuTransport.SendTcp(tcpCfg, payload);
             DtuTcpSendCount++;
+
+            if (slot.BusyTagIndex.HasValue)
+            {
+                WriteTagValue(slot.BusyTagIndex.Value, 0);
+            }
             if (sendRes.IsSuccess)
             {
                 DtuLastError = string.Empty;
@@ -3121,30 +3380,32 @@ public sealed class McuReferenceSimulator
 
     private string BuildSimulatedTcpSlotPayload(TcpClientSlotConfigDto slot)
     {
-        string body;
-        if (slot.PayloadMode == DtuPayloadMode.Custom && !string.IsNullOrEmpty(slot.CustomTemplate))
+        if (string.IsNullOrEmpty(slot.CustomTemplate))
         {
-            string valStr = slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : "0";
-            body = slot.CustomTemplate.Replace("{val}", valStr, StringComparison.OrdinalIgnoreCase);
-        }
-        else
-        {
-            body = slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : (DtuPayloadSpec.TcpCustomTemplate ?? "DATA");
+            return slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : (DtuPayloadSpec.TcpCustomTemplate ?? "DATA");
         }
 
-        string delim = slot.FramingDelimiterMode switch
+        string body = slot.CustomTemplate;
+        var tags = slot.TagIndices is { Length: > 0 }
+            ? slot.TagIndices
+            : (slot.DataTagIndex.HasValue ? new[] { slot.DataTagIndex.Value } : Array.Empty<ushort>());
+
+        if (tags.Length > 0)
         {
-            1 => "\r\n",
-            2 => "\n",
-            3 => slot.CustomDelimiterText ?? string.Empty,
-            _ => string.Empty
-        };
+            string firstVal = FormatTagValueForJson(tags[0]);
+            body = body.Replace("{val}", firstVal, StringComparison.OrdinalIgnoreCase);
+            for (int t = 0; t < tags.Length && t < 8; t++)
+            {
+                body = body.Replace($"{{val{t + 1}}}", FormatTagValueForJson(tags[t]), StringComparison.OrdinalIgnoreCase);
+            }
+            if (body.Contains("{vals}", StringComparison.OrdinalIgnoreCase))
+            {
+                string valsArr = "[" + string.Join(",", tags.Select(FormatTagValueForJson)) + "]";
+                body = body.Replace("{vals}", valsArr, StringComparison.OrdinalIgnoreCase);
+            }
+        }
 
-        string prefix = slot.RegistrationType == DtuTcpRegistrationType.PrependToEveryPacket && !string.IsNullOrEmpty(slot.RegistrationPayload)
-            ? slot.RegistrationPayload
-            : string.Empty;
-
-        return prefix + body + delim;
+        return body;
     }
 
     private bool IsTagFloat32(ushort tagIndex)
@@ -3193,11 +3454,17 @@ public sealed class McuReferenceSimulator
         string dataValText = slot.DataTagIndex.HasValue ? FormatTagValueForJson(slot.DataTagIndex.Value) : "0";
         if (slot.PayloadMode == DtuPayloadMode.Custom && !string.IsNullOrWhiteSpace(slot.CustomTemplate))
         {
-            return slot.CustomTemplate
+            string rendered = slot.CustomTemplate
                 .Replace("{device}", "SYNX_SIM", StringComparison.Ordinal)
                 .Replace("{ts}", _totalElapsedMs.ToString(), StringComparison.Ordinal)
                 .Replace("{val}", dataValText, StringComparison.Ordinal)
                 .Replace("{tag}", $"TAG_{slot.DataTagIndex ?? 0}", StringComparison.Ordinal);
+
+            for (int i = 0; i < slot.Fields.Count; i++)
+            {
+                rendered = rendered.Replace($"{{val{i + 1}}}", FormatTagValueForJson(slot.Fields[i].TagIndex), StringComparison.Ordinal);
+            }
+            return rendered;
         }
 
         if (slot.PayloadMode == DtuPayloadMode.Raw)

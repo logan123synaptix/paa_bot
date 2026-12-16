@@ -198,7 +198,7 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         }
         Node.Pins.Clear();
 
-        foreach (var ch in writeChannels.Take(SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock))
+        foreach (var ch in writeChannels.Take(MaxModbusPins))
         {
             int chWire = Services.Modbus.ModbusChannelSyncService.ToWireOffset(ch.Address, ch.FunctionCode);
             int offset = Math.Max(0, chWire - baseWire);
@@ -262,6 +262,37 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(RestrictedIdErrorMessage))]
     private byte _slaveId;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasSlaveIdError;
+
+    [ObservableProperty]
+    private string _slaveIdErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _slaveIdText = "1";
+
+    partial void OnSlaveIdTextChanged(string value) => ValidateSlaveId(normalizeIfValid: false);
+
+    private void ValidateSlaveId(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedByte(SlaveIdText, SlaveId, 1, 247);
+        HasSlaveIdError = !res.IsValid;
+        SlaveIdErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            SlaveId = res.Value;
+            if (normalizeIfValid && SlaveIdText != res.DisplayText) SlaveIdText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị SlaveId (1..247) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitSlaveId() => ValidateSlaveId(normalizeIfValid: true);
+
     /// <summary>
     /// Cho biết có lỗi chọn Slave ID cấm (236 hoặc 237) khi trỏ tới cổng vô tuyến Zigbee hay không.
     /// </summary>
@@ -279,6 +310,8 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     [NotifyPropertyChangedFor(nameof(IsChannelIndexedMode))]
     [NotifyPropertyChangedFor(nameof(IsDirectRegistersMode))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private ModbusWriteMode _writeMode;
 
     [ObservableProperty]
@@ -294,6 +327,37 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     [NotifyPropertyChangedFor(nameof(StartAddressModiconPreview))]
     private ushort _startAddress;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasStartAddressError;
+
+    [ObservableProperty]
+    private string _startAddressErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _startAddressText = "0";
+
+    partial void OnStartAddressTextChanged(string value) => ValidateStartAddress(normalizeIfValid: false);
+
+    private void ValidateStartAddress(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(StartAddressText, StartAddress, 0, ushort.MaxValue);
+        HasStartAddressError = !res.IsValid;
+        StartAddressErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            StartAddress = res.Value;
+            if (normalizeIfValid && StartAddressText != res.DisplayText) StartAddressText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị StartAddress (0..65535) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitStartAddress() => ValidateStartAddress(normalizeIfValid: true);
 
     /// <summary>
     /// Hiển thị địa chỉ Modicon 1-based tương ứng để khớp hoàn toàn với bảng System Tab (vd: 40001 khi offset là 0).
@@ -363,9 +427,13 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     /// <summary>
     /// Cho biết có thể thêm chân Pin mới hay không (chỉ khả dụng ở chế độ đa điểm FC15/FC16 và số chân &lt; 8).
     /// </summary>
+    private int MaxModbusPins =>
+        (AppServices.Instance.CurrentProduct)?.BlockLimits.MaxModbusPinsPerBlock
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default.MaxModbusPinsPerBlock;
+
     public bool CanAddPin => WriteMode == ModbusWriteMode.DirectRegisters
         && (FunctionCode is ModbusMasterWriteFunctionCode.WriteMultipleRegisters or ModbusMasterWriteFunctionCode.WriteMultipleCoils)
-        && Node.Pins.Count < SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+        && Node.Pins.Count < MaxModbusPins;
 
     /// <summary>
     /// Chú thích hướng dẫn trên nút Add Pin khi bị vô hiệu hóa do chuẩn Modbus FC05/FC06 hoặc giới hạn phần cứng.
@@ -381,7 +449,7 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
                     ? "Mã hàm FC 05 / FC 06 chỉ cho phép ghi 1 điểm đơn. Vui lòng chuyển sang FC 15 hoặc FC 16 để ghi nhiều chân."
                     : "Function FC 05 / FC 06 only supports a single point. Switch to FC 15 or FC 16 to write multiple pins.";
             }
-            int maxPins = SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+            int maxPins = MaxModbusPins;
             if (Node.Pins.Count >= maxPins)
             {
                 return isVi
@@ -421,8 +489,46 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         }
     }
 
+    private bool _isSyncingPointCount;
+
     [ObservableProperty]
     private ushort _pointCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasPointCountError;
+
+    [ObservableProperty]
+    private string _pointCountErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _pointCountText = "1";
+
+    private void ValidatePointCount(bool normalizeIfValid)
+    {
+        if (_isSyncingPointCount) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(PointCountText, PointCount, 1, 16);
+        HasPointCountError = !res.IsValid;
+        PointCountErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingPointCount = true;
+            try
+            {
+                PointCount = res.Value;
+                if (normalizeIfValid && PointCountText != res.DisplayText) PointCountText = res.DisplayText;
+            }
+            finally { _isSyncingPointCount = false; }
+        }
+    }
+
+    partial void OnPointCountTextChanged(string value) => ValidatePointCount(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitPointCount() => ValidatePointCount(normalizeIfValid: true);
+
+    private bool _isSyncingBaseAddrCmd;
 
     // Channel-Indexed mode settings
     [ObservableProperty]
@@ -430,11 +536,125 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     private ushort _baseAddressCommand;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasBaseAddressCommandError;
+
+    [ObservableProperty]
+    private string _baseAddressCommandErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _baseAddressCommandText = "0000";
+
+    partial void OnBaseAddressCommandTextChanged(string value) => ValidateHexUShort(
+        value, BaseAddressCommand, v => BaseAddressCommand = v,
+        e => HasBaseAddressCommandError = e, m => BaseAddressCommandErrorMessage = m,
+        t => BaseAddressCommandText = t, normalizeIfValid: false, ref _isSyncingBaseAddrCmd);
+
+    [RelayCommand]
+    public void CommitBaseAddressCommand() => ValidateHexUShort(
+        BaseAddressCommandText, BaseAddressCommand, v => BaseAddressCommand = v,
+        e => HasBaseAddressCommandError = e, m => BaseAddressCommandErrorMessage = m,
+        t => BaseAddressCommandText = t, normalizeIfValid: true, ref _isSyncingBaseAddrCmd);
+
+    private bool _isSyncingBaseAddrParam;
+
+    [ObservableProperty]
     private ushort _baseAddressParam;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasBaseAddressParamError;
+
+    [ObservableProperty]
+    private string _baseAddressParamErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _baseAddressParamText = "0000";
+
+    partial void OnBaseAddressParamTextChanged(string value) => ValidateHexUShort(
+        value, BaseAddressParam, v => BaseAddressParam = v,
+        e => HasBaseAddressParamError = e, m => BaseAddressParamErrorMessage = m,
+        t => BaseAddressParamText = t, normalizeIfValid: false, ref _isSyncingBaseAddrParam);
+
+    [RelayCommand]
+    public void CommitBaseAddressParam() => ValidateHexUShort(
+        BaseAddressParamText, BaseAddressParam, v => BaseAddressParam = v,
+        e => HasBaseAddressParamError = e, m => BaseAddressParamErrorMessage = m,
+        t => BaseAddressParamText = t, normalizeIfValid: true, ref _isSyncingBaseAddrParam);
+
+    private static void ValidateHexUShort(
+        string text, ushort currentVal, Action<ushort> setVal,
+        Action<bool> setErr, Action<string> setMsg, Action<string> setText,
+        bool normalizeIfValid, ref bool syncFlag)
+    {
+        if (syncFlag) return;
+        string trimmed = (text ?? string.Empty).Trim();
+        if (trimmed.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[2..];
+
+        if (!string.IsNullOrEmpty(trimmed) && ushort.TryParse(trimmed, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort parsed))
+        {
+            setErr(false);
+            setMsg(string.Empty);
+            syncFlag = true;
+            try
+            {
+                setVal(parsed);
+                string norm = parsed.ToString("X4", CultureInfo.InvariantCulture);
+                if (normalizeIfValid && text != norm) setText(norm);
+            }
+            finally { syncFlag = false; }
+        }
+        else
+        {
+            setErr(true);
+            setMsg(LocalizationService.Instance.IsVietnamese
+                ? "Phải là địa chỉ Hex hợp lệ (0000..FFFF)."
+                : "Must be a valid Hex address (0000..FFFF).");
+        }
+    }
+
+    private bool _isSyncingChannelCount;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     private ushort _channelCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasChannelCountError;
+
+    [ObservableProperty]
+    private string _channelCountErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _channelCountText = "1";
+
+    private void ValidateChannelCount(bool normalizeIfValid)
+    {
+        if (_isSyncingChannelCount) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(ChannelCountText, ChannelCount, 1, 64);
+        HasChannelCountError = !res.IsValid;
+        ChannelCountErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingChannelCount = true;
+            try
+            {
+                ChannelCount = res.Value;
+                if (normalizeIfValid && ChannelCountText != res.DisplayText) ChannelCountText = res.DisplayText;
+            }
+            finally { _isSyncingChannelCount = false; }
+        }
+    }
+
+    partial void OnChannelCountTextChanged(string value) => ValidateChannelCount(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitChannelCount() => ValidateChannelCount(normalizeIfValid: true);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
@@ -446,16 +666,145 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsOnDataChangeMode))]
     [NotifyPropertyChangedFor(nameof(IsTriggerEdgeMode))]
     [NotifyPropertyChangedFor(nameof(HasTriggerParameter))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private ModbusWriteTriggerMode _triggerMode;
 
     [ObservableProperty]
     private uint _cyclicIntervalMs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasCyclicIntervalMsError;
+
+    [ObservableProperty]
+    private string _cyclicIntervalMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _cyclicIntervalMsText = "1000";
+
+    partial void OnCyclicIntervalMsTextChanged(string value) => ValidateCyclicIntervalMs(normalizeIfValid: false);
+
+    partial void OnCyclicIntervalMsChanged(uint value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (CyclicIntervalMsText != text) CyclicIntervalMsText = text;
+    }
+
+    private void ValidateCyclicIntervalMs(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUInt(CyclicIntervalMsText, CyclicIntervalMs, 50, 86_400_000);
+        HasCyclicIntervalMsError = !res.IsValid;
+        CyclicIntervalMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            CyclicIntervalMs = res.Value;
+            if (normalizeIfValid && CyclicIntervalMsText != res.DisplayText) CyclicIntervalMsText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị CyclicIntervalMs (50..86400000 ms) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitCyclicIntervalMs() => ValidateCyclicIntervalMs(normalizeIfValid: true);
+
+    [ObservableProperty]
     private uint _timeoutMs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasTimeoutMsError;
+
+    [ObservableProperty]
+    private string _timeoutMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _timeoutMsText = "200";
+
+    partial void OnTimeoutMsTextChanged(string value) => ValidateTimeoutMs(normalizeIfValid: false);
+
+    partial void OnTimeoutMsChanged(uint value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (TimeoutMsText != text) TimeoutMsText = text;
+    }
+
+    private void ValidateTimeoutMs(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUInt(TimeoutMsText, TimeoutMs, 50, 60_000);
+        HasTimeoutMsError = !res.IsValid;
+        TimeoutMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            TimeoutMs = res.Value;
+            if (normalizeIfValid && TimeoutMsText != res.DisplayText) TimeoutMsText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị TimeoutMs (50..60000 ms) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitTimeoutMs() => ValidateTimeoutMs(normalizeIfValid: true);
+
+    [ObservableProperty]
     private float _deadband = 0.5f;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasDeadbandError;
+
+    [ObservableProperty]
+    private string _deadbandErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _deadbandText = "0.5";
+
+    partial void OnDeadbandTextChanged(string value) => ValidateDeadband(normalizeIfValid: false);
+
+    partial void OnDeadbandChanged(float value)
+    {
+        string text = NumericInputHelper.FormatDouble(value);
+        if (DeadbandText != text) DeadbandText = text;
+    }
+
+    private void ValidateDeadband(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedDouble(DeadbandText, Deadband, 0.01, 1_000_000.0);
+        HasDeadbandError = !res.IsValid;
+        DeadbandErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            Deadband = (float)res.Value;
+            if (normalizeIfValid && DeadbandText != res.DisplayText) DeadbandText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị Deadband (>= 0.01) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitDeadband() => ValidateDeadband(normalizeIfValid: true);
+
+    /// <summary>
+    /// True nếu có ít nhất một trường đang hiệu lực chứa giá trị không hợp lệ.
+    /// </summary>
+    public bool HasValidationErrors =>
+        HasSlaveIdError ||
+        (IsDirectRegistersMode && (HasStartAddressError || HasPointCountError || Node.Pins.Any(p => p.HasPinValidationError))) ||
+        (IsChannelIndexedMode && (HasChannelCountError || HasBaseAddressCommandError || HasBaseAddressParamError)) ||
+        HasTimeoutMsError ||
+        (IsCyclicMode && HasCyclicIntervalMsError) ||
+        (IsOnDataChangeMode && HasDeadbandError);
+
+    /// <summary>
+    /// Cho phép nhấn Apply khi không có lỗi nhập liệu.
+    /// </summary>
+    public bool CanApply => !HasValidationErrors;
 
     public bool IsCyclicMode => TriggerMode == ModbusWriteTriggerMode.Cyclic;
     public bool IsOnDataChangeMode => TriggerMode == ModbusWriteTriggerMode.OnDataChange;
@@ -605,11 +954,21 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         }
 
         _deadband = node.Deadband;
+        _deadbandText = NumericInputHelper.FormatDouble(_deadband);
+        _slaveIdText = _slaveId.ToString(CultureInfo.InvariantCulture);
+        _startAddressText = _startAddress.ToString(CultureInfo.InvariantCulture);
+        _pointCountText = _pointCount.ToString(CultureInfo.InvariantCulture);
+        _channelCountText = _channelCount.ToString(CultureInfo.InvariantCulture);
+        _baseAddressCommandText = _baseAddressCommand.ToString("X4", CultureInfo.InvariantCulture);
+        _baseAddressParamText = _baseAddressParam.ToString("X4", CultureInfo.InvariantCulture);
+        _cyclicIntervalMsText = _cyclicIntervalMs.ToString(CultureInfo.InvariantCulture);
+        _timeoutMsText = _timeoutMs.ToString(CultureInfo.InvariantCulture);
         _initialPinsSnapshot = node.Pins.Select(p => (p, p.Label, p.RegOffset, p.DataType, p.Endianness, p.Multiplier, p.TargetTag)).ToList();
 
         foreach (var pin in node.Pins)
         {
             ConfigurePinTagProvider(pin);
+            pin.RefreshWiredState();
             if (pin.TargetTag == null && tagCatalog?.AllTags != null)
             {
                 pin.TargetTag = tagCatalog.AllTags.FirstOrDefault(t => t.Kind == SimplePLC.Domain.Enums.TagKind.None);
@@ -826,6 +1185,11 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
 
     private void OnPinPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ModbusPinBindingViewModel.HasPinValidationError))
+        {
+            OnPropertyChanged(nameof(HasValidationErrors));
+            OnPropertyChanged(nameof(CanApply));
+        }
         if (e.PropertyName == nameof(ModbusPinBindingViewModel.DataType))
         {
             UpdatePointCountFromPins();
@@ -866,29 +1230,69 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
             ChannelCount = 1;
             return;
         }
+        if (!_isSyncingChannelCount)
+        {
+            _isSyncingChannelCount = true;
+            try
+            {
+                string s = value.ToString(CultureInfo.InvariantCulture);
+                if (ChannelCountText != s) ChannelCountText = s;
+                HasChannelCountError = false;
+                ChannelCountErrorMessage = string.Empty;
+            }
+            finally { _isSyncingChannelCount = false; }
+        }
         UpdateChannelMappings();
         GenerateFramePreview();
     }
 
     partial void OnBaseAddressCommandChanged(ushort value)
     {
+        if (!_isSyncingBaseAddrCmd)
+        {
+            _isSyncingBaseAddrCmd = true;
+            try
+            {
+                string s = value.ToString("X4", CultureInfo.InvariantCulture);
+                if (BaseAddressCommandText != s) BaseAddressCommandText = s;
+                HasBaseAddressCommandError = false;
+                BaseAddressCommandErrorMessage = string.Empty;
+            }
+            finally { _isSyncingBaseAddrCmd = false; }
+        }
         UpdateChannelMappings();
         GenerateFramePreview();
     }
 
     partial void OnBaseAddressParamChanged(ushort value)
     {
+        if (!_isSyncingBaseAddrParam)
+        {
+            _isSyncingBaseAddrParam = true;
+            try
+            {
+                string s = value.ToString("X4", CultureInfo.InvariantCulture);
+                if (BaseAddressParamText != s) BaseAddressParamText = s;
+                HasBaseAddressParamError = false;
+                BaseAddressParamErrorMessage = string.Empty;
+            }
+            finally { _isSyncingBaseAddrParam = false; }
+        }
         UpdateChannelMappings();
         GenerateFramePreview();
     }
 
     partial void OnSlaveIdChanged(byte value)
     {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (SlaveIdText != text) SlaveIdText = text;
         GenerateFramePreview();
     }
 
     partial void OnStartAddressChanged(ushort value)
     {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (StartAddressText != text) StartAddressText = text;
         foreach (var pin in Node.Pins)
         {
             pin.RefreshTagOptions();
@@ -907,6 +1311,18 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         {
             PointCount = 1;
             return;
+        }
+        if (!_isSyncingPointCount)
+        {
+            _isSyncingPointCount = true;
+            try
+            {
+                string s = value.ToString(CultureInfo.InvariantCulture);
+                if (PointCountText != s) PointCountText = s;
+                HasPointCountError = false;
+                PointCountErrorMessage = string.Empty;
+            }
+            finally { _isSyncingPointCount = false; }
         }
         GenerateFramePreview();
     }
@@ -1009,7 +1425,7 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void RemovePin(ModbusPinBindingViewModel pin)
     {
-        if (pin != null && Node.Pins.Contains(pin))
+        if (pin != null && !pin.IsWiredFromCanvas && Node.Pins.Contains(pin))
         {
             pin.PropertyChanged -= OnPinPropertyChanged;
             Node.Pins.Remove(pin);
@@ -1385,22 +1801,60 @@ public partial class ModbusWriteConfigDialogViewModel : ObservableObject
         {
             p.PropertyChanged -= OnPinPropertyChanged;
         }
-        Node.Pins.Clear();
-        foreach (var snap in _initialPinsSnapshot)
+
+        // Khôi phục tại chỗ (in-place) để không kích hoạt Reset làm xóa dây nối Canvas đang gắn vào Connector
+        var initialSet = _initialPinsSnapshot.Select(s => s.Pin).ToHashSet();
+        for (int i = Node.Pins.Count - 1; i >= 0; i--)
         {
+            if (!initialSet.Contains(Node.Pins[i]))
+            {
+                Node.Pins.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < _initialPinsSnapshot.Count; i++)
+        {
+            var snap = _initialPinsSnapshot[i];
             snap.Pin.Label = snap.Label;
             snap.Pin.RegOffset = snap.RegOffset;
             snap.Pin.DataType = snap.DataType;
             snap.Pin.Endianness = snap.Endianness;
             snap.Pin.Multiplier = snap.Multiplier;
             snap.Pin.TargetTag = snap.TargetTag;
-            Node.Pins.Add(snap.Pin);
+
+            int existingIdx = Node.Pins.IndexOf(snap.Pin);
+            if (existingIdx < 0)
+            {
+                Node.Pins.Insert(Math.Min(i, Node.Pins.Count), snap.Pin);
+            }
+            else if (existingIdx != i)
+            {
+                Node.Pins.Move(existingIdx, i);
+            }
         }
         Node.SyncConnectors();
     }
 
+    public bool TryApply()
+    {
+        ValidateSlaveId(normalizeIfValid: true);
+        if (IsDirectRegistersMode) ValidateStartAddress(normalizeIfValid: true);
+        ValidateTimeoutMs(normalizeIfValid: true);
+        if (IsCyclicMode) ValidateCyclicIntervalMs(normalizeIfValid: true);
+        if (IsOnDataChangeMode) ValidateDeadband(normalizeIfValid: true);
+        if (HasValidationErrors)
+        {
+            return false;
+        }
+
+        ApplyCore();
+        return true;
+    }
+
     [RelayCommand]
-    public void Apply()
+    public void Apply() => TryApply();
+
+    private void ApplyCore()
     {
         _isApplied = true;
         if (HasRestrictedIdError)

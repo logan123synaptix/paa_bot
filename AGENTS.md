@@ -25,7 +25,7 @@ Every engineering decision, architecture design, UI/UX control, and unit test in
   - **Phase A — Drafting State (In-flight typing):** The operator is actively editing. Transient incomplete characters (`"-"`, `"25."`) may exist temporarily.
   - **Phase B — Committed State (LostFocus / Enter):** The resolution event MUST deterministically resolve the input:
     - *Valid input:* **Auto-Normalize** (`"100.0"` $\rightarrow$ `"100"` for INT; `"25"` $\rightarrow$ `"25.0"` for REAL).
-    - *Invalid / Type-mismatched input:* **Auto-Revert** to the last valid committed state with visual feedback (tooltip/highlight). **Never leave unparsed or invalid drafting text lingering in the committed UI.**
+    - *Invalid / Type-mismatched input:* **Preserve Raw Text + Red Error Feedback + Hard Block (`Apply` / `Compile` / `Flash`)** — keep what the operator typed so they know why it failed, highlight the field with `{DynamicResource DangerBrush}` + an explicit error message, and block `Apply` / `RuleCompiler` / `Deploy` until corrected.
 
 ### 0.4. Axiom 4 — End-to-End Invariant & Anti-"Test Myopia"
 - A feature is NEVER complete simply because an isolated utility function (`SmartInputParser.TryParse`) passes a unit test.

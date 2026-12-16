@@ -1,4 +1,5 @@
 using SimplePLC.Application.Abstractions;
+using SimplePLC.Domain.Models;
 using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Infrastructure.Transport;
 using SimplePLC.Protocol.Codec;
@@ -20,7 +21,7 @@ public sealed class RuleTableReader : IRuleTableReader
         _client = client ?? throw new ArgumentNullException(nameof(client));
     }
 
-    public async Task<IReadOnlyList<RuleRecordDto>> ReadActiveRulesAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RuleRecordDto>> ReadActiveRulesAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         var infoRegs = await _client.ReadHoldingRegistersAsync(
             slaveId,
@@ -59,7 +60,7 @@ public sealed class RuleTableReader : IRuleTableReader
         return RegisterCodec.DecodeRuleRecords(buffer, ruleCount);
     }
 
-    public async Task<IReadOnlyList<FbTimerRecordDto>> ReadActiveTimersAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FbTimerRecordDto>> ReadActiveTimersAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         ushort totalRegs = ModbusRegisterMap.FbTimerTableLength;
         var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.FbTimerTableBaseAddress, totalRegs);
@@ -90,7 +91,7 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<IReadOnlyList<FbCounterRecordDto>> ReadActiveCountersAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FbCounterRecordDto>> ReadActiveCountersAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         ushort totalRegs = ModbusRegisterMap.FbCounterTableLength;
         var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.FbCounterTableBaseAddress, totalRegs);
@@ -121,10 +122,11 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<IReadOnlyList<ModbusMasterReadConfigDto>> ReadActiveModbusMasterConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ModbusMasterReadConfigDto>> ReadActiveModbusMasterConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        ushort totalRegs = ModbusRegisterMap.ModbusMasterTableTotalLength;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.ModbusMasterTableBaseAddress, totalRegs);
+        var region = (wireLayout ?? WireBlockLayout.Default).ModbusRead;
+        ushort totalRegs = (ushort)(region.Count * region.Stride);
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -134,16 +136,16 @@ public sealed class RuleTableReader : IRuleTableReader
             offset += count;
         }
 
-        return DecodeModbusMasterConfigs(buffer);
+        return DecodeModbusMasterConfigs(buffer, region);
     }
 
-    private static List<ModbusMasterReadConfigDto> DecodeModbusMasterConfigs(ushort[] buffer)
+    private static List<ModbusMasterReadConfigDto> DecodeModbusMasterConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<ModbusMasterReadConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.ModbusMasterMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var span = buffer.AsSpan(i * ModbusRegisterMap.ModbusMasterRegistersPerBlock, ModbusRegisterMap.ModbusMasterRegistersPerBlock);
-            var config = ModbusMasterCodec.DecodeBlock(span, i);
+            var span = buffer.AsSpan(i * region.Stride, region.Stride);
+            var config = ModbusMasterCodec.DecodeBlock(span, i, region.Stride, region.MaxPins);
             if (config.Enabled && config.SlaveId > 0 && config.RegCount > 0)
             {
                 list.Add(config);
@@ -152,10 +154,11 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<IReadOnlyList<ModbusMasterWriteConfigDto>> ReadActiveModbusMasterWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ModbusMasterWriteConfigDto>> ReadActiveModbusMasterWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        ushort totalRegs = ModbusRegisterMap.ModbusMasterWriteTableTotalLength;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.ModbusMasterWriteTableBaseAddress, totalRegs);
+        var region = (wireLayout ?? WireBlockLayout.Default).ModbusWrite;
+        ushort totalRegs = (ushort)(region.Count * region.Stride);
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -165,16 +168,16 @@ public sealed class RuleTableReader : IRuleTableReader
             offset += count;
         }
 
-        return DecodeModbusMasterWriteConfigs(buffer);
+        return DecodeModbusMasterWriteConfigs(buffer, region);
     }
 
-    private static List<ModbusMasterWriteConfigDto> DecodeModbusMasterWriteConfigs(ushort[] buffer)
+    private static List<ModbusMasterWriteConfigDto> DecodeModbusMasterWriteConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<ModbusMasterWriteConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.ModbusMasterWriteMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var span = buffer.AsSpan(i * ModbusRegisterMap.ModbusMasterWriteRegistersPerBlock, ModbusRegisterMap.ModbusMasterWriteRegistersPerBlock);
-            var config = ModbusMasterCodec.DecodeWriteBlock(span, i);
+            var span = buffer.AsSpan(i * region.Stride, region.Stride);
+            var config = ModbusMasterCodec.DecodeWriteBlock(span, i, region.Stride, region.MaxPins);
             if (config.Enabled && config.SlaveId > 0 && config.PointCount > 0)
             {
                 list.Add(config);
@@ -183,10 +186,11 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<IReadOnlyList<DirectWriteConfigDto>> ReadActiveDirectWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<DirectWriteConfigDto>> ReadActiveDirectWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        ushort totalRegs = ModbusRegisterMap.DirectWriteTableTotalLength;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.DirectWriteTableBaseAddress, totalRegs);
+        var region = (wireLayout ?? WireBlockLayout.Default).DirectWrite;
+        ushort totalRegs = (ushort)(region.Count * region.Stride);
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -196,15 +200,15 @@ public sealed class RuleTableReader : IRuleTableReader
             offset += count;
         }
 
-        return DecodeDirectWriteConfigs(buffer);
+        return DecodeDirectWriteConfigs(buffer, region);
     }
 
-    private static List<DirectWriteConfigDto> DecodeDirectWriteConfigs(ushort[] buffer)
+    private static List<DirectWriteConfigDto> DecodeDirectWriteConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<DirectWriteConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.DirectWriteMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var span = buffer.AsSpan(i * ModbusRegisterMap.DirectWriteRegistersPerBlock, ModbusRegisterMap.DirectWriteRegistersPerBlock);
+            var span = buffer.AsSpan(i * region.Stride, region.Stride);
             if ((span[2] & 0x01) != 0) // DirectWriteFlagEnabled
             {
                 var config = DirectWriteCodec.DecodeBlock(span);
@@ -214,28 +218,50 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<IReadOnlyList<MqttTelemetryConfigDto>> ReadActiveMqttTelemetryConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MqttTelemetryConfigDto>> ReadActiveMqttTelemetryConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        var buffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        return DecodeMqttTelemetryConfigs(buffer);
+        var region = (wireLayout ?? WireBlockLayout.Default).Outbound;
+        var buffer = await ReadOutboundTableBufferAsync(slaveId, region, cancellationToken).ConfigureAwait(false);
+        return DecodeMqttTelemetryConfigs(buffer, region);
     }
 
     /// <summary>
-    /// Reads all active Option A HTTP_CLIENT configurations (<c>BlockKind == 1</c>) from the unified 16-slot Outbound table.
+    /// Reads all active Option A HTTP_CLIENT configurations (<c>BlockKind == 1</c>) from the unified Outbound table.
     /// </summary>
     /// <param name="slaveId">Target Modbus slave address.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="wireLayout">Optional dynamic wire block layout.</param>
     /// <returns>List of decoded HTTP client slot configurations.</returns>
-    public async Task<IReadOnlyList<HttpClientSlotConfigDto>> ReadActiveHttpClientConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<HttpClientSlotConfigDto>> ReadActiveHttpClientConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        var buffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        return DecodeHttpClientConfigs(buffer);
+        var layout = wireLayout ?? WireBlockLayout.Default;
+        var region = layout.Outbound;
+        var buffer = await ReadOutboundTableBufferAsync(slaveId, region, cancellationToken).ConfigureAwait(false);
+        var httpSlots = DecodeHttpClientConfigs(buffer, region);
+        await PopulateHttpHeadersAsync(slaveId, httpSlots, layout.HttpHeaders, cancellationToken).ConfigureAwait(false);
+        return httpSlots;
     }
 
-    private async Task<ushort[]> ReadOutboundTableBufferAsync(byte slaveId, CancellationToken cancellationToken)
+    private async Task PopulateHttpHeadersAsync(byte slaveId, IReadOnlyList<HttpClientSlotConfigDto> httpSlots, WireBlockRegion headersRegion, CancellationToken cancellationToken)
     {
-        ushort totalRegs = ModbusRegisterMap.MqttTableTotalLength;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.MqttTelemetryTableBaseAddress, totalRegs);
+        if (httpSlots.Count == 0 || headersRegion.Count == 0 || headersRegion.Stride <= 0)
+            return;
+
+        foreach (var slot in httpSlots)
+        {
+            if (slot.BlockIndex < headersRegion.Count)
+            {
+                ushort addr = headersRegion.GetBlockAddress(slot.BlockIndex);
+                var data = await _client.ReadHoldingRegistersAsync(slaveId, addr, (ushort)headersRegion.Stride, cancellationToken).ConfigureAwait(false);
+                slot.CustomHeaders = MqttTelemetryCodec.DecodeHttpHeadersWindow(data);
+            }
+        }
+    }
+
+    private async Task<ushort[]> ReadOutboundTableBufferAsync(byte slaveId, WireBlockRegion region, CancellationToken cancellationToken)
+    {
+        ushort totalRegs = (ushort)(region.Count * region.Stride);
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -248,12 +274,12 @@ public sealed class RuleTableReader : IRuleTableReader
         return buffer;
     }
 
-    private static List<MqttTelemetryConfigDto> DecodeMqttTelemetryConfigs(ushort[] buffer)
+    private static List<MqttTelemetryConfigDto> DecodeMqttTelemetryConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<MqttTelemetryConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var span = buffer.AsSpan(i * ModbusRegisterMap.MqttRegistersPerBlock, ModbusRegisterMap.MqttRegistersPerBlock);
+            var span = buffer.AsSpan(i * region.Stride, region.Stride);
             if ((span[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0
                 && MqttTelemetryCodec.ReadOutboundBlockKind(span[0]) == ModbusRegisterMap.OutboundBlockKindMqttPub)
             {
@@ -267,16 +293,16 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    private static List<HttpClientSlotConfigDto> DecodeHttpClientConfigs(ushort[] buffer)
+    private static List<HttpClientSlotConfigDto> DecodeHttpClientConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<HttpClientSlotConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.MqttMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var span = buffer.AsSpan(i * ModbusRegisterMap.MqttRegistersPerBlock, ModbusRegisterMap.MqttRegistersPerBlock);
+            var span = buffer.AsSpan(i * region.Stride, region.Stride);
             if ((span[0] & ModbusRegisterMap.MqttControlBitEnabled) != 0
                 && MqttTelemetryCodec.ReadOutboundBlockKind(span[0]) == ModbusRegisterMap.OutboundBlockKindHttpClient)
             {
-                var config = MqttTelemetryCodec.DecodeHttpBlock(span, (byte)i);
+                var config = MqttTelemetryCodec.DecodeHttpBlock(span, (byte)i, region.Stride);
                 if (!string.IsNullOrWhiteSpace(config.Url))
                 {
                     list.Add(config);
@@ -286,10 +312,11 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<IReadOnlyList<MqttSubscriptionConfigDto>> ReadActiveMqttSubscribeConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MqttSubscriptionConfigDto>> ReadActiveMqttSubscribeConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        ushort totalRegs = ModbusRegisterMap.MqttSubscribeTableTotalLength;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.MqttSubscribeTableBaseAddress, totalRegs);
+        var region = (wireLayout ?? WireBlockLayout.Default).MqttSubscribe;
+        ushort totalRegs = (ushort)(region.Count * region.Stride);
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -299,15 +326,15 @@ public sealed class RuleTableReader : IRuleTableReader
             offset += count;
         }
 
-        return DecodeMqttSubscribeConfigs(buffer);
+        return DecodeMqttSubscribeConfigs(buffer, region);
     }
 
-    private static List<MqttSubscriptionConfigDto> DecodeMqttSubscribeConfigs(ushort[] buffer)
+    private static List<MqttSubscriptionConfigDto> DecodeMqttSubscribeConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<MqttSubscriptionConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.MqttSubscribeMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var span = buffer.AsSpan(i * ModbusRegisterMap.MqttSubscribeRegistersPerBlock, ModbusRegisterMap.MqttSubscribeRegistersPerBlock);
+            var span = buffer.AsSpan(i * region.Stride, region.Stride);
             if ((span[0] & ModbusRegisterMap.MqttSubControlBitEnabled) != 0)
             {
                 var config = MqttSubscriptionCodec.DecodeBlock(span);
@@ -320,10 +347,11 @@ public sealed class RuleTableReader : IRuleTableReader
         return list;
     }
 
-    public async Task<MqttBrokerConfigDto?> ReadActiveMqttBrokerConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<MqttBrokerConfigDto?> ReadActiveMqttBrokerConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        ushort totalRegs = ModbusRegisterMap.MqttBrokerConfigRegisters;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.MqttBrokerConfigBaseAddress, totalRegs);
+        var region = (wireLayout ?? WireBlockLayout.Default).MqttBroker;
+        ushort totalRegs = (ushort)region.Stride;
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -372,10 +400,11 @@ public sealed class RuleTableReader : IRuleTableReader
         }
     }
 
-    public async Task<IReadOnlyList<ModbusPortConfigDto>> ReadActiveModbusPortsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ModbusPortConfigDto>> ReadActiveModbusPortsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
-        ushort totalRegs = ModbusRegisterMap.ModbusPortConfigTableTotalLength;
-        var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.ModbusPortConfigBaseAddress, totalRegs);
+        var region = (wireLayout ?? WireBlockLayout.Default).Rs485Ports;
+        ushort totalRegs = (ushort)(region.Count * region.Stride);
+        var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, totalRegs);
         var buffer = new ushort[totalRegs];
         int offset = 0;
         foreach (var (addr, count) in chunks)
@@ -388,7 +417,7 @@ public sealed class RuleTableReader : IRuleTableReader
         return ModbusPortConfigCodec.DecodeAllPorts(buffer);
     }
 
-    public Task<IReadOnlyList<ModbusSlaveMapEntryDto>> ReadActiveModbusSlaveMapConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ModbusSlaveMapEntryDto>> ReadActiveModbusSlaveMapConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         // 4.4.1 Bảng Ánh Xạ Modbus Slave (0x1500 cũ) đã bị hủy bỏ theo kiến trúc Fixed Memory Map v2.12.0 (Zero Legacy).
         // Firmware sử dụng bản đồ cố định tiêu chuẩn (O(1) direct dispatch), không còn bảng 0x1500 trên thiết bị.
@@ -396,17 +425,18 @@ public sealed class RuleTableReader : IRuleTableReader
         return Task.FromResult<IReadOnlyList<ModbusSlaveMapEntryDto>>(Array.Empty<ModbusSlaveMapEntryDto>());
     }
 
-    public async Task<MqttWillConfigDto?> ReadActiveMqttWillConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<MqttWillConfigDto?> ReadActiveMqttWillConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         try
         {
+            var region = (wireLayout ?? WireBlockLayout.Default).MqttWill;
             var data = await _client.ReadHoldingRegistersAsync(
                 slaveId,
-                ModbusRegisterMap.MqttWillConfigBaseAddress,
-                ModbusRegisterMap.MqttWillConfigRegisters,
+                region.BaseAddress,
+                (ushort)region.Stride,
                 cancellationToken).ConfigureAwait(false);
 
-            if (data == null || data.Length < ModbusRegisterMap.MqttWillConfigRegisters)
+            if (data == null || data.Length < region.Stride)
                 return null;
 
             return MqttWillConfigCodec.Decode(data);
@@ -417,17 +447,18 @@ public sealed class RuleTableReader : IRuleTableReader
         }
     }
 
-    public async Task<DtuConfigDto?> ReadActiveDtuConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<DtuConfigDto?> ReadActiveDtuConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         try
         {
+            var layout = wireLayout ?? WireBlockLayout.Default;
             var routingData = await _client.ReadHoldingRegistersAsync(
                 slaveId,
-                ModbusRegisterMap.DtuRoutingConfigBaseAddress,
-                ModbusRegisterMap.DtuRoutingConfigRegisters,
+                layout.DtuRouting.BaseAddress,
+                (ushort)layout.DtuRouting.Stride,
                 cancellationToken).ConfigureAwait(false);
 
-            if (routingData == null || routingData.Length < ModbusRegisterMap.DtuRoutingConfigRegisters)
+            if (routingData == null || routingData.Length < layout.DtuRouting.Stride)
                 return null;
 
             var dtuConfig = new DtuConfigDto();
@@ -435,15 +466,15 @@ public sealed class RuleTableReader : IRuleTableReader
 
             var tcpData = await _client.ReadHoldingRegistersAsync(
                 slaveId,
-                ModbusRegisterMap.DtuTcpConfigBaseAddress,
-                ModbusRegisterMap.DtuTcpConfigRegisters,
+                layout.DtuTcp.BaseAddress,
+                (ushort)layout.DtuTcp.Stride,
                 cancellationToken).ConfigureAwait(false);
-            if (tcpData != null && tcpData.Length >= ModbusRegisterMap.DtuTcpConfigRegisters)
+            if (tcpData != null && tcpData.Length >= layout.DtuTcp.Stride)
             {
                 dtuConfig.TcpConfig = DtuConfigCodec.DecodeTcp(tcpData);
             }
 
-            dtuConfig.MqttWillConfig = await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken).ConfigureAwait(false) ?? new();
+            dtuConfig.MqttWillConfig = await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken, layout).ConfigureAwait(false) ?? new();
             return dtuConfig;
         }
         catch
@@ -452,16 +483,17 @@ public sealed class RuleTableReader : IRuleTableReader
         }
     }
 
-    private async Task<WifiConfigDto?> ReadActiveWifiConfigAsync(byte slaveId, CancellationToken cancellationToken)
+    private async Task<WifiConfigDto?> ReadActiveWifiConfigAsync(byte slaveId, WireBlockLayout layout, CancellationToken cancellationToken)
     {
         try
         {
+            var region = layout.Wifi;
             var data = await _client.ReadHoldingRegistersAsync(
                 slaveId,
-                ModbusRegisterMap.WifiConfigBaseAddress,
-                ModbusRegisterMap.WifiConfigRegisters,
+                region.BaseAddress,
+                (ushort)region.Stride,
                 cancellationToken).ConfigureAwait(false);
-            if (data != null && data.Length >= ModbusRegisterMap.WifiConfigRegisters)
+            if (data != null && data.Length >= region.Stride)
             {
                 return WifiCodec.DecodeConfig(data);
             }
@@ -494,8 +526,10 @@ public sealed class RuleTableReader : IRuleTableReader
         return null;
     }
 
-    public async Task<FullDeviceConfigurationDto> ReadFullDeviceConfigurationAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<FullDeviceConfigurationDto> ReadFullDeviceConfigurationAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null, BlockProtocolLimits? blockLimits = null)
     {
+        var layout = wireLayout ?? WireBlockLayout.Default;
+        _ = blockLimits ?? BlockProtocolLimits.Default;
         ushort wireProfile = ModbusRegisterMap.WireProfileV3;
         SimplePLC.Domain.Enums.SPLC_HardwareCapabilities caps = SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.NONE;
         bool hasCaps = false;
@@ -554,43 +588,45 @@ public sealed class RuleTableReader : IRuleTableReader
             (!hasCaps || (caps & (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_PUB | SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.MQTT_SUB)) != 0);
         bool canReadDtu = !hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0;
         bool canReadTcpSlots = wireProfile >= ModbusRegisterMap.WireProfileV3 &&
-            (!hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TRANSPARENT_STREAM) != 0);
+            (!hasCaps || (caps & SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.TCP_CLIENT) != 0);
 
-        var rules = await ReadActiveRulesAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var timers = await ReadActiveTimersAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var counters = await ReadActiveCountersAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var mbReads = await ReadActiveModbusMasterConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var mbWrites = await ReadActiveModbusMasterWriteConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var directWrites = await ReadActiveDirectWriteConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        var rules = await ReadActiveRulesAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
+        var timers = await ReadActiveTimersAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
+        var counters = await ReadActiveCountersAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
+        var mbReads = await ReadActiveModbusMasterConfigsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
+        var mbWrites = await ReadActiveModbusMasterWriteConfigsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
+        var directWrites = await ReadActiveDirectWriteConfigsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
 
         IReadOnlyList<MqttTelemetryConfigDto> mqttTelemetries = Array.Empty<MqttTelemetryConfigDto>();
         IReadOnlyList<HttpClientSlotConfigDto> httpClientConfigs = Array.Empty<HttpClientSlotConfigDto>();
         if (canReadOptionA)
         {
-            var outboundBuffer = await ReadOutboundTableBufferAsync(slaveId, cancellationToken).ConfigureAwait(false);
-            mqttTelemetries = DecodeMqttTelemetryConfigs(outboundBuffer);
-            httpClientConfigs = DecodeHttpClientConfigs(outboundBuffer);
+            var outboundBuffer = await ReadOutboundTableBufferAsync(slaveId, layout.Outbound, cancellationToken).ConfigureAwait(false);
+            mqttTelemetries = DecodeMqttTelemetryConfigs(outboundBuffer, layout.Outbound);
+            var decodedHttp = DecodeHttpClientConfigs(outboundBuffer, layout.Outbound);
+            await PopulateHttpHeadersAsync(slaveId, decodedHttp, layout.HttpHeaders, cancellationToken).ConfigureAwait(false);
+            httpClientConfigs = decodedHttp;
         }
 
         var mqttSubs = canReadSub
-            ? await ReadActiveMqttSubscribeConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            ? await ReadActiveMqttSubscribeConfigsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false)
             : Array.Empty<MqttSubscriptionConfigDto>();
         var brokerConfig = canReadBroker
-            ? await ReadActiveMqttBrokerConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            ? await ReadActiveMqttBrokerConfigAsync(slaveId, cancellationToken, layout).ConfigureAwait(false)
             : null;
         var willConfig = canReadBroker
-            ? await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            ? await ReadActiveMqttWillConfigAsync(slaveId, cancellationToken, layout).ConfigureAwait(false)
             : null;
         var dtuConfig = canReadDtu
-            ? await ReadActiveDtuConfigAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            ? await ReadActiveDtuConfigAsync(slaveId, cancellationToken, layout).ConfigureAwait(false)
             : null;
         var tcpClientConfigs = canReadTcpSlots
-            ? await ReadActiveTcpClientConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false)
+            ? await ReadActiveTcpClientConfigsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false)
             : Array.Empty<TcpClientSlotConfigDto>();
-        var wifiConfig = await ReadActiveWifiConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        var wifiConfig = await ReadActiveWifiConfigAsync(slaveId, layout, cancellationToken).ConfigureAwait(false);
         var zigbeeConfig = await ReadActiveZigbeeConfigAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var modbusPorts = await ReadActiveModbusPortsAsync(slaveId, cancellationToken).ConfigureAwait(false);
-        var slaveMaps = await ReadActiveModbusSlaveMapConfigsAsync(slaveId, cancellationToken).ConfigureAwait(false);
+        var modbusPorts = await ReadActiveModbusPortsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
+        var slaveMaps = await ReadActiveModbusSlaveMapConfigsAsync(slaveId, cancellationToken, layout).ConfigureAwait(false);
         var tagDataTypes = await ReadTagDataTypesAsync(slaveId, cancellationToken).ConfigureAwait(false);
 
         return new FullDeviceConfigurationDto
@@ -617,17 +653,19 @@ public sealed class RuleTableReader : IRuleTableReader
     }
 
     /// <summary>
-    /// Đọc 4 slot TCP_CLIENT độc lập tại <c>0x3900..0x3B7F</c>.
+    /// Đọc các slot TCP_CLIENT độc lập theo WireBlockLayout.
     /// </summary>
     public async Task<IReadOnlyList<TcpClientSlotConfigDto>> ReadActiveTcpClientConfigsAsync(
         byte slaveId = 1,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        WireBlockLayout? wireLayout = null)
     {
         try
         {
-            int totalRegs = ModbusRegisterMap.TcpClientTableTotalLength;
+            var region = (wireLayout ?? WireBlockLayout.Default).TcpClient;
+            int totalRegs = region.Count * region.Stride;
             var buffer = new ushort[totalRegs];
-            var chunks = ModbusChunkPlanner.PlanReadChunks(ModbusRegisterMap.TcpClientTableBaseAddress, (ushort)totalRegs);
+            var chunks = ModbusChunkPlanner.PlanReadChunks(region.BaseAddress, (ushort)totalRegs);
             int offset = 0;
             foreach (var (addr, count) in chunks)
             {
@@ -636,11 +674,11 @@ public sealed class RuleTableReader : IRuleTableReader
                 offset += count;
             }
 
-            return DecodeTcpClientConfigs(buffer);
+            return DecodeTcpClientConfigs(buffer, region);
         }
         catch (ModbusProtocolException)
         {
-            // Firmware chưa hỗ trợ phân vùng 0x3900..0x3B7F trả về 0x02: bỏ qua an toàn
+            // Firmware chưa hỗ trợ phân vùng TCP Client trả về 0x02: bỏ qua an toàn
             return Array.Empty<TcpClientSlotConfigDto>();
         }
         catch (NotSupportedException)
@@ -649,12 +687,12 @@ public sealed class RuleTableReader : IRuleTableReader
         }
     }
 
-    private static List<TcpClientSlotConfigDto> DecodeTcpClientConfigs(ushort[] buffer)
+    private static List<TcpClientSlotConfigDto> DecodeTcpClientConfigs(ushort[] buffer, WireBlockRegion region)
     {
         var list = new List<TcpClientSlotConfigDto>();
-        for (int i = 0; i < ModbusRegisterMap.TcpClientMaxBlocks; i++)
+        for (int i = 0; i < region.Count; i++)
         {
-            var slotSpan = buffer.AsSpan(i * ModbusRegisterMap.TcpClientRegistersPerBlock, ModbusRegisterMap.TcpClientRegistersPerBlock);
+            var slotSpan = buffer.AsSpan(i * region.Stride, region.Stride);
             if ((slotSpan[0] & 0x0001) != 0)
             {
                 list.Add(TcpClientCodec.Decode(slotSpan, (byte)i));

@@ -1,4 +1,5 @@
 using SimplePLC.Domain.Enums;
+using SimplePLC.Domain.Models;
 using SimplePLC.Protocol.Dto;
 using SimplePLC.Protocol.Enums;
 
@@ -30,20 +31,20 @@ public interface IDeviceDescriptorReader
 /// </summary>
 public interface IRuleTableReader
 {
-    Task<IReadOnlyList<RuleRecordDto>> ReadActiveRulesAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<FbTimerRecordDto>> ReadActiveTimersAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<FbCounterRecordDto>> ReadActiveCountersAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<ModbusMasterReadConfigDto>> ReadActiveModbusMasterConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<ModbusMasterWriteConfigDto>> ReadActiveModbusMasterWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<DirectWriteConfigDto>> ReadActiveDirectWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<MqttTelemetryConfigDto>> ReadActiveMqttTelemetryConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<MqttSubscriptionConfigDto>> ReadActiveMqttSubscribeConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<MqttBrokerConfigDto?> ReadActiveMqttBrokerConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<MqttWillConfigDto?> ReadActiveMqttWillConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<DtuConfigDto?> ReadActiveDtuConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<ModbusPortConfigDto>> ReadActiveModbusPortsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<ModbusSlaveMapEntryDto>> ReadActiveModbusSlaveMapConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<FullDeviceConfigurationDto> ReadFullDeviceConfigurationAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RuleRecordDto>> ReadActiveRulesAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<FbTimerRecordDto>> ReadActiveTimersAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<FbCounterRecordDto>> ReadActiveCountersAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<ModbusMasterReadConfigDto>> ReadActiveModbusMasterConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<ModbusMasterWriteConfigDto>> ReadActiveModbusMasterWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<DirectWriteConfigDto>> ReadActiveDirectWriteConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<MqttTelemetryConfigDto>> ReadActiveMqttTelemetryConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<MqttSubscriptionConfigDto>> ReadActiveMqttSubscribeConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<MqttBrokerConfigDto?> ReadActiveMqttBrokerConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<MqttWillConfigDto?> ReadActiveMqttWillConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<DtuConfigDto?> ReadActiveDtuConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<ModbusPortConfigDto>> ReadActiveModbusPortsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<ModbusSlaveMapEntryDto>> ReadActiveModbusSlaveMapConfigsAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<FullDeviceConfigurationDto> ReadFullDeviceConfigurationAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null, BlockProtocolLimits? blockLimits = null);
 }
 
 /// <summary>
@@ -71,7 +72,9 @@ public interface IRuleTableWriter
         CancellationToken cancellationToken = default,
         Action<string>? progressLogger = null,
         IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
-        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null);
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null,
+        WireBlockLayout? wireLayout = null,
+        BlockProtocolLimits? blockLimits = null);
 }
 
 /// <summary>
@@ -173,11 +176,13 @@ public interface IFunctionBlockGateway
         byte slaveId,
         IReadOnlyList<FbTimerRecordDto>? timers,
         IReadOnlyList<FbCounterRecordDto>? counters,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        WireBlockLayout? wireLayout = null);
 
     Task<(IReadOnlyList<FbTimerRecordDto> Timers, IReadOnlyList<FbCounterRecordDto> Counters)> ReadFunctionBlocksAsync(
         byte slaveId = 1,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        WireBlockLayout? wireLayout = null);
 }
 
 /// <summary>
@@ -258,10 +263,10 @@ public interface IDiagnosticGateway
 /// </summary>
 public interface IWifiClient
 {
-    Task<WifiConfigDto> ReadWifiConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task WriteWifiConfigAsync(byte slaveId, WifiConfigDto config, CancellationToken cancellationToken = default);
-    Task TriggerWifiCommandAsync(byte slaveId, ushort command, CancellationToken cancellationToken = default);
-    Task<WifiScanControlDto> ReadWifiScanStatusAsync(byte slaveId = 1, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<WifiApInfoDto>> ReadWifiScanResultsAsync(byte slaveId = 1, ushort count = 8, CancellationToken cancellationToken = default);
+    Task<WifiConfigDto> ReadWifiConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task WriteWifiConfigAsync(byte slaveId, WifiConfigDto config, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task TriggerWifiCommandAsync(byte slaveId, ushort command, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<WifiScanControlDto> ReadWifiScanStatusAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
+    Task<IReadOnlyList<WifiApInfoDto>> ReadWifiScanResultsAsync(byte slaveId = 1, ushort count = 8, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null);
 }
 

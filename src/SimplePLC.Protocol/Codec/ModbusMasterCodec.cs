@@ -17,14 +17,16 @@ public static class ModbusMasterCodec
     /// <summary>
     /// Mã hóa ModbusMasterReadConfigDto thành 64 thanh ghi Modbus vào Span đích.
     /// </summary>
-    public static void EncodeBlock(ModbusMasterReadConfigDto config, Span<ushort> destination)
+    public static void EncodeBlock(ModbusMasterReadConfigDto config, Span<ushort> destination, int? strideRegisters = null, int? maxPins = null)
     {
         ArgumentNullException.ThrowIfNull(config);
+        int stride = strideRegisters ?? ModbusRegisterMap.ModbusMasterRegistersPerBlock;
+        int pinLimit = maxPins ?? ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
 
-        if (destination.Length < ModbusRegisterMap.ModbusMasterRegistersPerBlock)
-            throw new ArgumentException($"Destination span must have at least {ModbusRegisterMap.ModbusMasterRegistersPerBlock} registers.", nameof(destination));
+        if (destination.Length < stride)
+            throw new ArgumentException($"Destination span must have at least {stride} registers.", nameof(destination));
 
-        destination.Slice(0, ModbusRegisterMap.ModbusMasterRegistersPerBlock).Fill(0);
+        destination.Slice(0, stride).Fill(0);
 
         // 1. Header (Offset +0..+15)
         // Offset +0: CONTROL_FLAGS (Bit 0 = Enabled, Bit 4..7 = PortIndex)
@@ -60,7 +62,7 @@ public static class ModbusMasterCodec
 
         // Offset +11: PIN_COUNT (0..4)
         var pins = config.Pins ?? new List<ModbusMasterPinBindingDto>();
-        ushort pinCount = (ushort)Math.Clamp(pins.Count, 0, ModbusRegisterMap.ModbusMasterMaxPinsPerBlock);
+        ushort pinCount = (ushort)Math.Clamp(pins.Count, 0, pinLimit);
         destination[11] = pinCount;
 
         // Offset +12: READ_MODE (0 = Cyclic, 1 = OnTriggerRisingEdge)
@@ -76,7 +78,7 @@ public static class ModbusMasterCodec
         destination[15] = 0;
 
         // 2. Pin Bindings (Offset +16..+63, mỗi pin 12 thanh ghi = 24 bytes)
-        for (int i = 0; i < ModbusRegisterMap.ModbusMasterMaxPinsPerBlock; i++)
+        for (int i = 0; i < pinLimit; i++)
         {
             int pinOffset = 16 + (i * 12);
             var pinSpan = destination.Slice(pinOffset, 12);
@@ -114,10 +116,12 @@ public static class ModbusMasterCodec
     /// <summary>
     /// Giải mã 64 thanh ghi Modbus thành ModbusMasterReadConfigDto.
     /// </summary>
-    public static ModbusMasterReadConfigDto DecodeBlock(ReadOnlySpan<ushort> source, int blockIndex)
+    public static ModbusMasterReadConfigDto DecodeBlock(ReadOnlySpan<ushort> source, int blockIndex, int? strideRegisters = null, int? maxPins = null)
     {
-        if (source.Length < ModbusRegisterMap.ModbusMasterRegistersPerBlock)
-            throw new ArgumentException($"Source span must have at least {ModbusRegisterMap.ModbusMasterRegistersPerBlock} registers.", nameof(source));
+        int stride = strideRegisters ?? ModbusRegisterMap.ModbusMasterRegistersPerBlock;
+        int pinLimit = maxPins ?? ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+        if (source.Length < stride)
+            throw new ArgumentException($"Source span must have at least {stride} registers.", nameof(source));
 
         byte portIdx = (byte)((source[0] >> ModbusRegisterMap.ModbusMasterControlPortShift) & 0x0F);
         if (portIdx == 0 && source[14] > 0 && source[14] < ModbusRegisterMap.ModbusPortConfigMaxPorts)
@@ -148,7 +152,7 @@ public static class ModbusMasterCodec
             dto.FunctionCode = ModbusMasterFunctionCode.ReadHoldingRegisters;
         }
 
-        ushort pinCount = Math.Min(source[11], (ushort)ModbusRegisterMap.ModbusMasterMaxPinsPerBlock);
+        ushort pinCount = Math.Min(source[11], (ushort)pinLimit);
         for (int i = 0; i < pinCount; i++)
         {
             int pinOffset = 16 + (i * 12);
@@ -179,14 +183,16 @@ public static class ModbusMasterCodec
     /// <summary>
     /// Mã hóa ModbusMasterWriteConfigDto thành 64 thanh ghi Modbus vào Span đích.
     /// </summary>
-    public static void EncodeWriteBlock(ModbusMasterWriteConfigDto config, Span<ushort> destination)
+    public static void EncodeWriteBlock(ModbusMasterWriteConfigDto config, Span<ushort> destination, int? strideRegisters = null, int? maxPins = null)
     {
         ArgumentNullException.ThrowIfNull(config);
+        int stride = strideRegisters ?? ModbusRegisterMap.ModbusMasterRegistersPerBlock;
+        int pinLimit = maxPins ?? ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
 
-        if (destination.Length < ModbusRegisterMap.ModbusMasterRegistersPerBlock)
-            throw new ArgumentException($"Destination span must have at least {ModbusRegisterMap.ModbusMasterRegistersPerBlock} registers.", nameof(destination));
+        if (destination.Length < stride)
+            throw new ArgumentException($"Destination span must have at least {stride} registers.", nameof(destination));
 
-        destination.Slice(0, ModbusRegisterMap.ModbusMasterRegistersPerBlock).Fill(0);
+        destination.Slice(0, stride).Fill(0);
 
         // 1. Header (Offset +0..+15)
         // Offset +0: CONTROL_FLAGS (Bit 0 = Enabled, Bit 1 = IsExclusiveChannel, Bit 2..3 = WriteMode)
@@ -249,7 +255,7 @@ public static class ModbusMasterCodec
         else
         {
             var pins = config.Pins ?? new List<ModbusMasterPinBindingDto>();
-            for (int i = 0; i < ModbusRegisterMap.ModbusMasterMaxPinsPerBlock; i++)
+            for (int i = 0; i < pinLimit; i++)
             {
                 int pinOffset = 16 + (i * 12);
                 var pinSpan = destination.Slice(pinOffset, 12);
@@ -275,10 +281,12 @@ public static class ModbusMasterCodec
     /// <summary>
     /// Giải mã 64 thanh ghi Modbus thành ModbusMasterWriteConfigDto.
     /// </summary>
-    public static ModbusMasterWriteConfigDto DecodeWriteBlock(ReadOnlySpan<ushort> source, int blockIndex = 0)
+    public static ModbusMasterWriteConfigDto DecodeWriteBlock(ReadOnlySpan<ushort> source, int blockIndex = 0, int? strideRegisters = null, int? maxPins = null)
     {
-        if (source.Length < ModbusRegisterMap.ModbusMasterRegistersPerBlock)
-            throw new ArgumentException($"Source span must have at least {ModbusRegisterMap.ModbusMasterRegistersPerBlock} registers.", nameof(source));
+        int stride = strideRegisters ?? ModbusRegisterMap.ModbusMasterRegistersPerBlock;
+        int pinLimit = maxPins ?? ModbusRegisterMap.ModbusMasterMaxPinsPerBlock;
+        if (source.Length < stride)
+            throw new ArgumentException($"Source span must have at least {stride} registers.", nameof(source));
 
         ushort control = source[0];
         bool enabled = (control & 0x0001) != 0;
@@ -340,7 +348,7 @@ public static class ModbusMasterCodec
         }
         else
         {
-            for (int i = 0; i < ModbusRegisterMap.ModbusMasterMaxPinsPerBlock; i++)
+            for (int i = 0; i < pinLimit; i++)
             {
                 int pinOffset = 16 + (i * 12);
                 var pinSpan = source.Slice(pinOffset, 12);

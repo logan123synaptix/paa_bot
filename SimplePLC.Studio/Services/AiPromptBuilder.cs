@@ -32,8 +32,17 @@ public static class AiPromptBuilder
     /// <summary>
     /// Bản thể tri thức cốt lõi cô đọng của SynaptiX (Lazy Compact Knowledge Kernel).
     /// </summary>
-    public static string BuildCompactKernel(bool isEnglish = false)
-        => isEnglish ? EnglishKernel : VietnameseKernel;
+    public static string BuildCompactKernel(bool isEnglish = false, SimplePLC.Domain.Models.BlockProtocolLimits? blockLimits = null)
+    {
+        var limits = blockLimits ?? AppServices.Instance.CurrentProduct?.BlockLimits ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
+        string template = isEnglish ? EnglishKernel : VietnameseKernel;
+        return template
+            .Replace("{HTTP_URL_MAX}", limits.HttpUrlMaxChars.ToString())
+            .Replace("{HTTP_HEADERS_MAX}", limits.HttpHeadersMaxChars.ToString())
+            .Replace("{HTTP_BODY_MAX}", limits.HttpBodyMaxChars.ToString())
+            .Replace("{HTTP_FIELDS_MAX}", limits.MaxHttpFieldsPerSlot.ToString())
+            .Replace("{OUTBOUND_SLOTS_MAX}", limits.MaxOutboundSlots.ToString());
+    }
 
     private const string EnglishKernel = """
 [SYNAPTIX INDUSTRIAL ECOSYSTEM & RUNTIME ONTOLOGY — ALWAYS ACTIVE]
@@ -47,7 +56,7 @@ NO Structured Text (ST), NO Ladder, NO Codesys POU, NO IF...THEN statements, NO 
 [17-NODE TAXONOMY]
 PIPELINE (4): INPUT (DI0..7, AI0..3, VFLAG, VREG, VREG_RETAIN; Read-Only!) ➔ TRIGGER (ON_RISE, ON_FALL, ON_CHANGE, INTERVAL, TIME_WINDOW; TIME_WINDOW reads MCU RTC directly with input_tag=NONE, th_lo/hi=HHMM int) | COMPARATOR (CMP: EQ, NEQ, GT, LT, GTE, LTE, BETWEEN; emits BOOL) ➔ GUARD (DI0..7, VFLAG; interlock) ➔ ACTION (DO0..7, VFLAG, VREG, VREG_RETAIN; SET_TAG, TOGGLE_TAG, INC_COUNTER)
 MACRO (2): TIMER (TON: On-Delay, TOF: Off-Delay, TP: Pulse Timer fixed duration, CYCLE: blink; pins: IN, Q, ET, PT) · COUNTER (CTU: Up, CTD: Down; CV MUST store in retentive register VREG_RETAIN!; pins: CU/CD, R, PV, Q)
-IO/COMM (11): SCALE (y = Gain * x + Offset, ClampMin/Max) · MATH (ADD, SUB, MUL, DIV, MOD, 2-8 pins, safe div) · MODBUS_READ (port0..3, slaveId, FC01-04) · MODBUS_WRITE (FC05-16) · MQTT_PUBLISH (topic, JSON/Raw) · MQTT_SUBSCRIBE (topic->tag) · DIRECT_WRITE (DO0..7, PWM/Pulse/Bus) · HTTP_CLIENT (type="HTTP_CLIENT", in/tag, url<=128, headers<=128, template<=128, max 8 fields, MQTT_PUBLISH+HTTP_CLIENT<=16 slots, method="POST"|"PUT", pins: Trig/Data->Busy/Done/Err/Status) · TCP_CLIENT (type="TCP_CLIENT", in/tag, host<=64, tcp_port, framing="CRLF"|"LF"|"None", pins: Send/DataIn->Conn/Done/Err)
+IO/COMM (11): SCALE (y = Gain * x + Offset, ClampMin/Max) · MATH (ADD, SUB, MUL, DIV, MOD, 2-8 pins, safe div) · MODBUS_READ (port0..3, slaveId, FC01-04) · MODBUS_WRITE (FC05-16) · MQTT_PUBLISH (topic, JSON/Raw) · MQTT_SUBSCRIBE (topic->tag) · DIRECT_WRITE (DO0..7, PWM/Pulse/Bus) · HTTP_CLIENT (type="HTTP_CLIENT", in/tag, url<={HTTP_URL_MAX}, headers<={HTTP_HEADERS_MAX}, template<={HTTP_BODY_MAX}, max {HTTP_FIELDS_MAX} fields, MQTT_PUBLISH+HTTP_CLIENT<={OUTBOUND_SLOTS_MAX} slots, method="POST"|"PUT", pins: Trig/Data->Busy/Done/Err/Status) · TCP_CLIENT (type="TCP_CLIENT", in/tag, host<=64, tcp_port, framing="CRLF"|"LF"|"None", pins: Send/DataIn->Conn/Done/Err)
 
 [SYSTEM TAGS & CLOSED-WORLD TAG CATALOG SPECIFICATION]
 - System Tags (SYS_FIRST_SCAN, SYS_ON, SYS_OFF, SYS_CLOCK_1S, SYS_CLOCK_100MS, SYS_RTC_HOUR, SYS_RTC_MINUTE, SYS_COMM_OK; Index 1000..1007) are valid built-in system tags.
@@ -71,7 +80,7 @@ TUYỆT ĐỐI KHÔNG CÓ Structured Text (ST), KHÔNG Ladder, KHÔNG Codesys PO
 [HỆ THỐNG 17 KHỐI NODE FBD]
 PIPELINE (4): INPUT (DI0..7, AI0..3, VFLAG, VREG, VREG_RETAIN; CHỈ ĐỌC!) ➔ TRIGGER (ON_RISE, ON_FALL, ON_CHANGE, INTERVAL, TIME_WINDOW; TIME_WINDOW đọc RTC phần cứng với input_tag=NONE, th_lo/hi=HHMM số nguyên) | COMPARATOR (CMP: EQ, NEQ, GT, LT, GTE, LTE, BETWEEN; xuất BOOL) ➔ GUARD (DI0..7, VFLAG; khóa liên động) ➔ ACTION (DO0..7, VFLAG, VREG, VREG_RETAIN; SET_TAG, TOGGLE_TAG, INC_COUNTER)
 MACRO (2): TIMER (TON: trễ bật, TOF: trễ ngắt, TP: xung cố định, CYCLE: nhấp nháy; chân: IN, Q, ET, PT) · COUNTER (CTU: đếm lên, CTD: đếm xuống; CV BẮT BUỘC lưu vào VREG_RETAIN!; chân: CU/CD, R, PV, Q)
-IO/COMM (11): SCALE (y = Gain * x + Offset, ClampMin/Max) · MATH (ADD, SUB, MUL, DIV, MOD, 2-8 chân, chống chia 0) · MODBUS_READ (port0..3, slaveId, FC01-04) · MODBUS_WRITE (FC05-16) · MQTT_PUBLISH (topic, JSON/Raw) · MQTT_SUBSCRIBE (topic->tag) · DIRECT_WRITE (DO0..7, PWM/Xung/Bus) · HTTP_CLIENT (type="HTTP_CLIENT", in/tag, url<=128, headers<=128, template<=128, tối đa 8 fields, MQTT_PUBLISH+HTTP_CLIENT<=16 slot, method="POST"|"PUT", chân: Trig/Data->Busy/Done/Err/Status) · TCP_CLIENT (type="TCP_CLIENT", in/tag, host<=64, tcp_port, framing="CRLF"|"LF"|"None", chân: Send/DataIn->Conn/Done/Err)
+IO/COMM (11): SCALE (y = Gain * x + Offset, ClampMin/Max) · MATH (ADD, SUB, MUL, DIV, MOD, 2-8 chân, chống chia 0) · MODBUS_READ (port0..3, slaveId, FC01-04) · MODBUS_WRITE (FC05-16) · MQTT_PUBLISH (topic, JSON/Raw) · MQTT_SUBSCRIBE (topic->tag) · DIRECT_WRITE (DO0..7, PWM/Xung/Bus) · HTTP_CLIENT (type="HTTP_CLIENT", in/tag, url<={HTTP_URL_MAX}, headers<={HTTP_HEADERS_MAX}, template<={HTTP_BODY_MAX}, tối đa {HTTP_FIELDS_MAX} fields, MQTT_PUBLISH+HTTP_CLIENT<={OUTBOUND_SLOTS_MAX} slot, method="POST"|"PUT", chân: Trig/Data->Busy/Done/Err/Status) · TCP_CLIENT (type="TCP_CLIENT", in/tag, host<=64, tcp_port, framing="CRLF"|"LF"|"None", chân: Send/DataIn->Conn/Done/Err)
 
 [QUY CHUẨN SYSTEM TAGS & DANH MỤC TAG KHÉP KÍN]
 - Các biến hệ thống (SYS_FIRST_SCAN, SYS_ON, SYS_OFF, SYS_CLOCK_1S, SYS_CLOCK_100MS, SYS_RTC_HOUR, SYS_RTC_MINUTE, SYS_COMM_OK; Index 1000..1007) là các System Tags có thật của SynaptiX.

@@ -16,6 +16,10 @@ namespace SimplePLC.Studio.ViewModels;
 public partial class HttpClientNodeViewModel : GraphNodeViewModel
 {
 
+    private SimplePLC.Domain.Models.BlockProtocolLimits Limits =>
+        AppServices.Instance.CurrentProduct?.BlockLimits
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]
     [NotifyPropertyChangedFor(nameof(NodeInfoSummary))]
@@ -29,13 +33,13 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
     public bool HasUrlError => !string.IsNullOrEmpty(UrlValidationError);
 
     /// <summary>
-    /// Thông báo lỗi kiểm định URL theo giới hạn 64 ký tự của firmware MCU.
+    /// Thông báo lỗi kiểm định URL theo giới hạn của firmware MCU.
     /// </summary>
     public string UrlValidationError
     {
         get
         {
-            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(Url, out string err);
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(Url, out string err, Limits.HttpUrlMaxChars, Services.LocalizationService.Instance.IsVietnamese);
             return err;
         }
     }
@@ -54,18 +58,18 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
     private string _customHeaders = "Content-Type: application/json";
 
     /// <summary>
-    /// Cho biết Custom Headers hiện tại có vượt quá giới hạn 56 ký tự hay không.
+    /// Cho biết Custom Headers hiện tại có vượt quá giới hạn của firmware MCU hay không.
     /// </summary>
     public bool HasHeadersError => !string.IsNullOrEmpty(HeadersValidationError);
 
     /// <summary>
-    /// Thông báo lỗi kiểm định Custom Headers theo giới hạn 56 ký tự của firmware MCU.
+    /// Thông báo lỗi kiểm định Custom Headers theo giới hạn của firmware MCU.
     /// </summary>
     public string HeadersValidationError
     {
         get
         {
-            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(CustomHeaders, out string err);
+            SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(CustomHeaders, out string err, Limits.HttpHeadersMaxChars, Services.LocalizationService.Instance.IsVietnamese);
             return err;
         }
     }
@@ -93,15 +97,31 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFieldsMode))]
     [NotifyPropertyChangedFor(nameof(IsCustomTemplateVisible))]
-    [NotifyPropertyChangedFor(nameof(IsRawMode))]
-    private string _payloadMode = "JSON"; // "JSON" (Fields Builder), "Custom", "Raw"
+    private string _payloadMode = "JSON"; // "JSON" (Fields Builder), "Custom"
+
+    partial void OnPayloadModeChanged(string value) => SynchronizeConnectors();
 
     public bool IsFieldsMode => string.Equals(PayloadMode, "JSON", StringComparison.OrdinalIgnoreCase) || string.Equals(PayloadMode, "Fields", StringComparison.OrdinalIgnoreCase);
     public bool IsCustomTemplateVisible => string.Equals(PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase);
-    public bool IsRawMode => string.Equals(PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty]
-    private string _customTemplate = "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val\": {val}\n}";
+    private string _customTemplate = "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val1\": {val1}\n}";
+
+    partial void OnCustomTemplateChanged(string value)
+    {
+        if (IsCustomTemplateVisible)
+        {
+            SynchronizeConnectors();
+        }
+    }
+
+    public List<ConnectorViewModel> CustomConnectors { get; } = new();
+    private readonly Dictionary<string, TagModel?> _customTagMap = new(StringComparer.OrdinalIgnoreCase);
+
+    public void SetCustomConnectorTag(string tokenOrTitle, TagModel? tag) => _customTagMap[tokenOrTitle] = tag;
+
+    public TagModel? GetCustomConnectorTag(string tokenOrTitle) =>
+        _customTagMap.TryGetValue(tokenOrTitle, out var tag) ? tag : null;
 
     /// <summary>
     /// Danh sách các trường dữ liệu được gán ghép trong bảng Visual Field Builder.
@@ -109,9 +129,10 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
     public System.Collections.ObjectModel.ObservableCollection<HttpPayloadFieldViewModel> Fields { get; } = new();
 
     /// <summary>
-    /// Tag nguồn dữ liệu đơn lẻ (cho chế độ Raw).
+    /// Tag nguồn dữ liệu đơn lẻ (cho chế độ Raw và Custom Template).
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NodeInfoSummary))]
     private TagModel? _dataTag;
 
     // Runtime Live Status
@@ -241,8 +262,6 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
         Fields.CollectionChanged += OnFieldsCollectionChanged;
     }
 
-    partial void OnPayloadModeChanged(string value) => SynchronizeConnectors();
-
     private void OnFieldsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.OldItems != null)
@@ -282,14 +301,88 @@ public partial class HttpClientNodeViewModel : GraphNodeViewModel
 
     /// <summary>
     /// Đồng bộ hệ thống chân kết nối đầu vào trên khối FBD:
-    /// ở chế độ JSON Fields (khi có trường), hiển thị chân động theo từng Field;
-    /// ở chế độ Raw/Custom hoặc khi Fields rỗng, hiển thị chân Data mặc định.
+    /// - JSON Fields: hiển thị chân động theo từng Field;
+    /// - Custom Template: parse {val1}..{val8} / {TagName} giống MQTT_PUB để tạo chân động trên Canvas;
+    /// - Fallback (rỗng): hiển thị chân Data mặc định.
     /// </summary>
     public void SynchronizeConnectors()
     {
         if (!InputConnectors.Contains(TrigConnector))
         {
             InputConnectors.Insert(0, TrigConnector);
+        }
+
+        if (IsCustomTemplateVisible)
+        {
+            if (InputConnectors.Contains(DataConnector))
+            {
+                InputConnectors.Remove(DataConnector);
+            }
+
+            var tokens = MqttPublishNodeViewModel.ExtractCustomTokens(CustomTemplate);
+            if (tokens.Count == 0)
+            {
+                var toRemoveAll = InputConnectors.Where(c => c != TrigConnector && c != DataConnector).ToList();
+                foreach (var c in toRemoveAll) InputConnectors.Remove(c);
+                if (!InputConnectors.Contains(DataConnector))
+                {
+                    InputConnectors.Add(DataConnector);
+                }
+                CustomConnectors.Clear();
+                return;
+            }
+
+            var currentCustomByTitle = CustomConnectors.ToDictionary(c => c.Title, StringComparer.OrdinalIgnoreCase);
+            var updatedCustom = new List<ConnectorViewModel>();
+
+            foreach (var token in tokens)
+            {
+                string title = string.Equals(token, "val", StringComparison.OrdinalIgnoreCase) ? "Val" : token;
+                if (currentCustomByTitle.TryGetValue(title, out var existing))
+                {
+                    updatedCustom.Add(existing);
+                }
+                else
+                {
+                    var newConn = new ConnectorViewModel
+                    {
+                        Title = title,
+                        IsInput = true,
+                        IsEvent = false,
+                        Node = this
+                    };
+                    newConn.SetBilingualDescription(
+                        $"Ngõ vào dữ liệu cho biến '{{{token}}}' trong JSON template",
+                        $"Data input for token '{{{token}}}' in JSON template");
+                    updatedCustom.Add(newConn);
+                }
+            }
+
+            var obsoleteCustom = InputConnectors.Where(c => c != TrigConnector && !updatedCustom.Contains(c)).ToList();
+            foreach (var c in obsoleteCustom)
+            {
+                InputConnectors.Remove(c);
+            }
+
+            CustomConnectors.Clear();
+            foreach (var c in updatedCustom)
+            {
+                CustomConnectors.Add(c);
+                if (!InputConnectors.Contains(c))
+                {
+                    InputConnectors.Add(c);
+                }
+            }
+            return;
+        }
+
+        if (CustomConnectors.Count > 0)
+        {
+            foreach (var c in CustomConnectors)
+            {
+                InputConnectors.Remove(c);
+            }
+            CustomConnectors.Clear();
         }
 
         if (IsFieldsMode && Fields.Count > 0)

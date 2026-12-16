@@ -32,6 +32,18 @@ public partial class MqttPinBindingViewModel : ObservableObject
     /// </summary>
     public Func<IEnumerable<MqttPinBindingViewModel>>? PeerPinsProvider { get; set; }
 
+    /// <summary>
+    /// Cho biết chân này trên Logic Graph đang được nối dây hay không.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDelete))]
+    private bool _isWiredFromCanvas;
+
+    /// <summary>
+    /// Cho phép chỉnh sửa Tag / xóa chân khi chưa bị khóa bởi dây nối trên Logic Graph.
+    /// </summary>
+    public bool CanDelete => !IsWiredFromCanvas;
+
     [ObservableProperty]
     private string _label = "data";
 

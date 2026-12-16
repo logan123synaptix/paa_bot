@@ -31,7 +31,7 @@ public partial class DirectWriteConfigDialogView : Window
     {
         if (DataContext is DirectWriteConfigDialogViewModel vm)
         {
-            vm.Apply();
+            if (!vm.TryApply()) return;
         }
 
         try

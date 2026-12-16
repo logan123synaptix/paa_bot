@@ -108,8 +108,24 @@
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="{Binding [MqttBrokerPortLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                                FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" Padding="8,5" FontSize="12" 
-                                             BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" HorizontalAlignment="Stretch" />
+                                    <TextBox Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}"
+                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPortCommand}"
+                                             Padding="8,5" FontSize="12" HorizontalAlignment="Stretch">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasPortError}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Text="{Binding PortErrorMessage}"
+                                               Visibility="{Binding HasPortError, Converter={StaticResource BoolToVis}}"
+                                               Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- TLS / SSL Toggle CheckBox -->
@@ -461,9 +477,27 @@
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding [MqttBrokerKeepAliveLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBox Text="{Binding KeepAliveSec, UpdateSourceTrigger=PropertyChanged}" 
-                                         Width="64" Padding="6,4" FontSize="12" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" 
-                                         HorizontalContentAlignment="Center" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBox Text="{Binding KeepAliveSecText, UpdateSourceTrigger=PropertyChanged}"
+                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitKeepAliveSecCommand}"
+                                             Width="64" Padding="6,4" FontSize="12"
+                                             HorizontalContentAlignment="Center" VerticalAlignment="Center">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasKeepAliveSecError}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Text="{Binding KeepAliveSecErrorMessage}"
+                                               Visibility="{Binding HasKeepAliveSecError, Converter={StaticResource BoolToVis}}"
+                                               Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
                                 <CheckBox IsChecked="{Binding CleanSession}" 
                                           Content="{Binding [MqttBrokerCleanSessionLabel], Source={x:Static services:LocalizationService.Instance}}"
                                           FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" 

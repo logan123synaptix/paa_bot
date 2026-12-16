@@ -27,25 +27,27 @@ public static class CommunicationCapacityPolicy
         int mqttPubCount,
         int httpClientCount,
         int mqttSubCount,
-        ICollection<CompileDiagnostic>? diagnostics = null)
+        ICollection<CompileDiagnostic>? diagnostics = null,
+        int maxOutboundSlots = ModbusRegisterMap.MqttMaxBlocks,
+        int maxSubBlocks = ModbusRegisterMap.MqttSubscribeMaxBlocks)
     {
         bool valid = true;
         int totalOutbound = mqttPubCount + httpClientCount;
-        if (totalOutbound > ModbusRegisterMap.MqttMaxBlocks)
+        if (totalOutbound > maxOutboundSlots)
         {
             diagnostics?.Add(new CompileDiagnostic(
                 ErrOutboundCapacityExceeded,
                 DiagnosticSeverity.Error,
-                $"Total Outbound blocks (MQTT_PUB={mqttPubCount} + HTTP_CLIENT={httpClientCount} = {totalOutbound}) exceeds MCU limit of {ModbusRegisterMap.MqttMaxBlocks} shared slots (0x2000..0x33FF)."));
+                $"Total Outbound blocks (MQTT_PUB={mqttPubCount} + HTTP_CLIENT={httpClientCount} = {totalOutbound}) exceeds MCU limit of {maxOutboundSlots} shared slots (0x2000..0x33FF)."));
             valid = false;
         }
 
-        if (mqttSubCount > ModbusRegisterMap.MqttSubscribeMaxBlocks)
+        if (mqttSubCount > maxSubBlocks)
         {
             diagnostics?.Add(new CompileDiagnostic(
                 ErrMqttSubCapacityExceeded,
                 DiagnosticSeverity.Error,
-                $"Total MQTT_SUB blocks ({mqttSubCount}) exceeds MCU limit of {ModbusRegisterMap.MqttSubscribeMaxBlocks} slots (0x3400..0x37FF)."));
+                $"Total MQTT_SUB blocks ({mqttSubCount}) exceeds MCU limit of {maxSubBlocks} slots (0x3400..0x37FF)."));
             valid = false;
         }
 

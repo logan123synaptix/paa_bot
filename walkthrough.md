@@ -3040,3 +3040,57 @@ Kể từ phiên bản `v2.15.5`, hệ sinh thái SynaptiX IDE đã bổ sung v�
 - `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`, `TcpClientConfigControl.xaml`, `RuleTableView.xaml`).
 - `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
 - `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 31 files.
+
+---
+
+## 66. Phát Hành Phiên Bản v2.15.28 (Chốt Kiến Trúc HTTP Client V3 & Cửa Sổ HTTP Headers `0x3900..0x3BFF`, `BlockProtocolLimits` & Kiểm Thử Deep Audit)
+
+### 66.1. Thay Đổi Hợp Đồng Wire & Kiến Trúc Toàn Tuyến
+- **[`16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md) & [`02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md):**
+  - Cấp phát dải **`0x3900..0x3BFF`** cho **16 slot `HTTP Custom Headers`** (`16 × 48` thanh ghi, tối đa `95` ký tự + `NUL`), `Url` `79` ký tự + `NUL` (`+24..+63`) và `Template` `512` ký tự (`+64..+319`), quy ước mặc định `Content-Type: application/json` và xóa trắng slot tắt/trống; dời phân vùng `TCP_CLIENT` độc lập sang dải khác ở giai đoạn sau.
+- **[`BlockProtocolLimits.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Domain/Models/BlockProtocolLimits.cs), [`WireBlockLayout.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Domain/Models/WireBlockLayout.cs) & [`PayloadTemplateParser.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Codec/PayloadTemplateParser.cs):**
+  - Chuẩn hóa Single Source of Truth cho giới hạn giao thức, bố cục thanh ghi, và tính `WorstCaseLength <= 512` (bỏ `{unit}`, `{vals}=0` khi `tag_count=0`).
+- **UI/UX, ViewModels & Kiểm Thử Độc Lập:**
+  - Cập nhật 13 XAML (`Colors.xaml`, `Controls/*.xaml`, `Views/*.xaml`), hệ thống ViewModel cấu hình & biên dịch (`RuleCompiler`, `ActionPathTracer`, `StableTopologicalSorter`, `NumericTextCommitHelper`) cùng 4 bộ test kiểm toán độc lập (`AllBlocksIndependentAuditTests`, `DeepBugAuditTests`, `HttpClientIndependentAuditTests`, `HttpClientV3IndependentAuditTests`).
+
+### 66.2. Kiểm Định Trước Phát Hành v2.15.28
+- `validate-xaml-tokens.ps1`: **[PASS]** (13 tệp `.xaml`).
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations across 77 files.
+
+---
+
+## 67. Đồng Bộ Wire HTTP Client URL 87 Ký Tự (`+20..+63`) & Sửa HTTP Visual Field Builder / Payload Preview
+
+### 67.1. Mở Rộng Wire HTTP URL `79 → 87` Ký Tự (`+20..+63`, 44 Thanh Ghi)
+- **[`BlockProtocolLimits.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Domain/Models/BlockProtocolLimits.cs):** Nâng `HttpUrlMaxChars` từ `79` lên `87`.
+- **[`MqttTelemetryCodec.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Protocol/Codec/MqttTelemetryCodec.cs):** Dịch `urlOffset` trong `EncodeHttpBlock` và `DecodeHttpBlock` từ `+24` (`40` regs) sang **`+20..+63` (`44` regs, `87` ký tự + `NUL`)**.
+- **[`McuReferenceSimulator.cs`](file:///g:/HoaNV/Projects/SimplePLC/src/SimplePLC.Infrastructure/Simulator/McuReferenceSimulator.cs):** Cập nhật kiểm tra `Reserved` thu hẹp về `+17..+19` (`+18..+19` dành riêng), đọc `Url` tại `+20` (`Math.Min(44, ...)`), và truyền `_blockLimits.HttpUrlMaxChars` vào `DtuEndpointValidator.ValidateHttpUrl`.
+- **Tài liệu ICD Firmware:** Cập nhật [`16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md) và [`02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md) phản ánh `+18..+19` Reserved (2 regs) và `+20..+63` `Url` (44 regs / 87 ký tự + `NUL`).
+
+### 67.2. Sửa HTTP Visual Field Builder & `HTTP PAYLOAD PREVIEW`
+- **[`HttpClientConfigDialogViewModel.cs`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/ViewModels/HttpClientConfigDialogViewModel.cs):**
+  - `AddField()` tự chọn Tag chưa dùng kế tiếp trong `TagCatalog` và sinh `JSON Field Key` duy nhất (tránh mặc định lặp `DI0` / `"di0"`).
+  - Bổ sung kiểm định trùng lặp `JSON Field Key` (`HasDuplicateFieldKeys`, `FieldKeysErrorMessage`), đánh dấu `IsJsonValid = false` khi có key trùng (không báo sai `VALID JSON`), và chặn `Apply` (`HasValidationErrors` / `CanApply` / `TryApply()`).
+- **[`HttpClientConfigControl.xaml`](file:///g:/HoaNV/Projects/SimplePLC/SimplePLC.Studio/Controls/HttpClientConfigControl.xaml):** Hiển thị thông báo lỗi trùng key bằng `{DynamicResource DangerBrush}` ngay dưới nút `+ Add Data Field`.
+
+### 67.3. Kiểm Định & Kết Quả Test
+- `validate-xaml-tokens.ps1`: **[PASS]** (`HttpClientConfigControl.xaml`).
+- `validate-backend-arch.ps1`: **[PASS]** — 0 architecture violations.
+- `validate-tdd-docs.ps1`: **[PASS]** — 0 QA/TDD violations, 100% test pass.
+- `validate-docs.ps1`: **[PASS]** — 95 portal markdown + 16 ICD specs + VitePress build sạch.
+- `dotnet build SimplePLC.sln --configuration Release`: **0 Warning(s), 0 Error(s)**.
+- `dotnet test SimplePLC.sln --configuration Release --no-build`: **3,243/3,243** test pass (`Domain`: 81, `Protocol`: 333, `Provisioning`: 39, `Application`: 346, `Infrastructure`: 338, `Studio`: 2,106).
+
+---
+
+## 60. Đồng Bộ Hóa Tài Liệu v2.15.26 – v2.15.29 (HTTP V3 `0x3900..0x3BFF`, `BlockProtocolLimits`, `87`-Char URL)
+
+### 60.1. Cập Nhật Tài Liệu Nền Tảng & Wiki (`docs/`, `docs-portal/`)
+- **[`02-CONTRACT_CHANGELOG.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/02-platform/02-CONTRACT_CHANGELOG.md):** Bổ sung **`[2.17.1 / Studio v2.15.26..v2.15.29]`** ghi nhận `BlockProtocolLimits` (`HttpUrlMaxChars = 87`, `HttpHeadersMaxChars = 95`, `HttpBodyMaxChars = 512`), cửa sổ HTTP Custom Headers `0x3900..0x3BFF`, Secure Tunnel auto-chunking (`0e874b7`), 4-Slot `TCP_CLIENT` (`2799154`), Visual Field Builder preview fix (`63c54b6`), và loại bỏ physical COM HILT khỏi CI/CD (`626c58b`).
+- **[`macro-tokens-and-limits.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/en/appendices/macro-tokens-and-limits.md) & [`http-client.md`](file:///g:/HoaNV/Projects/SimplePLC/docs-portal/en/blocks/http-client.md) (EN & VI):** Đồng bộ giới hạn thực tế mới của `HTTP_CLIENT` theo `BlockProtocolLimits` (`Url <= 87 chars`, `CustomHeaders <= 95 chars` tại `0x3900..0x3BFF`, `CustomTemplate <= 512 bytes` dùng chung bộ đệm với `MQTT_PUB`).
+
+### 60.2. Biên Dịch PDF & Kiểm Định (`validate-docs.ps1`)
+- `SynaptiX_User_Manual_VI.pdf`: **137 trang | 8.03 MB**.
+- `SynaptiX_User_Manual_EN.pdf`: **132 trang | 7.88 MB**.
+- `validate-docs.ps1`: **`[PASS] All documentation, ICD specifications, and web wiki portal checks passed with 0 violations.`** (`95` tệp Markdown, `16` đặc tả ICD).

@@ -101,7 +101,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         }
         Node.Pins.Clear();
 
-        foreach (var ch in readChannels.Take(SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock))
+        foreach (var ch in readChannels.Take(Limits.MaxModbusPinsPerBlock))
         {
             int chWire = Services.Modbus.ModbusChannelSyncService.ToWireOffset(ch.Address, ch.FunctionCode);
             int offset = Math.Max(0, chWire - baseWire);
@@ -165,6 +165,43 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(RestrictedIdErrorMessage))]
     private byte _slaveId;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasSlaveIdError;
+
+    [ObservableProperty]
+    private string _slaveIdErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _slaveIdText = "1";
+
+    partial void OnSlaveIdTextChanged(string value) => ValidateSlaveId(normalizeIfValid: false);
+
+    partial void OnSlaveIdChanged(byte value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (SlaveIdText != text) SlaveIdText = text;
+    }
+
+    private void ValidateSlaveId(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedByte(SlaveIdText, SlaveId, 1, 247);
+        HasSlaveIdError = !res.IsValid;
+        SlaveIdErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            SlaveId = res.Value;
+            if (normalizeIfValid && SlaveIdText != res.DisplayText) SlaveIdText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị SlaveId (1..247) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitSlaveId() => ValidateSlaveId(normalizeIfValid: true);
+
     /// <summary>
     /// Cho biết có lỗi chọn Slave ID cấm (236 hoặc 237) khi trỏ tới cổng vô tuyến Zigbee hay không.
     /// </summary>
@@ -187,6 +224,37 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StartAddressModiconPreview))]
     private ushort _startAddress;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasStartAddressError;
+
+    [ObservableProperty]
+    private string _startAddressErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _startAddressText = "0";
+
+    partial void OnStartAddressTextChanged(string value) => ValidateStartAddress(normalizeIfValid: false);
+
+    private void ValidateStartAddress(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(StartAddressText, StartAddress, 0, ushort.MaxValue);
+        HasStartAddressError = !res.IsValid;
+        StartAddressErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            StartAddress = res.Value;
+            if (normalizeIfValid && StartAddressText != res.DisplayText) StartAddressText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị StartAddress (0..65535) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitStartAddress() => ValidateStartAddress(normalizeIfValid: true);
+
     /// <summary>
     /// Hiển thị địa chỉ Modicon 1-based tương ứng để khớp hoàn toàn với bảng System Tab (vd: 40001 khi offset là 0).
     /// </summary>
@@ -195,6 +263,8 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
 
     partial void OnStartAddressChanged(ushort value)
     {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (StartAddressText != text) StartAddressText = text;
         foreach (var pin in Node.Pins)
         {
             pin.RefreshTagOptions();
@@ -232,20 +302,159 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         AutoSequenceOffsets();
     }
 
+    private bool _isSyncingRegCount;
+
     [ObservableProperty]
     private ushort _regCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasRegCountError;
+
+    [ObservableProperty]
+    private string _regCountErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _regCountText = "1";
+
+    partial void OnRegCountChanged(ushort value)
+    {
+        if (_isSyncingRegCount) return;
+        _isSyncingRegCount = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (RegCountText != s) RegCountText = s;
+            HasRegCountError = false;
+            RegCountErrorMessage = string.Empty;
+        }
+        finally { _isSyncingRegCount = false; }
+    }
+
+    partial void OnRegCountTextChanged(string value) => ValidateRegCount(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitRegCount() => ValidateRegCount(normalizeIfValid: true);
+
+    private void ValidateRegCount(bool normalizeIfValid)
+    {
+        if (_isSyncingRegCount) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(RegCountText, RegCount, 1, 125);
+        HasRegCountError = !res.IsValid;
+        RegCountErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingRegCount = true;
+            try
+            {
+                RegCount = res.Value;
+                if (normalizeIfValid && RegCountText != res.DisplayText) RegCountText = res.DisplayText;
+            }
+            finally { _isSyncingRegCount = false; }
+        }
+    }
 
     [ObservableProperty]
     private uint _pollIntervalMs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasPollIntervalMsError;
+
+    [ObservableProperty]
+    private string _pollIntervalMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _pollIntervalMsText = "1000";
+
+    partial void OnPollIntervalMsTextChanged(string value) => ValidatePollIntervalMs(normalizeIfValid: false);
+
+    partial void OnPollIntervalMsChanged(uint value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (PollIntervalMsText != text) PollIntervalMsText = text;
+    }
+
+    private void ValidatePollIntervalMs(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUInt(PollIntervalMsText, PollIntervalMs, 50, 86_400_000);
+        HasPollIntervalMsError = !res.IsValid;
+        PollIntervalMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PollIntervalMs = res.Value;
+            if (normalizeIfValid && PollIntervalMsText != res.DisplayText) PollIntervalMsText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị PollIntervalMs (50..86400000 ms) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitPollIntervalMs() => ValidatePollIntervalMs(normalizeIfValid: true);
+
+    [ObservableProperty]
     private uint _timeoutMs;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasTimeoutMsError;
+
+    [ObservableProperty]
+    private string _timeoutMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _timeoutMsText = "200";
+
+    partial void OnTimeoutMsTextChanged(string value) => ValidateTimeoutMs(normalizeIfValid: false);
+
+    partial void OnTimeoutMsChanged(uint value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (TimeoutMsText != text) TimeoutMsText = text;
+    }
+
+    private void ValidateTimeoutMs(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUInt(TimeoutMsText, TimeoutMs, 50, 60_000);
+        HasTimeoutMsError = !res.IsValid;
+        TimeoutMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            TimeoutMs = res.Value;
+            if (normalizeIfValid && TimeoutMsText != res.DisplayText) TimeoutMsText = res.DisplayText;
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị TimeoutMs (50..60000 ms) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitTimeoutMs() => ValidateTimeoutMs(normalizeIfValid: true);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     [NotifyPropertyChangedFor(nameof(IsTriggerMode))]
     [NotifyPropertyChangedFor(nameof(IsCyclicMode))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private ModbusReadMode _readMode;
+
+    /// <summary>
+    /// True nếu có ít nhất một trường đang hiệu lực chứa giá trị không hợp lệ.
+    /// </summary>
+    public bool HasValidationErrors =>
+        HasSlaveIdError || HasStartAddressError || HasRegCountError || HasTimeoutMsError ||
+        (IsCyclicMode && HasPollIntervalMsError) ||
+        Node.Pins.Any(p => p.HasPinValidationError);
+
+    /// <summary>
+    /// Cho phép nhấn Apply khi không có lỗi nhập liệu.
+    /// </summary>
+    public bool CanApply => !HasValidationErrors;
 
     public bool IsTriggerMode => ReadMode == ModbusReadMode.OnTriggerRisingEdge;
     public bool IsCyclicMode => ReadMode == ModbusReadMode.Cyclic;
@@ -316,22 +525,31 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         UpdatePortOptions();
     }
 
+    private SimplePLC.Domain.Models.BlockProtocolLimits Limits =>
+        (_overrideProduct ?? AppServices.Instance.CurrentProduct)?.BlockLimits
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
+
+    private readonly SimplePLC.Domain.Models.ProductDefinition? _overrideProduct;
+
     public ModbusReadConfigDialogViewModel(
         ModbusReadNodeViewModel node, 
         TagCatalogViewModel tagCatalog,
         IEnumerable<SimplePLC.Studio.Models.ModbusPortConfigModel>? availablePorts = null,
-        SimplePLC.Studio.Models.ZigbeeConfigModel? zigbeeConfig = null)
+        SimplePLC.Studio.Models.ZigbeeConfigModel? zigbeeConfig = null,
+        SimplePLC.Domain.Models.ProductDefinition? product = null)
     {
         Node = node ?? throw new ArgumentNullException(nameof(node));
         TagCatalog = tagCatalog;
         _modbusPorts = availablePorts?.ToList();
         _zigbeeConfig = zigbeeConfig;
+        _overrideProduct = product;
 
         _portIndex = node.PortIndex;
         _slaveId = node.SlaveId;
         _functionCode = node.FunctionCode;
         _startAddress = node.StartAddress;
         _regCount = Math.Max((ushort)1, node.RegCount);
+        _regCountText = _regCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _pollIntervalMs = node.PollIntervalMs;
         _initialPinsSnapshot = node.Pins.Select(p => (p, p.Label, p.RegOffset, p.DataType, p.Endianness, p.Multiplier, p.TargetTag)).ToList();
 
@@ -354,6 +572,10 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         }
 
         _readMode = node.ReadMode;
+        _slaveIdText = _slaveId.ToString(CultureInfo.InvariantCulture);
+        _startAddressText = _startAddress.ToString(CultureInfo.InvariantCulture);
+        _pollIntervalMsText = _pollIntervalMs.ToString(CultureInfo.InvariantCulture);
+        _timeoutMsText = _timeoutMs.ToString(CultureInfo.InvariantCulture);
 
         foreach (var pin in node.Pins)
         {
@@ -572,6 +794,11 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
 
     private void OnPinPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ModbusPinBindingViewModel.HasPinValidationError))
+        {
+            OnPropertyChanged(nameof(HasValidationErrors));
+            OnPropertyChanged(nameof(CanApply));
+        }
         if (e.PropertyName is nameof(ModbusPinBindingViewModel.RegOffset) or nameof(ModbusPinBindingViewModel.DataType))
         {
             if (e.PropertyName == nameof(ModbusPinBindingViewModel.DataType))
@@ -662,7 +889,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void AddPin()
     {
-        if (Node.Pins.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.ModbusMasterMaxPinsPerBlock) return;
+        if (Node.Pins.Count >= Limits.MaxModbusPinsPerBlock) return;
 
         ushort nextOffset = 0;
         if (Node.Pins.Count > 0)
@@ -700,7 +927,7 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void RemovePin(ModbusPinBindingViewModel pin)
     {
-        if (pin != null && Node.Pins.Contains(pin))
+        if (pin != null && !pin.IsWiredFromCanvas && Node.Pins.Contains(pin))
         {
             pin.PropertyChanged -= OnPinPropertyChanged;
             Node.Pins.Remove(pin);
@@ -934,21 +1161,61 @@ public partial class ModbusReadConfigDialogViewModel : ObservableObject
         {
             p.PropertyChanged -= OnPinPropertyChanged;
         }
-        Node.Pins.Clear();
-        foreach (var snap in _initialPinsSnapshot)
+
+        // Khôi phục tại chỗ (in-place) để không kích hoạt Reset làm xóa dây nối Canvas đang gắn vào Connector
+        var initialSet = _initialPinsSnapshot.Select(s => s.Pin).ToHashSet();
+        for (int i = Node.Pins.Count - 1; i >= 0; i--)
         {
+            if (!initialSet.Contains(Node.Pins[i]))
+            {
+                Node.Pins.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < _initialPinsSnapshot.Count; i++)
+        {
+            var snap = _initialPinsSnapshot[i];
             snap.Pin.Label = snap.Label;
             snap.Pin.RegOffset = snap.RegOffset;
             snap.Pin.DataType = snap.DataType;
             snap.Pin.Endianness = snap.Endianness;
             snap.Pin.Multiplier = snap.Multiplier;
             snap.Pin.TargetTag = snap.TargetTag;
-            Node.Pins.Add(snap.Pin);
+
+            int existingIdx = Node.Pins.IndexOf(snap.Pin);
+            if (existingIdx < 0)
+            {
+                Node.Pins.Insert(Math.Min(i, Node.Pins.Count), snap.Pin);
+            }
+            else if (existingIdx != i)
+            {
+                Node.Pins.Move(existingIdx, i);
+            }
         }
     }
 
+    public bool TryApply()
+    {
+        ValidateSlaveId(normalizeIfValid: true);
+        ValidateStartAddress(normalizeIfValid: true);
+        ValidateTimeoutMs(normalizeIfValid: true);
+        if (IsCyclicMode)
+        {
+            ValidatePollIntervalMs(normalizeIfValid: true);
+        }
+        if (HasValidationErrors)
+        {
+            return false;
+        }
+
+        ApplyCore();
+        return true;
+    }
+
     [RelayCommand]
-    public void Apply()
+    public void Apply() => TryApply();
+
+    private void ApplyCore()
     {
         _isApplied = true;
         if (HasRestrictedIdError)

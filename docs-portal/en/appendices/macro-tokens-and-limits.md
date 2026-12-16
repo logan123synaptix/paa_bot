@@ -30,8 +30,8 @@ When `PayloadMode` is set to `Custom` inside [`MQTT_PUB`](/blocks/mqtt-pub), [`H
 | `{device}` | `MQTT_PUB`, `HTTP_CLIENT`, `TCP_CLIENT` | Unique hardware station / client identifier configured on the device. | Station `SYNX-GW-01` | `SYNX-GW-01` |
 | `{unit}` | `MQTT_PUB`, `HTTP_CLIENT` | Engineering unit string assigned to the primary tag or block (`bar`, `°C`, `kW`, `%`). | `Unit = "bar"` | `bar` |
 
-::: tip Compact Multi-Field Custom Template Pattern (`<= 512 bytes` Worst-Case for `MQTT_PUB`)
-When building custom schemas for AWS IoT Core or ThingsBoard, `MQTT_PUB` provides a **`512`-byte** firmware template buffer (`256` registers) validated via `MqttPayloadLengthCalculator` (worst-case expanded length $L_{\text{worst}} \le 512\text{ B}$), while `HTTP_CLIENT` / `TCP_CLIENT` support up to `128` characters:
+::: tip Compact Multi-Field Custom Template Pattern (`<= 512 bytes` Worst-Case for `MQTT_PUB` & `HTTP_CLIENT`)
+When building custom schemas for AWS IoT Core or ThingsBoard, `MQTT_PUB` and `HTTP_CLIENT` share the **`512`-byte** Outbound firmware template buffer (`256` registers) validated via `MqttPayloadLengthCalculator` (worst-case expanded length $L_{\text{worst}} \le 512\text{ B}$), while `TCP_CLIENT` supports up to `128` characters:
 ```json
 {"id":"{device}","t":{ts},"d":{"p_bar":{val1:2},"q_lpm":{val2:1},"ok":{val3:0}}}
 ```
@@ -67,14 +67,14 @@ Every parameter below reflects the hard deterministic ceiling enforced by both S
 | Field / Buffer Parameter | Exact Character / Byte Limit | Validation Notes |
 | :--- | :--- | :--- |
 | `Custom JSON Template` (`MQTT_PUB`) | `<= 512 bytes` (worst-case) | Validated live via `MqttPayloadLengthCalculator` (`256` regs = `512` ASCII bytes). |
-| `Custom JSON Template` (`HTTP_CLIENT`) | `<= 127 chars` | Validated live in dialog (`HttpSlotTemplateMaxChars = 127`). |
+| `Custom JSON Template` (`HTTP_CLIENT`) | `<= 512 bytes` (worst-case) | Validated live in dialog (`BlockProtocolLimits.HttpBodyMaxChars = 512`). |
 | `Custom JSON Template` (`TCP_CLIENT`) | `<= 128 chars` | Validated live in dialog (`CustomTemplateLength <= 128`). |
 | `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 64 chars` (`MQTT_PUB`) / `<= 32 chars` (`MQTT_SUB`) | UTF-8/ASCII topic path; wildcards `+`/`#` permitted only in `MQTT_SUB`, forbidden in `MQTT_PUB`. |
 | `MQTT_SUB JSON Key` (`Pin.JsonKey`) | `<= 24 chars` | Exact case-sensitive ASCII JSON property key (`12` regs) extracted per output pin. |
 | `MQTT Broker Host` | `<= 64 chars` | Domain name or IPv4 address in `Ctrl+Shift+M`. |
 | `MQTT Client ID / Username / Password` | `<= 32 chars` each | ASCII authentication strings in `Ctrl+Shift+M`. |
-| `HTTP_CLIENT` Endpoint `Url` | `<= 127 chars` | ASCII printable; must begin with `http://` or `https://` without spaces (`DtuEndpointValidator`). |
-| `HTTP_CLIENT` `CustomHeaders` | `<= 127 chars` | ASCII printable header line(s), e.g., `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
+| `HTTP_CLIENT` Endpoint `Url` | `<= 87 chars` | ASCII printable; must begin with `http://` or `https://` without spaces (`BlockProtocolLimits.HttpUrlMaxChars = 87`, `+20..+63`). |
+| `HTTP_CLIENT` `CustomHeaders` | `<= 95 chars` | ASCII printable header line(s) separated by `\n`, e.g., `Authorization: Bearer <token>` (`0x3900..0x3BFF`, `HttpHeadersMaxChars = 95`). |
 | `TCP_CLIENT` `RemoteHost` | `<= 64 chars` | ASCII printable IPv4 address or hostname without spaces (`DtuEndpointValidator`). |
 | `TCP` Heartbeat / Registration Strings | `<= 16 chars` (Ping) / `<= 32 chars` (Reg) | ASCII printable keep-alive payload (e.g., `PING`) and IEC 62443 station login prefix (`DtuEndpointValidator`). |
 | `Wi-Fi SSID` / `Wi-Fi Password` | `<= 32 chars` (SSID) / `<= 64 chars` (Pass) | `Ctrl+Shift+W` wireless station credentials; Live Scanner returns top `8` nearby APs. |

@@ -476,8 +476,7 @@ public partial class MainViewModel : ObservableObject
                         var mainWindow = System.Windows.Application.Current?.MainWindow;
                         if (mainWindow != null && mainWindow.IsVisible)
                         {
-                            var dialog = new Views.UpdateDialogView(info, UpdateService);
-                            dialog.ShowDialog();
+                            AppServices.Instance.DialogService.ShowUpdateDialog(info, UpdateService);
                         }
                     });
                 }
@@ -1507,16 +1506,14 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var dialog = new Views.DeviceInfoDialogView(vm);
-        dialog.ShowDialog();
+        AppServices.Instance.DialogService.ShowDialog(vm);
     }
 
     [RelayCommand]
     private void OpenMqttBrokerConfig()
     {
         var vm = new MqttBrokerConfigViewModel(CurrentProjectMetadata);
-        var dialog = new Views.MqttBrokerConfigDialogView(vm);
-        if (dialog.ShowDialog() == true)
+        if (AppServices.Instance.DialogService.ShowDialog(vm) == true)
         {
             IsProjectDirty = true;
             DtuGatewayStudioVM?.ReloadFromMetadata();
@@ -1549,6 +1546,11 @@ public partial class MainViewModel : ObservableObject
     private void WireDtuGatewayStudioVM(DtuGatewayStudioViewModel vm)
     {
         vm.OpenMqttBrokerConfigRequested = () => OpenMqttBrokerConfig();
+        vm.NavigateToHttpNodeInGraphRequested = node =>
+        {
+            LogicEditorVM.SelectExclusive(node);
+            SelectTab(1);
+        };
         vm.UploadFromDeviceRequested = () => UploadFromDeviceAsync();
         vm.OpenQuickWizardRequested = () => OpenQuickWizard();
         vm.NotifyConfigurationCommitted = () =>
@@ -1566,11 +1568,7 @@ public partial class MainViewModel : ObservableObject
         {
             WireDtuGatewayStudioVM(vm);
         }
-        var dialog = new Views.DtuGatewayConfigDialogView(vm)
-        {
-            Owner = System.Windows.Application.Current?.MainWindow
-        };
-        if (dialog.ShowDialog() == true)
+        if (AppServices.Instance.DialogService.ShowDialog(vm) == true)
         {
             IsProjectDirty = true;
             vm.ReloadFromMetadata();
@@ -1582,15 +1580,9 @@ public partial class MainViewModel : ObservableObject
     private void OpenModbusPortConfig()
     {
         var vm = new ModbusPortConfigViewModel(CurrentProjectMetadata, TagCatalogVM);
-        var activeWindow = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive)
-                           ?? System.Windows.Application.Current?.MainWindow;
-        var dialog = new Views.ModbusPortConfigDialogView(vm)
-        {
-            Owner = activeWindow
-        };
         try
         {
-            if (dialog.ShowDialog() == true)
+            if (AppServices.Instance.DialogService.ShowDialog(vm, preferActiveWindowOwner: true) == true)
             {
                 IsProjectDirty = true;
                 DtuGatewayStudioVM?.ReloadFromMetadata();
@@ -1612,8 +1604,7 @@ public partial class MainViewModel : ObservableObject
     private void OpenWifiConfig()
     {
         var vm = new WifiConfigViewModel(CurrentProjectMetadata);
-        var dialog = new Views.WifiConfigDialogView(vm);
-        if (dialog.ShowDialog() == true)
+        if (AppServices.Instance.DialogService.ShowDialog(vm) == true)
         {
             DtuGatewayStudioVM?.ReloadFromMetadata();
             IsProjectDirty = true;
@@ -1739,14 +1730,7 @@ public partial class MainViewModel : ObservableObject
         {
             dispatcher.Invoke(() =>
             {
-                var dlg = new Views.PlcPasswordDialog(promptMessage, initialError, Loc.IsVietnamese)
-                {
-                    Owner = System.Windows.Application.Current?.MainWindow
-                };
-                if (dlg.ShowDialog() == true)
-                {
-                    entered = dlg.EnteredPassword;
-                }
+                entered = AppServices.Instance.DialogService.PromptPlcPassword(promptMessage, initialError, Loc.IsVietnamese);
             });
         }
         return entered;
@@ -1773,11 +1757,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var dialog = new Views.PlcSecurityConfigDialog(session, Loc.IsVietnamese)
-        {
-            Owner = System.Windows.Application.Current?.MainWindow
-        };
-        dialog.ShowDialog();
+        AppServices.Instance.DialogService.ShowPlcSecurityConfigDialog(session, Loc.IsVietnamese);
     }
 
     private void UpdateLanguageTexts()
@@ -2028,8 +2008,7 @@ public partial class MainViewModel : ObservableObject
         }
         else if (System.Windows.Application.Current?.MainWindow != null)
         {
-            var dialog = new Views.NewProjectDialogView(wizardVm);
-            shouldApply = dialog.ShowDialog() == true;
+            shouldApply = AppServices.Instance.DialogService.ShowDialog(wizardVm) == true;
         }
         else
         {
@@ -2192,11 +2171,7 @@ public partial class MainViewModel : ObservableObject
         }
         else if (System.Windows.Application.Current?.MainWindow != null)
         {
-            var dialog = new Views.NewProjectDialogView(wizardVm)
-            {
-                Owner = System.Windows.Application.Current.MainWindow
-            };
-            shouldApply = dialog.ShowDialog() == true;
+            shouldApply = AppServices.Instance.DialogService.ShowDialog(wizardVm) == true;
         }
 
         if (shouldApply)
@@ -2233,6 +2208,8 @@ public partial class MainViewModel : ObservableObject
             MaxRules = product.MaxRules,
             PhysicalRs485PortCount = product.PhysicalRs485PortCount,
             HardwareCapabilities = (uint)product.HardwareCapabilities,
+            BlockLimits = product.BlockLimits,
+            WireLayout = product.WireLayout,
             WifiEnabled = product.SupportsWifi,
             MqttBrokerEnabled = product.SupportsMqttPublish || product.SupportsMqttSubscribe || product.SupportsWifi,
             DtuConfig = new DtuConfigModel { Enabled = isDtu },
@@ -2338,7 +2315,9 @@ public partial class MainViewModel : ObservableObject
                 out var product,
                 out _,
                 hardwareCapabilities: effectiveCaps,
-                physicalRs485PortCount: CurrentProjectMetadata.PhysicalRs485PortCount) && product != null)
+                physicalRs485PortCount: CurrentProjectMetadata.PhysicalRs485PortCount,
+                blockLimits: CurrentProjectMetadata.BlockLimits,
+                wireLayout: CurrentProjectMetadata.WireLayout) && product != null)
             {
                 AppServices.Instance.CurrentProduct = product;
                 TagCatalogVM.SyncWithProductDefinition(product);
@@ -2763,9 +2742,36 @@ public partial class MainViewModel : ObservableObject
 
     private System.Windows.MessageBoxResult ShowConfirm(string message, string caption, System.Windows.MessageBoxButton button = System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage image = System.Windows.MessageBoxImage.Question)
     {
-        return ConfirmBoxHandler != null
-            ? ConfirmBoxHandler(message, caption, button, image)
-            : System.Windows.MessageBox.Show(message, caption, button, image);
+        if (ConfirmBoxHandler != null)
+        {
+            return ConfirmBoxHandler(message, caption, button, image);
+        }
+
+        var dlgButtons = button switch
+        {
+            System.Windows.MessageBoxButton.OK => DialogButtons.Ok,
+            System.Windows.MessageBoxButton.OKCancel => DialogButtons.OkCancel,
+            System.Windows.MessageBoxButton.YesNo => DialogButtons.YesNo,
+            System.Windows.MessageBoxButton.YesNoCancel => DialogButtons.YesNoCancel,
+            _ => DialogButtons.YesNo
+        };
+        var dlgIcon = image switch
+        {
+            System.Windows.MessageBoxImage.Information => DialogIcon.Information,
+            System.Windows.MessageBoxImage.Warning => DialogIcon.Warning,
+            System.Windows.MessageBoxImage.Error => DialogIcon.Error,
+            System.Windows.MessageBoxImage.Question => DialogIcon.Question,
+            _ => DialogIcon.None
+        };
+        var outcome = AppServices.Instance.DialogService.ShowMessage(message, caption, dlgButtons, dlgIcon);
+        return outcome switch
+        {
+            DialogOutcome.Ok => System.Windows.MessageBoxResult.OK,
+            DialogOutcome.Cancel => System.Windows.MessageBoxResult.Cancel,
+            DialogOutcome.Yes => System.Windows.MessageBoxResult.Yes,
+            DialogOutcome.No => System.Windows.MessageBoxResult.No,
+            _ => System.Windows.MessageBoxResult.None
+        };
     }
 
     [RelayCommand(CanExecute = nameof(CanDoDeviceAction))]
@@ -3211,8 +3217,7 @@ public partial class MainViewModel : ObservableObject
                 IsUpdateAvailable = true;
                 UpdateAvailableText = $"⚡ v{info.LatestVersion}";
 
-                var dialog = new Views.UpdateDialogView(info, UpdateService);
-                dialog.ShowDialog();
+                AppServices.Instance.DialogService.ShowUpdateDialog(info, UpdateService);
             }
             else if (!string.IsNullOrEmpty(info.ErrorMessage))
             {
@@ -3516,12 +3521,7 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                var dialog = new Views.RtcSyncDialogView(vm);
-                if (System.Windows.Application.Current?.MainWindow is { } owner && owner.IsVisible)
-                {
-                    // dialog.Owner is omitted to enable independent minimize
-                }
-                result = dialog.ShowDialog();
+                result = AppServices.Instance.DialogService.ShowDialog(vm);
             }
 
             if (result == true && vm.SyncedResult is { } rtc)

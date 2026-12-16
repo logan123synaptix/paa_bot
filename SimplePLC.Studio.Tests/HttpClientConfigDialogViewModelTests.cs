@@ -151,20 +151,18 @@ public class HttpClientConfigDialogViewModelTests
     }
 
     [Fact]
-    public void PayloadModeRaw_WithDataTag_UpdatesPreview()
+    public void LegacyRawNode_OnOpen_MigratesToCustomTemplateVal1()
     {
-        // Act
-        _dialogVm.PayloadMode = "Raw";
-        _dialogVm.DataTag = new TagModel { Name = "SENSOR_AI0" };
+        var legacyNode = new HttpClientNodeViewModel("http://192.168.1.10/in", "POST")
+        {
+            PayloadMode = "Raw",
+            CustomTemplate = string.Empty
+        };
 
-        // Assert: PreviewPayloadText chỉ hiển thị thuần túy giá trị thực tế (Visual Truth)
-        Assert.Equal("25.5", _dialogVm.PreviewPayloadText);
-        Assert.Equal("4 bytes", _dialogVm.PayloadByteSizeText);
-        Assert.Contains("SENSOR_AI0", _dialogVm.SummarySourceDataText);
-        Assert.False(_dialogVm.IsJsonValid);
-        Assert.False(_dialogVm.IsJsonMode);
-        Assert.True(_dialogVm.IsRawMode);
-        Assert.Equal("text/plain", _dialogVm.SummaryContentType);
+        var vm = new HttpClientConfigDialogViewModel(legacyNode, _tagCatalog);
+        Assert.Equal("Custom", vm.PayloadMode);
+        Assert.Equal("{val1}", vm.CustomTemplate);
+        Assert.False(vm.IsDataTagVisible);
     }
 
     [Fact]
@@ -201,35 +199,15 @@ public class HttpClientConfigDialogViewModelTests
     }
 
     [Fact]
-    public void RawMode_DefaultAutoLink_FormatsPreviewWithFbdPin()
+    public void CustomJsonMode_MultiTagVal1AndVal2_RendersValidJsonPreview()
     {
-        // Arrange
-        _dialogVm.PayloadMode = "Raw";
-        _dialogVm.DataTag = null;
+        _dialogVm.PayloadMode = "Custom";
+        _dialogVm.CustomTemplate = "{\"temp\":{val1},\"hum\":{val2}}";
 
-        // Assert: Giá trị tải trọng thuần túy là 25.5, nguồn dữ liệu hiển thị ở SummarySourceDataText
-        Assert.True(_dialogVm.IsRawMode);
-        Assert.Null(_dialogVm.SelectedDataTagOption?.Tag);
-        Assert.Equal("25.5", _dialogVm.PreviewPayloadText);
-        Assert.Equal("4 bytes", _dialogVm.PayloadByteSizeText);
-        Assert.Contains("DATA", _dialogVm.SummarySourceDataText);
-        Assert.Contains("FBD", _dialogVm.SummarySourceDataText);
-    }
-
-    [Fact]
-    public void RawMode_ExplicitTag_FormatsPreviewWithTagName()
-    {
-        // Arrange
-        _dialogVm.PayloadMode = "Raw";
-        var tag = new TagModel { Name = "SENSOR_AI0" };
-        _dialogVm.DataTag = tag;
-
-        // Assert
-        Assert.True(_dialogVm.IsRawMode);
-        Assert.Same(tag, _dialogVm.SelectedDataTagOption?.Tag);
-        Assert.Equal("25.5", _dialogVm.PreviewPayloadText);
-        Assert.Equal("4 bytes", _dialogVm.PayloadByteSizeText);
-        Assert.Contains("SENSOR_AI0", _dialogVm.SummarySourceDataText);
+        Assert.True(_dialogVm.IsCustomMode);
+        Assert.True(_dialogVm.IsJsonValid);
+        Assert.Contains("\"temp\": 25.5", _dialogVm.PreviewPayloadText);
+        Assert.Contains("\"hum\": 25.5", _dialogVm.PreviewPayloadText);
     }
 
     [Fact]
@@ -250,19 +228,12 @@ public class HttpClientConfigDialogViewModelTests
     }
 
     [Fact]
-    public void PayloadModeChanged_SynchronizesContentTypeHeader()
+    public void PayloadModeChanged_JsonAndCustom_PreservesApplicationJsonContentType()
     {
-        // Arrange: Khởi tạo mặc định JSON -> Content-Type: application/json
         _dialogVm.PayloadMode = "JSON";
         Assert.Equal("Content-Type: application/json", _dialogVm.CustomHeaders);
         Assert.Equal("application/json", _dialogVm.SummaryContentType);
 
-        // Act: Đổi sang Raw
-        _dialogVm.PayloadMode = "Raw";
-        Assert.Equal("Content-Type: text/plain", _dialogVm.CustomHeaders);
-        Assert.Equal("text/plain", _dialogVm.SummaryContentType);
-
-        // Act 2: Đổi lại sang Custom JSON
         _dialogVm.PayloadMode = "Custom";
         Assert.Equal("Content-Type: application/json", _dialogVm.CustomHeaders);
         Assert.Equal("application/json", _dialogVm.SummaryContentType);
@@ -303,26 +274,246 @@ public class HttpClientConfigDialogViewModelTests
         Assert.Equal((ushort)15, _dialogVm.TimeoutSec);
         Assert.Equal("15", _dialogVm.TimeoutSecText);
 
-        // Adversarial: non-numeric & out-of-range (>30, 0)
+        // Adversarial: non-numeric & out-of-range (>30, empty) -> keeps raw text, sets error, blocks Apply
         _dialogVm.TimeoutSecText = "abc";
         _dialogVm.CommitTimeoutSec();
         Assert.Equal((ushort)15, _dialogVm.TimeoutSec);
-        Assert.Equal("15", _dialogVm.TimeoutSecText);
+        Assert.Equal("abc", _dialogVm.TimeoutSecText);
+        Assert.True(_dialogVm.HasTimeoutSecError);
+        Assert.False(_dialogVm.CanApply);
+        Assert.False(_dialogVm.TryApply());
 
         _dialogVm.TimeoutSecText = "99";
         _dialogVm.CommitTimeoutSec();
         Assert.Equal((ushort)15, _dialogVm.TimeoutSec);
-        Assert.Equal("15", _dialogVm.TimeoutSecText);
+        Assert.Equal("99", _dialogVm.TimeoutSecText);
+        Assert.True(_dialogVm.HasTimeoutSecError);
 
-        // PeriodicIntervalSec
+        // PeriodicIntervalSec (hidden in Event mode -> does not block; visible in Cyclic -> blocks)
+        _dialogVm.TriggerMode = "Cyclic";
         _dialogVm.PeriodicIntervalSecText = "45,0";
         _dialogVm.CommitPeriodicIntervalSec();
         Assert.Equal((ushort)45, _dialogVm.PeriodicIntervalSec);
         Assert.Equal("45", _dialogVm.PeriodicIntervalSecText);
+        Assert.False(_dialogVm.HasPeriodicIntervalSecError);
 
         _dialogVm.PeriodicIntervalSecText = "";
         _dialogVm.CommitPeriodicIntervalSec();
         Assert.Equal((ushort)45, _dialogVm.PeriodicIntervalSec);
-        Assert.Equal("45", _dialogVm.PeriodicIntervalSecText);
+        Assert.Equal("", _dialogVm.PeriodicIntervalSecText);
+        Assert.True(_dialogVm.HasPeriodicIntervalSecError);
+        Assert.False(_dialogVm.CanApply);
+    }
+
+    [Fact]
+    public void AddField_AutoSelectsNextUnusedTagAndUniqueKey_AndUpdatesMultiFieldPreview()
+    {
+        // Arrange: default initialization creates 1 field (DI0 -> "di0")
+        Assert.Single(_dialogVm.Fields);
+        string firstKey = _dialogVm.Fields[0].Key;
+
+        // Act: click + Add Data Field 3 more times
+        _dialogVm.AddField();
+        _dialogVm.AddField();
+        _dialogVm.AddField();
+
+        // Assert: 4 distinct keys and distinct tags, valid JSON preview with all 4 keys
+        Assert.Equal(4, _dialogVm.Fields.Count);
+        var keys = _dialogVm.Fields.Select(f => f.Key).ToList();
+        Assert.Equal(4, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(firstKey, keys[0]);
+
+        Assert.False(_dialogVm.HasDuplicateFieldKeys);
+        Assert.True(_dialogVm.IsJsonValid);
+        Assert.True(_dialogVm.CanApply);
+
+        foreach (string key in keys)
+        {
+            Assert.Contains($"\"{key}\":", _dialogVm.PreviewPayloadText);
+        }
+    }
+
+    [Fact]
+    public void Fields_DuplicateJsonKey_MarksJsonInvalid_ShowsErrorAndBlocksApply()
+    {
+        // Arrange
+        _dialogVm.AddField();
+        Assert.Equal(2, _dialogVm.Fields.Count);
+
+        // Act 1: force duplicate key
+        _dialogVm.Fields[0].Key = "sensor_val";
+        _dialogVm.Fields[1].Key = "sensor_val";
+
+        // Assert 1: duplicate error active, JSON marked invalid, Apply blocked
+        Assert.True(_dialogVm.HasDuplicateFieldKeys);
+        Assert.Contains("sensor_val", _dialogVm.FieldKeysErrorMessage);
+        Assert.False(_dialogVm.IsJsonValid);
+        Assert.True(_dialogVm.HasValidationErrors);
+        Assert.False(_dialogVm.CanApply);
+        Assert.False(_dialogVm.TryApply());
+
+        // Act 2: resolve duplicate key
+        _dialogVm.Fields[1].Key = "sensor_val_2";
+
+        // Assert 2: error cleared, JSON valid, Apply allowed
+        Assert.False(_dialogVm.HasDuplicateFieldKeys);
+        Assert.Equal(string.Empty, _dialogVm.FieldKeysErrorMessage);
+        Assert.True(_dialogVm.IsJsonValid);
+        Assert.True(_dialogVm.CanApply);
+        Assert.True(_dialogVm.TryApply());
+    }
+
+    [Fact]
+    public void AddField_CapsAtMaxFields8_AndDeduplicatesKeySuffixWhenTagsExhausted()
+    {
+        // Arrange: build a catalog with only 2 real tags so AddField must wrap around and suffix keys
+        var tinyCatalog = new TagCatalogViewModel();
+        while (tinyCatalog.AllTags.Count > 3)
+        {
+            tinyCatalog.AllTags.RemoveAt(tinyCatalog.AllTags.Count - 1);
+        }
+
+        var node = new HttpClientNodeViewModel("http://api.local/hook", "POST");
+        var vm = new HttpClientConfigDialogViewModel(node, tinyCatalog);
+
+        // Act: add up to 10 times (must cap at vm.MaxFields = 8)
+        for (int i = 0; i < 10; i++)
+        {
+            vm.AddField();
+        }
+
+        // Assert
+        Assert.Equal(vm.MaxFields, vm.Fields.Count);
+        var keys = vm.Fields.Select(f => f.Key).ToList();
+        Assert.Equal(vm.MaxFields, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.False(vm.HasDuplicateFieldKeys);
+        Assert.True(vm.IsJsonValid);
+        Assert.True(vm.CanApply);
+    }
+
+    [Fact]
+    public void Fields_WhitespaceDuplicateRemoveModeSwitchAndReset_HandledCleanly()
+    {
+        // 1. Whitespace-padded duplicate key (" sensor " vs "sensor")
+        _dialogVm.AddField();
+        _dialogVm.Fields[0].Key = "sensor";
+        _dialogVm.Fields[1].Key = " sensor ";
+        Assert.True(_dialogVm.HasDuplicateFieldKeys);
+        Assert.False(_dialogVm.IsJsonValid);
+        Assert.False(_dialogVm.CanApply);
+
+        // 2. Switching to Custom mode unblocks Apply; switching back to JSON re-blocks Apply
+        _dialogVm.PayloadMode = "Custom";
+        Assert.True(_dialogVm.CanApply);
+        _dialogVm.PayloadMode = "JSON";
+        Assert.False(_dialogVm.CanApply);
+
+        // 3. Removing the duplicate field restores valid JSON and CanApply
+        _dialogVm.RemoveField(_dialogVm.Fields[1]);
+        Assert.False(_dialogVm.HasDuplicateFieldKeys);
+        Assert.True(_dialogVm.IsJsonValid);
+        Assert.True(_dialogVm.CanApply);
+
+        // 4. Re-introduce duplicate and verify ResetDefaults clears it
+        _dialogVm.AddField();
+        _dialogVm.Fields[0].Key = "dup";
+        _dialogVm.Fields[1].Key = "dup";
+        Assert.True(_dialogVm.HasDuplicateFieldKeys);
+
+        _dialogVm.ResetDefaults();
+        Assert.False(_dialogVm.HasDuplicateFieldKeys);
+        Assert.True(_dialogVm.IsJsonValid);
+        Assert.True(_dialogVm.CanApply);
+    }
+
+    [Fact]
+    public void Fields_ChangingTagDataType_UpdatesPreviewSampleValue()
+    {
+        var boolTag = _tagCatalog.AllTags.First(t => t.Kind != TagKind.None && t.DataType == TagDataType.Boolean);
+        var intTag = _tagCatalog.AllTags.First(t => t.Kind != TagKind.None && t.DataType == TagDataType.Int32);
+
+        _dialogVm.Fields[0].Key = "metric";
+        _dialogVm.Fields[0].Tag = boolTag;
+        Assert.Contains("\"metric\": 1", _dialogVm.PreviewPayloadText);
+
+        _dialogVm.Fields[0].Tag = intTag;
+        Assert.Contains("\"metric\": 100", _dialogVm.PreviewPayloadText);
+    }
+
+    [Fact]
+    public void Url_InvalidOrOver87Chars_SetsHasUrlErrorAndBlocksApply()
+    {
+        // Empty URL
+        _dialogVm.Url = "";
+        Assert.True(_dialogVm.HasUrlError);
+        Assert.False(_dialogVm.CanApply);
+        Assert.False(_dialogVm.TryApply());
+
+        // Missing http:// prefix
+        _dialogVm.Url = "api.myserver.com/telemetry";
+        Assert.True(_dialogVm.HasUrlError);
+        Assert.False(_dialogVm.CanApply);
+
+        // 88 chars -> exceeds 87-char MCU limit
+        _dialogVm.Url = "http://192.168.1.10:8080/api/v1/telemetry/" + new string('a', 46);
+        Assert.Equal(88, _dialogVm.Url.Length);
+        Assert.True(_dialogVm.HasUrlError);
+        Assert.False(_dialogVm.CanApply);
+
+        // Exact 87 chars -> valid & Apply unblocked
+        _dialogVm.Url = "http://192.168.1.10:8080/api/v1/telemetry/" + new string('a', 45);
+        Assert.Equal(87, _dialogVm.Url.Length);
+        Assert.False(_dialogVm.HasUrlError);
+        Assert.True(_dialogVm.CanApply);
+        Assert.True(_dialogVm.TryApply());
+    }
+
+    [Fact]
+    public void RuleCompiler_HttpDuplicateFieldKeys_EmitsHardAuthoringError()
+    {
+        var node = new HttpClientNodeViewModel("http://api.local/hook", "POST");
+        var di0 = _tagCatalog.AllTags.First(t => t.Kind != TagKind.None);
+        node.Fields.Add(new HttpPayloadFieldViewModel("dup_key", di0));
+        node.Fields.Add(new HttpPayloadFieldViewModel("dup_key", di0));
+
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        var product = SimplePLC.Studio.Services.AppServices.Instance.CurrentProduct;
+        var result = compiler.Compile(new[] { node }, Array.Empty<ConnectionViewModel>(), _tagCatalog, product);
+
+        Assert.Contains(result.Diagnostics, d => d.IsHardAuthoringError && d.NodeId == node.Id && d.Message.Contains("dup_key"));
+    }
+
+    [Fact]
+    public void ApplyHeaderPreset_StacksMultipleHeaders_AndReplacesContentTypeWithoutDuplication()
+    {
+        // Default has Content-Type: application/json
+        Assert.Equal("Content-Type: application/json", _dialogVm.CustomHeaders);
+
+        // Switching Content-Type preset replaces instead of duplicating
+        _dialogVm.ApplyHeaderPreset("Content-Type: text/plain");
+        Assert.Equal("Content-Type: text/plain", _dialogVm.CustomHeaders);
+
+        // Adding Bearer & API-Key stacks multiple header lines separated by \n WITHOUT premature red error
+        _dialogVm.ApplyHeaderPreset("Authorization: Bearer <token>");
+        _dialogVm.ApplyHeaderPreset("X-API-Key: <key>");
+        Assert.Equal("Content-Type: text/plain\nAuthorization: Bearer <token>\nX-API-Key: <key>", _dialogVm.CustomHeaders);
+        Assert.False(_dialogVm.HasHeadersError);
+        Assert.True(_dialogVm.CanApply);
+
+        // Switching Authorization preset to Basic replaces Bearer instead of duplicating Authorization
+        _dialogVm.ApplyHeaderPreset("Authorization: Basic <base64>");
+        Assert.Equal("Content-Type: text/plain\nAuthorization: Basic <base64>\nX-API-Key: <key>", _dialogVm.CustomHeaders);
+        Assert.False(_dialogVm.HasHeadersError);
+
+        // Clicking Apply while placeholders are still unreplaced -> shows red error and blocks Apply
+        Assert.False(_dialogVm.TryApply());
+        Assert.True(_dialogVm.HasHeadersError);
+        Assert.False(_dialogVm.CanApply);
+
+        // Replacing placeholders with real credentials clears error and unblocks Apply
+        _dialogVm.CustomHeaders = "Content-Type: text/plain\nAuthorization: Basic dXNlcjpwYXNz\nX-API-Key: k123";
+        Assert.False(_dialogVm.HasHeadersError);
+        Assert.True(_dialogVm.CanApply);
+        Assert.True(_dialogVm.TryApply());
     }
 }

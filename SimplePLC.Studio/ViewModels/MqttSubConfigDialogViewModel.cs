@@ -85,6 +85,10 @@ public partial class MqttSubConfigDialogViewModel : ObservableObject
         TagCatalog = tagCatalog;
         foreach (var pin in Node.Pins)
         {
+            pin.IsWiredFromCanvas = node.OutputConnectors.Any(c =>
+                c.IsConnected &&
+                (string.Equals(c.Id, pin.Id, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(c.Title, pin.Label, StringComparison.OrdinalIgnoreCase)));
             ConfigurePinTagProvider(pin);
             AttachPinListener(pin);
         }
@@ -227,10 +231,16 @@ public partial class MqttSubConfigDialogViewModel : ObservableObject
         GenerateAndApplySamplePayload();
     }
 
+    private SimplePLC.Domain.Models.BlockProtocolLimits Limits =>
+        AppServices.Instance.CurrentProduct?.BlockLimits
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
+
+    public int MaxSubTopicChars => Limits.MqttSubTopicMaxChars;
+
     [RelayCommand]
     public void AddPin()
     {
-        if (Node.Pins.Count >= SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttSubscribeMaxPinsPerBlock) return;
+        if (Node.Pins.Count >= Limits.MaxMqttSubPinsPerBlock) return;
         int count = Node.Pins.Count;
         string defaultName = count switch
         {
@@ -247,7 +257,7 @@ public partial class MqttSubConfigDialogViewModel : ObservableObject
     [RelayCommand]
     public void RemovePin(MqttPinBindingViewModel? pin)
     {
-        if (pin != null && Node.Pins.Contains(pin))
+        if (pin != null && !pin.IsWiredFromCanvas && Node.Pins.Contains(pin))
         {
             Node.Pins.Remove(pin);
         }

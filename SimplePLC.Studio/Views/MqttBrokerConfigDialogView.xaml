@@ -88,8 +88,7 @@
                     <Button Content="{Binding [MqttBrokerSaveBtn], Source={x:Static services:LocalizationService.Instance}}"
                             Command="{Binding SaveCommand}"
                             Padding="22,5" FontSize="12" FontWeight="SemiBold"
-                            Style="{StaticResource BtnPrimary}"
-                            IsDefault="True" />
+                            Style="{StaticResource BtnPrimary}" />
                 </StackPanel>
             </Grid>
         </Grid>

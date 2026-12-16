@@ -69,19 +69,19 @@ public sealed class DisplayDpiResponsivenessTests
     }
 
     [Fact]
-    public void TcpAndHttpControls_CountersDockRightBeforeLabels_AndTcpHostLimitIs64()
+    public void TcpAndHttpControls_CountersDockRightBeforeLabels_AndTcpHostLimitIs63()
     {
         string studioDir = FindStudioDir();
 
         string tcpXaml = File.ReadAllText(Path.Combine(studioDir, "Controls", "TcpClientConfigControl.xaml"));
         Assert.DoesNotContain("{0}/48", tcpXaml);
-        Assert.Contains("{0}/63", tcpXaml);
-        Assert.Contains("{0}/127", tcpXaml);
+        Assert.Contains("HostCounterText", tcpXaml);
+        Assert.Contains("TemplateCounterText", tcpXaml);
         Assert.Contains("DockPanel.Dock=\"Right\"", tcpXaml);
 
         var tcpDoc = XDocument.Parse(tcpXaml);
         var tcpCounters = tcpDoc.Descendants()
-            .Where(e => e.Name.LocalName == "TextBlock" && (e.Attribute("Text")?.Value.Contains("RemoteHost.Length") ?? false))
+            .Where(e => e.Name.LocalName == "TextBlock" && (e.Attribute("Text")?.Value.Contains("HostCounterText") ?? false))
             .ToList();
         Assert.Single(tcpCounters);
         var tcpDock = tcpCounters[0].Parent!;
@@ -92,8 +92,8 @@ public sealed class DisplayDpiResponsivenessTests
         var httpDoc = XDocument.Parse(httpXaml);
         var httpCounters = httpDoc.Descendants()
             .Where(e => e.Name.LocalName == "TextBlock" &&
-                        ((e.Attribute("Text")?.Value.Contains("Url.Length") ?? false) ||
-                         (e.Attribute("Text")?.Value.Contains("CustomHeaders.Length") ?? false)))
+                        ((e.Attribute("Text")?.Value.Contains("UrlCounterText") ?? false) ||
+                         (e.Attribute("Text")?.Value.Contains("HeadersCounterText") ?? false)))
             .ToList();
         Assert.Equal(2, httpCounters.Count);
         foreach (var counter in httpCounters)

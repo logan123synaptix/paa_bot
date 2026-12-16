@@ -1,4 +1,5 @@
 using System.Linq;
+using SimplePLC.Studio.Models;
 using SimplePLC.Studio.ViewModels;
 using Xunit;
 
@@ -21,30 +22,50 @@ public class TcpClientNodeViewModelTests
         Assert.Equal((ushort)30, node.HeartbeatIntervalSec);
         Assert.Equal("None", node.RegistrationType);
         Assert.Equal("PING", node.HeartbeatPayload);
-        Assert.Equal("CRLF", node.FramingDelimiter);
-        Assert.Equal("{val}", node.CustomTemplate);
-        Assert.Equal("Raw", node.PayloadMode);
-        Assert.True(node.IsRawMode);
+        Assert.Equal("Event", node.TriggerMode);
+        Assert.Equal((ushort)5, node.PeriodicIntervalSec);
+        Assert.Equal("JSON", node.PayloadMode);
+        Assert.True(node.IsFieldsMode);
         Assert.False(node.IsCustomMode);
 
-        // Connectors verification
+        // Connectors verification (HTTP-aligned: Trig + Data | Conn, Busy, Done, Err)
         Assert.Equal(2, node.InputConnectors.Count);
-        Assert.Contains(node.InputConnectors, c => c.Title == "Send" && c.IsInput && c.IsEvent);
-        Assert.Contains(node.InputConnectors, c => c.Title == "DataIn" && c.IsInput);
+        Assert.Contains(node.InputConnectors, c => c.Title == "Trig" && c.IsInput && c.IsEvent);
+        Assert.Contains(node.InputConnectors, c => c.Title == "Data" && c.IsInput);
 
         Assert.Equal(4, node.OutputConnectors.Count);
         Assert.Contains(node.OutputConnectors, c => c.Title == "Conn" && !c.IsInput);
+        Assert.Contains(node.OutputConnectors, c => c.Title == "Busy" && !c.IsInput);
         Assert.Contains(node.OutputConnectors, c => c.Title == "Done" && !c.IsInput && c.IsEvent);
         Assert.Contains(node.OutputConnectors, c => c.Title == "Err" && !c.IsInput && c.IsEvent);
-        Assert.Contains(node.OutputConnectors, c => c.Title == "DataOut" && !c.IsInput);
     }
 
     [Fact]
-    public void RemoteHost_ExceedingLimit_PreservesInputAndReportsValidationErrorAt64Chars()
+    public void SynchronizeConnectors_WithJsonFieldsAndCustomTokens_UpdatesInputPinsDynamically()
     {
         var node = new TcpClientNodeViewModel();
-        string host64 = new string('h', 64);
-        node.RemoteHost = host64;
+        node.Fields.Add(new HttpPayloadFieldViewModel("temp", new TagModel { Name = "AI0" }));
+        node.Fields.Add(new HttpPayloadFieldViewModel("pressure", new TagModel { Name = "AI1" }));
+
+        Assert.Equal(3, node.InputConnectors.Count);
+        Assert.Contains(node.InputConnectors, c => c.Title == "Trig" && c.IsEvent);
+        Assert.Contains(node.InputConnectors, c => c.Title == "temp");
+        Assert.Contains(node.InputConnectors, c => c.Title == "pressure");
+
+        node.PayloadMode = "Custom";
+        node.CustomTemplate = "{\"a\":{val1},\"b\":{val2},\"c\":{val3}}";
+        Assert.Equal(4, node.InputConnectors.Count);
+        Assert.Contains(node.InputConnectors, c => c.Title == "val1");
+        Assert.Contains(node.InputConnectors, c => c.Title == "val2");
+        Assert.Contains(node.InputConnectors, c => c.Title == "val3");
+    }
+
+    [Fact]
+    public void RemoteHost_ExceedingLimit_PreservesInputAndReportsValidationErrorAt63Chars()
+    {
+        var node = new TcpClientNodeViewModel();
+        string host63 = new string('h', 63);
+        node.RemoteHost = host63;
         Assert.False(node.HasHostError);
 
         string longHost = "extremely-long-hostname-for-remote-industrial-cloud-server-exceeding-limit.company.com";
@@ -52,20 +73,20 @@ public class TcpClientNodeViewModelTests
 
         Assert.Equal(longHost, node.RemoteHost);
         Assert.True(node.HasHostError);
-        Assert.Contains("64", node.HostValidationError);
+        Assert.Contains("63", node.HostValidationError);
     }
 
     [Fact]
     public void HeartbeatAndRegistration_ExceedingLimits_ReportValidationErrors()
     {
         var node = new TcpClientNodeViewModel();
-        node.HeartbeatPayload = new string('P', 17);
-        node.RegistrationPayload = new string('R', 33);
+        node.HeartbeatPayload = new string('P', 16);
+        node.RegistrationPayload = new string('R', 32);
 
         Assert.True(node.HasHeartbeatError);
-        Assert.Contains("16", node.HeartbeatValidationError);
+        Assert.Contains("15", node.HeartbeatValidationError);
         Assert.True(node.HasRegistrationError);
-        Assert.Contains("32", node.RegistrationValidationError);
+        Assert.Contains("31", node.RegistrationValidationError);
     }
 
     [Fact]
@@ -92,16 +113,16 @@ public class TcpClientNodeViewModelTests
     }
 
     [Fact]
-    public void PayloadMode_ToggleRawAndCustom_UpdatesProperties()
+    public void PayloadMode_ToggleJsonAndCustom_UpdatesProperties()
     {
         var node = new TcpClientNodeViewModel();
 
         node.PayloadMode = "Custom";
-        Assert.False(node.IsRawMode);
+        Assert.False(node.IsFieldsMode);
         Assert.True(node.IsCustomMode);
 
-        node.PayloadMode = "Raw";
-        Assert.True(node.IsRawMode);
+        node.PayloadMode = "JSON";
+        Assert.True(node.IsFieldsMode);
         Assert.False(node.IsCustomMode);
     }
 

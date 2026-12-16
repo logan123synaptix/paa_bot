@@ -101,7 +101,7 @@ public class MqttPublishNodeTests
         {
             PayloadMode = "Custom",
             Unit = "L/min",
-            CustomTemplate = "{\"sensor\":\"{tag}\",\"rate\":{val},\"unit\":\"{unit}\",\"gw\":\"{device}\"}"
+            CustomTemplate = "{\"sensor\":\"{tag}\",\"rate\":{val},\"gw\":\"{device}\"}"
         };
 
         string payload = node.GeneratePayload(38.5, "GW_STX");
@@ -111,8 +111,8 @@ public class MqttPublishNodeTests
 
         Assert.Equal("FLOW_RATE", root.GetProperty("sensor").GetString());
         Assert.Equal(38.5, root.GetProperty("rate").GetDouble(), 1);
-        Assert.Equal("L/min", root.GetProperty("unit").GetString());
         Assert.Equal("GW_STX", root.GetProperty("gw").GetString());
+        Assert.Contains("{unit}", new MqttPublishNodeViewModel(tag) { CustomTemplate = "{\"u\":\"{unit}\"}" }.CustomTemplateValidationError, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -260,11 +260,13 @@ public sealed class ModbusPortConfigViewModelTests
         Assert.Equal(2.5, ch.Scale);
         Assert.Equal("2.5", ch.ScaleText);
 
-        // Invalid text -> Auto-Revert (Axiom 3)
+        // Invalid text -> Keep-Raw-Input + Red Error (Axiom 3)
         ch.ScaleText = "abc_invalid";
         ch.CommitScaleText();
         Assert.Equal(2.5, ch.Scale);
-        Assert.Equal("2.5", ch.ScaleText);
+        Assert.Equal("abc_invalid", ch.ScaleText);
+        Assert.True(ch.HasScaleError);
+        Assert.True(ch.HasChannelValidationError);
     }
 
     [Fact]

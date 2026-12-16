@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SimplePLC.Domain.Enums;
+using SimplePLC.Domain.Models;
 using SimplePLC.Studio.Models;
 
 namespace SimplePLC.Studio.Models;
@@ -31,6 +32,8 @@ public class ProjectMetadata
     public int MaxRules { get; set; } = 100;
     public ushort PhysicalRs485PortCount { get; set; } = 2;
     public uint HardwareCapabilities { get; set; } = 0;
+    public BlockProtocolLimits? BlockLimits { get; set; }
+    public WireBlockLayout? WireLayout { get; set; }
 
     // MQTT IIoT Broker Settings (Project Level)
     public bool MqttBrokerEnabled { get; set; } = false;
@@ -442,10 +445,8 @@ public class ProjectNodeData
     public string TcpHeartbeatPayload { get; set; } = string.Empty;
     public string TcpRegistrationType { get; set; } = "None";
     public string TcpRegistrationPayload { get; set; } = string.Empty;
-    public string TcpPayloadMode { get; set; } = "Raw";
+    public string TcpPayloadMode { get; set; } = "JSON";
     public string TcpCustomTemplate { get; set; } = "{val}";
-    public string TcpFramingDelimiter { get; set; } = "CRLF";
-    public string TcpCustomDelimiterText { get; set; } = ";";
 
     // Math node properties
     public string MathOperator { get; set; } = "Add";
@@ -643,8 +644,6 @@ public class ProjectNodeData
             TcpRegistrationPayload = this.TcpRegistrationPayload,
             TcpPayloadMode = this.TcpPayloadMode,
             TcpCustomTemplate = this.TcpCustomTemplate,
-            TcpFramingDelimiter = this.TcpFramingDelimiter,
-            TcpCustomDelimiterText = this.TcpCustomDelimiterText,
 
             // Math node properties
             MathOperator = this.MathOperator,

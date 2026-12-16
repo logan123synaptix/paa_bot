@@ -28,14 +28,27 @@ public partial class MqttPayloadFieldViewModel : ObservableObject
 
     public string DataTypeText => Tag?.DataTypeText ?? "-";
 
+    /// <summary>
+    /// Cho biết chân kết nối tương ứng trên Logic Graph đang được nối dây hay không.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDelete))]
+    private bool _isWiredFromCanvas;
+
+    /// <summary>
+    /// Cho phép xóa trường dữ liệu khi chưa bị khóa bởi dây nối trên Logic Graph.
+    /// </summary>
+    public bool CanDelete => !IsWiredFromCanvas;
+
     public ConnectorViewModel? Connector { get; set; }
 
-    public MqttPayloadFieldViewModel(string key = "", TagModel? tag = null, string unit = "", Action? onChanged = null)
+    public MqttPayloadFieldViewModel(string key = "", TagModel? tag = null, string unit = "", Action? onChanged = null, bool isWiredFromCanvas = false)
     {
         _key = key;
         _tag = tag;
         _unit = unit;
         _onChangedCallback = onChanged;
+        _isWiredFromCanvas = isWiredFromCanvas;
     }
 
     partial void OnKeyChanged(string value)

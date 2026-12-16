@@ -268,13 +268,17 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
         ? (LocalizationService.Instance.IsVietnamese ? "Hoạt động" : "Active")
         : (LocalizationService.Instance.IsVietnamese ? "Đã tắt" : "Disabled");
 
-    public string HttpSidebarBadgeText => HttpEnabled
-        ? (LocalizationService.Instance.IsVietnamese ? "Hoạt động" : "Active")
-        : (LocalizationService.Instance.IsVietnamese ? "Đã tắt" : "Disabled");
+    public string HttpSidebarBadgeText => HttpSlots.Count > 0
+        ? (LocalizationService.Instance.IsVietnamese ? $"{HttpSlots.Count} slot" : $"{HttpSlots.Count} slots")
+        : (HttpEnabled
+            ? (LocalizationService.Instance.IsVietnamese ? "Hoạt động" : "Active")
+            : (LocalizationService.Instance.IsVietnamese ? "Đã tắt" : "Disabled"));
 
-    public string TcpSidebarBadgeText => TcpEnabled
-        ? (LocalizationService.Instance.IsVietnamese ? "Hoạt động" : "Active")
-        : (LocalizationService.Instance.IsVietnamese ? "Đã tắt" : "Disabled");
+    public string TcpSidebarBadgeText => TcpSlots.Count > 0
+        ? (LocalizationService.Instance.IsVietnamese ? $"{TcpSlots.Count} slot" : $"{TcpSlots.Count} slots")
+        : (TcpEnabled
+            ? (LocalizationService.Instance.IsVietnamese ? "Hoạt động" : "Active")
+            : (LocalizationService.Instance.IsVietnamese ? "Đã tắt" : "Disabled"));
 
     // --- WI-FI NETWORK CONFIGURATION ---
     [ObservableProperty]
@@ -1007,6 +1011,93 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
     public Action? OpenMqttBrokerConfigRequested { get; set; }
 
     /// <summary>
+    /// Callback yêu cầu Studio chuyển sang tab Logic Graph và chọn node HTTP Client tương ứng.
+    /// </summary>
+    public Action<HttpClientNodeViewModel>? NavigateToHttpNodeInGraphRequested { get; set; }
+
+    /// <summary>
+    /// Callback mở hộp thoại cấu hình chi tiết cho một slot HTTP Client (phục vụ kiểm thử hoặc tùy biến chủ sở hữu).
+    /// </summary>
+    public Func<HttpClientNodeViewModel, bool>? OpenHttpSlotConfigRequested { get; set; }
+
+    /// <summary>
+    /// Callback mở hộp thoại cấu hình chi tiết cho một slot TCP Client (phục vụ kiểm thử hoặc tùy biến chủ sở hữu).
+    /// </summary>
+    public Func<TcpClientNodeViewModel, bool>? OpenTcpSlotConfigRequested { get; set; }
+
+    /// <summary>
+    /// Danh sách các slot TCP Client được đồng bộ 2 chiều với Logic Graph.
+    /// </summary>
+    public ObservableCollection<TcpSystemSlotItem> TcpSlots { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedTcpSlot))]
+    private TcpSystemSlotItem? _selectedTcpSlot;
+
+    public bool HasTcpSlots => TcpSlots.Count > 0;
+    public bool HasNoTcpSlots => TcpSlots.Count == 0;
+    public bool HasSelectedTcpSlot => SelectedTcpSlot != null;
+
+    public string TcpSlotUsageText =>
+        $"TCP: {TcpSlots.Count}/{BlockProtocolLimits.Default.MaxTcpClientBlocks}";
+
+    public bool CanAddTcpSlot =>
+        LogicEditor != null &&
+        LogicEditor.Nodes.OfType<TcpClientNodeViewModel>().Count() < BlockProtocolLimits.Default.MaxTcpClientBlocks;
+
+    /// <summary>
+    /// Danh sách các slot HTTP Client được đồng bộ 2 chiều với Logic Graph.
+    /// </summary>
+    public ObservableCollection<HttpSystemSlotItem> HttpSlots { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedHttpSlot))]
+    private HttpSystemSlotItem? _selectedHttpSlot;
+
+    /// <summary>
+    /// True khi có ít nhất 1 slot HTTP Client đang tồn tại trong Logic Graph.
+    /// </summary>
+    public bool HasHttpSlots => HttpSlots.Count > 0;
+
+    /// <summary>
+    /// True khi chưa có slot HTTP Client nào trong Logic Graph.
+    /// </summary>
+    public bool HasNoHttpSlots => HttpSlots.Count == 0;
+
+    /// <summary>
+    /// True khi đang chọn một slot HTTP Client trong bảng.
+    /// </summary>
+    public bool HasSelectedHttpSlot => SelectedHttpSlot != null;
+
+    /// <summary>
+    /// Chuỗi hiển thị tổng số slot Outbound đang sử dụng trên giới hạn 16 slot phần cứng (MQTT Pub + HTTP Client).
+    /// </summary>
+    public string OutboundSlotUsageText
+    {
+        get
+        {
+            int mqttCount = LogicEditor?.Nodes.OfType<MqttPublishNodeViewModel>().Count() ?? 0;
+            int httpCount = LogicEditor?.Nodes.OfType<HttpClientNodeViewModel>().Count() ?? 0;
+            int max = BlockProtocolLimits.Default.MaxOutboundSlots;
+            return $"Outbound: {mqttCount + httpCount}/{max}";
+        }
+    }
+
+    /// <summary>
+    /// Cho phép thêm slot HTTP Client mới khi tổng số Outbound slots chưa đạt giới hạn tối đa.
+    /// </summary>
+    public bool CanAddHttpSlot
+    {
+        get
+        {
+            if (LogicEditor == null) return false;
+            int mqttCount = LogicEditor.Nodes.OfType<MqttPublishNodeViewModel>().Count();
+            int httpCount = LogicEditor.Nodes.OfType<HttpClientNodeViewModel>().Count();
+            return mqttCount + httpCount < BlockProtocolLimits.Default.MaxOutboundSlots;
+        }
+    }
+
+    /// <summary>
     /// ViewModel cấu hình đa cổng RS-485 Modbus Master & Slave (Single Source of Truth).
     /// </summary>
     public ModbusPortConfigViewModel ModbusPortConfigVM { get; }
@@ -1094,6 +1185,7 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
 
             return preset?.HardwareCapabilities ?? (SPLC_HardwareCapabilities.MQTT_PUB | SPLC_HardwareCapabilities.MQTT_SUB |
                    SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+                   SPLC_HardwareCapabilities.TCP_CLIENT |
                    SPLC_HardwareCapabilities.WIFI | SPLC_HardwareCapabilities.ETHERNET |
                    SPLC_HardwareCapabilities.MODBUS_MASTER | SPLC_HardwareCapabilities.MODBUS_TCP);
         }
@@ -1106,7 +1198,9 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
     public bool HasMqttCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.MQTT_PUB) || CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.MQTT_SUB);
     public bool HasMqttTlsCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.MQTT_TLS_CERT);
     public bool HasHttpCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.HTTP_CLIENT);
-    public bool HasTcpSocketCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+    public bool HasTcpSocketCapability =>
+        CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.TCP_CLIENT) ||
+        CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
     public bool HasWifiCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.WIFI);
     public bool HasEthernetCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.ETHERNET);
     public bool HasSdDatalogCapability => CurrentCapabilities.HasFlag(SPLC_HardwareCapabilities.SD_DATALOG);
@@ -1499,6 +1593,7 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
 
         ReloadFromMetadata();
         SyncFromSelectedPort();
+        WireLogicGraphHttpSync();
         UpdateJsonPreview();
         UpdateSummaryAndPreview();
 
@@ -1523,6 +1618,8 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
         OnPropertyChanged(nameof(HttpSidebarBadgeText));
         OnPropertyChanged(nameof(TcpSidebarBadgeText));
         OnPropertyChanged(nameof(ZigbeeSidebarBadgeText));
+        RefreshHttpSlots();
+        RefreshTcpSlots();
     }
 
     private readonly HashSet<ModbusPortItemViewModel> _wiredPorts = new();
@@ -2511,7 +2608,9 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
                     dtuConfig: dtuDto,
                     mqttWillConfig: willDto,
                     cancellationToken: default,
-                    progressLogger: (msg) => AppendLog($"[DEPLOY] {msg}"));
+                    progressLogger: (msg) => AppendLog($"[DEPLOY] {msg}"),
+                    wireLayout: AppServices.Instance.CurrentProduct?.WireLayout,
+                    blockLimits: AppServices.Instance.CurrentProduct?.BlockLimits);
 
                 if (result.IsSuccess)
                 {
@@ -2951,5 +3050,377 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
         LogicEditor.SelectExclusive(uplinkNode);
         LogicEditor.CompileAndSaveRules(true);
     }
+
+    private readonly HashSet<HttpClientNodeViewModel> _wiredHttpNodes = new();
+    private readonly HashSet<TcpClientNodeViewModel> _wiredTcpNodes = new();
+
+    private void WireLogicGraphHttpSync()
+    {
+        if (LogicEditor == null) return;
+        LogicEditor.Nodes.CollectionChanged += (_, _) =>
+        {
+            RefreshHttpSlots();
+            RefreshTcpSlots();
+        };
+        RefreshHttpSlots();
+        RefreshTcpSlots();
+    }
+
+    /// <summary>
+    /// Đồng bộ lại danh sách <see cref="HttpSlots"/> từ các node <see cref="HttpClientNodeViewModel"/> trên Logic Graph.
+    /// </summary>
+    public void RefreshHttpSlots()
+    {
+        if (LogicEditor == null) return;
+
+        var currentNodes = LogicEditor.Nodes.OfType<HttpClientNodeViewModel>().ToList();
+        foreach (var node in currentNodes)
+        {
+            if (_wiredHttpNodes.Add(node))
+            {
+                node.PropertyChanged += OnHttpNodePropertyChanged;
+                node.Fields.CollectionChanged += OnHttpNodeFieldsCollectionChanged;
+            }
+        }
+
+        foreach (var stale in _wiredHttpNodes.Where(n => !currentNodes.Contains(n)).ToList())
+        {
+            stale.PropertyChanged -= OnHttpNodePropertyChanged;
+            stale.Fields.CollectionChanged -= OnHttpNodeFieldsCollectionChanged;
+            _wiredHttpNodes.Remove(stale);
+        }
+
+        var prevSelectedNode = SelectedHttpSlot?.Node;
+        HttpSlots.Clear();
+        for (int i = 0; i < currentNodes.Count; i++)
+        {
+            var node = currentNodes[i];
+            string triggerText = node.IsPeriodicMode
+                ? (LocalizationService.Instance.IsVietnamese ? $"Định kỳ ({node.PeriodicIntervalSec}s)" : $"Periodic ({node.PeriodicIntervalSec}s)")
+                : (LocalizationService.Instance.IsVietnamese ? "Theo xung Trig" : "On Trig Pulse");
+            string payloadText = string.Equals(node.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase)
+                ? "Custom JSON"
+                : $"JSON Fields ({node.Fields.Count})";
+
+            string payloadPreview;
+            if (string.Equals(node.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase))
+            {
+                payloadPreview = string.IsNullOrWhiteSpace(node.CustomTemplate)
+                    ? "(empty template)"
+                    : node.CustomTemplate;
+            }
+            else
+            {
+                payloadPreview = node.Fields.Count > 0
+                    ? "{\n  " + string.Join(",\n  ", node.Fields.Select(f => $"\"{f.Key}\": {{{f.Tag?.Name ?? "tag"}}}")) + "\n}"
+                    : "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val\": {val}\n}";
+            }
+
+            string headersPreview = string.IsNullOrWhiteSpace(node.CustomHeaders)
+                ? "Content-Type: application/json"
+                : node.CustomHeaders;
+
+            HttpSlots.Add(new HttpSystemSlotItem(
+                SlotIndex: i,
+                Method: node.MethodBadge,
+                Url: node.Url ?? string.Empty,
+                TriggerSummary: triggerText,
+                PayloadSummary: payloadText,
+                CustomHeaders: headersPreview,
+                TimeoutSec: node.TimeoutSec,
+                PayloadPreview: payloadPreview,
+                Node: node));
+        }
+
+        SelectedHttpSlot = prevSelectedNode != null
+            ? HttpSlots.FirstOrDefault(s => ReferenceEquals(s.Node, prevSelectedNode)) ?? HttpSlots.FirstOrDefault()
+            : HttpSlots.FirstOrDefault();
+
+        OnPropertyChanged(nameof(HasHttpSlots));
+        OnPropertyChanged(nameof(HasNoHttpSlots));
+        OnPropertyChanged(nameof(HttpSidebarBadgeText));
+        OnPropertyChanged(nameof(OutboundSlotUsageText));
+        OnPropertyChanged(nameof(CanAddHttpSlot));
+    }
+
+    private void OnHttpNodeFieldsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+        RefreshHttpSlots();
+
+    private void OnHttpNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(HttpClientNodeViewModel.Url)
+            or nameof(HttpClientNodeViewModel.Method)
+            or nameof(HttpClientNodeViewModel.TriggerMode)
+            or nameof(HttpClientNodeViewModel.PeriodicIntervalSec)
+            or nameof(HttpClientNodeViewModel.PayloadMode)
+            or nameof(HttpClientNodeViewModel.TimeoutSec)
+            or nameof(HttpClientNodeViewModel.CustomHeaders)
+            or nameof(HttpClientNodeViewModel.CustomTemplate))
+        {
+            RefreshHttpSlots();
+        }
+    }
+
+    /// <summary>
+    /// Thêm một slot HTTP Client mới vào Logic Graph (nếu chưa chạm ngưỡng 16 Outbound slots) mà không bật hộp thoại ngay.
+    /// </summary>
+    [RelayCommand]
+    public void AddHttpSlot()
+    {
+        if (LogicEditor == null || !CanAddHttpSlot) return;
+
+        int existingCount = LogicEditor.Nodes.OfType<HttpClientNodeViewModel>().Count();
+        var node = new HttpClientNodeViewModel("http://api.myserver.com/telemetry", "POST")
+        {
+            Location = new System.Windows.Point(520, 120 + existingCount * 160)
+        };
+        LogicEditor.Nodes.Add(node);
+        RefreshHttpSlots();
+        SelectedHttpSlot = HttpSlots.FirstOrDefault(s => ReferenceEquals(s.Node, node));
+        LogicEditor.CompileAndSaveRules(true);
+        NotifyConfigurationCommitted?.Invoke();
+    }
+
+    /// <summary>
+    /// Mở hộp thoại cấu hình cho slot HTTP Client đang chọn.
+    /// </summary>
+    [RelayCommand]
+    public void EditHttpSlot(HttpSystemSlotItem? item)
+    {
+        var target = item ?? SelectedHttpSlot;
+        if (target == null) return;
+
+        if (OpenHttpSlotDialog(target.Node))
+        {
+            RefreshHttpSlots();
+            LogicEditor?.CompileAndSaveRules(true);
+            NotifyConfigurationCommitted?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Xóa slot HTTP Client khỏi System tab và gỡ bỏ node cùng dây nối tương ứng trên Logic Graph.
+    /// </summary>
+    [RelayCommand]
+    public void DeleteHttpSlot(HttpSystemSlotItem? item)
+    {
+        var target = item ?? SelectedHttpSlot;
+        if (target == null || LogicEditor == null) return;
+
+        var connectedWires = LogicEditor.Connections
+            .Where(c => c.Source?.Node == target.Node || c.Target?.Node == target.Node)
+            .ToList();
+        foreach (var wire in connectedWires)
+        {
+            LogicEditor.Connections.Remove(wire);
+        }
+
+        LogicEditor.Nodes.Remove(target.Node);
+        RefreshHttpSlots();
+        LogicEditor.CompileAndSaveRules(true);
+        NotifyConfigurationCommitted?.Invoke();
+    }
+
+    /// <summary>
+    /// Chuyển sang tab Logic Graph và chọn đúng node HTTP Client của slot này.
+    /// </summary>
+    [RelayCommand]
+    public void OpenHttpSlotInGraph(HttpSystemSlotItem? item)
+    {
+        var target = item ?? SelectedHttpSlot;
+        if (target == null) return;
+        NavigateToHttpNodeInGraphRequested?.Invoke(target.Node);
+    }
+
+    private bool OpenHttpSlotDialog(HttpClientNodeViewModel node)
+    {
+        if (OpenHttpSlotConfigRequested != null)
+        {
+            return OpenHttpSlotConfigRequested(node);
+        }
+
+        var dlgVm = new HttpClientConfigDialogViewModel(node, TagCatalog ?? new TagCatalogViewModel());
+        return AppServices.Instance.DialogService.ShowDialog(dlgVm) == true;
+    }
+
+    /// <summary>
+    /// Đồng bộ lại danh sách <see cref="TcpSlots"/> từ các node <see cref="TcpClientNodeViewModel"/> trên Logic Graph.
+    /// </summary>
+    public void RefreshTcpSlots()
+    {
+        if (LogicEditor == null) return;
+
+        var currentNodes = LogicEditor.Nodes.OfType<TcpClientNodeViewModel>().ToList();
+        foreach (var node in currentNodes)
+        {
+            if (_wiredTcpNodes.Add(node))
+            {
+                node.PropertyChanged += OnTcpNodePropertyChanged;
+            }
+        }
+
+        foreach (var stale in _wiredTcpNodes.Where(n => !currentNodes.Contains(n)).ToList())
+        {
+            stale.PropertyChanged -= OnTcpNodePropertyChanged;
+            _wiredTcpNodes.Remove(stale);
+        }
+
+        var prevSelectedNode = SelectedTcpSlot?.Node;
+        TcpSlots.Clear();
+        for (int i = 0; i < currentNodes.Count; i++)
+        {
+            var node = currentNodes[i];
+            string hbSummary = node.HeartbeatIntervalSec > 0
+                ? $"{node.HeartbeatIntervalSec}s ({(string.IsNullOrWhiteSpace(node.HeartbeatPayload) ? "PING" : node.HeartbeatPayload)})"
+                : (LocalizationService.Instance.IsVietnamese ? "Tắt" : "Off");
+            string regSummary = string.Equals(node.RegistrationType, "OnConnect", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(node.RegistrationPayload)
+                ? node.RegistrationPayload
+                : (LocalizationService.Instance.IsVietnamese ? "Không dùng" : "None");
+            string payloadPreview = node.IsFieldsMode
+                ? $"JSON Fields ({node.Fields.Count})"
+                : (string.IsNullOrWhiteSpace(node.CustomTemplate) ? "{val1}" : node.CustomTemplate);
+
+            TcpSlots.Add(new TcpSystemSlotItem(
+                SlotIndex: i,
+                Endpoint: $"{node.RemoteHost}:{node.RemotePort}",
+                HeartbeatSummary: hbSummary,
+                RegistrationSummary: regSummary,
+                ReconnectDelaySec: node.ReconnectDelaySec,
+                PayloadPreview: payloadPreview,
+                Node: node));
+        }
+
+        SelectedTcpSlot = prevSelectedNode != null
+            ? TcpSlots.FirstOrDefault(s => ReferenceEquals(s.Node, prevSelectedNode)) ?? TcpSlots.FirstOrDefault()
+            : TcpSlots.FirstOrDefault();
+
+        OnPropertyChanged(nameof(HasTcpSlots));
+        OnPropertyChanged(nameof(HasNoTcpSlots));
+        OnPropertyChanged(nameof(TcpSidebarBadgeText));
+        OnPropertyChanged(nameof(TcpSlotUsageText));
+        OnPropertyChanged(nameof(CanAddTcpSlot));
+    }
+
+    private void OnTcpNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TcpClientNodeViewModel.RemoteHost)
+            or nameof(TcpClientNodeViewModel.RemotePort)
+            or nameof(TcpClientNodeViewModel.ReconnectDelaySec)
+            or nameof(TcpClientNodeViewModel.HeartbeatIntervalSec)
+            or nameof(TcpClientNodeViewModel.HeartbeatPayload)
+            or nameof(TcpClientNodeViewModel.RegistrationType)
+            or nameof(TcpClientNodeViewModel.RegistrationPayload)
+            or nameof(TcpClientNodeViewModel.PayloadMode)
+            or nameof(TcpClientNodeViewModel.TriggerMode)
+            or nameof(TcpClientNodeViewModel.PeriodicIntervalSec)
+            or nameof(TcpClientNodeViewModel.CustomTemplate))
+        {
+            RefreshTcpSlots();
+        }
+    }
+
+    /// <summary>
+    /// Thêm một slot TCP Client mới vào Logic Graph (nếu chưa chạm ngưỡng phần cứng) mà không bật hộp thoại ngay.
+    /// </summary>
+    [RelayCommand]
+    public void AddTcpSlot()
+    {
+        if (LogicEditor == null || !CanAddTcpSlot) return;
+
+        int existingCount = LogicEditor.Nodes.OfType<TcpClientNodeViewModel>().Count();
+        var node = new TcpClientNodeViewModel("192.168.1.100", 8888)
+        {
+            Location = new System.Windows.Point(520, 120 + existingCount * 160)
+        };
+        LogicEditor.Nodes.Add(node);
+        RefreshTcpSlots();
+        SelectedTcpSlot = TcpSlots.FirstOrDefault(s => ReferenceEquals(s.Node, node));
+        LogicEditor.CompileAndSaveRules(true);
+        NotifyConfigurationCommitted?.Invoke();
+    }
+
+    /// <summary>
+    /// Mở hộp thoại cấu hình cho slot TCP Client đang chọn.
+    /// </summary>
+    [RelayCommand]
+    public void EditTcpSlot(TcpSystemSlotItem? item)
+    {
+        var target = item ?? SelectedTcpSlot;
+        if (target == null) return;
+
+        if (OpenTcpSlotDialog(target.Node))
+        {
+            RefreshTcpSlots();
+            LogicEditor?.CompileAndSaveRules(true);
+            NotifyConfigurationCommitted?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Xóa slot TCP Client khỏi System tab và gỡ bỏ node cùng dây nối tương ứng trên Logic Graph.
+    /// </summary>
+    [RelayCommand]
+    public void DeleteTcpSlot(TcpSystemSlotItem? item)
+    {
+        var target = item ?? SelectedTcpSlot;
+        if (target == null || LogicEditor == null) return;
+
+        var connectedWires = LogicEditor.Connections
+            .Where(c => c.Source?.Node == target.Node || c.Target?.Node == target.Node)
+            .ToList();
+        foreach (var wire in connectedWires)
+        {
+            LogicEditor.Connections.Remove(wire);
+        }
+
+        LogicEditor.Nodes.Remove(target.Node);
+        RefreshTcpSlots();
+        LogicEditor.CompileAndSaveRules(true);
+        NotifyConfigurationCommitted?.Invoke();
+    }
+
+    private bool OpenTcpSlotDialog(TcpClientNodeViewModel node)
+    {
+        if (OpenTcpSlotConfigRequested != null)
+        {
+            return OpenTcpSlotConfigRequested(node);
+        }
+
+        var dlgVm = new TcpClientConfigDialogViewModel(node, TagCatalog ?? new TagCatalogViewModel());
+        return AppServices.Instance.DialogService.ShowDialog(dlgVm) == true;
+    }
 }
+
+/// <summary>
+/// Mục hiển thị một slot TCP Client trong tab System, đồng bộ trực tiếp với <see cref="TcpClientNodeViewModel"/> trên Logic Graph.
+/// </summary>
+public sealed record TcpSystemSlotItem(
+    int SlotIndex,
+    string Endpoint,
+    string HeartbeatSummary,
+    string RegistrationSummary,
+    ushort ReconnectDelaySec,
+    string PayloadPreview,
+    TcpClientNodeViewModel Node);
+
+/// <summary>
+/// Mục hiển thị một slot HTTP Client trong tab System, đồng bộ trực tiếp với <see cref="HttpClientNodeViewModel"/> trên Logic Graph.
+/// </summary>
+/// <param name="SlotIndex">Chỉ số thứ tự slot HTTP.</param>
+/// <param name="Method">Phương thức HTTP (POST/PUT).</param>
+/// <param name="Url">Địa chỉ Endpoint URL.</param>
+/// <param name="TriggerSummary">Tóm tắt chế độ kích hoạt.</param>
+/// <param name="PayloadSummary">Tóm tắt định dạng tải trọng.</param>
+/// <param name="CustomHeaders">Chuỗi Custom Headers.</param>
+/// <param name="Node">Tham chiếu tới node trên Logic Graph.</param>
+public sealed record HttpSystemSlotItem(
+    int SlotIndex,
+    string Method,
+    string Url,
+    string TriggerSummary,
+    string PayloadSummary,
+    string CustomHeaders,
+    ushort TimeoutSec,
+    string PayloadPreview,
+    HttpClientNodeViewModel Node);
 

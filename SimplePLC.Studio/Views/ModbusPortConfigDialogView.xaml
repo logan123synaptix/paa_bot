@@ -80,7 +80,7 @@
 
                 <Button Grid.Column="3" Content="{Binding [ModbusPortApplyBtn], Source={x:Static services:LocalizationService.Instance}}" 
                         Command="{Binding ApplyCommand}" Style="{StaticResource BtnPrimary}" 
-                        Padding="22,6" FontSize="12" FontWeight="SemiBold" IsDefault="True" />
+                        Padding="22,6" FontSize="12" FontWeight="SemiBold" />
             </Grid>
         </Grid>
     </Border>

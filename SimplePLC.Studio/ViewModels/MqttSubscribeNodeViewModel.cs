@@ -83,10 +83,14 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
     public bool IsQos1 => Qos == 1;
     public bool IsQos2 => Qos == 2;
 
+    public int MaxSubTopicChars =>
+        (Services.AppServices.Instance.CurrentProduct?.BlockLimits.MqttSubTopicMaxChars)
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default.MqttSubTopicMaxChars;
+
     [RelayCommand]
     public void SanitizeTopic()
     {
-        Topic = MqttTopicValidator.Sanitize(Topic, MqttTopicValidator.MaxSubTopicLength, allowWildcards: true);
+        Topic = MqttTopicValidator.Sanitize(Topic, MaxSubTopicChars, allowWildcards: true);
     }
 
     // Danh sách chân ngõ ra động (Dynamic Pins)
@@ -142,13 +146,13 @@ public partial class MqttSubscribeNodeViewModel : GraphNodeViewModel
     public ConnectorViewModel ValidConnector { get; }
     public ConnectorViewModel ErrorConnector { get; }
 
-    public bool HasTopicError => !MqttTopicValidator.ValidateSubscribe(Topic, out _);
+    public bool HasTopicError => !MqttTopicValidator.ValidateSubscribe(Topic, out _, MaxSubTopicChars);
 
     public string TopicValidationError
     {
         get
         {
-            MqttTopicValidator.ValidateSubscribe(Topic, out string err);
+            MqttTopicValidator.ValidateSubscribe(Topic, out string err, MaxSubTopicChars, Services.LocalizationService.Instance.IsVietnamese);
             return err;
         }
     }

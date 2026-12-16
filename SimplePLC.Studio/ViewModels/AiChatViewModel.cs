@@ -1469,7 +1469,6 @@ public partial class AiChatViewModel : ObservableObject
                     : (!string.IsNullOrWhiteSpace(rule.SourceTag) ? rule.SourceTag : "DI0");
                 string host = !string.IsNullOrWhiteSpace(rule.TcpHost) ? rule.TcpHost : "192.168.1.100";
                 int tcpPort = rule.TcpPort > 0 && rule.TcpPort <= 65535 ? rule.TcpPort : 8888;
-                string framing = string.IsNullOrWhiteSpace(rule.TcpFraming) ? "CRLF" : rule.TcpFraming;
 
                 tx.AddedNodes.Add(new DraftNode
                 {
@@ -1491,8 +1490,7 @@ public partial class AiChatViewModel : ObservableObject
                     TagName = srcTag,
                     TcpRemoteHost = host,
                     TcpRemotePort = tcpPort,
-                    TcpFramingDelimiter = framing,
-                    TcpPayloadMode = string.IsNullOrWhiteSpace(rule.Mode) ? "Raw" : rule.Mode
+                    TcpPayloadMode = string.IsNullOrWhiteSpace(rule.Mode) || string.Equals(rule.Mode, "Raw", StringComparison.OrdinalIgnoreCase) ? "JSON" : rule.Mode
                 });
 
                 tx.AddedWires.Add(new DraftWire

@@ -41,7 +41,9 @@ public static class DeviceProfileMapper
         out ProductDefinition? product,
         out string? errorMessage,
         SimplePLC.Domain.Enums.SPLC_HardwareCapabilities hardwareCapabilities = SimplePLC.Domain.Enums.SPLC_HardwareCapabilities.NONE,
-        ushort? physicalRs485PortCount = null)
+        ushort? physicalRs485PortCount = null,
+        BlockProtocolLimits? blockLimits = null,
+        WireBlockLayout? wireLayout = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(resourceInfo);
@@ -59,6 +61,8 @@ public static class DeviceProfileMapper
             out product,
             out errorMessage,
             hardwareCapabilities: hardwareCapabilities,
-            physicalRs485PortCount: physicalRs485PortCount);
+            physicalRs485PortCount: physicalRs485PortCount,
+            blockLimits: blockLimits,
+            wireLayout: wireLayout);
     }
 }

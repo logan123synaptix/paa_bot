@@ -24,7 +24,6 @@ public class HttpClientNodeViewModelTests
         Assert.True(node.IsEventMode);
         Assert.False(node.IsPeriodicMode);
         Assert.True(node.IsFieldsMode);
-        Assert.False(node.IsRawMode);
         Assert.NotNull(node.Fields);
 
         // Connectors verification
@@ -49,7 +48,7 @@ public class HttpClientNodeViewModelTests
 
         Assert.Equal(longUrl, node.Url);
         Assert.True(node.HasUrlError);
-        Assert.Contains("127", node.UrlValidationError);
+        Assert.Contains("87", node.UrlValidationError);
     }
 
     [Fact]
@@ -80,7 +79,7 @@ public class HttpClientNodeViewModelTests
 
         Assert.Equal(longHeaders, node.CustomHeaders);
         Assert.True(node.HasHeadersError);
-        Assert.Contains("127", node.HeadersValidationError);
+        Assert.Contains("95", node.HeadersValidationError);
     }
 
     [Fact]
@@ -99,16 +98,16 @@ public class HttpClientNodeViewModelTests
     }
 
     [Fact]
-    public void PayloadMode_ToggleRawAndCustom_UpdatesVisibility()
+    public void PayloadMode_ToggleJsonAndCustom_UpdatesVisibility()
     {
         var node = new HttpClientNodeViewModel();
 
-        node.PayloadMode = "Raw";
-        Assert.True(node.IsRawMode);
+        node.PayloadMode = "JSON";
+        Assert.True(node.IsFieldsMode);
         Assert.False(node.IsCustomTemplateVisible);
 
         node.PayloadMode = "Custom";
-        Assert.False(node.IsRawMode);
+        Assert.False(node.IsFieldsMode);
         Assert.True(node.IsCustomTemplateVisible);
     }
 
@@ -130,5 +129,32 @@ public class HttpClientNodeViewModelTests
         node.IsErrorActive = true;
         node.LastErrorMessage = "TIMEOUT";
         Assert.True(node.StatusPillText.Contains("ERR") || node.StatusPillText.Contains("LỖI"));
+    }
+
+    [Fact]
+    public void HttpClientConfigDialogViewModel_EmptyContentTypeOrUnitToken_BlocksCanApply()
+    {
+        var node = new HttpClientNodeViewModel();
+        var catalog = new SimplePLC.Studio.ViewModels.TagCatalogViewModel();
+        var vm = new HttpClientConfigDialogViewModel(node, catalog);
+
+        Assert.True(vm.CanApply);
+        Assert.False(vm.HasHeadersError);
+
+        // Empty Content-Type: value must block Apply
+        vm.CustomHeaders = "Content-Type:";
+        Assert.True(vm.HasHeadersError);
+        Assert.False(vm.CanApply);
+
+        // Valid custom Content-Type clears header error
+        vm.CustomHeaders = "Content-Type: text/plain";
+        Assert.False(vm.HasHeadersError);
+        Assert.True(vm.CanApply);
+
+        // {unit} token in Custom mode must block Apply
+        vm.PayloadMode = "Custom";
+        vm.CustomTemplate = "{\"u\":\"{unit}\"}";
+        Assert.True(vm.HasTemplateError);
+        Assert.False(vm.CanApply);
     }
 }

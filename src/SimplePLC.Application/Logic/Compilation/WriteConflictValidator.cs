@@ -183,4 +183,86 @@ public static class WriteConflictValidator
 
         return diagnostics;
     }
+
+    /// <summary>
+    /// Thẩm định xung đột ghi giữa các chân Inbound ngoại vi (MQTT_SUB, MODBUS_READ) với nhau và với các Rule ghi cùng Tag.
+    /// </summary>
+    public static IReadOnlyList<CompileDiagnostic> ValidatePeripheralConflicts(
+        IReadOnlyList<RuleAccessInfo> rules,
+        PeripheralExtractionResult peripherals,
+        ProductDefinition product)
+    {
+        var diagnostics = new List<CompileDiagnostic>();
+        var inboundWriters = new Dictionary<ushort, List<(string SourceName, string NodeId)>>();
+
+        void AddInboundWriter(ushort tagIndex, string sourceName, string nodeId)
+        {
+            if (tagIndex == 0 || tagIndex == ushort.MaxValue) return;
+            if (!inboundWriters.TryGetValue(tagIndex, out var list))
+            {
+                list = new List<(string, string)>();
+                inboundWriters[tagIndex] = list;
+            }
+            list.Add((sourceName, nodeId));
+        }
+
+        foreach (var sub in peripherals.MqttSubConfigs)
+        {
+            foreach (var pin in sub.Pins)
+            {
+                if (pin.TargetTagIndex is ushort tagIdx)
+                    AddInboundWriter(tagIdx, $"MQTT_SUB '{sub.Topic}'", sub.NodeId);
+            }
+        }
+
+        foreach (var mb in peripherals.ModbusReadConfigs)
+        {
+            foreach (var pin in mb.Pins)
+            {
+                if (pin.TargetTagIndex is ushort tagIdx)
+                    AddInboundWriter(tagIdx, $"MODBUS_READ (Slave {mb.SlaveId})", mb.NodeId);
+            }
+        }
+
+        foreach (var (tagIdx, writers) in inboundWriters)
+        {
+            var tagName = product.FindTagByIndex(tagIdx)?.Name ?? $"TAG_{tagIdx}";
+            var ruleWriters = rules.Where(r => r.Writes.Contains(tagIdx)).ToList();
+
+            if (writers.Count > 1)
+            {
+                var relatedIds = writers.Select(w => w.NodeId).Distinct().ToList();
+                diagnostics.Add(new CompileDiagnostic(
+                    ErrConflictingWriters,
+                    DiagnosticSeverity.Error,
+                    $"Xung đột ghi vào Tag '{tagName}': nhiều khối Inbound ({string.Join(", ", writers.Select(w => w.SourceName))}) cùng ghi đè một Tag.",
+                    NodeId: relatedIds.FirstOrDefault(),
+                    RelatedNodeIds: relatedIds));
+            }
+            else if (ruleWriters.Count > 0)
+            {
+                // Chỉ chặn khi khối đọc liên tục (MODBUS_READ) ghi đè cùng Tag với Rule/Action;
+                // MQTT_SUB (theo sự kiện bản tin) được phép kết hợp với Rule/Action điều khiển tại chỗ (vd: nút nhấn + lệnh MQTT cùng điều khiển cổng).
+                bool hasContinuousPoller = writers.Any(w => w.SourceName.StartsWith("MODBUS_READ", StringComparison.Ordinal));
+                if (!hasContinuousPoller)
+                {
+                    continue;
+                }
+
+                var relatedIds = writers.Select(w => w.NodeId)
+                    .Concat(ruleWriters.Select(r => r.ActionNodeId))
+                    .Where(id => !string.IsNullOrEmpty(id))
+                    .Distinct()
+                    .ToList();
+                diagnostics.Add(new CompileDiagnostic(
+                    ErrConflictingWriters,
+                    DiagnosticSeverity.Error,
+                    $"Xung đột ghi vào Tag '{tagName}': đã được gán cho {writers[0].SourceName}, không thể ghi đồng thời bởi Rule/Action khác.",
+                    NodeId: relatedIds.FirstOrDefault(),
+                    RelatedNodeIds: relatedIds));
+            }
+        }
+
+        return diagnostics;
+    }
 }

@@ -25,5 +25,9 @@ public partial class MqttConfigDialogViewModel : ObservableObject
     {
         Node = node;
         TagCatalog = tagCatalog;
+        foreach (var field in node.Fields)
+        {
+            field.IsWiredFromCanvas = field.Connector?.IsConnected == true;
+        }
     }
 }

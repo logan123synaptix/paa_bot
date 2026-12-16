@@ -244,35 +244,6 @@ public static class ModbusRegisterMap
     /// <summary>Outbound slot BlockKind 1: HTTP_CLIENT.</summary>
     public const int OutboundBlockKindHttpClient = 1;
 
-    /// <summary>Maximum URL length in bytes/chars for Option A HTTP_CLIENT slots (+32..+95).</summary>
-    public const int HttpSlotUrlOffsetRegisters = 32;
-    /// <summary>Register count for HTTP_CLIENT URL in Option A slot (64 regs = 128 bytes).</summary>
-    public const int HttpSlotUrlRegisters = 64;
-    /// <summary>Maximum HTTP URL characters in Option A slot (127 bytes + NUL in 64 regs / 128B).</summary>
-    public const int HttpSlotUrlMaxChars = 127;
-    /// <summary>Register offset for HTTP_CLIENT CustomHeaders in Option A slot (+96..+159).</summary>
-    public const int HttpSlotHeadersOffsetRegisters = 96;
-    /// <summary>Register count for HTTP_CLIENT CustomHeaders in Option A slot (64 regs = 128 bytes).</summary>
-    public const int HttpSlotHeadersRegisters = 64;
-    /// <summary>Maximum HTTP CustomHeaders characters in Option A slot (127 bytes + NUL in 64 regs / 128B).</summary>
-    public const int HttpSlotHeadersMaxChars = 127;
-    /// <summary>Register offset for HTTP_CLIENT CustomTemplate in Option A slot (+160..+223).</summary>
-    public const int HttpSlotTemplateOffsetRegisters = 160;
-    /// <summary>Register count for HTTP_CLIENT CustomTemplate in Option A slot (64 regs = 128 bytes).</summary>
-    public const int HttpSlotTemplateRegisters = 64;
-    /// <summary>Maximum HTTP CustomTemplate characters in Option A slot (127 bytes + NUL in 64 regs / 128B).</summary>
-    public const int HttpSlotTemplateMaxChars = 127;
-    /// <summary>Register offset for HTTP_CLIENT 8 Fields metadata in Option A slot (+224..+319).</summary>
-    public const int HttpSlotFieldsOffsetRegisters = 224;
-    /// <summary>Maximum number of JSON fields in an Option A HTTP_CLIENT slot.</summary>
-    public const int HttpSlotMaxFields = 8;
-    /// <summary>Registers per field entry (Key 8 regs + Unit 3 regs + TagIndex 1 reg = 12 regs / 24 bytes).</summary>
-    public const int HttpSlotRegistersPerField = 12;
-    /// <summary>Maximum field Key length in bytes/chars (15 bytes + NUL terminator in 8 regs / 16 bytes).</summary>
-    public const int HttpSlotFieldKeyMaxChars = 15;
-    /// <summary>Maximum field Unit length in bytes/chars (5 bytes + NUL terminator in 3 regs / 6 bytes).</summary>
-    public const int HttpSlotFieldUnitMaxChars = 5;
-
     // Bitmasks cho CONTROL_FLAGS của MQTT Block (Offset +0)
     public const ushort MqttControlBitEnabled = 0x0001;        // Bit 0: Enable
     public const ushort MqttControlModeMask = 0x0006;          // Bit 1..2: Publish Mode (0=Event, 1=COV, 2=Periodic)
@@ -365,8 +336,8 @@ public static class ModbusRegisterMap
     public const ushort MqttCertCrcClientKeyAddress = 0x38C6;
 
     // ==========================================
-    // 2.5.1 PHÂN VÙNG MQTT GLOBAL COMMIT & STATUS (0x38E0 - 0x38E5)
-    // SPLC-SPEC-MQTT-001: 6 Registers
+    // 2.5.1 PHÂN VÙNG GLOBAL OUTBOUND COMMIT & STATUS (0x38E0 - 0x38E6)
+    // 6 thanh ghi cơ bản (0x38E0..0x38E5) + 0x38E6 (RO ActiveTcpCount khi bật TCP Client)
     // ==========================================
     public const ushort MqttGlobalCommitBaseAddress = 0x38E0;
     public const int MqttGlobalCommitRegisters = 6;
@@ -377,32 +348,29 @@ public static class ModbusRegisterMap
     public const ushort MqttGlobalCommitActiveSubCountAddress = 0x38E4;
     public const ushort MqttGlobalCommitActiveHttpCountAddress = 0x38E5;
     public const ushort MqttGlobalCommitActiveTcpCountAddress = 0x38E6;
-    public const ushort MqttGlobalCommitReservedAddress = MqttGlobalCommitActiveHttpCountAddress;
     public const ushort MqttGlobalCommitMagic = 0xA5A5;
 
     // ==========================================
-    // 2.5.2 PHÂN VÙNG TCP CLIENT SLOTS ĐỘC LẬP (0x3900 - 0x3B7F)
-    // 4 Slots * 160 Registers (320 Bytes) = 640 Registers
     // ==========================================
-    public const ushort TcpClientTableBaseAddress = 0x3900;
-    public const int TcpClientMaxBlocks = 4;
-    public const int TcpClientRegistersPerBlock = 160;
-    public const ushort TcpClientTableTotalLength = TcpClientMaxBlocks * TcpClientRegistersPerBlock; // 640 registers (0x3900..0x3B7F)
-    public const int TcpSlotRemoteHostOffsetRegisters = 16;
+    // 2.5.2 PHÂN VÙNG TCP CLIENT SLOTS ĐỘC LẬP (0x3C00 - 0x3D9F; 0x3900..0x3BFF cấp cho HTTP Headers)
+    // 2 Slots * 208 Registers (0x00D0) = 416 Registers
+    // ==========================================
+    public const ushort TcpClientTableBaseAddress = 0x3C00;
+    public const int TcpClientMaxBlocks = 2;
+    public const int TcpClientRegistersPerBlock = 208;
+    public const ushort TcpClientTableTotalLength = TcpClientMaxBlocks * TcpClientRegistersPerBlock; // 416 registers (0x3C00..0x3D9F)
+    public const int TcpSlotRemoteHostOffsetRegisters = 20;
     public const int TcpSlotRemoteHostRegisters = 32;
     public const int TcpSlotRemoteHostMaxChars = 63;       // 63 bytes + NUL in 64B
-    public const int TcpSlotHeartbeatOffsetRegisters = 48;
+    public const int TcpSlotHeartbeatOffsetRegisters = 52;
     public const int TcpSlotHeartbeatRegisters = 8;
     public const int TcpSlotHeartbeatMaxChars = 15;        // 15 bytes + NUL in 16B
-    public const int TcpSlotRegistrationOffsetRegisters = 56;
+    public const int TcpSlotRegistrationOffsetRegisters = 60;
     public const int TcpSlotRegistrationRegisters = 16;
     public const int TcpSlotRegistrationMaxChars = 31;     // 31 bytes + NUL in 32B
-    public const int TcpSlotDelimiterOffsetRegisters = 72;
-    public const int TcpSlotDelimiterRegisters = 8;
-    public const int TcpSlotDelimiterMaxChars = 15;        // 15 bytes + NUL in 16B
     public const int TcpSlotTemplateOffsetRegisters = 80;
-    public const int TcpSlotTemplateRegisters = 64;
-    public const int TcpSlotTemplateMaxChars = 127;        // 127 bytes + NUL in 128B
+    public const int TcpSlotTemplateRegisters = 128;
+    public const int TcpSlotTemplateMaxChars = 255;        // 255 bytes + NUL in 256B
 
     public const ushort MqttCertCommitMagic = 0xA5A5;
 

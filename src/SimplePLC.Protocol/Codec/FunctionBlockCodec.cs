@@ -46,17 +46,27 @@ public static class FunctionBlockCodec
     /// </summary>
     public static FbTimerRecordDto DecodeTimer(ReadOnlySpan<ushort> source)
     {
+        var dto = new FbTimerRecordDto();
+        DecodeTimerInto(source, dto);
+        return dto;
+    }
+
+    /// <summary>
+    /// Giải mã 8 thanh ghi Modbus trực tiếp vào thể hiện <see cref="FbTimerRecordDto"/> tái sử dụng (zero heap allocation).
+    /// </summary>
+    /// <param name="source">Span nguồn chứa ít nhất 8 thanh ghi.</param>
+    /// <param name="target">DTO đích.</param>
+    public static void DecodeTimerInto(ReadOnlySpan<ushort> source, FbTimerRecordDto target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
         if (source.Length < ModbusRegisterMap.FbRegistersPerBlock)
             throw new ArgumentException($"Source span must have at least {ModbusRegisterMap.FbRegistersPerBlock} registers.", nameof(source));
 
-        return new FbTimerRecordDto
-        {
-            StatusBits = source[0],
-            Mode = (SPLC_TimerMode)source[1],
-            PresetMs = RegisterCodec.DecodeUInt32(source.Slice(2, 2)),
-            ElapsedMs = RegisterCodec.DecodeUInt32(source.Slice(4, 2)),
-            RuleRef = source[6]
-        };
+        target.StatusBits = source[0];
+        target.Mode = (SPLC_TimerMode)source[1];
+        target.PresetMs = RegisterCodec.DecodeUInt32(source.Slice(2, 2));
+        target.ElapsedMs = RegisterCodec.DecodeUInt32(source.Slice(4, 2));
+        target.RuleRef = source[6];
     }
 
     // ==========================================
@@ -95,16 +105,26 @@ public static class FunctionBlockCodec
     /// </summary>
     public static FbCounterRecordDto DecodeCounter(ReadOnlySpan<ushort> source)
     {
+        var dto = new FbCounterRecordDto();
+        DecodeCounterInto(source, dto);
+        return dto;
+    }
+
+    /// <summary>
+    /// Giải mã 8 thanh ghi Modbus trực tiếp vào thể hiện <see cref="FbCounterRecordDto"/> tái sử dụng (zero heap allocation).
+    /// </summary>
+    /// <param name="source">Span nguồn chứa ít nhất 8 thanh ghi.</param>
+    /// <param name="target">DTO đích.</param>
+    public static void DecodeCounterInto(ReadOnlySpan<ushort> source, FbCounterRecordDto target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
         if (source.Length < ModbusRegisterMap.FbRegistersPerBlock)
             throw new ArgumentException($"Source span must have at least {ModbusRegisterMap.FbRegistersPerBlock} registers.", nameof(source));
 
-        return new FbCounterRecordDto
-        {
-            StatusBits = source[0],
-            Mode = (SPLC_CounterMode)source[1],
-            PresetValue = RegisterCodec.DecodeInt32(source.Slice(2, 2)),
-            CurrentValue = RegisterCodec.DecodeInt32(source.Slice(4, 2)),
-            RetainTagIndex = source[6]
-        };
+        target.StatusBits = source[0];
+        target.Mode = (SPLC_CounterMode)source[1];
+        target.PresetValue = RegisterCodec.DecodeInt32(source.Slice(2, 2));
+        target.CurrentValue = RegisterCodec.DecodeInt32(source.Slice(4, 2));
+        target.RetainTagIndex = source[6];
     }
 }

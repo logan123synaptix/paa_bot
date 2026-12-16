@@ -163,24 +163,29 @@ public class EveryBlockComprehensiveUnitAndAutomationTests : IDisposable
         Assert.Equal(200, action.ActionParam);
         Assert.Equal("200", action.ActionParamText);
 
-        // Test 3: Auto-Revert đối kháng (Adversarial): Gõ số thực "25.5" vào biến nguyên INT32
+        // Test 3: Keep-Raw-Input + Red Error đối kháng (Adversarial): Gõ số thực "25.5" vào biến nguyên INT32
         action.ActionParamText = "25.5";
         action.CommitActionParam();
-        // Phải hoàn tác về giá trị đã commit hợp lệ gần nhất (200), không để lọt 25.5
+        // Phải giữ nguyên text lỗi để người dùng sửa, không ghi đè giá trị đã commit (200), và bật cờ lỗi
         Assert.Equal(200, action.ActionParam);
-        Assert.Equal("200", action.ActionParamText);
+        Assert.Equal("25.5", action.ActionParamText);
+        Assert.True(action.HasActionParamError);
+        Assert.True(action.HasError);
 
-        // Test 4: Auto-Revert khi gõ chữ rác "abc"
+        // Test 4: Keep-Raw-Input + Red Error khi gõ chữ rác "abc"
         action.ActionParamText = "abc";
         action.CommitActionParam();
         Assert.Equal(200, action.ActionParam);
-        Assert.Equal("200", action.ActionParamText);
+        Assert.Equal("abc", action.ActionParamText);
+        Assert.True(action.HasActionParamError);
+        Assert.True(action.HasError);
 
         // Test 5: Chuyển sang Tag số thực REAL / Float32
         var realTag = new TagModel { Name = "VREG_FLT", DataType = TagDataType.Float32, Index = 1, Kind = TagKind.VirtualRegister };
         action.TargetTag = realTag;
         action.ActionParamText = "45.25";
         action.CommitActionParam();
+        Assert.False(action.HasActionParamError);
         float expectedFloat = BitConverter.Int32BitsToSingle(action.ActionParam);
         Assert.Equal(45.25f, expectedFloat, 2);
     }
@@ -532,10 +537,10 @@ public class EveryBlockComprehensiveUnitAndAutomationTests : IDisposable
         Assert.True(http.HasUrlError);
         Assert.NotEmpty(http.UrlValidationError);
 
-        // URL vượt quá giới hạn bộ đệm MCU 128 ký tự -> giữ nguyên giá trị và báo lỗi tường minh
+        // URL vượt quá giới hạn bộ đệm MCU 87 ký tự -> giữ nguyên giá trị và báo lỗi tường minh
         http.Url = "http://very-long-domain-name-that-exceeds-mcu-buffer-limit-one-hundred-twenty-eight-bytes-in-option-a-http-slot-layout.com/test/endpoint";
         Assert.True(http.HasUrlError);
-        Assert.Contains("127", http.UrlValidationError);
+        Assert.Contains("87", http.UrlValidationError);
     }
 
     #endregion

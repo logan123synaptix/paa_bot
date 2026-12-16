@@ -243,8 +243,7 @@
                 <Button Content="{Binding [RtcBtnApply], Source={x:Static services:LocalizationService.Instance}}"
                         Command="{Binding SyncCommand}"
                         Style="{StaticResource BtnPrimary}"
-                        Padding="24,6" FontSize="12" FontWeight="SemiBold"
-                        IsDefault="True" />
+                        Padding="24,6" FontSize="12" FontWeight="SemiBold" />
             </StackPanel>
         </Grid>
     </Border>

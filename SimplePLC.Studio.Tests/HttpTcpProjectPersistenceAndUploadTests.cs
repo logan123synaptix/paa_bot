@@ -94,8 +94,6 @@ public class HttpTcpProjectPersistenceAndUploadTests
             RegistrationPayload = "GW_01",
             PayloadMode = "Custom",
             CustomTemplate = "VAL={val}",
-            FramingDelimiter = "Custom",
-            CustomDelimiterText = "|",
             DataTag = vreg1
         };
         logicEditor.Nodes.Add(tcpNode);
@@ -116,8 +114,6 @@ public class HttpTcpProjectPersistenceAndUploadTests
         Assert.Equal("GW_01", reloadedTcp.RegistrationPayload);
         Assert.Equal("Custom", reloadedTcp.PayloadMode);
         Assert.Equal("VAL={val}", reloadedTcp.CustomTemplate);
-        Assert.Equal("Custom", reloadedTcp.FramingDelimiter);
-        Assert.Equal("|", reloadedTcp.CustomDelimiterText);
         Assert.Same(vreg1, reloadedTcp.DataTag);
     }
 
@@ -140,8 +136,6 @@ public class HttpTcpProjectPersistenceAndUploadTests
         var tcpNode = new TcpClientNodeViewModel("10.0.0.50", 7000)
         {
             CustomTemplate = "TCP:{val}",
-            FramingDelimiter = "LF",
-            CustomDelimiterText = "\n",
             IsSelected = true
         };
 
@@ -161,7 +155,6 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
         var pastedTcp = Assert.IsType<TcpClientNodeViewModel>(logicEditor.Nodes[3]);
         Assert.Equal("TCP:{val}", pastedTcp.CustomTemplate);
-        Assert.Equal("LF", pastedTcp.FramingDelimiter);
     }
 
     [Fact]
@@ -239,7 +232,8 @@ public class HttpTcpProjectPersistenceAndUploadTests
         fakeClient.Simulator.SetHardwareCapabilities(
             SPLC_HardwareCapabilities.BASE_LOGIC |
             SPLC_HardwareCapabilities.HTTP_CLIENT |
-            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+            SPLC_HardwareCapabilities.TCP_CLIENT);
         await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
         AppServices.Instance.SetModbusClient(fakeClient);
         var prevProduct = AppServices.Instance.CurrentProduct;
@@ -250,7 +244,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
                 (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
                 new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
                 out var dtuProduct, out string? buildErr,
-                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM | SPLC_HardwareCapabilities.TCP_CLIENT);
             Assert.True(built, buildErr);
             AppServices.Instance.CurrentProduct = dtuProduct!;
 
@@ -283,7 +277,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             // Assert
             Assert.Equal(DeployState.Failed, deployVm.DeployState);
-            Assert.Contains("127", deployVm.PreflightSummary);
+            Assert.Contains("87", deployVm.PreflightSummary);
         }
         finally
         {
@@ -298,7 +292,8 @@ public class HttpTcpProjectPersistenceAndUploadTests
         fakeClient.Simulator.SetHardwareCapabilities(
             SPLC_HardwareCapabilities.BASE_LOGIC |
             SPLC_HardwareCapabilities.HTTP_CLIENT |
-            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+            SPLC_HardwareCapabilities.TCP_CLIENT);
         await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
         AppServices.Instance.SetModbusClient(fakeClient);
         var prevProduct = AppServices.Instance.CurrentProduct;
@@ -309,7 +304,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
                 (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
                 new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
                 out var dtuProduct, out string? buildErr,
-                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM | SPLC_HardwareCapabilities.TCP_CLIENT);
             Assert.True(built, buildErr);
             AppServices.Instance.CurrentProduct = dtuProduct!;
 
@@ -341,7 +336,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             Assert.Equal(DeployState.Failed, deployVm.DeployState);
             Assert.Contains("[DTU HTTP]", deployVm.PreflightSummary);
-            Assert.Contains("127", deployVm.PreflightSummary);
+            Assert.Contains("95", deployVm.PreflightSummary);
         }
         finally
         {
@@ -360,7 +355,8 @@ public class HttpTcpProjectPersistenceAndUploadTests
         fakeClient.Simulator.SetHardwareCapabilities(
             SPLC_HardwareCapabilities.BASE_LOGIC |
             SPLC_HardwareCapabilities.HTTP_CLIENT |
-            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+            SPLC_HardwareCapabilities.TCP_CLIENT);
         await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
         AppServices.Instance.SetModbusClient(fakeClient);
         var prevProduct = AppServices.Instance.CurrentProduct;
@@ -371,7 +367,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
                 (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
                 new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
                 out var dtuProduct, out string? buildErr,
-                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM | SPLC_HardwareCapabilities.TCP_CLIENT);
             Assert.True(built, buildErr);
             AppServices.Instance.CurrentProduct = dtuProduct!;
 
@@ -418,7 +414,8 @@ public class HttpTcpProjectPersistenceAndUploadTests
         fakeClient.Simulator.SetHardwareCapabilities(
             SPLC_HardwareCapabilities.BASE_LOGIC |
             SPLC_HardwareCapabilities.HTTP_CLIENT |
-            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+            SPLC_HardwareCapabilities.TCP_CLIENT);
         await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
         AppServices.Instance.SetModbusClient(fakeClient);
         var prevProduct = AppServices.Instance.CurrentProduct;
@@ -429,7 +426,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
                 (ushort)SPLC_DeviceClass.DTU, 1, 2, 2, 100, 124,
                 new ProductResourceProfile(8, 8, 4, 32, 32, 32, 8),
                 out var dtuProduct, out string? buildErr,
-                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+                hardwareCapabilities: SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM | SPLC_HardwareCapabilities.TCP_CLIENT);
             Assert.True(built, buildErr);
             AppServices.Instance.CurrentProduct = dtuProduct!;
 
@@ -439,9 +436,9 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             string url64 = "https://iot.synaptix.vn/" + new string('u', 40);      // exact 64
             string hdr56 = "X-Api-Key: " + new string('k', 45);                   // exact 56
-            string host64 = new string('s', 60) + ".net";                         // exact 64
-            string hb16 = new string('H', 16);                                    // exact 16
-            string reg32 = new string('R', 32);                                   // exact 32
+            string host63 = new string('s', 59) + ".net";                         // exact 63
+            string hb15 = new string('H', 15);                                    // exact 15
+            string reg31 = new string('R', 31);                                   // exact 31
 
             logicEditor.Nodes.Add(new HttpClientNodeViewModel(url64, "PUT")
             {
@@ -450,20 +447,20 @@ public class HttpTcpProjectPersistenceAndUploadTests
                 PeriodicIntervalSec = 20,
                 TriggerMode = "Periodic"
             });
-            logicEditor.Nodes.Add(new TcpClientNodeViewModel(host64, 9500)
+            logicEditor.Nodes.Add(new TcpClientNodeViewModel(host63, 9500)
             {
                 ReconnectDelaySec = 6,
                 HeartbeatIntervalSec = 25,
-                HeartbeatPayload = hb16,
-                RegistrationType = "PrependToEveryPacket",
-                RegistrationPayload = reg32
+                HeartbeatPayload = hb15,
+                RegistrationType = "OnConnect",
+                RegistrationPayload = reg31
             });
             logicEditor.CompileNow();
 
             var metadata = new ProjectMetadata
             {
                 DeviceClass = (ushort)SPLC_DeviceClass.DTU,
-                HardwareCapabilities = (uint)(SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM),
+                HardwareCapabilities = (uint)(SPLC_HardwareCapabilities.HTTP_CLIENT | SPLC_HardwareCapabilities.TRANSPARENT_STREAM | SPLC_HardwareCapabilities.TCP_CLIENT),
                 DtuConfig = new DtuConfigModel { Enabled = true, UplinkMode = "Http" }
             };
 
@@ -485,16 +482,16 @@ public class HttpTcpProjectPersistenceAndUploadTests
             var readHttp = await reader.ReadActiveHttpClientConfigsAsync(1);
             Assert.Single(readHttp);
             Assert.Equal(url64, readHttp[0].Url);
-            Assert.Equal(hdr56, readHttp[0].CustomHeaders);
+            Assert.Equal($"Content-Type: application/json\n{hdr56}", readHttp[0].CustomHeaders);
             Assert.Equal(DtuHttpMethod.Put, readHttp[0].Method);
 
             var readTcp = await reader.ReadActiveTcpClientConfigsAsync(1);
             Assert.Single(readTcp);
-            Assert.Equal(host64[..63], readTcp[0].RemoteHost);
+            Assert.Equal(host63, readTcp[0].RemoteHost);
             Assert.Equal((ushort)9500, readTcp[0].RemotePort);
-            Assert.Equal(hb16[..15], readTcp[0].HeartbeatPayload);
-            Assert.Equal(DtuTcpRegistrationType.PrependToEveryPacket, readTcp[0].RegistrationType);
-            Assert.Equal(reg32[..31], readTcp[0].RegistrationPayload);
+            Assert.Equal(hb15, readTcp[0].HeartbeatPayload);
+            Assert.Equal(DtuTcpRegistrationType.OnConnect, readTcp[0].RegistrationType);
+            Assert.Equal(reg31, readTcp[0].RegistrationPayload);
         }
         finally
         {
@@ -510,7 +507,8 @@ public class HttpTcpProjectPersistenceAndUploadTests
             SPLC_HardwareCapabilities.BASE_LOGIC |
             SPLC_HardwareCapabilities.MQTT_PUB |
             SPLC_HardwareCapabilities.HTTP_CLIENT |
-            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+            SPLC_HardwareCapabilities.TCP_CLIENT);
         await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
         AppServices.Instance.SetModbusClient(fakeClient);
         var prevProduct = AppServices.Instance.CurrentProduct;
@@ -530,17 +528,17 @@ public class HttpTcpProjectPersistenceAndUploadTests
             logicEditor.Nodes.Clear();
 
             var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
-            string url120 = "https://api.plant-edge.io/v2/ingest/line1/telemetry?" + new string('q', 71);
-            string hdr110 = "Authorization: Bearer " + new string('k', 88);
+            string url75 = "https://api.plant-edge.io/v2/ingest/line1?" + new string('q', 33);
+            string hdr60 = "Authorization: Bearer " + new string('k', 38);
 
-            var http1 = new HttpClientNodeViewModel(url120, "POST")
+            var http1 = new HttpClientNodeViewModel(url75, "POST")
             {
-                CustomHeaders = hdr110,
+                CustomHeaders = hdr60,
                 PayloadMode = "JSON",
                 TriggerMode = "Periodic",
                 PeriodicIntervalSec = 10
             };
-            http1.Fields.Add(new HttpPayloadFieldViewModel { Key = "temp_c", Unit = "C", Tag = vreg0 });
+            http1.Fields.Add(new HttpPayloadFieldViewModel { Key = "temp_c", Tag = vreg0 });
 
             var http2 = new HttpClientNodeViewModel("https://webhook.site/backup-hook", "PUT")
             {
@@ -583,11 +581,14 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
             var uploadedHttps = uploadedEditor.Nodes.OfType<HttpClientNodeViewModel>().ToList();
             Assert.Equal(2, uploadedHttps.Count);
-            Assert.Equal(url120, uploadedHttps[0].Url);
-            Assert.Equal(hdr110, uploadedHttps[0].CustomHeaders);
+            Assert.Equal(url75, uploadedHttps[0].Url);
+            Assert.Equal($"Content-Type: application/json\n{hdr60}", uploadedHttps[0].CustomHeaders);
+            Assert.Equal("JSON", uploadedHttps[0].PayloadMode);
             Assert.Single(uploadedHttps[0].Fields);
             Assert.Equal("temp_c", uploadedHttps[0].Fields[0].Key);
+            Assert.Equal(vreg0.Index, uploadedHttps[0].Fields[0].Tag?.Index);
             Assert.Equal("https://webhook.site/backup-hook", uploadedHttps[1].Url);
+            Assert.Equal("Custom", uploadedHttps[1].PayloadMode);
             Assert.Equal("{\"val\":{val}}", uploadedHttps[1].CustomTemplate);
             Assert.Equal(vreg0.Index, uploadedHttps[1].DataTag?.Index);
         }
@@ -595,6 +596,91 @@ public class HttpTcpProjectPersistenceAndUploadTests
         {
             AppServices.Instance.CurrentProduct = prevProduct;
         }
+    }
+
+    [Fact]
+    public void F6Upload_MqttPubFlatJson_ReconstructsFieldBuilderRows()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var vreg0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.VirtualRegister);
+        var ai0 = tagCatalog.AllTags.First(t => t.Kind == TagKind.AnalogInput);
+
+        var full = new FullDeviceConfigurationDto
+        {
+            MqttTelemetries = new[]
+            {
+                new MqttTelemetryConfigDto
+                {
+                    Topic = "factory/line1",
+                    PayloadMode = "Custom",
+                    CustomTemplate = "{\"device\":\"{device}\",\"ts\":{ts},\"values\":{\"temp\":{val1},\"flow\":{val2}}}",
+                    Fields = new List<MqttPayloadFieldDto>
+                    {
+                        new() { Key = $"tag_{ai0.Index}", TagIndex = (ushort)ai0.Index },
+                        new() { Key = $"tag_{vreg0.Index}", TagIndex = (ushort)vreg0.Index }
+                    }
+                }
+            }
+        };
+
+        var editor = new LogicEditorViewModel(tagCatalog);
+        editor.ReconstructFullGraphFromDevice(full, Array.Empty<RuleItemModel>());
+        var mqtt = Assert.Single(editor.Nodes.OfType<MqttPublishNodeViewModel>());
+        Assert.Equal("JSON", mqtt.PayloadMode);
+        Assert.True(mqtt.IncludeDevice);
+        Assert.True(mqtt.IncludeTimestamp);
+        Assert.True(mqtt.WrapValues);
+        Assert.Equal(2, mqtt.Fields.Count);
+        Assert.Equal("temp", mqtt.Fields[0].Key);
+        Assert.Equal(ai0.Index, mqtt.Fields[0].Tag?.Index);
+        Assert.Equal("flow", mqtt.Fields[1].Key);
+        Assert.Equal(vreg0.Index, mqtt.Fields[1].Tag?.Index);
+    }
+
+    [Fact]
+    public void HttpClientNode_CustomTemplate_SynchronizesVal1Val2ConnectorsAndCompilesWiredTags()
+    {
+        var tagCatalog = new TagCatalogViewModel();
+        var ai0 = tagCatalog.AllTags.First(t => t.Name == "AI0");
+        var vreg0 = tagCatalog.AllTags.First(t => t.Name == "VREG0");
+
+        var editor = new LogicEditorViewModel(tagCatalog) { DebounceDelayMs = 0 };
+        editor.Nodes.Clear();
+        editor.Connections.Clear();
+
+        var httpNode = new HttpClientNodeViewModel("http://192.168.1.50:8000/in", "POST")
+        {
+            PayloadMode = "Custom",
+            CustomTemplate = "{\"t\":{val1},\"h\":{val2}}"
+        };
+
+        Assert.Equal(2, httpNode.CustomConnectors.Count);
+        Assert.Contains(httpNode.InputConnectors, c => c.Title == "val1");
+        Assert.Contains(httpNode.InputConnectors, c => c.Title == "val2");
+        Assert.DoesNotContain(httpNode.InputConnectors, c => c == httpNode.DataConnector);
+
+        var inAi0 = new InputNodeViewModel(ai0);
+        var inVreg0 = new InputNodeViewModel(vreg0);
+        editor.Nodes.Add(httpNode);
+        editor.Nodes.Add(inAi0);
+        editor.Nodes.Add(inVreg0);
+
+        editor.CompleteConnection((inAi0.OutputConnectors[0], httpNode.CustomConnectors[0]));
+        editor.CompleteConnection((inVreg0.OutputConnectors[0], httpNode.CustomConnectors[1]));
+
+        var compiler = new SimplePLC.Studio.Services.RuleCompiler();
+        var result = compiler.Compile(editor.Nodes, editor.Connections, tagCatalog);
+        Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+
+        var slot = Assert.Single(result.Program!.HttpClientConfigs);
+        Assert.Equal(2, slot.Fields.Count);
+        Assert.Equal((ushort)ai0.Index, slot.Fields[0].TagIndex);
+        Assert.Equal((ushort)vreg0.Index, slot.Fields[1].TagIndex);
+
+        // Removing {val2} from CustomTemplate must automatically remove val2 pin
+        httpNode.CustomTemplate = "{\"t\":{val1}}";
+        Assert.Single(httpNode.CustomConnectors);
+        Assert.DoesNotContain(httpNode.InputConnectors, c => c.Title == "val2");
     }
 
     [Fact]
@@ -628,7 +714,8 @@ public class HttpTcpProjectPersistenceAndUploadTests
             SPLC_HardwareCapabilities.BASE_LOGIC |
             SPLC_HardwareCapabilities.MQTT_PUB |
             SPLC_HardwareCapabilities.HTTP_CLIENT |
-            SPLC_HardwareCapabilities.TRANSPARENT_STREAM);
+            SPLC_HardwareCapabilities.TRANSPARENT_STREAM |
+            SPLC_HardwareCapabilities.TCP_CLIENT);
         await fakeClient.ConnectAsync("SIMULATOR (VIRTUAL)");
         AppServices.Instance.SetModbusClient(fakeClient);
         var prevProduct = AppServices.Instance.CurrentProduct;
@@ -853,24 +940,28 @@ public class HttpTcpProjectPersistenceAndUploadTests
         {
             dialogVm.AddField();
         }
-        Assert.Equal(SimplePLC.Protocol.Constants.ModbusRegisterMap.HttpSlotMaxFields, dialogVm.Fields.Count);
+        Assert.Equal(SimplePLC.Domain.Models.BlockProtocolLimits.Default.MaxHttpFieldsPerSlot, dialogVm.Fields.Count);
 
-        // Adversarial invalid numbers -> Auto-Revert on LostFocus commit
+        // Adversarial invalid numbers -> Keep raw text + Red error + Hard Block on Apply
         dialogVm.TimeoutSecText = "25.5";
         dialogVm.CommitTimeoutSecCommand.Execute(null);
-        Assert.Equal("15", dialogVm.TimeoutSecText);
+        Assert.Equal("25.5", dialogVm.TimeoutSecText);
         Assert.Equal((ushort)15, dialogVm.TimeoutSec);
+        Assert.True(dialogVm.HasTimeoutSecError);
+        Assert.False(dialogVm.CanApply);
 
         dialogVm.PeriodicIntervalSecText = "abc";
         dialogVm.CommitPeriodicIntervalSecCommand.Execute(null);
-        Assert.Equal("30", dialogVm.PeriodicIntervalSecText);
+        Assert.Equal("abc", dialogVm.PeriodicIntervalSecText);
         Assert.Equal((ushort)30, dialogVm.PeriodicIntervalSec);
+        Assert.True(dialogVm.HasPeriodicIntervalSecError);
 
         // Tolerant normalization within valid 1..30s range: "25.0" -> "25"
         dialogVm.TimeoutSecText = "25.0";
         dialogVm.CommitTimeoutSecCommand.Execute(null);
         Assert.Equal("25", dialogVm.TimeoutSecText);
         Assert.Equal((ushort)25, dialogVm.TimeoutSec);
+        Assert.False(dialogVm.HasTimeoutSecError);
     }
 
     [Fact]
@@ -1014,18 +1105,18 @@ public class HttpTcpProjectPersistenceAndUploadTests
             out var dtuProduct, out _,
             hardwareCapabilities: SPLC_HardwareCapabilities.BASE_LOGIC | SPLC_HardwareCapabilities.HTTP_CLIENT));
 
-        string url127 = "https://api.synaptix.io/v3/" + new string('u', 127 - "https://api.synaptix.io/v3/".Length);
-        string hdr127 = "Authorization: Bearer " + new string('h', 127 - "Authorization: Bearer ".Length);
-        string tpl127 = "{\"v\":{val},\"p\":\"" + new string('t', 127 - "{\"v\":{val},\"p\":\"".Length - 2) + "\"}";
+        string url79 = "https://api.synaptix.io/v3/" + new string('u', 79 - "https://api.synaptix.io/v3/".Length);
+        string hdr63 = "Authorization: Bearer " + new string('h', 63 - "Authorization: Bearer ".Length);
+        string tpl512 = "{\"v\":{val1},\"p\":\"" + new string('t', 512 - "{\"v\":{val1},\"p\":\"".Length - 2) + "\"}";
 
         var editor = new LogicEditorViewModel(tagCatalog);
         editor.Nodes.Clear();
         editor.Connections.Clear();
 
-        var node = new HttpClientNodeViewModel(url127, "PUT")
+        var node = new HttpClientNodeViewModel(url79, "PUT")
         {
-            CustomHeaders = hdr127,
-            CustomTemplate = tpl127,
+            CustomHeaders = hdr63,
+            CustomTemplate = tpl512,
             TimeoutSec = 25,
             TriggerMode = "Periodic",
             PeriodicIntervalSec = 45,
@@ -1037,7 +1128,6 @@ public class HttpTcpProjectPersistenceAndUploadTests
             node.Fields.Add(new HttpPayloadFieldViewModel
             {
                 Key = $"k{i}",
-                Unit = "C",
                 Tag = realTags[i]
             });
         }
@@ -1056,9 +1146,9 @@ public class HttpTcpProjectPersistenceAndUploadTests
         var compileRes = compiler.Compile(reloadedEditor.Nodes, reloadedEditor.Connections, tagCatalog, dtuProduct!);
         Assert.True(compileRes.IsValid, string.Join("; ", compileRes.Diagnostics.Select(d => d.Message)));
         var slot = Assert.Single(compileRes.Program!.HttpClientConfigs);
-        Assert.Equal(url127, slot.Url);
-        Assert.Equal(hdr127, slot.CustomHeaders);
-        Assert.Equal(tpl127, slot.CustomTemplate);
+        Assert.Equal(url79, slot.Url);
+        Assert.Equal(hdr63, slot.CustomHeaders);
+        Assert.Contains("\"k0\":{val1}", slot.CustomTemplate);
         Assert.Equal((ushort)25, slot.TimeoutSec);
         Assert.Equal((ushort)45, slot.PeriodicIntervalSec);
         Assert.Equal(8, slot.Fields.Count);
@@ -1148,36 +1238,41 @@ public class HttpTcpProjectPersistenceAndUploadTests
     }
 
     [Fact]
-    public void MqttTelemetryCodec_EncodeHttpBlock_EnforcesNulTerminatorForFieldKey15AndUnit5()
+    public void MqttTelemetryCodec_EncodeHttpBlock_EnforcesNulTerminatorFor79UrlAnd95HeadersWindow()
     {
+        string overUrl = new string('u', 90);
+        string overHdr = new string('h', 110);
         var dto = new HttpClientSlotConfigDto
         {
             BlockIndex = 0,
             Enabled = true,
-            Url = "http://api.example.com/v1/telemetry",
-            Fields =
-            {
-                new HttpClientFieldSlotDto("1234567890123456", "123456", 0)
-            }
+            Url = overUrl,
+            CustomHeaders = overHdr
         };
 
         var regs = new ushort[SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttRegistersPerBlock];
-        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpBlock(dto, regs);
+        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpBlock(dto, regs, httpUrlMaxChars: 87);
 
-        int fieldBase = SimplePLC.Protocol.Constants.ModbusRegisterMap.HttpSlotFieldsOffsetRegisters;
-        // Key occupies 8 regs (16B): last byte (low byte of reg +7) must be 0x00 NUL terminator
-        Assert.Equal(0, regs[fieldBase + 7] & 0x00FF);
-        // Unit occupies 3 regs (6B): last byte (low byte of reg +10) must be 0x00 NUL terminator
-        Assert.Equal(0, regs[fieldBase + 10] & 0x00FF);
+        var hdrRegs = new ushort[48];
+        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpHeadersWindow(dto.CustomHeaders, hdrRegs, maxChars: 95);
+
+        // URL occupies 44 regs (88B) at +20..+63: low byte of last reg (+63) must be 0x00 NUL terminator
+        Assert.Equal(0, regs[20 + 43] & 0x00FF);
+        // Headers occupy 48 regs (96B): low byte of last reg (+47) must be 0x00 NUL terminator
+        Assert.Equal(0, hdrRegs[47] & 0x00FF);
 
         var decoded = SimplePLC.Protocol.Codec.MqttTelemetryCodec.DecodeHttpBlock(regs, 0);
-        Assert.Single(decoded.Fields);
-        Assert.Equal("123456789012345", decoded.Fields[0].Key);
-        Assert.Equal("12345", decoded.Fields[0].Unit);
+        // Use a custom Content-Type so DecodeHttpHeadersWindow does not prepend Content-Type: application/json
+        var ctHdrRegs = new ushort[48];
+        string overCtHdr = "Content-Type: text/plain\nAuthorization: " + new string('k', 70);
+        SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpHeadersWindow(overCtHdr, ctHdrRegs, maxChars: 95);
+        decoded.CustomHeaders = SimplePLC.Protocol.Codec.MqttTelemetryCodec.DecodeHttpHeadersWindow(ctHdrRegs);
+        Assert.Equal(87, decoded.Url.Length);
+        Assert.Equal(95, decoded.CustomHeaders.Length);
     }
 
     [Fact]
-    public void RuleCompiler_TcpClientNodes_Allows4AndRejects5thWithCapacityError()
+    public void RuleCompiler_TcpClientNodes_Allows2AndRejects3rdWithCapacityError()
     {
         bool built = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
             (ushort)SPLC_DeviceClass.GATEWAY, 1, 2, 3, 100, 124,
@@ -1193,7 +1288,7 @@ public class HttpTcpProjectPersistenceAndUploadTests
 
         var compiler = new SimplePLC.Studio.Services.RuleCompiler();
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 2; i++)
         {
             logicEditor.Nodes.Add(new TcpClientNodeViewModel($"192.168.1.{100 + i}", (ushort)(9000 + i)));
         }
@@ -1201,9 +1296,9 @@ public class HttpTcpProjectPersistenceAndUploadTests
         var okResult = compiler.Compile(logicEditor.Nodes, logicEditor.Connections, tagCatalog, gatewayProduct!);
         Assert.DoesNotContain(okResult.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
         Assert.NotNull(okResult.Program);
-        Assert.Equal(4, okResult.Program!.TcpClientConfigs.Count);
+        Assert.Equal(2, okResult.Program!.TcpClientConfigs.Count);
 
-        logicEditor.Nodes.Add(new TcpClientNodeViewModel("192.168.1.104", 9004));
+        logicEditor.Nodes.Add(new TcpClientNodeViewModel("192.168.1.102", 9002));
         var failResult = compiler.Compile(logicEditor.Nodes, logicEditor.Connections, tagCatalog, gatewayProduct!);
         Assert.Contains(failResult.Diagnostics, d => d.Severity == SimplePLC.Studio.Models.DiagnosticSeverity.Error);
     }

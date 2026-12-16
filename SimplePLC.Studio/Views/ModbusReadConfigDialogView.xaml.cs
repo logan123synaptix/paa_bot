@@ -15,7 +15,7 @@ public partial class ModbusReadConfigDialogView : Window
     {
         if (DataContext is ModbusReadConfigDialogViewModel vm)
         {
-            vm.Apply();
+            if (!vm.TryApply()) return;
             DialogResult = true;
         }
         Close();

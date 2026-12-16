@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SimplePLC.Application.Abstractions;
+using SimplePLC.Domain.Models;
 using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Dto;
 using SimplePLC.Studio.Models;
@@ -25,10 +26,10 @@ public class WifiConfigViewModelTests
         public ushort LastTriggeredCommand { get; private set; }
         public bool WriteConfigCalled { get; private set; }
 
-        public Task<WifiConfigDto> ReadWifiConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+        public Task<WifiConfigDto> ReadWifiConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
             => Task.FromResult(CurrentConfig);
 
-        public Task WriteWifiConfigAsync(byte slaveId, WifiConfigDto config, CancellationToken cancellationToken = default)
+        public Task WriteWifiConfigAsync(byte slaveId, WifiConfigDto config, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
         {
             WriteConfigCalled = true;
             CurrentConfig.Enabled = config.Enabled;
@@ -43,16 +44,16 @@ public class WifiConfigViewModelTests
             return Task.CompletedTask;
         }
 
-        public Task TriggerWifiCommandAsync(byte slaveId, ushort command, CancellationToken cancellationToken = default)
+        public Task TriggerWifiCommandAsync(byte slaveId, ushort command, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
         {
             LastTriggeredCommand = command;
             return Task.CompletedTask;
         }
 
-        public Task<WifiScanControlDto> ReadWifiScanStatusAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+        public Task<WifiScanControlDto> ReadWifiScanStatusAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
             => Task.FromResult(ScanControl);
 
-        public Task<IReadOnlyList<WifiApInfoDto>> ReadWifiScanResultsAsync(byte slaveId = 1, ushort count = 8, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<WifiApInfoDto>> ReadWifiScanResultsAsync(byte slaveId = 1, ushort count = 8, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
             => Task.FromResult<IReadOnlyList<WifiApInfoDto>>(ScanResults);
     }
 

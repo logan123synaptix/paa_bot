@@ -1042,25 +1042,25 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
                 {
 
-                    var promptResult = System.Windows.MessageBox.Show(
+                    var promptResult = AppServices.Instance.DialogService.ShowMessage(
 
                         LocalizationService.Instance["LiveWatchRetainDirtyNotice"],
 
                         LocalizationService.Instance["LiveWatchRetainDirtyBadge"],
 
-                        System.Windows.MessageBoxButton.YesNoCancel,
+                        DialogButtons.YesNoCancel,
 
-                        System.Windows.MessageBoxImage.Warning);
+                        DialogIcon.Warning);
 
 
 
-                    if (promptResult == System.Windows.MessageBoxResult.Cancel)
+                    if (promptResult == DialogOutcome.Cancel)
 
                         return;
 
 
 
-                    if (promptResult == System.Windows.MessageBoxResult.Yes)
+                    if (promptResult == DialogOutcome.Yes)
 
                     {
 
@@ -1068,7 +1068,7 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
                     }
 
-                    else if (promptResult == System.Windows.MessageBoxResult.No)
+                    else if (promptResult == DialogOutcome.No)
 
                     {
 
@@ -1100,19 +1100,19 @@ public partial class LiveWatchViewModel : ObservableObject, IDisposable
 
             {
 
-                var confirmResult = System.Windows.MessageBox.Show(
+                var confirmResult = AppServices.Instance.DialogService.ShowMessage(
 
                     LocalizationService.Instance["LiveWatchConfirmEnterManual"],
 
                     LocalizationService.Instance["LiveWatchConfirmEnterManualTitle"],
 
-                    System.Windows.MessageBoxButton.YesNo,
+                    DialogButtons.YesNo,
 
-                    System.Windows.MessageBoxImage.Warning);
+                    DialogIcon.Warning);
 
 
 
-                if (confirmResult == System.Windows.MessageBoxResult.Yes)
+                if (confirmResult == DialogOutcome.Yes)
 
                 {
 

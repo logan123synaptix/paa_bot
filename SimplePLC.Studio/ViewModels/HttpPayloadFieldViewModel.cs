@@ -43,23 +43,32 @@ public partial class HttpPayloadFieldViewModel : ObservableObject
     public string DataTypeText => Tag?.DataTypeText ?? "—";
 
     /// <summary>
+    /// Cho biết chân kết nối tương ứng trên Logic Graph đang được nối dây hay không.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDelete))]
+    private bool _isWiredFromCanvas;
+
+    /// <summary>
+    /// Cho phép xóa trường dữ liệu khi chưa bị khóa bởi dây nối trên Logic Graph.
+    /// </summary>
+    public bool CanDelete => !IsWiredFromCanvas;
+
+    /// <summary>
     /// Chân kết nối động tương ứng với trường dữ liệu này trên sơ đồ FBD (chế độ JSON Fields).
     /// </summary>
     public ConnectorViewModel? Connector { get; set; }
 
     /// <summary>
-    /// Khởi tạo một đối tượng trường dữ liệu HTTP Payload.
+    /// Khởi tạo một đối tượng trường dữ liệu HTTP/TCP Payload.
     /// </summary>
-    /// <param name="key">Tên trường JSON.</param>
-    /// <param name="tag">Tag nguồn dữ liệu.</param>
-    /// <param name="unit">Đơn vị đo lường.</param>
-    /// <param name="onChanged">Callback kích hoạt khi thông số thay đổi.</param>
-    public HttpPayloadFieldViewModel(string key = "", TagModel? tag = null, string unit = "", Action? onChanged = null)
+    public HttpPayloadFieldViewModel(string key = "", TagModel? tag = null, string unit = "", Action? onChanged = null, bool isWiredFromCanvas = false)
     {
         _key = key;
         _tag = tag;
         _unit = unit;
         _onChangedCallback = onChanged;
+        _isWiredFromCanvas = isWiredFromCanvas;
     }
 
     partial void OnKeyChanged(string value) => _onChangedCallback?.Invoke();

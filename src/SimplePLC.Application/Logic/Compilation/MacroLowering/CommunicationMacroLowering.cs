@@ -102,7 +102,7 @@ public static class CommunicationMacroLowering
                 tcpSlot.SendTagIndex = tcpNode.TcpClientData.SendTagIndex;
             }
 
-            LowerDtuTriggerPin(graph, product, nodeMap, tcpNode, new[] { "Send" },
+            LowerDtuTriggerPin(graph, product, nodeMap, tcpNode, new[] { "Trig", "Send" },
                 () => tcpSlot.SendTagIndex,
                 v =>
                 {
@@ -122,6 +122,14 @@ public static class CommunicationMacroLowering
                 {
                     tcpSlot.ConnectedTagIndex = v;
                     if (tcpNode.TcpClientData != null) tcpNode.TcpClientData.ConnectedTagIndex = v;
+                },
+                "TCP", usedTags, candidateRules, diagnostics);
+            LowerStatusOutputPin(graph, product, nodeMap, tcpNode, new[] { "Busy" }, TriggerKind.OnRise,
+                () => tcpSlot.BusyTagIndex,
+                v =>
+                {
+                    tcpSlot.BusyTagIndex = v;
+                    if (tcpNode.TcpClientData != null) tcpNode.TcpClientData.BusyTagIndex = v;
                 },
                 "TCP", usedTags, candidateRules, diagnostics);
             LowerStatusOutputPin(graph, product, nodeMap, tcpNode, new[] { "Done" }, TriggerKind.OnRise,
@@ -217,7 +225,7 @@ public static class CommunicationMacroLowering
             string macroId = $"{mqttNode.Id}_EN";
 
             // Rule 0: Auto-reset VFLAG_en = 0 (ordered BEFORE Set rule so Set pulse survives to end of Rule Engine scan)
-            var resetTrigger = new TriggerModel(scratchVflag, TriggerKind.OnRise);
+            var resetTrigger = new TriggerModel(scratchVflag, TriggerKind.OnChange, thresholdLo: 0) { CompareOp = CompareOperator.NotEqual };
             var resetAction = new ActionModel(scratchVflag, ActionKind.SetTag, 0);
             var resetOrigin = new GeneratedRuleOrigin(mqttNode.Id, macroId, "MQTT_PUB", 0, $"{labelPrefix} (EN Reset)");
             candidateRules.Add(new CandidateRule(mqttNode, resetTrigger, resetAction, GuardModel.Empty, $"{labelPrefix}_EN_RESET", resetOrigin));
@@ -291,7 +299,7 @@ public static class CommunicationMacroLowering
         string macroId = $"{targetNode.Id}_{portUpper}";
 
         // Rule 0: Auto-reset VFLAG = 0 (ordered BEFORE Set rule so Set pulse survives to end of Rule Engine scan)
-        var resetTrigger = new TriggerModel(scratchVflag, TriggerKind.OnRise);
+        var resetTrigger = new TriggerModel(scratchVflag, TriggerKind.OnChange, thresholdLo: 0) { CompareOp = CompareOperator.NotEqual };
         var resetAction = new ActionModel(scratchVflag, ActionKind.SetTag, 0);
         var resetOrigin = new GeneratedRuleOrigin(targetNode.Id, macroId, macroType, 0, $"{labelPrefix} ({portNames[0]} Reset)");
         candidateRules.Add(new CandidateRule(targetNode, resetTrigger, resetAction, GuardModel.Empty, $"{labelPrefix}_{portUpper}_RESET", resetOrigin));

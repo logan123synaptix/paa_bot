@@ -117,8 +117,13 @@ public sealed class MqttAndHttpGoldenWireTests
     [Fact]
     public void MqttPayloadLengthCalculator_ValsAndUnitTokens_RespectContractAndOverflowLimit()
     {
-        var (_, worstUnit, _) = MqttPayloadLengthCalculator.Calculate("{\"u\":\"{unit}\"}");
-        Assert.True(worstUnit >= 24);
+        // {vals} with 8 tags = 8*12 + 7 = 103 chars; + 8 literal chars = 111
+        var (_, worstVals8, _) = MqttPayloadLengthCalculator.Calculate("{\"v\":[{vals}]}", tagCount: 8);
+        Assert.Equal(111, worstVals8);
+
+        // {unit} is no longer expanded as a firmware token (treated as literal 6 chars)
+        var (staticUnit, worstUnit, _) = MqttPayloadLengthCalculator.Calculate("{\"u\":\"{unit}\"}");
+        Assert.Equal(staticUnit, worstUnit);
 
         string longTemplate = new string('a', 505) + "{val}";
         var (_, worstOverflow, exceeded) = MqttPayloadLengthCalculator.Calculate(longTemplate);
@@ -167,24 +172,25 @@ public sealed class MqttAndHttpGoldenWireTests
         ushort[] regs = new ushort[320];
         MqttTelemetryCodec.EncodeHttpBlock(dto, regs);
 
-        // Literal bitmask per SPLC-SPEC-OUTBOUND-V3 (anti-self-mocking):
-        // bit0=Enabled(0x0001) | bit1..2=Put(2<<1=0x0004) | bit3=Periodic(1<<3=0x0008) | bit4..5=Custom(1<<4=0x0010) | bit8..10=BlockKind_Http(1<<8=0x0100)
-        Assert.Equal((ushort)0x011D, regs[0]);
+        // Literal bitmask matching MQTT Pub PayloadMode (2 = Custom):
+        // bit0=Enabled(0x0001) | bit1..2=Put(2<<1=0x0004) | bit3=Periodic(1<<3=0x0008) | bit4..5=Custom(2<<4=0x0020) | bit8..10=BlockKind_Http(1<<8=0x0100)
+        Assert.Equal((ushort)0x012D, regs[0]);
         Assert.Equal((ushort)2, regs[1]);
         Assert.Equal((ushort)30, regs[2]);
         Assert.Equal((ushort)15, regs[3]);
         Assert.Equal((ushort)20, regs[4]);
         Assert.Equal((ushort)32, regs[5]);
         Assert.Equal((ushort)1, regs[6]);
-        Assert.Equal((ushort)0xFFFF, regs[7]); // TagIndices[8] unused for HTTP_CLIENT (no duplicate with Fields)
+        Assert.Equal((ushort)13, regs[7]); // TagIndices[0] = 13 (unified with MQTT_PUB)
         Assert.Equal((ushort)8, regs[15]);
         Assert.Equal((ushort)9, regs[16]);
-        Assert.Equal((ushort)12, regs[17]);
+        Assert.Equal((ushort)0, regs[17]); // +17 is tag_decimals = 0 (V3)
 
-        // Packed Big-Endian ASCII starting bytes at fixed Option A offsets:
-        Assert.Equal((ushort)0x6874, regs[32]);  // "ht" in Url (+32..+95)
-        Assert.Equal((ushort)0x582D, regs[96]);  // "X-" in CustomHeaders (+96..+159)
-        Assert.Equal((ushort)0x7B22, regs[160]); // "{\"" in CustomTemplate (+160..+223)
+        // Packed Big-Endian ASCII starting bytes at unified V3 offsets:
+        Assert.Equal((ushort)0, regs[18]);       // +18 Reserved = 0
+        Assert.Equal((ushort)0, regs[19]);       // +19 Reserved = 0
+        Assert.Equal((ushort)0x6874, regs[20]);  // "ht" in Url (+20..+63, 44 regs / 87 chars + NUL)
+        Assert.Equal((ushort)0x7B22, regs[64]);  // "{\"" in CustomTemplate (+64..+319)
     }
 
     [Fact]
@@ -205,14 +211,24 @@ public sealed class MqttAndHttpGoldenWireTests
         ushort[] regs = new ushort[ModbusRegisterMap.MqttRegistersPerBlock];
         MqttTelemetryCodec.EncodeHttpBlock(dto, regs);
 
+        ushort[] hdrRegs = new ushort[48];
+        MqttTelemetryCodec.EncodeHttpHeadersWindow(dto.CustomHeaders, hdrRegs, maxChars: 95);
+
         Assert.Equal(1, MqttTelemetryCodec.ReadOutboundBlockKind(regs[0]));
         Assert.True((regs[0] & 0x0040) != 0); // b6 = UseMtls
         Assert.True((regs[0] & 0x0080) != 0); // b7 = CaSource
 
         var decoded = MqttTelemetryCodec.DecodeHttpBlock(regs);
+        decoded.CustomHeaders = MqttTelemetryCodec.DecodeHttpHeadersWindow(hdrRegs);
         Assert.True(decoded.UseMtls);
         Assert.Equal((byte)1, decoded.CaSource);
         Assert.Equal("http://api.synaptix.local/ingest", decoded.Url);
-        Assert.Equal("X-Test: 1", decoded.CustomHeaders);
+        Assert.Equal("Content-Type: application/json\nX-Test: 1", decoded.CustomHeaders);
+
+        // Verify default Content-Type: application/json is omitted on wire and restored on F6 decode
+        ushort[] defaultCtRegs = new ushort[48];
+        MqttTelemetryCodec.EncodeHttpHeadersWindow("Content-Type: application/json", defaultCtRegs, maxChars: 95);
+        Assert.All(defaultCtRegs, r => Assert.Equal((ushort)0, r));
+        Assert.Equal("Content-Type: application/json", MqttTelemetryCodec.DecodeHttpHeadersWindow(defaultCtRegs));
     }
 }

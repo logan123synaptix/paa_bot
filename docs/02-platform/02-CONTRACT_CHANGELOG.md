@@ -1,5 +1,14 @@
 # SimplePLC Platform Contract Changelog
 
+## [2.17.1 / Studio v2.15.26..v2.15.29] - 2026-12-15 (SECURE TUNNEL CHUNKING, BLOCKPROTOCOLLIMITS, HTTP V3 0x3900..0x3BFF & 87-CHAR URL)
+- **HTTP Client V3 Memory Alignment & `BlockProtocolLimits` (`v2.15.28`–`v2.15.29`):**
+  - Introduced `BlockProtocolLimits` (`SimplePLC.Domain/Models/BlockProtocolLimits.cs`) as Single Source of Truth for block capacities and string limits (`HttpUrlMaxChars = 87`, `HttpHeadersMaxChars = 95`, `HttpBodyMaxChars = 512`, `HttpFieldKeyMaxChars = 15`, `HttpFieldUnitMaxChars = 5`).
+  - Allocated `0x3900..0x3BFF` (`16 × 48` regs) for `HTTP_CLIENT` Custom Headers (`95 chars + NUL`), aligned HTTP `Url` to `87 chars` (`+20..+63`, 44 regs), merged HTTP `CustomTemplate` into the `512`-byte Outbound template buffer (`+64..+319`), and fixed Visual Field Builder live preview.
+- **Auto-Chunked Secure Tunnel & `TCP_CLIENT` Partition (`v2.15.26`–`v2.15.27`, `626c58b`):**
+  - Added automatic chunking for Secure Tunnel `FC03`/`FC16` transfers and `WifiClient` hardening (`0e874b7`).
+  - Added 4-Slot `TCP_CLIENT` partition (`TcpClientCodec`, `TcpClientSlotConfigDto`) and Outbound V3 adversarial tests; note `16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md` assigns `0x3900..0x3BFF` to HTTP Custom Headers and defers `TCP_CLIENT` to a non-overlapping range.
+  - Excluded physical COM HILT tests from hermetic CI/CD pipeline (`626c58b`).
+
 ## [2.17.0 / Studio v2.15.25] - 2026-12-11 (UNIFIED OUTBOUND V3, WIREPROFILE V3, HTTP 127-CHAR LIMITS & LEGACY DTU HTTP REMOVAL)
 - **Unified 16-Slot Outbound V3 (`WireProfileV3`, `0x2000..0x38E5`, `16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`, `02-SPLC_SPEC_OUTBOUND_MQTT_HTTP_001_ICD.md`):**
   - Consolidated `MQTT_PUB` and `HTTP_CLIENT` into a shared 16-slot Outbound pool at `0x2000..0x33FF` (`BlockKind = 0` MQTT, `BlockKind = 1` HTTP), shifting `MQTT_SUB` (`8` blocks) to `0x3400..0x37FF` and MQTT Broker / LWT / TLS / Commit to `0x3800..0x38E5`.

@@ -12,6 +12,11 @@ using SimplePLC.Domain.Enums;
 namespace SimplePLC.Studio.ViewModels;
 
 /// <summary>
+/// Mô tả lỗi nhập liệu trên một ô cấu hình của Node (dùng để hiển thị viền đỏ và chặn Compile/Flash).
+/// </summary>
+public readonly record struct NodeInputValidationError(string FieldName, string RawText, string Message);
+
+/// <summary>
 /// Trạng thái trực quan giám sát thời gian thực của các node đồ họa trên Logic Graph.
 /// </summary>
 public enum NodeLiveVisualState
@@ -67,6 +72,37 @@ public abstract partial class GraphNodeViewModel : ObservableObject, IDisposable
     /// Thứ tự lớp hiển thị (Z-Index) trên Canvas (Group = -1, Node = 0, Comment = 1).
     /// </summary>
     public virtual int CanvasZIndex => 0;
+
+    /// <summary>
+    /// Cho biết chân đầu vào chính trên Logic Graph đang được nối dây hay không.
+    /// </summary>
+    public virtual bool IsInputWiredFromCanvas => InputConnectors.FirstOrDefault()?.IsConnected == true;
+
+    /// <summary>
+    /// Cho phép chọn Input Tag thủ công trong Inspector/Dialog khi chân đầu vào chưa nối dây.
+    /// </summary>
+    public bool CanSelectInputTag => !IsInputWiredFromCanvas;
+
+    /// <summary>
+    /// Cho biết chân đầu ra chính trên Logic Graph đang được nối dây hay không.
+    /// </summary>
+    public virtual bool IsOutputWiredFromCanvas => OutputConnectors.FirstOrDefault()?.IsConnected == true;
+
+    /// <summary>
+    /// Cho phép chọn Output Tag thủ công trong Inspector/Dialog khi chân đầu ra chưa nối dây.
+    /// </summary>
+    public bool CanSelectOutputTag => !IsOutputWiredFromCanvas;
+
+    /// <summary>
+    /// Thông báo cập nhật trạng thái khóa Tag khi trạng thái nối dây của Connector thay đổi.
+    /// </summary>
+    public virtual void NotifyConnectorWiredStateChanged()
+    {
+        OnPropertyChanged(nameof(IsInputWiredFromCanvas));
+        OnPropertyChanged(nameof(CanSelectInputTag));
+        OnPropertyChanged(nameof(IsOutputWiredFromCanvas));
+        OnPropertyChanged(nameof(CanSelectOutputTag));
+    }
 
     [ObservableProperty]
     private bool _isVisibleOnCanvas = true;
@@ -144,6 +180,38 @@ public abstract partial class GraphNodeViewModel : ObservableObject, IDisposable
         ErrorField = string.Empty;
         foreach (var c in InputConnectors) c.ClearDiagnostics();
         foreach (var c in OutputConnectors) c.ClearDiagnostics();
+    }
+
+    /// <summary>
+    /// Danh sách lỗi nhập liệu đang tồn tại trên các ô cấu hình của Node (giữ nguyên text sai để chặn Compile/Flash).
+    /// </summary>
+    public virtual IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+        => Enumerable.Empty<NodeInputValidationError>();
+
+    /// <summary>
+    /// True nếu Node đang có ít nhất một ô nhập liệu không hợp lệ.
+    /// </summary>
+    public virtual bool HasInputValidationError => GetInputValidationErrors().Any();
+
+    /// <summary>
+    /// Đồng bộ trạng thái viền đỏ trên Node khi người dùng sửa trực tiếp trên Inspector.
+    /// </summary>
+    protected void SyncNodeInputErrorState()
+    {
+        var first = GetInputValidationErrors().FirstOrDefault();
+        if (!string.IsNullOrEmpty(first.FieldName))
+        {
+            HasError = true;
+            ErrorField = first.FieldName;
+            ErrorMessage = first.Message;
+        }
+        else if (!string.IsNullOrEmpty(ErrorField))
+        {
+            HasError = false;
+            ErrorField = string.Empty;
+            ErrorMessage = string.Empty;
+        }
+        OnPropertyChanged(nameof(HasInputValidationError));
     }
 
     [ObservableProperty]
@@ -640,12 +708,22 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
                 ThresholdHi = 1700;
             }
         }
+        _isSyncingTimeWindowTexts = true;
+        try
+        {
+            TimeStartHourText = TimeStartHour.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            TimeStartMinuteText = TimeStartMinute.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            TimeEndHourText = TimeEndHour.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            TimeEndMinuteText = TimeEndMinute.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        finally { _isSyncingTimeWindowTexts = false; }
         OnPropertyChanged(nameof(TimeStartHour));
         OnPropertyChanged(nameof(TimeStartMinute));
         OnPropertyChanged(nameof(TimeEndHour));
         OnPropertyChanged(nameof(TimeEndMinute));
         OnPropertyChanged(nameof(TimeStartFormatted));
         OnPropertyChanged(nameof(TimeEndFormatted));
+        SyncNodeInputErrorState();
     }
 
     [ObservableProperty]
@@ -654,6 +732,59 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(TriggerParamText))]
     [NotifyPropertyChangedFor(nameof(TriggerStatusPillText))]
     private uint _forMs = 0;
+
+    [ObservableProperty]
+    private bool _hasForMsError;
+
+    [ObservableProperty]
+    private string _forMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _forMsText = "0";
+
+    partial void OnForMsTextChanged(string value) => ValidateForMs(normalizeIfValid: false);
+
+    partial void OnForMsChanged(uint value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (ForMsText != text) ForMsText = text;
+    }
+
+    private void ValidateForMs(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedUInt(ForMsText, ForMs, 0, 86_400_000);
+        HasForMsError = !res.IsValid;
+        ForMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            ForMs = res.Value;
+            if (normalizeIfValid && ForMsText != res.DisplayText) ForMsText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitForMs() => ValidateForMs(normalizeIfValid: true);
+
+    public override IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (HasForMsError)
+            yield return new NodeInputValidationError("ForMs", ForMsText, ForMsErrorMessage);
+        if (TriggerType == TriggerType.TIME_WINDOW)
+        {
+            if (HasTimeStartHourError)
+                yield return new NodeInputValidationError("TimeStartHour", TimeStartHourText, TimeStartHourErrorMessage);
+            if (HasTimeStartMinuteError)
+                yield return new NodeInputValidationError("TimeStartMinute", TimeStartMinuteText, TimeStartMinuteErrorMessage);
+            if (!IsTimePointInTime)
+            {
+                if (HasTimeEndHourError)
+                    yield return new NodeInputValidationError("TimeEndHour", TimeEndHourText, TimeEndHourErrorMessage);
+                if (HasTimeEndMinuteError)
+                    yield return new NodeInputValidationError("TimeEndMinute", TimeEndMinuteText, TimeEndMinuteErrorMessage);
+            }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SimStatusText))]
@@ -857,6 +988,102 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
         }
     }
 
+    private bool _isSyncingTimeWindowTexts;
+
+    [ObservableProperty]
+    private bool _hasTimeStartHourError;
+
+    [ObservableProperty]
+    private string _timeStartHourErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _timeStartHourText = "0";
+
+    partial void OnTimeStartHourTextChanged(string value) => ValidateTimeWindowPart(value, TimeStartHour, 0, 23, v => TimeStartHour = v, e => HasTimeStartHourError = e, m => TimeStartHourErrorMessage = m, normalizeIfValid: false, t => TimeStartHourText = t);
+
+    [RelayCommand]
+    public void CommitTimeStartHour() => ValidateTimeWindowPart(TimeStartHourText, TimeStartHour, 0, 23, v => TimeStartHour = v, e => HasTimeStartHourError = e, m => TimeStartHourErrorMessage = m, normalizeIfValid: true, t => TimeStartHourText = t);
+
+    [ObservableProperty]
+    private bool _hasTimeStartMinuteError;
+
+    [ObservableProperty]
+    private string _timeStartMinuteErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _timeStartMinuteText = "0";
+
+    partial void OnTimeStartMinuteTextChanged(string value) => ValidateTimeWindowPart(value, TimeStartMinute, 0, 59, v => TimeStartMinute = v, e => HasTimeStartMinuteError = e, m => TimeStartMinuteErrorMessage = m, normalizeIfValid: false, t => TimeStartMinuteText = t);
+
+    [RelayCommand]
+    public void CommitTimeStartMinute() => ValidateTimeWindowPart(TimeStartMinuteText, TimeStartMinute, 0, 59, v => TimeStartMinute = v, e => HasTimeStartMinuteError = e, m => TimeStartMinuteErrorMessage = m, normalizeIfValid: true, t => TimeStartMinuteText = t);
+
+    [ObservableProperty]
+    private bool _hasTimeEndHourError;
+
+    [ObservableProperty]
+    private string _timeEndHourErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _timeEndHourText = "0";
+
+    partial void OnTimeEndHourTextChanged(string value) => ValidateTimeWindowPart(value, TimeEndHour, 0, 23, v => TimeEndHour = v, e => HasTimeEndHourError = e, m => TimeEndHourErrorMessage = m, normalizeIfValid: false, t => TimeEndHourText = t);
+
+    [RelayCommand]
+    public void CommitTimeEndHour() => ValidateTimeWindowPart(TimeEndHourText, TimeEndHour, 0, 23, v => TimeEndHour = v, e => HasTimeEndHourError = e, m => TimeEndHourErrorMessage = m, normalizeIfValid: true, t => TimeEndHourText = t);
+
+    [ObservableProperty]
+    private bool _hasTimeEndMinuteError;
+
+    [ObservableProperty]
+    private string _timeEndMinuteErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _timeEndMinuteText = "0";
+
+    partial void OnTimeEndMinuteTextChanged(string value) => ValidateTimeWindowPart(value, TimeEndMinute, 0, 59, v => TimeEndMinute = v, e => HasTimeEndMinuteError = e, m => TimeEndMinuteErrorMessage = m, normalizeIfValid: false, t => TimeEndMinuteText = t);
+
+    [RelayCommand]
+    public void CommitTimeEndMinute() => ValidateTimeWindowPart(TimeEndMinuteText, TimeEndMinute, 0, 59, v => TimeEndMinute = v, e => HasTimeEndMinuteError = e, m => TimeEndMinuteErrorMessage = m, normalizeIfValid: true, t => TimeEndMinuteText = t);
+
+    public bool HasTimeWindowError =>
+        HasTimeStartHourError || HasTimeStartMinuteError ||
+        (!IsTimePointInTime && (HasTimeEndHourError || HasTimeEndMinuteError));
+
+    public string TimeWindowErrorMessage =>
+        HasTimeStartHourError ? TimeStartHourErrorMessage :
+        HasTimeStartMinuteError ? TimeStartMinuteErrorMessage :
+        HasTimeEndHourError ? TimeEndHourErrorMessage :
+        HasTimeEndMinuteError ? TimeEndMinuteErrorMessage :
+        string.Empty;
+
+    private void ValidateTimeWindowPart(
+        string text, int currentVal, int min, int max,
+        Action<int> setVal, Action<bool> setErr, Action<string> setMsg,
+        bool normalizeIfValid, Action<string> setText)
+    {
+        if (_isSyncingTimeWindowTexts) return;
+        var res = NumericTextCommitHelper.ValidateBoundedInt(text, currentVal, min, max);
+        setErr(!res.IsValid);
+        setMsg(res.ErrorMessage);
+        if (res.IsValid)
+        {
+            _isSyncingTimeWindowTexts = true;
+            try
+            {
+                setVal(res.Value);
+                if (normalizeIfValid && text != res.DisplayText) setText(res.DisplayText);
+            }
+            finally
+            {
+                _isSyncingTimeWindowTexts = false;
+            }
+        }
+        OnPropertyChanged(nameof(HasTimeWindowError));
+        OnPropertyChanged(nameof(TimeWindowErrorMessage));
+        SyncNodeInputErrorState();
+    }
+
     public int TimeStartHour
     {
         get => Math.Clamp((int)ThresholdLo / 100, 0, 23);
@@ -871,6 +1098,17 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
             OnPropertyChanged(nameof(TimeStartHour));
             OnPropertyChanged(nameof(TimeStartFormatted));
             OnPropertyChanged(nameof(CompactBadgeText));
+            if (!_isSyncingTimeWindowTexts)
+            {
+                _isSyncingTimeWindowTexts = true;
+                try { TimeStartHourText = h.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+                finally { _isSyncingTimeWindowTexts = false; }
+                HasTimeStartHourError = false;
+                TimeStartHourErrorMessage = string.Empty;
+                OnPropertyChanged(nameof(HasTimeWindowError));
+                OnPropertyChanged(nameof(TimeWindowErrorMessage));
+                SyncNodeInputErrorState();
+            }
         }
     }
 
@@ -888,6 +1126,17 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
             OnPropertyChanged(nameof(TimeStartMinute));
             OnPropertyChanged(nameof(TimeStartFormatted));
             OnPropertyChanged(nameof(CompactBadgeText));
+            if (!_isSyncingTimeWindowTexts)
+            {
+                _isSyncingTimeWindowTexts = true;
+                try { TimeStartMinuteText = m.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+                finally { _isSyncingTimeWindowTexts = false; }
+                HasTimeStartMinuteError = false;
+                TimeStartMinuteErrorMessage = string.Empty;
+                OnPropertyChanged(nameof(HasTimeWindowError));
+                OnPropertyChanged(nameof(TimeWindowErrorMessage));
+                SyncNodeInputErrorState();
+            }
         }
     }
 
@@ -901,6 +1150,17 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
             OnPropertyChanged(nameof(TimeEndHour));
             OnPropertyChanged(nameof(TimeEndFormatted));
             OnPropertyChanged(nameof(CompactBadgeText));
+            if (!_isSyncingTimeWindowTexts)
+            {
+                _isSyncingTimeWindowTexts = true;
+                try { TimeEndHourText = h.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+                finally { _isSyncingTimeWindowTexts = false; }
+                HasTimeEndHourError = false;
+                TimeEndHourErrorMessage = string.Empty;
+                OnPropertyChanged(nameof(HasTimeWindowError));
+                OnPropertyChanged(nameof(TimeWindowErrorMessage));
+                SyncNodeInputErrorState();
+            }
         }
     }
 
@@ -914,6 +1174,17 @@ public partial class TriggerNodeViewModel : GraphNodeViewModel
             OnPropertyChanged(nameof(TimeEndMinute));
             OnPropertyChanged(nameof(TimeEndFormatted));
             OnPropertyChanged(nameof(CompactBadgeText));
+            if (!_isSyncingTimeWindowTexts)
+            {
+                _isSyncingTimeWindowTexts = true;
+                try { TimeEndMinuteText = m.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+                finally { _isSyncingTimeWindowTexts = false; }
+                HasTimeEndMinuteError = false;
+                TimeEndMinuteErrorMessage = string.Empty;
+                OnPropertyChanged(nameof(HasTimeWindowError));
+                OnPropertyChanged(nameof(TimeWindowErrorMessage));
+                SyncNodeInputErrorState();
+            }
         }
     }
 
@@ -1490,27 +1761,20 @@ public partial class ActionNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnActionParamTextChanged(string value)
-    {
-        if (SmartInputParser.TryParseForTag(value, TargetTag, out int rawVal, out _))
-        {
-            _isUpdatingFromText = true;
-            try
-            {
-                ActionParam = IsTargetBoolean ? (rawVal != 0 ? 1 : 0) : rawVal;
-            }
-            finally
-            {
-                _isUpdatingFromText = false;
-            }
-        }
-    }
+    [ObservableProperty]
+    private bool _hasActionParamError;
 
-    [RelayCommand]
-    public void CommitActionParam()
+    [ObservableProperty]
+    private string _actionParamErrorMessage = string.Empty;
+
+    partial void OnActionParamTextChanged(string value) => ValidateActionParam(normalizeIfValid: false);
+
+    private void ValidateActionParam(bool normalizeIfValid)
     {
         if (SmartInputParser.TryParseForTag(ActionParamText, TargetTag, out int rawVal, out string formattedDisplay))
         {
+            HasActionParamError = false;
+            ActionParamErrorMessage = string.Empty;
             _isUpdatingFromText = true;
             try
             {
@@ -1520,12 +1784,31 @@ public partial class ActionNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
             {
                 _isUpdatingFromText = false;
             }
-            ActionParamText = formattedDisplay;
+            if (normalizeIfValid && ActionParamText != formattedDisplay)
+            {
+                ActionParamText = formattedDisplay;
+            }
         }
         else
         {
-            ActionParamText = SmartInputParser.FormatForTag(ActionParam, TargetTag);
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            HasActionParamError = true;
+            ActionParamErrorMessage = IsTargetBoolean
+                ? (isVi ? "Tag kiểu BOOL chỉ nhận 0/1 hoặc true/false." : "BOOL tag accepts 0/1 or true/false only.")
+                : IsTargetReal
+                    ? (isVi ? "Giá trị số thực không hợp lệ." : "Invalid REAL numeric value.")
+                    : (isVi ? "Tag kiểu INT chỉ nhận số nguyên." : "INT tag accepts integer values only.");
         }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitActionParam() => ValidateActionParam(normalizeIfValid: true);
+
+    public override IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (ActionType == (int)ActionKind.SetTag && HasActionParamError)
+            yield return new NodeInputValidationError("ActionParam", ActionParamText, ActionParamErrorMessage);
     }
 
     [RelayCommand]
@@ -1681,22 +1964,7 @@ public partial class ActionNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         OnPropertyChanged(nameof(IsTargetReal));
         OnPropertyChanged(nameof(IsTargetInteger));
 
-        if (IsTargetBoolean)
-        {
-            if (ActionParam != 0 && ActionParam != 1)
-            {
-                ActionParam = 1;
-            }
-            ActionParamText = SmartInputParser.FormatBool(ActionParam);
-        }
-        else if (IsTargetReal)
-        {
-            ActionParamText = SmartInputParser.FormatReal(BitConverter.Int32BitsToSingle(ActionParam));
-        }
-        else
-        {
-            ActionParamText = ActionParam.ToString();
-        }
+        ValidateActionParam(normalizeIfValid: false);
     }
 
     private void OnTargetTagPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -1706,6 +1974,13 @@ public partial class ActionNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         OnPropertyChanged(nameof(TargetTagShortText));
         OnPropertyChanged(nameof(LiveTargetBadgeText));
         OnPropertyChanged(nameof(SummaryText));
+        if (e.PropertyName is nameof(TagModel.DataType) or nameof(TagModel.IsDigital))
+        {
+            OnPropertyChanged(nameof(IsTargetBoolean));
+            OnPropertyChanged(nameof(IsTargetReal));
+            OnPropertyChanged(nameof(IsTargetInteger));
+            ValidateActionParam(normalizeIfValid: false);
+        }
     }
 
     public string ActionExpression
@@ -1902,12 +2177,24 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
     private string _onTimeUnit = "s";
 
     [ObservableProperty]
+    private bool _hasOnDurationValueError;
+
+    [ObservableProperty]
+    private string _onDurationValueErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _onDurationValueText = "1";
 
     public double OnDurationValue { get; private set; } = 1.0;
 
     [ObservableProperty]
     private string _offTimeUnit = "s";
+
+    [ObservableProperty]
+    private bool _hasOffDurationValueError;
+
+    [ObservableProperty]
+    private string _offDurationValueErrorMessage = string.Empty;
 
     [ObservableProperty]
     private string _offDurationValueText = "1";
@@ -1925,6 +2212,12 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
 
     [ObservableProperty]
     private string _timeUnit = "s";
+
+    [ObservableProperty]
+    private bool _hasDurationValueError;
+
+    [ObservableProperty]
+    private string _durationValueErrorMessage = string.Empty;
 
     [ObservableProperty]
     private string _durationValueText = "3";
@@ -1987,24 +2280,73 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         RecalculateOffTimeMsFromInput();
     }
 
-    private void RecalculateOnTimeMsFromInput()
+    [RelayCommand]
+    public void CommitDurationValue() => RecalculatePresetMsFromInput(normalizeIfValid: true);
+
+    [RelayCommand]
+    public void CommitOnDurationValue() => RecalculateOnTimeMsFromInput(normalizeIfValid: true);
+
+    [RelayCommand]
+    public void CommitOffDurationValue() => RecalculateOffTimeMsFromInput(normalizeIfValid: true);
+
+    public override IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (IsCycleMode)
+        {
+            if (HasOnDurationValueError)
+                yield return new NodeInputValidationError("OnDurationValue", OnDurationValueText, OnDurationValueErrorMessage);
+            if (HasOffDurationValueError)
+                yield return new NodeInputValidationError("OffDurationValue", OffDurationValueText, OffDurationValueErrorMessage);
+        }
+        else
+        {
+            if (HasDurationValueError)
+                yield return new NodeInputValidationError("DurationValue", DurationValueText, DurationValueErrorMessage);
+        }
+    }
+
+    private static double GetUnitFactorMs(string unit) => unit switch
+    {
+        "h" => 3600000.0,
+        "min" => 60000.0,
+        "s" => 1000.0,
+        _ => 1.0
+    };
+
+    private static (bool IsValid, uint ComputedMs, double Value, string DisplayText, string ErrorMsg) ValidateTimerDuration(
+        string text, double currentValue, string unit)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(text, currentValue, 0.0001, 86400000.0);
+        if (!res.IsValid)
+            return (false, 0, currentValue, text, res.ErrorMessage);
+
+        double totalMs = Math.Round(res.Value * GetUnitFactorMs(unit));
+        if (totalMs < 1.0 || totalMs > uint.MaxValue)
+        {
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            string msg = isVi
+                ? "Thời gian phải nằm trong khoảng 1 ms .. 4.294.967.295 ms."
+                : "Duration must be between 1 ms and 4,294,967,295 ms.";
+            return (false, 0, currentValue, text, msg);
+        }
+        return (true, (uint)totalMs, res.Value, res.DisplayText, string.Empty);
+    }
+
+    private void RecalculateOnTimeMsFromInput(bool normalizeIfValid = false)
     {
         if (_isInternalUpdating) return;
-        if (double.TryParse(OnDurationValueText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double val) && val >= 0)
+        var v = ValidateTimerDuration(OnDurationValueText, OnDurationValue, OnTimeUnit);
+        HasOnDurationValueError = !v.IsValid;
+        OnDurationValueErrorMessage = v.ErrorMsg;
+        if (v.IsValid)
         {
-            OnDurationValue = val;
-            double factor = OnTimeUnit switch
-            {
-                "h" => 3600000.0,
-                "min" => 60000.0,
-                "s" => 1000.0,
-                _ => 1.0
-            };
-            uint computed = (uint)Math.Clamp(Math.Round(val * factor), 1, uint.MaxValue);
+            OnDurationValue = v.Value;
             _isInternalUpdating = true;
             try
             {
-                OnTimeMs = computed;
+                OnTimeMs = v.ComputedMs;
+                if (normalizeIfValid && OnDurationValueText != v.DisplayText)
+                    OnDurationValueText = v.DisplayText;
             }
             finally
             {
@@ -2015,26 +2357,24 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
             OnPropertyChanged(nameof(NarrativeText));
             OnPropertyChanged(nameof(SimulationProgressText));
         }
+        SyncNodeInputErrorState();
     }
 
-    private void RecalculateOffTimeMsFromInput()
+    private void RecalculateOffTimeMsFromInput(bool normalizeIfValid = false)
     {
         if (_isInternalUpdating) return;
-        if (double.TryParse(OffDurationValueText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double val) && val >= 0)
+        var v = ValidateTimerDuration(OffDurationValueText, OffDurationValue, OffTimeUnit);
+        HasOffDurationValueError = !v.IsValid;
+        OffDurationValueErrorMessage = v.ErrorMsg;
+        if (v.IsValid)
         {
-            OffDurationValue = val;
-            double factor = OffTimeUnit switch
-            {
-                "h" => 3600000.0,
-                "min" => 60000.0,
-                "s" => 1000.0,
-                _ => 1.0
-            };
-            uint computed = (uint)Math.Clamp(Math.Round(val * factor), 1, uint.MaxValue);
+            OffDurationValue = v.Value;
             _isInternalUpdating = true;
             try
             {
-                OffTimeMs = computed;
+                OffTimeMs = v.ComputedMs;
+                if (normalizeIfValid && OffDurationValueText != v.DisplayText)
+                    OffDurationValueText = v.DisplayText;
             }
             finally
             {
@@ -2045,6 +2385,7 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
             OnPropertyChanged(nameof(NarrativeText));
             OnPropertyChanged(nameof(SimulationProgressText));
         }
+        SyncNodeInputErrorState();
     }
 
     public void SyncFromOnTimeMs()
@@ -2124,25 +2465,22 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
     public string CalculatedOnMsSummary => $"= {OnTimeMs:N0} ms ({FormatDurationHumanReadable(OnTimeMs)})";
     public string CalculatedOffMsSummary => $"= {OffTimeMs:N0} ms ({FormatDurationHumanReadable(OffTimeMs)})";
 
-    private void RecalculatePresetMsFromInput()
+    private void RecalculatePresetMsFromInput(bool normalizeIfValid = false)
     {
         if (_isInternalUpdating) return;
 
-        if (double.TryParse(DurationValueText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double val) && val >= 0)
+        var v = ValidateTimerDuration(DurationValueText, DurationValue, TimeUnit);
+        HasDurationValueError = !v.IsValid;
+        DurationValueErrorMessage = v.ErrorMsg;
+        if (v.IsValid)
         {
-            DurationValue = val;
-            double factor = TimeUnit switch
-            {
-                "h" => 3600000.0,
-                "min" => 60000.0,
-                "s" => 1000.0,
-                _ => 1.0
-            };
-            uint computed = (uint)Math.Clamp(Math.Round(val * factor), 1, uint.MaxValue);
+            DurationValue = v.Value;
             _isInternalUpdating = true;
             try
             {
-                PresetMs = computed;
+                PresetMs = v.ComputedMs;
+                if (normalizeIfValid && DurationValueText != v.DisplayText)
+                    DurationValueText = v.DisplayText;
             }
             finally
             {
@@ -2153,6 +2491,7 @@ public partial class TimerNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
             OnPropertyChanged(nameof(PresetText));
             OnPropertyChanged(nameof(NarrativeText));
         }
+        SyncNodeInputErrorState();
     }
 
     public void SyncFromPresetMs()
@@ -2440,6 +2779,45 @@ public partial class CounterNodeViewModel : GraphNodeViewModel, ILiveTagBoundNod
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
     [NotifyPropertyChangedFor(nameof(SimulationCountText))]
     private int _presetValue = 10;
+
+    [ObservableProperty]
+    private bool _hasPresetValueError;
+
+    [ObservableProperty]
+    private string _presetValueErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _presetValueText = "10";
+
+    partial void OnPresetValueTextChanged(string value) => ValidatePresetValue(normalizeIfValid: false);
+
+    partial void OnPresetValueChanged(int value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (PresetValueText != text) PresetValueText = text;
+    }
+
+    private void ValidatePresetValue(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedInt(PresetValueText, PresetValue, 1, int.MaxValue);
+        HasPresetValueError = !res.IsValid;
+        PresetValueErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PresetValue = res.Value;
+            if (normalizeIfValid && PresetValueText != res.DisplayText) PresetValueText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitPresetValue() => ValidatePresetValue(normalizeIfValid: true);
+
+    public override IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (HasPresetValueError)
+            yield return new NodeInputValidationError("PresetValue", PresetValueText, PresetValueErrorMessage);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]

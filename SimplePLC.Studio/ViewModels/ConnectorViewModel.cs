@@ -21,6 +21,8 @@ public partial class ConnectorViewModel : ObservableObject
     [ObservableProperty]
     private bool _isConnected;
 
+    partial void OnIsConnectedChanged(bool value) => Node?.NotifyConnectorWiredStateChanged();
+
     [ObservableProperty]
     private Point _anchor;
 

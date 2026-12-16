@@ -250,7 +250,8 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
 
         try
         {
-            await client.TriggerWifiCommandAsync(1, ModbusRegisterMap.WifiCmdStartScan);
+            var wifiLayout = AppServices.Instance.CurrentProduct?.WireLayout;
+            await client.TriggerWifiCommandAsync(1, ModbusRegisterMap.WifiCmdStartScan, wireLayout: wifiLayout);
 
             // Poll scan control status up to 30 times (500ms intervals = 15 seconds max per ICD SPLC-SPEC-WIFI-004)
             WifiScanControlDto? control = null;
@@ -258,7 +259,7 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
             for (int i = 0; i < 30; i++)
             {
                 if (effectiveScanDelay > 0) await Task.Delay(effectiveScanDelay);
-                control = await client.ReadWifiScanStatusAsync(1);
+                control = await client.ReadWifiScanStatusAsync(1, wireLayout: wifiLayout);
                 if (control.ScanState == ModbusRegisterMap.WifiScanStateCompleted || control.ScanState == ModbusRegisterMap.WifiScanStateFailed)
                 {
                     break;
@@ -267,7 +268,7 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
 
             if (control != null && control.ScanState == ModbusRegisterMap.WifiScanStateCompleted)
             {
-                var aps = await client.ReadWifiScanResultsAsync(1, control.ApFoundCount);
+                var aps = await client.ReadWifiScanResultsAsync(1, control.ApFoundCount, wireLayout: wifiLayout);
                 AvailableAps.Clear();
 
                 // Sắp xếp thứ tự theo đúng RSSI giảm dần (sóng mạnh nhất lên đầu: -45 dBm > -52 dBm > -87 dBm)
@@ -331,8 +332,9 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
         try
         {
             var config = BuildConfigDto();
-            await client.WriteWifiConfigAsync(1, config);
-            await client.TriggerWifiCommandAsync(1, ModbusRegisterMap.WifiCmdConnect);
+            var wifiLayout = AppServices.Instance.CurrentProduct?.WireLayout;
+            await client.WriteWifiConfigAsync(1, config, wireLayout: wifiLayout);
+            await client.TriggerWifiCommandAsync(1, ModbusRegisterMap.WifiCmdConnect, wireLayout: wifiLayout);
 
             // Poll for connection resolution (up to 10 iterations of 300ms = 3 seconds max per ICD)
             int effectiveConnectDelay = client.GetType().Name.Contains("Fake") ? 0 : ConnectPollIntervalMs;
@@ -379,7 +381,7 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
 
         try
         {
-            await client.TriggerWifiCommandAsync(1, ModbusRegisterMap.WifiCmdDisconnect);
+            await client.TriggerWifiCommandAsync(1, ModbusRegisterMap.WifiCmdDisconnect, wireLayout: AppServices.Instance.CurrentProduct?.WireLayout);
             int effectiveDisconnectDelay = client.GetType().Name.Contains("Fake") ? 0 : 200;
             if (effectiveDisconnectDelay > 0) await Task.Delay(effectiveDisconnectDelay);
             await RefreshTelemetryDirectAsync();
@@ -421,7 +423,7 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
             try
             {
                 var config = BuildConfigDto();
-                await client.WriteWifiConfigAsync(1, config);
+                await client.WriteWifiConfigAsync(1, config, wireLayout: AppServices.Instance.CurrentProduct?.WireLayout);
             }
             catch (Exception ex)
             {
@@ -483,7 +485,7 @@ public sealed partial class WifiConfigViewModel : ObservableObject, IDisposable
         var client = EffectiveWifiClient;
         if (client == null) return;
 
-        var config = await client.ReadWifiConfigAsync(1);
+        var config = await client.ReadWifiConfigAsync(1, wireLayout: AppServices.Instance.CurrentProduct?.WireLayout);
         ConnectionStatus = config.ConnectionStatus;
         RssiDbm = (sbyte)config.RssiDbm;
         CurrentIp = string.IsNullOrWhiteSpace(config.CurrentIp) ? "0.0.0.0" : config.CurrentIp;

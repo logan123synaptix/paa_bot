@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SimplePLC.Application.Abstractions;
+using SimplePLC.Domain.Models;
 using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Protocol.Codec;
 using SimplePLC.Protocol.Constants;
@@ -23,48 +24,54 @@ public sealed class WifiClient : IWifiClient
         _client = client ?? throw new ArgumentNullException(nameof(client));
     }
 
-    public async Task<WifiConfigDto> ReadWifiConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<WifiConfigDto> ReadWifiConfigAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
+        var region = (wireLayout ?? WireBlockLayout.Default).Wifi;
         var rawRegisters = await _client.ReadHoldingRegistersAsync(
             slaveId,
-            ModbusRegisterMap.WifiConfigBaseAddress,
-            ModbusRegisterMap.WifiConfigRegisters,
+            region.BaseAddress,
+            (ushort)region.Stride,
             cancellationToken
         ).ConfigureAwait(false);
 
         return WifiCodec.DecodeConfig(rawRegisters);
     }
 
-    public async Task WriteWifiConfigAsync(byte slaveId, WifiConfigDto config, CancellationToken cancellationToken = default)
+    public async Task WriteWifiConfigAsync(byte slaveId, WifiConfigDto config, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
         ArgumentNullException.ThrowIfNull(config);
 
-        ushort[] buffer = new ushort[ModbusRegisterMap.WifiConfigRegisters];
+        var region = (wireLayout ?? WireBlockLayout.Default).Wifi;
+        ushort[] buffer = new ushort[region.Stride];
         WifiCodec.EncodeConfig(config, buffer);
 
         await _client.WriteMultipleRegistersAsync(
             slaveId,
-            ModbusRegisterMap.WifiConfigBaseAddress,
+            region.BaseAddress,
             buffer,
             cancellationToken
         ).ConfigureAwait(false);
     }
 
-    public async Task TriggerWifiCommandAsync(byte slaveId, ushort command, CancellationToken cancellationToken = default)
+    public async Task TriggerWifiCommandAsync(byte slaveId, ushort command, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
+        var layout = wireLayout ?? WireBlockLayout.Default;
+        ushort controlAddr = (ushort)(layout.Wifi.BaseAddress + 0x0040);
         await _client.WriteSingleRegisterAsync(
             slaveId,
-            ModbusRegisterMap.WifiControlAddress,
+            controlAddr,
             command,
             cancellationToken
         ).ConfigureAwait(false);
     }
 
-    public async Task<WifiScanControlDto> ReadWifiScanStatusAsync(byte slaveId = 1, CancellationToken cancellationToken = default)
+    public async Task<WifiScanControlDto> ReadWifiScanStatusAsync(byte slaveId = 1, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
+        var layout = wireLayout ?? WireBlockLayout.Default;
+        ushort controlAddr = (ushort)(layout.Wifi.BaseAddress + 0x0040);
         var rawRegisters = await _client.ReadHoldingRegistersAsync(
             slaveId,
-            ModbusRegisterMap.WifiControlAddress,
+            controlAddr,
             ModbusRegisterMap.WifiControlRegisters,
             cancellationToken
         ).ConfigureAwait(false);
@@ -72,8 +79,10 @@ public sealed class WifiClient : IWifiClient
         return WifiCodec.DecodeControl(rawRegisters);
     }
 
-    public async Task<IReadOnlyList<WifiApInfoDto>> ReadWifiScanResultsAsync(byte slaveId = 1, ushort count = 8, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<WifiApInfoDto>> ReadWifiScanResultsAsync(byte slaveId = 1, ushort count = 8, CancellationToken cancellationToken = default, WireBlockLayout? wireLayout = null)
     {
+        var layout = wireLayout ?? WireBlockLayout.Default;
+        ushort scanTableBaseAddr = (ushort)(layout.Wifi.BaseAddress + 0x0050);
         int actualCount = Math.Clamp((int)count, 0, ModbusRegisterMap.WifiMaxScanAps);
         if (actualCount == 0) return Array.Empty<WifiApInfoDto>();
 
@@ -85,7 +94,7 @@ public sealed class WifiClient : IWifiClient
         for (int offset = 0; offset < actualCount; offset += maxApsPerChunk)
         {
             int chunkSize = Math.Min(maxApsPerChunk, actualCount - offset);
-            ushort chunkAddress = (ushort)(ModbusRegisterMap.WifiScanTableBaseAddress + (offset * ModbusRegisterMap.WifiRegistersPerAp));
+            ushort chunkAddress = (ushort)(scanTableBaseAddr + (offset * ModbusRegisterMap.WifiRegistersPerAp));
             ushort regLength = (ushort)(chunkSize * ModbusRegisterMap.WifiRegistersPerAp);
 
             var rawRegisters = await _client.ReadHoldingRegistersAsync(

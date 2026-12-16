@@ -69,6 +69,19 @@ public static class RegisterCodec
     /// </summary>
     public static RuleRecordDto DecodeRuleRecord(ReadOnlySpan<ushort> source)
     {
+        var dto = new RuleRecordDto();
+        DecodeRuleRecordInto(source, dto);
+        return dto;
+    }
+
+    /// <summary>
+    /// Giải mã 16 thanh ghi Modbus trực tiếp vào một thể hiện <see cref="RuleRecordDto"/> tái sử dụng (zero heap allocation).
+    /// </summary>
+    /// <param name="source">Span nguồn chứa ít nhất 16 thanh ghi Modbus.</param>
+    /// <param name="target">Đối tượng DTO đích để ghi đè các trường đã giải mã.</param>
+    public static void DecodeRuleRecordInto(ReadOnlySpan<ushort> source, RuleRecordDto target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
         if (source.Length < ModbusRegisterMap.RegistersPerRule)
             throw new ArgumentException($"Source span must have at least {ModbusRegisterMap.RegistersPerRule} registers.", nameof(source));
 
@@ -76,22 +89,19 @@ public static class RegisterCodec
         UnpackBytes(source[12], out byte compareOpByte, out byte actionTypeByte);
         UnpackBytes(source[13], out byte flagsByte, out _);
 
-        return new RuleRecordDto
-        {
-            ThresholdLo = DecodeInt32(source.Slice(0, 2)),
-            ThresholdHi = DecodeInt32(source.Slice(2, 2)),
-            ForMs = DecodeUInt32(source.Slice(4, 2)),
-            ActionParam = DecodeInt32(source.Slice(6, 2)),
-            TriggerTag = source[8],
-            ActionTag = source[9],
-            GuardTag = source[10],
-            Enabled = enabledByte != 0,
-            TriggerType = (SPLC_TriggerType)triggerTypeByte,
-            CompareOp = (SPLC_CompareOp)compareOpByte,
-            ActionType = (SPLC_ActionType)actionTypeByte,
-            Flags = flagsByte,
-            AuxParam = DecodeInt32(source.Slice(14, 2))
-        };
+        target.ThresholdLo = DecodeInt32(source.Slice(0, 2));
+        target.ThresholdHi = DecodeInt32(source.Slice(2, 2));
+        target.ForMs = DecodeUInt32(source.Slice(4, 2));
+        target.ActionParam = DecodeInt32(source.Slice(6, 2));
+        target.TriggerTag = source[8];
+        target.ActionTag = source[9];
+        target.GuardTag = source[10];
+        target.Enabled = enabledByte != 0;
+        target.TriggerType = (SPLC_TriggerType)triggerTypeByte;
+        target.CompareOp = (SPLC_CompareOp)compareOpByte;
+        target.ActionType = (SPLC_ActionType)actionTypeByte;
+        target.Flags = flagsByte;
+        target.AuxParam = DecodeInt32(source.Slice(14, 2));
     }
 
     /// <summary>

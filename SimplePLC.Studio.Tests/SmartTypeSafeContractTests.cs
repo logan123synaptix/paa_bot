@@ -37,12 +37,13 @@ public class SmartTypeSafeContractTests
         // Underlying model must NOT be corrupted by fractional value during drafting
         Assert.Equal(50, node.ThresholdLo);
 
-        // Committed phase: User triggers LostFocus / Enter
+        // Committed phase: User triggers LostFocus / Enter -> preserves raw text, sets error, turns node red
         node.CommitThresholdLoCommand.Execute(null);
 
-        // Auto-Revert: displayed text must revert to committed integer, never lingering as "25.5"
-        Assert.Equal("50", node.ThresholdLoText);
+        Assert.Equal("25.5", node.ThresholdLoText);
         Assert.Equal(50, node.ThresholdLo);
+        Assert.True(node.HasThresholdLoError);
+        Assert.True(node.HasError);
     }
 
     [Fact]
@@ -113,8 +114,10 @@ public class SmartTypeSafeContractTests
         node.ThresholdLoText = "invalid_text";
         node.CommitThresholdLoCommand.Execute(null);
 
-        Assert.Equal("10.0", node.ThresholdLoText);
+        Assert.Equal("invalid_text", node.ThresholdLoText);
         Assert.Equal(10.0, node.ThresholdLo);
+        Assert.True(node.HasThresholdLoError);
+        Assert.True(node.HasError);
     }
 
     [Fact]
@@ -157,12 +160,13 @@ public class SmartTypeSafeContractTests
         actionNode.ActionParamText = "25.5";
         Assert.Equal(10, actionNode.ActionParam);
 
-        // Committed phase: LostFocus / Enter
+        // Committed phase: LostFocus / Enter -> preserves raw text, sets error, turns node red
         actionNode.CommitActionParamCommand.Execute(null);
 
-        // Auto-Revert to valid committed state
-        Assert.Equal("10", actionNode.ActionParamText);
+        Assert.Equal("25.5", actionNode.ActionParamText);
         Assert.Equal(10, actionNode.ActionParam);
+        Assert.True(actionNode.HasActionParamError);
+        Assert.True(actionNode.HasError);
     }
 
     [Fact]

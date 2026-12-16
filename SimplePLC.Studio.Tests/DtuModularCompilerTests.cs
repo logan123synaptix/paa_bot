@@ -176,7 +176,8 @@ public class DtuModularCompilerTests
 
         ushort[] regs = new ushort[SimplePLC.Protocol.Constants.ModbusRegisterMap.MqttRegistersPerBlock];
         SimplePLC.Protocol.Codec.MqttTelemetryCodec.EncodeHttpBlock(httpCfg, regs);
-        Assert.Equal((ushort)0x010B, regs[0]);
+        // Unified MQTT Pub PayloadMode (2 = Custom = 0x0020) + Periodic (0x0008) + POST (0x0002) + Enabled (0x0001) + BlockKind=1 (0x0100) = 0x012B
+        Assert.Equal((ushort)0x012B, regs[0]);
     }
 
     [Fact]
@@ -267,20 +268,20 @@ public class DtuModularCompilerTests
         Assert.False(dialogVm.IsDataTagVisible);
 
         dialogVm.PayloadMode = "Custom";
-        Assert.True(dialogVm.IsDataTagVisible);
+        Assert.False(dialogVm.IsDataTagVisible);
 
         var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
-        dialogVm.DataTag = di0;
+        dialogVm.CustomTemplate = "{\"val\":{DI0}}";
         dialogVm.Apply();
 
         _vm.Nodes.Add(httpNode);
         var result = _compiler.Compile(_vm.Nodes, _vm.Connections, _tagCatalog);
         Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
         var httpCfg = Assert.Single(result.Program!.HttpClientConfigs);
-        Assert.Equal((ushort)di0.Index, httpCfg.DataTagIndex);
+        Assert.Contains(httpCfg.Fields, f => f.TagIndex == di0.Index);
 
         dialogVm.PayloadMode = "Raw";
-        Assert.True(dialogVm.IsDataTagVisible);
+        Assert.False(dialogVm.IsDataTagVisible);
     }
 
     [Fact]
@@ -317,5 +318,65 @@ public class DtuModularCompilerTests
         Assert.Equal((ushort)ai0.Index, httpCfg.Fields[0].TagIndex);
         Assert.Equal("hum", httpCfg.Fields[1].Key);
         Assert.Equal((ushort)di0.Index, httpCfg.Fields[1].TagIndex);
+    }
+
+    [Fact]
+    public void LogicEditor_TriggerAndInputToHttpData_SyncsDataTagAndCompiles()
+    {
+        var di0 = _tagCatalog.AllTags.First(t => t.Name == "DI0");
+        var ai0 = _tagCatalog.AllTags.First(t => t.Name == "AI0");
+        var ai1 = _tagCatalog.AllTags.First(t => t.Name == "AI1");
+
+        var inDi0 = new InputNodeViewModel(di0);
+        var triggerNode = new TriggerNodeViewModel();
+        var inAi0 = new InputNodeViewModel(ai0);
+        var httpNode = new HttpClientNodeViewModel("http://192.168.110.180:8000/in", "POST")
+        {
+            PayloadMode = "Custom",
+            CustomTemplate = "{\"val\":{val}}"
+        };
+
+        _vm.Nodes.Add(inDi0);
+        _vm.Nodes.Add(triggerNode);
+        _vm.Nodes.Add(inAi0);
+        _vm.Nodes.Add(httpNode);
+
+        _vm.CompleteConnection((inDi0.OutputConnectors[0], triggerNode.InputConnectors[0]));
+        _vm.CompleteConnection((triggerNode.OutputConnectors[0], httpNode.TrigConnector));
+        _vm.CompleteConnection((inAi0.OutputConnectors[0], httpNode.DataConnector));
+
+        Assert.Equal(ai0, httpNode.DataTag);
+
+        inAi0.Tag = ai1;
+        Assert.Equal(ai1, httpNode.DataTag);
+
+        var result = _compiler.Compile(_vm.Nodes, _vm.Connections, _tagCatalog);
+        Assert.True(result.IsValid, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var httpCfg = Assert.Single(result.Program!.HttpClientConfigs);
+        Assert.Equal((ushort)ai1.Index, httpCfg.DataTagIndex);
+        Assert.True(httpCfg.TrigTagIndex.HasValue);
+    }
+
+    [Fact]
+    public void LogicEditor_InputToHttpJsonFieldPin_SyncsFieldTagTwoWay()
+    {
+        var ai0 = _tagCatalog.AllTags.First(t => t.Name == "AI0");
+        var httpNode = new HttpClientNodeViewModel("http://192.168.110.180:8000/in", "POST")
+        {
+            PayloadMode = "JSON"
+        };
+        var field = new HttpPayloadFieldViewModel("temp", null);
+        httpNode.Fields.Add(field);
+
+        var inAi0 = new InputNodeViewModel(ai0);
+        _vm.Nodes.Add(inAi0);
+        _vm.Nodes.Add(httpNode);
+
+        _vm.CompleteConnection((inAi0.OutputConnectors[0], field.Connector!));
+        Assert.Equal(ai0, field.Tag);
+
+        var conn = Assert.Single(_vm.Connections);
+        _vm.RemoveConnection(conn);
+        Assert.Null(field.Tag);
     }
 }

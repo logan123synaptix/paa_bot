@@ -95,7 +95,9 @@ public sealed class DeployRulesUseCase
         CancellationToken ct = default,
         Action<string>? progressLogger = null,
         IReadOnlyList<HttpClientSlotConfigDto>? httpClientConfigs = null,
-        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null)
+        IReadOnlyList<TcpClientSlotConfigDto>? tcpClientConfigs = null,
+        WireBlockLayout? wireLayout = null,
+        BlockProtocolLimits? blockLimits = null)
     {
         ArgumentNullException.ThrowIfNull(ruleTable);
 
@@ -139,7 +141,9 @@ public sealed class DeployRulesUseCase
                 ct,
                 progressLogger,
                 httpClientConfigs,
-                tcpClientConfigs).ConfigureAwait(false);
+                tcpClientConfigs,
+                wireLayout,
+                blockLimits).ConfigureAwait(false);
         }
         finally
         {

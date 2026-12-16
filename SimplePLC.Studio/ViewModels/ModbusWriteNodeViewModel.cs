@@ -397,18 +397,18 @@ public partial class ModbusWriteNodeViewModel : GraphNodeViewModel
         }
         else
         {
-            // Chế độ Direct Registers: Mỗi pin binding là 1 chân input
+            // Chế độ Direct Registers: Mỗi pin binding là 1 chân input (tái sử dụng ConnectorViewModel cũ để không làm đứt dây nối trên Canvas)
             foreach (var pin in Pins)
             {
-                var connector = new ConnectorViewModel
+                var connector = pin.Connector ?? new ConnectorViewModel
                 {
-                    Id = pin.Id,
-                    Title = string.IsNullOrWhiteSpace(pin.Label) ? pin.Id : pin.Label,
                     TooltipKey = "PinTooltipMbWriteDataIn",
                     IsInput = true,
                     IsEvent = false,
                     Node = this
                 };
+                connector.Id = pin.Id;
+                connector.Title = string.IsNullOrWhiteSpace(pin.Label) ? pin.Id : pin.Label;
                 pin.Connector = connector;
                 InputConnectors.Add(connector);
             }

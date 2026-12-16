@@ -30,8 +30,8 @@ Khi đặt chế độ `PayloadMode` sang `Custom` bên trong khối [`MQTT_PUB`
 | `{device}` | `MQTT_PUB`, `HTTP_CLIENT`, `TCP_CLIENT` | Mã định danh trạm / Client ID duy nhất của thiết bị biên. | Trạm `SYNX-GW-01` | `SYNX-GW-01` |
 | `{unit}` | `MQTT_PUB`, `HTTP_CLIENT` | Chuỗi đơn vị kỹ thuật khai báo trên biến hoặc khối (`bar`, `°C`, `kW`, `%`). | `Unit = "bar"` | `bar` |
 
-::: tip Mẹo Viết Mẫu JSON Tùy biến (`<= 512 bytes` Worst-Case cho `MQTT_PUB`)
-Khi thiết kế bản tin cho AWS IoT Core hoặc ThingsBoard, khối `MQTT_PUB` cung cấp bộ đệm **`512` bytes** (`256` thanh ghi) được thẩm định qua `MqttPayloadLengthCalculator` (chiều dài bung xấu nhất $L_{\text{worst}} \le 512\text{ B}$), trong khi `HTTP_CLIENT` / `TCP_CLIENT` hỗ trợ tối đa `128` ký tự:
+::: tip Mẹo Viết Mẫu JSON Tùy biến (`<= 512 bytes` Worst-Case cho `MQTT_PUB` & `HTTP_CLIENT`)
+Khi thiết kế bản tin cho AWS IoT Core hoặc ThingsBoard, `MQTT_PUB` và `HTTP_CLIENT` dùng chung bộ đệm bản mẫu **`512` bytes** (`256` thanh ghi) được thẩm định qua `MqttPayloadLengthCalculator` (chiều dài bung xấu nhất $L_{\text{worst}} \le 512\text{ B}$), trong khi `TCP_CLIENT` hỗ trợ tối đa `128` ký tự:
 ```json
 {"id":"{device}","t":{ts},"d":{"p_bar":{val1:2},"q_lpm":{val2:1},"ok":{val3:0}}}
 ```
@@ -67,14 +67,14 @@ Mọi thông số trần dưới đây được đồng bộ chặt chẽ giữa
 | Tham số Chuỗi / Bộ đệm | Giới hạn Ký tự / Byte Chính xác | Quy tắc Kiểm tra Hợp lệ |
 | :--- | :--- | :--- |
 | `Custom JSON Template` (`MQTT_PUB`) | `<= 512 bytes` (bung xấu nhất) | Kiểm tra trực tiếp qua `MqttPayloadLengthCalculator` (`256` regs = `512` byte ASCII). |
-| `Custom JSON Template` (`HTTP_CLIENT`) | `<= 127 ký tự` | Kiểm tra trực tiếp khi gõ (`HttpSlotTemplateMaxChars = 127`). |
+| `Custom JSON Template` (`HTTP_CLIENT`) | `<= 512 bytes` (bung xấu nhất) | Kiểm tra trực tiếp khi gõ (`BlockProtocolLimits.HttpBodyMaxChars = 512`). |
 | `Custom JSON Template` (`TCP_CLIENT`) | `<= 128 ký tự` | Kiểm tra trực tiếp khi gõ (`CustomTemplateLength <= 128`). |
 | `MQTT Topic` (`MQTT_PUB` / `MQTT_SUB`) | `<= 64 ký tự` (`MQTT_PUB`) / `<= 32 ký tự` (`MQTT_SUB`) | Đường dẫn Topic; ký tự đại diện `+`/`#` chỉ hợp lệ ở `MQTT_SUB`, bị cấm ở `MQTT_PUB`. |
 | Khóa JSON Nhận lệnh (`MQTT_SUB Pin.JsonKey`) | `<= 24 ký tự` | Tên thuộc tính JSON ASCII phân biệt chữ hoa/thường (`12` thanh ghi) trên từng chân ra. |
 | Địa chỉ `MQTT Broker Host` | `<= 64 ký tự` | Tên miền FQDN hoặc địa chỉ IPv4 trong hộp thoại `Ctrl+Shift+M`. |
 | `MQTT Client ID / Username / Password` | `<= 32 ký tự` / trường | Chuỗi định danh và mật khẩu xác thực ASCII trong `Ctrl+Shift+M`. |
-| Địa chỉ `Url` của `HTTP_CLIENT` | `<= 127 ký tự` | Ký tự ASCII chuẩn không khoảng trắng; bắt buộc bắt đầu bằng `http://` hoặc `https://` (`DtuEndpointValidator`). |
-| Tiêu đề `CustomHeaders` của `HTTP_CLIENT` | `<= 127 ký tự` | Chuỗi Header ASCII chuẩn, ví dụ `Authorization: Bearer <token>` (`DtuEndpointValidator`). |
+| Địa chỉ `Url` của `HTTP_CLIENT` | `<= 87 ký tự` | Ký tự ASCII chuẩn không khoảng trắng; bắt buộc bắt đầu bằng `http://` hoặc `https://` (`BlockProtocolLimits.HttpUrlMaxChars = 87`, `+20..+63`). |
+| Tiêu đề `CustomHeaders` của `HTTP_CLIENT` | `<= 95 ký tự` | Chuỗi Header ASCII chuẩn phân tách bằng `\n`, ví dụ `Authorization: Bearer <token>` (`0x3900..0x3BFF`, `HttpHeadersMaxChars = 95`). |
 | Máy chủ `RemoteHost` của `TCP_CLIENT` | `<= 64 ký tự` | Địa chỉ IPv4 hoặc tên máy chủ Socket ASCII không khoảng trắng (`DtuEndpointValidator`). |
 | Chuỗi Heartbeat / Báo danh `TCP` | `<= 16 ký tự` (Ping) / `<= 32 ký tự` (Reg) | Chuỗi ASCII giữ kết nối (VD: `PING`) và mã trạm báo danh chuẩn IEC 62443 (`DtuEndpointValidator`). |
 | `Wi-Fi SSID` / `Mật khẩu Wi-Fi` | `<= 32 ký tự` (SSID) / `<= 64 ký tự` (Pass) | Thông tin trạm thu Wi-Fi trong `Ctrl+Shift+W`; quét tối đa `8` trạm AP mạnh nhất quanh tủ. |

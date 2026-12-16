@@ -53,6 +53,38 @@ public partial class DirectWriteNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
     private float _deadband = 0.5f;
 
+    [ObservableProperty]
+    private bool _hasDeadbandError;
+
+    [ObservableProperty]
+    private string _deadbandErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _deadbandText = "0.5";
+
+    partial void OnDeadbandTextChanged(string value) => ValidateDeadband(normalizeIfValid: false);
+    partial void OnDeadbandChanged(float value)
+    {
+        string text = NumericInputHelper.FormatDouble(value);
+        if (DeadbandText != text) DeadbandText = text;
+    }
+
+    private void ValidateDeadband(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(DeadbandText, Deadband, 0.0, 1_000_000.0);
+        HasDeadbandError = !res.IsValid;
+        DeadbandErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            Deadband = (float)res.Value;
+            if (normalizeIfValid && DeadbandText != res.DisplayText) DeadbandText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitDeadband() => ValidateDeadband(normalizeIfValid: true);
+
     // --- Mode 0: Digital Output (DO) Settings ---
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
@@ -67,6 +99,38 @@ public partial class DirectWriteNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(ModeSummaryDisplay))]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
     private uint _pwmFrequencyHz = 1000;
+
+    [ObservableProperty]
+    private bool _hasPwmFrequencyHzError;
+
+    [ObservableProperty]
+    private string _pwmFrequencyHzErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _pwmFrequencyHzText = "1000";
+
+    partial void OnPwmFrequencyHzTextChanged(string value) => ValidatePwmFrequencyHz(normalizeIfValid: false);
+    partial void OnPwmFrequencyHzChanged(uint value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (PwmFrequencyHzText != text) PwmFrequencyHzText = text;
+    }
+
+    private void ValidatePwmFrequencyHz(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedUInt(PwmFrequencyHzText, PwmFrequencyHz, 10, 100_000);
+        HasPwmFrequencyHzError = !res.IsValid;
+        PwmFrequencyHzErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PwmFrequencyHz = res.Value;
+            if (normalizeIfValid && PwmFrequencyHzText != res.DisplayText) PwmFrequencyHzText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitPwmFrequencyHz() => ValidatePwmFrequencyHz(normalizeIfValid: true);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
@@ -84,6 +148,48 @@ public partial class DirectWriteNodeViewModel : GraphNodeViewModel
     [NotifyPropertyChangedFor(nameof(ModeSummaryDisplay))]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
     private uint _pulseWidthUs = 50;
+
+    [ObservableProperty]
+    private bool _hasPulseWidthUsError;
+
+    [ObservableProperty]
+    private string _pulseWidthUsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _pulseWidthUsText = "50";
+
+    partial void OnPulseWidthUsTextChanged(string value) => ValidatePulseWidthUs(normalizeIfValid: false);
+    partial void OnPulseWidthUsChanged(uint value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (PulseWidthUsText != text) PulseWidthUsText = text;
+    }
+
+    private void ValidatePulseWidthUs(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedUInt(PulseWidthUsText, PulseWidthUs, 1, 1_000_000);
+        HasPulseWidthUsError = !res.IsValid;
+        PulseWidthUsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PulseWidthUs = res.Value;
+            if (normalizeIfValid && PulseWidthUsText != res.DisplayText) PulseWidthUsText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitPulseWidthUs() => ValidatePulseWidthUs(normalizeIfValid: true);
+
+    public override System.Collections.Generic.IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (IsCovMode && HasDeadbandError)
+            yield return new NodeInputValidationError("Deadband", DeadbandText, DeadbandErrorMessage);
+        if ((IsPwmMode || IsPulseTrainMode) && HasPwmFrequencyHzError)
+            yield return new NodeInputValidationError("PwmFrequencyHz", PwmFrequencyHzText, PwmFrequencyHzErrorMessage);
+        if (IsPulseTrainMode && HasPulseWidthUsError)
+            yield return new NodeInputValidationError("PulseWidthUs", PulseWidthUsText, PulseWidthUsErrorMessage);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
@@ -475,7 +581,6 @@ public partial class DirectWriteNodeViewModel : GraphNodeViewModel
     {
         int availableDos = DirectWriteConfigDialogViewModel.ResolveHardwareDigitalOutputCount();
         var vm = new DirectWriteConfigDialogViewModel(this, availableDos);
-        var dlg = new Views.DirectWriteConfigDialogView(vm);
-        dlg.ShowDialog();
+        Services.AppServices.Instance.DialogService.ShowDialog(vm);
     }
 }

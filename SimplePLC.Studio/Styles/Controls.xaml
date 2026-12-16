@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:services="clr-namespace:SimplePLC.Studio.Services">
     
     <!-- Industrial Engineering Card (Zero Blur Drop Shadows, Crisp 1px Mechanical Border) -->
     <Style x:Key="ModernCard" TargetType="Border">
@@ -629,6 +630,7 @@
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryBrush}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource SelectionHighlightBrush}" />
         <Setter Property="SelectionOpacity" Value="0.6" />
+        <Setter Property="services:TextBoxBehaviors.CommitOnEnter" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TextBox}">
@@ -686,6 +688,7 @@
         <Setter Property="CaretBrush" Value="{DynamicResource PrimaryBrush}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource SelectionHighlightBrush}" />
         <Setter Property="SelectionOpacity" Value="0.6" />
+        <Setter Property="services:TextBoxBehaviors.CommitOnEnter" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type PasswordBox}">

@@ -2,6 +2,7 @@ namespace SimplePLC.Application.Logic.Compilation;
 
 using SimplePLC.Application.Logic.Graph;
 using SimplePLC.Domain.Models;
+using SimplePLC.Protocol.Codec;
 using SimplePLC.Protocol.Constants;
 using SimplePLC.Protocol.Dto;
 using SimplePLC.Protocol.Enums;
@@ -49,7 +50,13 @@ public static class PeripheralConfigExtractor
         var httpNodes = graph.Nodes.Where(n => n.Kind == LogicNodeKind.HttpClient).ToList();
         var tcpNodes = graph.Nodes.Where(n => n.Kind == LogicNodeKind.TcpClient).ToList();
 
-        CommunicationCapacityPolicy.Validate(mqttNodes.Count, httpNodes.Count, mqttSubNodes.Count, result.Diagnostics);
+        CommunicationCapacityPolicy.Validate(
+            mqttNodes.Count,
+            httpNodes.Count,
+            mqttSubNodes.Count,
+            result.Diagnostics,
+            product.BlockLimits.MaxOutboundSlots,
+            product.BlockLimits.MaxMqttSubBlocks);
 
         // Safety Gate: Modbus Master nodes cannot target a port configured as Modbus Slave
         if (modbusPorts != null)
@@ -401,38 +408,83 @@ public static class PeripheralConfigExtractor
             {
                 var hNode = httpNodes[i];
                 var hData = hNode.HttpClientData ?? new HttpClientNodeData();
-                var payloadMode = hData.PayloadMode?.ToUpperInvariant() switch
+                int maxFields = Math.Min(ModbusRegisterMap.MqttMaxTagsPerBlock, product.BlockLimits.MaxHttpFieldsPerSlot);
+
+                var resolvedFields = hData.Fields
+                    .Take(maxFields)
+                    .Select(f => new HttpClientFieldSlotDto(f.Key ?? string.Empty, f.Unit ?? string.Empty, f.TagIndex))
+                    .ToList();
+
+                string effectiveTemplate = hData.CustomTemplate ?? string.Empty;
+                if (string.Equals(hData.PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase))
                 {
-                    "RAW" => DtuPayloadMode.Raw,
-                    "CUSTOM" => DtuPayloadMode.Custom,
-                    _ => DtuPayloadMode.Standard
-                };
+                    effectiveTemplate = "{val1}";
+                    if (resolvedFields.Count == 0 && hData.DataInTagIndex.HasValue)
+                    {
+                        resolvedFields.Add(new HttpClientFieldSlotDto("val", string.Empty, hData.DataInTagIndex.Value));
+                    }
+                }
+                else if (string.Equals(hData.PayloadMode, "JSON", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(hData.PayloadMode, "Standard", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (resolvedFields.Count == 0 && hData.DataInTagIndex.HasValue)
+                    {
+                        var t = product.FindTagByIndex(hData.DataInTagIndex.Value);
+                        resolvedFields.Add(new HttpClientFieldSlotDto(t?.Name.ToLowerInvariant() ?? "val", string.Empty, hData.DataInTagIndex.Value));
+                    }
+
+                    if (resolvedFields.Count > 0)
+                    {
+                        var keys = resolvedFields.Select(f => f.Key).ToList();
+                        effectiveTemplate = PayloadTemplateParser.BuildFlatJsonTemplate(
+                            hData.IncludeDevice,
+                            hData.IncludeTimestamp,
+                            wrapValues: false,
+                            keys);
+                    }
+                }
+                else if (resolvedFields.Count == 0 && hData.DataInTagIndex.HasValue)
+                {
+                    resolvedFields.Add(new HttpClientFieldSlotDto("val", string.Empty, hData.DataInTagIndex.Value));
+                }
+
+                // Resolve {TagName} tokens in Custom template into TagIndices[8] if not already populated
+                if (!string.IsNullOrEmpty(effectiveTemplate) && resolvedFields.Count < maxFields)
+                {
+                    foreach (var tag in product.Tags)
+                    {
+                        if (resolvedFields.Count >= maxFields) break;
+                        if (tag.Kind == Domain.Enums.TagKind.None || string.IsNullOrWhiteSpace(tag.Name)) continue;
+                        if (effectiveTemplate.Contains($"{{{tag.Name}}}", StringComparison.OrdinalIgnoreCase) &&
+                            resolvedFields.All(f => f.TagIndex != tag.TagIndex))
+                        {
+                            resolvedFields.Add(new HttpClientFieldSlotDto(tag.Name.ToLowerInvariant(), string.Empty, tag.TagIndex));
+                        }
+                    }
+                }
 
                 var slotCfg = new HttpClientSlotConfigDto
                 {
-                    BlockIndex = (byte)Math.Min(mqttNodes.Count + i, ModbusRegisterMap.MqttMaxBlocks - 1),
+                    BlockIndex = (byte)Math.Min(mqttNodes.Count + i, Math.Max(0, product.BlockLimits.MaxOutboundSlots - 1)),
                     Enabled = true,
                     Method = string.Equals(hData.Method, "PUT", StringComparison.OrdinalIgnoreCase) ? DtuHttpMethod.Put : DtuHttpMethod.Post,
                     TriggerMode = (string.Equals(hData.TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase)
                                    || string.Equals(hData.TriggerMode, "Cyclic", StringComparison.OrdinalIgnoreCase))
                         ? DtuHttpTriggerMode.Periodic
                         : DtuHttpTriggerMode.OnDataReceived,
-                    PayloadMode = payloadMode,
+                    PayloadMode = DtuPayloadMode.Custom,
                     TimeoutSec = hData.TimeoutSec,
                     PeriodicIntervalSec = hData.PeriodicIntervalSec,
                     Url = hData.Url ?? string.Empty,
                     CustomHeaders = hData.CustomHeaders ?? string.Empty,
-                    CustomTemplate = hData.CustomTemplate ?? string.Empty,
-                    DataTagIndex = hData.DataInTagIndex,
+                    CustomTemplate = effectiveTemplate,
+                    DataTagIndex = hData.DataInTagIndex ?? (resolvedFields.Count > 0 ? resolvedFields[0].TagIndex : null),
                     TrigTagIndex = hData.TrigTagIndex,
                     BusyTagIndex = hData.BusyTagIndex,
                     DoneTagIndex = hData.DoneTagIndex,
                     ErrorTagIndex = hData.ErrorTagIndex,
                     StatusCodeTagIndex = hData.StatusCodeTagIndex,
-                    Fields = hData.Fields
-                        .Take(ModbusRegisterMap.HttpSlotMaxFields)
-                        .Select(f => new HttpClientFieldSlotDto(f.Key ?? string.Empty, f.Unit ?? string.Empty, f.TagIndex))
-                        .ToList()
+                    Fields = resolvedFields
                 };
                 result.HttpClientConfigs.Add(slotCfg);
             }
@@ -452,7 +504,7 @@ public static class PeripheralConfigExtractor
                 result.Diagnostics.Add(new CompileDiagnostic(
                     RuleCompiler.ErrCapacityExceeded,
                     DiagnosticSeverity.Error,
-                    $"TCP Client count ({tcpNodes.Count}) exceeds maximum hardware limit ({ModbusRegisterMap.TcpClientMaxBlocks} slots at 0x3900..0x3B7F).",
+                    $"TCP Client count ({tcpNodes.Count}) exceeds maximum hardware limit ({ModbusRegisterMap.TcpClientMaxBlocks} slots at 0x3C00..0x3D9F).",
                     NodeId: tcpNodes[ModbusRegisterMap.TcpClientMaxBlocks].Id));
             }
 
@@ -461,28 +513,47 @@ public static class PeripheralConfigExtractor
             {
                 var tNode = tcpNodes[i];
                 var tData = tNode.TcpClientData ?? new TcpClientNodeData();
-                var payloadMode = string.Equals(tData.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase)
-                    ? DtuPayloadMode.Custom
-                    : DtuPayloadMode.Raw;
-                var regType = tData.RegistrationType switch
+                bool isCyclic = string.Equals(tData.TriggerMode, "Cyclic", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(tData.TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase);
+                bool isJsonMode = string.Equals(tData.PayloadMode, "JSON", StringComparison.OrdinalIgnoreCase)
+                                  || string.Equals(tData.PayloadMode, "Fields", StringComparison.OrdinalIgnoreCase);
+                var regType = string.Equals(tData.RegistrationType, "OnConnect", StringComparison.OrdinalIgnoreCase)
+                    ? DtuTcpRegistrationType.OnConnect
+                    : DtuTcpRegistrationType.None;
+
+                var tcpTagIndices = new List<ushort>();
+                if (tData.Fields != null && tData.Fields.Count > 0)
                 {
-                    "OnConnect" => DtuTcpRegistrationType.OnConnect,
-                    "PrependToEveryPacket" => DtuTcpRegistrationType.PrependToEveryPacket,
-                    _ => DtuTcpRegistrationType.None
-                };
-                byte delimMode = tData.FramingDelimiter switch
+                    foreach (var f in tData.Fields.Take(8))
+                    {
+                        tcpTagIndices.Add(f.TagIndex);
+                    }
+                }
+                else if (tData.DataInTagIndex.HasValue)
                 {
-                    "None" => 0,
-                    "CRLF" => 1,
-                    "LF" => 2,
-                    "Custom" => 3,
-                    _ => 1
-                };
+                    tcpTagIndices.Add(tData.DataInTagIndex.Value);
+                }
+
+                string effectiveTcpTemplate = tData.CustomTemplate ?? string.Empty;
+                if (isJsonMode)
+                {
+                    if (tData.Fields != null && tData.Fields.Count > 0)
+                    {
+                        var keys = tData.Fields.Take(8).Select(f => string.IsNullOrWhiteSpace(f.Key) ? "val" : f.Key).ToList();
+                        effectiveTcpTemplate = PayloadTemplateParser.BuildFlatJsonTemplate(false, false, false, keys);
+                    }
+                    else
+                    {
+                        effectiveTcpTemplate = "{}";
+                    }
+                }
 
                 result.TcpClientConfigs.Add(new TcpClientSlotConfigDto
                 {
                     BlockIndex = (byte)i,
                     Enabled = true,
+                    IsCyclicTrigger = isCyclic,
+                    IntervalSec = tData.PeriodicIntervalSec > 0 ? tData.PeriodicIntervalSec : (ushort)5,
                     RemoteHost = tData.RemoteHost ?? string.Empty,
                     RemotePort = tData.RemotePort > 0 ? tData.RemotePort : (ushort)8888,
                     ReconnectDelaySec = tData.ReconnectDelaySec,
@@ -490,13 +561,13 @@ public static class PeripheralConfigExtractor
                     HeartbeatPayload = tData.HeartbeatPayload ?? string.Empty,
                     RegistrationType = regType,
                     RegistrationPayload = tData.RegistrationPayload ?? string.Empty,
-                    PayloadMode = payloadMode,
-                    CustomTemplate = tData.CustomTemplate ?? string.Empty,
-                    FramingDelimiterMode = delimMode,
-                    CustomDelimiterText = tData.CustomDelimiterText ?? string.Empty,
+                    PayloadMode = DtuPayloadMode.Custom,
+                    CustomTemplate = effectiveTcpTemplate,
                     SendTagIndex = tData.SendTagIndex,
-                    DataTagIndex = tData.DataInTagIndex,
+                    DataTagIndex = tcpTagIndices.Count > 0 ? tcpTagIndices[0] : tData.DataInTagIndex,
+                    TagIndices = tcpTagIndices.ToArray(),
                     ConnectedTagIndex = tData.ConnectedTagIndex,
+                    BusyTagIndex = tData.BusyTagIndex,
                     DoneTagIndex = tData.DoneTagIndex,
                     ErrorTagIndex = tData.ErrorTagIndex
                 });

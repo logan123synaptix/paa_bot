@@ -28,6 +28,7 @@ public partial class PlcPasswordDialog : Window
     {
         _isVietnamese = isVietnamese;
         InitializeComponent();
+        Loaded += (_, _) => Controls.WindowChromeHelper.CenterOverMainWindow(this);
         ApplyLocalization();
 
         if (!string.IsNullOrWhiteSpace(promptMessage))

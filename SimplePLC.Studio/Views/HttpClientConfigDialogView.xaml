@@ -81,7 +81,7 @@
                     <Button Content="{Binding [BtnApply], Source={x:Static services:LocalizationService.Instance}}" 
                             ToolTip="{Binding [BtnApplyTip], Source={x:Static services:LocalizationService.Instance}}"
                             Click="Apply_Click" 
-                            IsDefault="True" 
+                            IsEnabled="{Binding CanApply}"
                             Padding="22,6" Height="30" 
                             Style="{StaticResource BtnPrimary}" />
                 </StackPanel>

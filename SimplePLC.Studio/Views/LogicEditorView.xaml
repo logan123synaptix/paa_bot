@@ -61,7 +61,7 @@
         </ContextMenu>
 
         <DataTemplate x:Key="ConnectionTemplate" DataType="{x:Type vm:ConnectionViewModel}">
-            <Grid Background="Transparent" 
+            <Grid Background="{x:Null}"
                   Cursor="Hand"
                   Visibility="{Binding IsVisibleOnCanvas, Converter={StaticResource BoolToVis}}"
                   PreviewMouseDown="Connection_PreviewMouseDown"
@@ -74,7 +74,7 @@
                                                    TargetOffset="0,0"
                                                    ArrowEnds="None"
                                                    Stroke="Transparent"
-                                                   StrokeThickness="12" />
+                                                   StrokeThickness="10" />
                 <!-- Dây hiển thị thực tế: nét liền phẳng chuẩn công nghiệp, đường thẳng hoặc vuông góc 90 độ -->
                 <controls:IndustrialStepConnection Source="{Binding Source.Anchor}"
                                                    Target="{Binding Target.Anchor}"
@@ -2314,30 +2314,120 @@
                                 <StackPanel Visibility="{Binding SelectedTriggerNode.IsTimePointInTime, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{Binding [InspectorTimeAt], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartHour, UpdateSourceTrigger=PropertyChanged}" Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartHourText, UpdateSourceTrigger=PropertyChanged}"
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitTimeStartHourCommand}"
+                                                 Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedTriggerNode.HasTimeStartHourError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <TextBlock Text=":" FontSize="13" FontWeight="Bold" Margin="4,2" VerticalAlignment="Center" />
-                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartMinute, UpdateSourceTrigger=PropertyChanged}" Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartMinuteText, UpdateSourceTrigger=PropertyChanged}"
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitTimeStartMinuteCommand}"
+                                                 Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedTriggerNode.HasTimeStartMinuteError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <TextBlock Text="{Binding SelectedTriggerNode.TimeStartFormatted, StringFormat='{} ({0})'}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                     </StackPanel>
+                                    <TextBlock Text="{Binding SelectedTriggerNode.TimeWindowErrorMessage}"
+                                               Visibility="{Binding SelectedTriggerNode.HasTimeWindowError, Converter={StaticResource BoolToVis}}"
+                                               FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,4" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- Chế độ Khung thời gian (Time Window) -->
                                 <StackPanel Visibility="{Binding SelectedTriggerNode.IsTimeWindowRange, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{Binding [InspectorTimeStart], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartHour, UpdateSourceTrigger=PropertyChanged}" Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartHourText, UpdateSourceTrigger=PropertyChanged}"
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitTimeStartHourCommand}"
+                                                 Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedTriggerNode.HasTimeStartHourError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <TextBlock Text=":" FontSize="13" FontWeight="Bold" Margin="4,2" VerticalAlignment="Center" />
-                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartMinute, UpdateSourceTrigger=PropertyChanged}" Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <TextBox Text="{Binding SelectedTriggerNode.TimeStartMinuteText, UpdateSourceTrigger=PropertyChanged}"
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitTimeStartMinuteCommand}"
+                                                 Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedTriggerNode.HasTimeStartMinuteError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <TextBlock Text="{Binding SelectedTriggerNode.TimeStartFormatted, StringFormat='{} ({0})'}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                     </StackPanel>
 
                                     <TextBlock Text="{Binding [InspectorTimeEnd], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,4" />
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <TextBox Text="{Binding SelectedTriggerNode.TimeEndHour, UpdateSourceTrigger=PropertyChanged}" Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <TextBox Text="{Binding SelectedTriggerNode.TimeEndHourText, UpdateSourceTrigger=PropertyChanged}"
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitTimeEndHourCommand}"
+                                                 Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedTriggerNode.HasTimeEndHourError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <TextBlock Text=":" FontSize="13" FontWeight="Bold" Margin="4,2" VerticalAlignment="Center" />
-                                        <TextBox Text="{Binding SelectedTriggerNode.TimeEndMinute, UpdateSourceTrigger=PropertyChanged}" Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <TextBox Text="{Binding SelectedTriggerNode.TimeEndMinuteText, UpdateSourceTrigger=PropertyChanged}"
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitTimeEndMinuteCommand}"
+                                                 Width="45" Height="26" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="SemiBold">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedTriggerNode.HasTimeEndMinuteError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                         <TextBlock Text="{Binding SelectedTriggerNode.TimeEndFormatted, StringFormat='{} ({0})'}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                     </StackPanel>
+                                    <TextBlock Text="{Binding SelectedTriggerNode.TimeWindowErrorMessage}"
+                                               Visibility="{Binding SelectedTriggerNode.HasTimeWindowError, Converter={StaticResource BoolToVis}}"
+                                               FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,4" TextWrapping="Wrap" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -2345,14 +2435,48 @@
                         <!-- CHU KỲ LẶP LẠI (CHỈ HIỂN THỊ KHI LÀ PERIODIC INTERVAL) -->
                         <StackPanel Visibility="{Binding SelectedTriggerNode.IsIntervalTrigger, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                             <TextBlock Text="{Binding [InspectorIntervalMs], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                            <TextBox Text="{Binding SelectedTriggerNode.ForMs, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,0,0,6" />
+                            <TextBox Text="{Binding SelectedTriggerNode.ForMsText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitForMsCommand}"
+                                     Padding="6,4" Margin="0,0,0,4">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTriggerNode.HasForMsError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding SelectedTriggerNode.ForMsErrorMessage}"
+                                       Visibility="{Binding SelectedTriggerNode.HasForMsError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,4" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding [InspectorPeriodicDesc], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <!-- THỜI GIAN LỌC TÍN HIỆU / DWELL TIME (CHỈ HIỂN THỊ KHI LÀ ON_RISE, ON_FALL, ON_CHANGE) -->
                         <StackPanel Visibility="{Binding SelectedTriggerNode.IsStandardEdgeTrigger, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                             <TextBlock Text="{Binding [InspectorDwellTimeFilter], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                            <TextBox Text="{Binding SelectedTriggerNode.ForMs, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                            <TextBox Text="{Binding SelectedTriggerNode.ForMsText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTriggerNode.CommitForMsCommand}"
+                                     Padding="6,4">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTriggerNode.HasForMsError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding SelectedTriggerNode.ForMsErrorMessage}"
+                                       Visibility="{Binding SelectedTriggerNode.HasForMsError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </StackPanel>
 
@@ -2424,10 +2548,20 @@
                                 <TextBlock Text="{Binding SelectedComparatorNode.InputConnectionBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                             </Border>
                         </DockPanel>
-                        <ComboBox ItemsSource="{Binding TagCatalog.AllTags}"
-                                  SelectedItem="{Binding SelectedComparatorNode.InputTag}"
-                                  DisplayMemberPath="DisplayName"
-                                  Margin="0,0,0,10" />
+                        <Grid Margin="0,0,0,10">
+                            <ComboBox ItemsSource="{Binding TagCatalog.AllTags}"
+                                      SelectedItem="{Binding SelectedComparatorNode.InputTag}"
+                                      IsEnabled="{Binding SelectedComparatorNode.CanSelectInputTag}"
+                                      DisplayMemberPath="DisplayName" />
+                            <Border Visibility="{Binding SelectedComparatorNode.IsInputWiredFromCanvas, Converter={StaticResource BoolToVis}}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0"
+                                    Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                    BorderThickness="1" CornerRadius="3" Padding="5,1"
+                                    ToolTip="{Binding [PinWiredTooltip], Source={x:Static services:LocalizationService.Instance}}">
+                                <TextBlock Text="{Binding [PinWiredBadge], Source={x:Static services:LocalizationService.Instance}}"
+                                           FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                        </Grid>
 
                         <!-- TOÁN TỬ SO SÁNH -->
                         <TextBlock Text="{Binding [InspectorCompareOp], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
@@ -2442,7 +2576,21 @@
                         <TextBox Text="{Binding SelectedComparatorNode.ThresholdLoText, UpdateSourceTrigger=PropertyChanged}"
                                  services:TextBoxBehaviors.SelectAllOnFocus="True"
                                  services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedComparatorNode.CommitThresholdLoCommand}"
-                                 Padding="6,4" Margin="0,0,0,10" />
+                                 Padding="6,4" Margin="0,0,0,4">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedComparatorNode.HasThresholdLoError}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                        <TextBlock Text="{Binding SelectedComparatorNode.ThresholdLoErrorMessage}"
+                                   Visibility="{Binding SelectedComparatorNode.HasThresholdLoError, Converter={StaticResource BoolToVis}}"
+                                   FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
 
                         <!-- NGƯỠNG TRÊN (THRESHOLD HI - KHI LÀ DẢI BETWEEN) -->
                         <StackPanel Visibility="{Binding SelectedComparatorNode.IsRangeCompare, Converter={StaticResource BoolToVis}}">
@@ -2450,7 +2598,21 @@
                             <TextBox Text="{Binding SelectedComparatorNode.ThresholdHiText, UpdateSourceTrigger=PropertyChanged}"
                                      services:TextBoxBehaviors.SelectAllOnFocus="True"
                                      services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedComparatorNode.CommitThresholdHiCommand}"
-                                     Padding="6,4" Margin="0,0,0,10" />
+                                     Padding="6,4" Margin="0,0,0,4">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedComparatorNode.HasThresholdHiError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding SelectedComparatorNode.ThresholdHiErrorMessage}"
+                                       Visibility="{Binding SelectedComparatorNode.HasThresholdHiError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
                         </StackPanel>
                     </StackPanel>
 
@@ -2552,10 +2714,20 @@
                         </Border>
 
                         <TextBlock Text="{Binding [InspectorGuardTag], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                        <ComboBox ItemsSource="{Binding TagCatalog.DigitalTags}"
-                                  SelectedItem="{Binding SelectedGuardNode.GuardTag}"
-                                  DisplayMemberPath="DisplayName"
-                                  Margin="0,0,0,10" />
+                        <Grid Margin="0,0,0,10">
+                            <ComboBox ItemsSource="{Binding TagCatalog.DigitalTags}"
+                                      SelectedItem="{Binding SelectedGuardNode.GuardTag}"
+                                      IsEnabled="{Binding SelectedGuardNode.CanSelectInputTag}"
+                                      DisplayMemberPath="DisplayName" />
+                            <Border Visibility="{Binding SelectedGuardNode.IsInputWiredFromCanvas, Converter={StaticResource BoolToVis}}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0"
+                                    Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                    BorderThickness="1" CornerRadius="3" Padding="5,1"
+                                    ToolTip="{Binding [PinWiredTooltip], Source={x:Static services:LocalizationService.Instance}}">
+                                <TextBlock Text="{Binding [PinWiredBadge], Source={x:Static services:LocalizationService.Instance}}"
+                                           FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                        </Grid>
 
                         <TextBlock Text="{Binding [InspectorGuardTagAlias], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
                         <TextBox Text="{Binding SelectedGuardNode.GuardTag.Alias, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,0,0,10" />
@@ -2739,27 +2911,41 @@
                             </Border>
 
                             <!-- 2. Modern High-Tech Numeric Input with Data-Type Badge (REAL / INT32) -->
-                            <Border Visibility="{Binding SelectedActionNode.IsTargetBoolean, Converter={StaticResource InverseBoolToVis}}"
-                                    Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="6" Height="32">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" 
-                                             Text="{Binding SelectedActionNode.ActionParamText, UpdateSourceTrigger=PropertyChanged}" 
-                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
-                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedActionNode.CommitActionParamCommand}"
-                                             BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" 
-                                             Padding="10,0" FontSize="12" FontWeight="SemiBold"
-                                             FontFamily="Consolas, Segoe UI Mono, monospace" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                    <Border Grid.Column="1" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
-                                            CornerRadius="4" Margin="4" Padding="6,2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding SelectedActionNode.TargetTag.DataTypeText}" 
-                                                   FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Consolas, monospace" />
-                                    </Border>
-                                </Grid>
-                            </Border>
+                            <StackPanel Visibility="{Binding SelectedActionNode.IsTargetBoolean, Converter={StaticResource InverseBoolToVis}}">
+                                <Border Background="{DynamicResource BgPanelBrush}" BorderThickness="1" CornerRadius="6" Height="32">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedActionNode.HasActionParamError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" 
+                                                 Text="{Binding SelectedActionNode.ActionParamText, UpdateSourceTrigger=PropertyChanged}" 
+                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedActionNode.CommitActionParamCommand}"
+                                                 BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" 
+                                                 Padding="10,0" FontSize="12" FontWeight="SemiBold"
+                                                 FontFamily="Consolas, Segoe UI Mono, monospace" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <Border Grid.Column="1" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1"
+                                                CornerRadius="4" Margin="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SelectedActionNode.TargetTag.DataTypeText}" 
+                                                       FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Consolas, monospace" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="{Binding SelectedActionNode.ActionParamErrorMessage}"
+                                           Visibility="{Binding SelectedActionNode.HasActionParamError, Converter={StaticResource BoolToVis}}"
+                                           FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
 
@@ -2800,8 +2986,21 @@
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Value Input (supports integer and decimals, e.g. 30, 1.5, 500) -->
-                                <TextBox Grid.Column="0" Text="{Binding SelectedTimerNode.DurationValueText, UpdateSourceTrigger=PropertyChanged}" 
-                                         Padding="6,4" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="0" Text="{Binding SelectedTimerNode.DurationValueText, UpdateSourceTrigger=PropertyChanged}"
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTimerNode.CommitDurationValueCommand}"
+                                         Padding="6,4" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedTimerNode.HasDurationValueError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
 
                                 <!-- Unit Selector: ms, s, min, h (dynamically localized) -->
                                 <ComboBox Grid.Column="2" 
@@ -2811,6 +3010,9 @@
                                           DisplayMemberPath="Label"
                                           Height="28" Padding="5,3" FontSize="11" VerticalContentAlignment="Center" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
                             </Grid>
+                            <TextBlock Text="{Binding SelectedTimerNode.DurationValueErrorMessage}"
+                                       Visibility="{Binding SelectedTimerNode.HasDurationValueError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,-6,0,8" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <!-- Cycle Parameters: T_ON, T_OFF, StartPhase - Khi o che do CYCLE -->
@@ -2823,8 +3025,21 @@
                                     <ColumnDefinition Width="6" />
                                     <ColumnDefinition Width="145" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding SelectedTimerNode.OnDurationValueText, UpdateSourceTrigger=PropertyChanged}" 
-                                         Padding="6,4" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="0" Text="{Binding SelectedTimerNode.OnDurationValueText, UpdateSourceTrigger=PropertyChanged}"
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTimerNode.CommitOnDurationValueCommand}"
+                                         Padding="6,4" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedTimerNode.HasOnDurationValueError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
                                 <ComboBox Grid.Column="2" 
                                           ItemsSource="{x:Static vm:TimerNodeViewModel.AvailableUnits}"
                                           SelectedValue="{Binding SelectedTimerNode.OnTimeUnit, Mode=TwoWay}"
@@ -2832,6 +3047,9 @@
                                           DisplayMemberPath="Label"
                                           Height="28" Padding="5,3" FontSize="11" VerticalContentAlignment="Center" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
                             </Grid>
+                            <TextBlock Text="{Binding SelectedTimerNode.OnDurationValueErrorMessage}"
+                                       Visibility="{Binding SelectedTimerNode.HasOnDurationValueError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,-4,0,6" TextWrapping="Wrap" />
 
                             <!-- T_OFF (Thoi gian NGHI) -->
                             <TextBlock Text="{Binding [TimerOffTime], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
@@ -2841,8 +3059,21 @@
                                     <ColumnDefinition Width="6" />
                                     <ColumnDefinition Width="145" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding SelectedTimerNode.OffDurationValueText, UpdateSourceTrigger=PropertyChanged}" 
-                                         Padding="6,4" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="0" Text="{Binding SelectedTimerNode.OffDurationValueText, UpdateSourceTrigger=PropertyChanged}"
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedTimerNode.CommitOffDurationValueCommand}"
+                                         Padding="6,4" FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedTimerNode.HasOffDurationValueError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
                                 <ComboBox Grid.Column="2" 
                                           ItemsSource="{x:Static vm:TimerNodeViewModel.AvailableUnits}"
                                           SelectedValue="{Binding SelectedTimerNode.OffTimeUnit, Mode=TwoWay}"
@@ -2850,6 +3081,9 @@
                                           DisplayMemberPath="Label"
                                           Height="28" Padding="5,3" FontSize="11" VerticalContentAlignment="Center" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
                             </Grid>
+                            <TextBlock Text="{Binding SelectedTimerNode.OffDurationValueErrorMessage}"
+                                       Visibility="{Binding SelectedTimerNode.HasOffDurationValueError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,-4,0,6" TextWrapping="Wrap" />
 
                             <!-- Pha khoi dau (Start Phase) -->
                             <TextBlock Text="{Binding [TimerStartPhase], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
@@ -2903,7 +3137,24 @@
 
                         <!-- Preset Value PV -->
                         <TextBlock Text="{Binding [InspectorPresetValue], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                        <TextBox Text="{Binding SelectedCounterNode.PresetValue, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,0,0,10" />
+                        <TextBox Text="{Binding SelectedCounterNode.PresetValueText, UpdateSourceTrigger=PropertyChanged}"
+                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedCounterNode.CommitPresetValueCommand}"
+                                 Padding="6,4" Margin="0,0,0,4">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedCounterNode.HasPresetValueError}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                        <TextBlock Text="{Binding SelectedCounterNode.PresetValueErrorMessage}"
+                                   Visibility="{Binding SelectedCounterNode.HasPresetValueError, Converter={StaticResource BoolToVis}}"
+                                   FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,8" TextWrapping="Wrap" />
 
                         <!-- Output Q (Read-only summary from wired Action blocks) -->
                         <TextBlock Text="{Binding [InspectorOutputTag], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
@@ -2925,10 +3176,20 @@
                         <Expander Header="{Binding [InspectorCounterAdvancedCv], Source={x:Static services:LocalizationService.Instance}}" IsExpanded="False" Margin="0,4,0,10">
                             <StackPanel Margin="0,8,0,0">
                                 <TextBlock Text="{Binding [InspectorCvTag], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="Medium" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding TagCatalog.RegisterTags}"
-                                          SelectedItem="{Binding SelectedCounterNode.CvTag}"
-                                          DisplayMemberPath="DisplayName"
-                                          Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,6">
+                                    <ComboBox ItemsSource="{Binding TagCatalog.RegisterTags}"
+                                              SelectedItem="{Binding SelectedCounterNode.CvTag}"
+                                              IsEnabled="{Binding SelectedCounterNode.CanSelectOutputTag}"
+                                              DisplayMemberPath="DisplayName" />
+                                    <Border Visibility="{Binding SelectedCounterNode.IsOutputWiredFromCanvas, Converter={StaticResource BoolToVis}}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0"
+                                            Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                            BorderThickness="1" CornerRadius="3" Padding="5,1"
+                                            ToolTip="{Binding [PinWiredTooltip], Source={x:Static services:LocalizationService.Instance}}">
+                                        <TextBlock Text="{Binding [PinWiredBadge], Source={x:Static services:LocalizationService.Instance}}"
+                                                   FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                                    </Border>
+                                </Grid>
                                 <TextBlock Text="{Binding [InspectorCvTagHint], Source={x:Static services:LocalizationService.Instance}}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" LineHeight="15" />
                             </StackPanel>
                         </Expander>
@@ -2976,11 +3237,37 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="{Binding [InspectorScaleGain], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding SelectedScaleNode.GainText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                                <TextBox Text="{Binding SelectedScaleNode.GainText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedScaleNode.HasGainError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding SelectedScaleNode.GainErrorMessage}" Visibility="{Binding SelectedScaleNode.HasGainError, Converter={StaticResource BoolToVis}}"
+                                           FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{Binding [InspectorScaleOffset], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding SelectedScaleNode.OffsetText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                                <TextBox Text="{Binding SelectedScaleNode.OffsetText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedScaleNode.HasOffsetError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding SelectedScaleNode.OffsetErrorMessage}" Visibility="{Binding SelectedScaleNode.HasOffsetError, Converter={StaticResource BoolToVis}}"
+                                           FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
 
@@ -2997,7 +3284,23 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{Binding [InspectorScaleDecimals], Source={x:Static services:LocalizationService.Instance}}" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding SelectedScaleNode.DecimalPlaces, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                                <TextBox Text="{Binding SelectedScaleNode.DecimalPlacesText, UpdateSourceTrigger=PropertyChanged}"
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedScaleNode.CommitDecimalPlacesCommand}"
+                                         Padding="6,4">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedScaleNode.HasDecimalPlacesError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding SelectedScaleNode.DecimalPlacesErrorMessage}" Visibility="{Binding SelectedScaleNode.HasDecimalPlacesError, Converter={StaticResource BoolToVis}}"
+                                           FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
 
@@ -3011,11 +3314,37 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="{Binding [InspectorScaleClampMin], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox Text="{Binding SelectedScaleNode.ClampMinText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                                <TextBox Text="{Binding SelectedScaleNode.ClampMinText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedScaleNode.HasClampMinError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding SelectedScaleNode.ClampMinErrorMessage}" Visibility="{Binding SelectedScaleNode.HasClampMinError, Converter={StaticResource BoolToVis}}"
+                                           FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{Binding [InspectorScaleClampMax], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
-                                <TextBox Text="{Binding SelectedScaleNode.ClampMaxText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" />
+                                <TextBox Text="{Binding SelectedScaleNode.ClampMaxText, UpdateSourceTrigger=PropertyChanged}" Padding="6,4">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedScaleNode.HasClampMaxError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding SelectedScaleNode.ClampMaxErrorMessage}" Visibility="{Binding SelectedScaleNode.HasClampMaxError, Converter={StaticResource BoolToVis}}"
+                                           FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
 
@@ -3042,8 +3371,30 @@
                                             <ColumnDefinition Width="6" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox Grid.Column="0" Text="{Binding SelectedScaleNode.CalibX1Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="X1 (mV)" />
-                                        <TextBox Grid.Column="2" Text="{Binding SelectedScaleNode.CalibY1Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="Y1 (Eng)" />
+                                        <TextBox Grid.Column="0" Text="{Binding SelectedScaleNode.CalibX1Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="X1 (mV)">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedScaleNode.HasCalibX1Error}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                        <TextBox Grid.Column="2" Text="{Binding SelectedScaleNode.CalibY1Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="Y1 (Eng)">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedScaleNode.HasCalibY1Error}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                     </Grid>
                                     <!-- Point 2 -->
                                     <TextBlock Text="{Binding [InspectorScalePoint2], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" FontWeight="Bold" Margin="0,2,0,2" />
@@ -3062,9 +3413,34 @@
                                             <ColumnDefinition Width="6" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox Grid.Column="0" Text="{Binding SelectedScaleNode.CalibX2Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="X2 (mV)" />
-                                        <TextBox Grid.Column="2" Text="{Binding SelectedScaleNode.CalibY2Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="Y2 (Eng)" />
+                                        <TextBox Grid.Column="0" Text="{Binding SelectedScaleNode.CalibX2Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="X2 (mV)">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedScaleNode.HasCalibX2Error}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                        <TextBox Grid.Column="2" Text="{Binding SelectedScaleNode.CalibY2Text, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" ToolTip="Y2 (Eng)">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedScaleNode.HasCalibY2Error}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                     </Grid>
+                                    <TextBlock Text="{Binding SelectedScaleNode.CalibErrorMessage}"
+                                               Visibility="{Binding SelectedScaleNode.HasCalibError, Converter={StaticResource BoolToVis}}"
+                                               FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,-4,0,6" TextWrapping="Wrap" />
                                     <Button Content="{Binding [InspectorScaleBtnApplyCalib], Source={x:Static services:LocalizationService.Instance}}"
                                             Command="{Binding SelectedScaleNode.CalculateFromCalibPointsCommand}"
                                             Style="{StaticResource TiaTactileBtnStyle}" Padding="10,5" Margin="0,4,0,0" />
@@ -3419,25 +3795,73 @@
                                 <!-- Deadband — visible only in COV mode -->
                                 <StackPanel Visibility="{Binding SelectedDirectWriteNode.IsCovMode, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6">
                                     <TextBlock Text="{Binding [ModbusWriteColDeadbandLabel], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,2" />
-                                    <TextBox Text="{Binding SelectedDirectWriteNode.Deadband, UpdateSourceTrigger=PropertyChanged, StringFormat=F2}" 
+                                    <TextBox Text="{Binding SelectedDirectWriteNode.DeadbandText, UpdateSourceTrigger=PropertyChanged}" 
+                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedDirectWriteNode.CommitDeadbandCommand}"
                                              ToolTip="{Binding [DirectWriteDeadbandTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                             Padding="6,4" />
+                                             Padding="6,4">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedDirectWriteNode.HasDeadbandError}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Text="{Binding SelectedDirectWriteNode.DeadbandErrorMessage}"
+                                               Visibility="{Binding SelectedDirectWriteNode.HasDeadbandError, Converter={StaticResource BoolToVis}}"
+                                               FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- PWM Frequency — visible only in PWM mode -->
                                 <StackPanel Visibility="{Binding SelectedDirectWriteNode.IsPwmMode, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6">
                                     <TextBlock Text="{Binding [DirectWritePwmFreqLabel], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,2" />
-                                    <TextBox Text="{Binding SelectedDirectWriteNode.PwmFrequencyHz, UpdateSourceTrigger=PropertyChanged}" 
+                                    <TextBox Text="{Binding SelectedDirectWriteNode.PwmFrequencyHzText, UpdateSourceTrigger=PropertyChanged}" 
+                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedDirectWriteNode.CommitPwmFrequencyHzCommand}"
                                              ToolTip="{Binding [DirectWritePwmFreqTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                             Padding="6,4" />
+                                             Padding="6,4">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedDirectWriteNode.HasPwmFrequencyHzError}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Text="{Binding SelectedDirectWriteNode.PwmFrequencyHzErrorMessage}"
+                                               Visibility="{Binding SelectedDirectWriteNode.HasPwmFrequencyHzError, Converter={StaticResource BoolToVis}}"
+                                               FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- PTO Pulse Width — visible only in PulseTrain mode -->
                                 <StackPanel Visibility="{Binding SelectedDirectWriteNode.IsPulseTrainMode, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6">
                                     <TextBlock Text="{Binding [DirectWritePulseWidthLabel], Source={x:Static services:LocalizationService.Instance}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,2" />
-                                    <TextBox Text="{Binding SelectedDirectWriteNode.PulseWidthUs, UpdateSourceTrigger=PropertyChanged}" 
+                                    <TextBox Text="{Binding SelectedDirectWriteNode.PulseWidthUsText, UpdateSourceTrigger=PropertyChanged}" 
+                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding SelectedDirectWriteNode.CommitPulseWidthUsCommand}"
                                              ToolTip="{Binding [DirectWritePulseWidthTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                             Padding="6,4" />
+                                             Padding="6,4">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedDirectWriteNode.HasPulseWidthUsError}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Text="{Binding SelectedDirectWriteNode.PulseWidthUsErrorMessage}"
+                                               Visibility="{Binding SelectedDirectWriteNode.HasPulseWidthUsError, Converter={StaticResource BoolToVis}}"
+                                               FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <!-- Channel / Summary Info -->

@@ -224,11 +224,18 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
 
 
-    public string DeviceConnectionBadge => IsDeviceConnected || IsPortConnected
+    public string DeviceConnectionBadge
+    {
+        get
+        {
+            if (!(IsDeviceConnected || IsPortConnected))
+                return LocalizationService.Instance["InspectorSensorStatusOffline"];
 
-        ? $"● {(string.IsNullOrWhiteSpace(DevicePortName) ? SelectedPort : DevicePortName)} · {DeviceModelName}"
-
-        : LocalizationService.Instance["InspectorSensorStatusOffline"];
+            string port = (string.IsNullOrWhiteSpace(DevicePortName) ? SelectedPort : DevicePortName) ?? string.Empty;
+            string shortPort = IsVirtualSimulatorPort(port) ? "Simulator" : port;
+            return $"{shortPort} · {DeviceModelName}";
+        }
+    }
 
 
 
@@ -1220,6 +1227,10 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
 
 
+    private static bool IsVirtualSimulatorPort(string? portName) =>
+        !string.IsNullOrWhiteSpace(portName) &&
+        portName.Contains("SIMULATOR", StringComparison.OrdinalIgnoreCase);
+
     [RelayCommand]
 
     public async Task TogglePortConnectionAsync()
@@ -1258,6 +1269,16 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
 
 
+        if (IsVirtualSimulatorPort(portToOpen))
+        {
+            IsPortConnected = false;
+            IsDeviceConnected = false;
+            StatusState = LiveProbeStatusState.Warning;
+            StatusMessage = LocalizationService.Instance["LiveTestSimulatorNotSupportedTitle"];
+            TroubleshootingHint = LocalizationService.Instance["LiveTestSimulatorNotSupportedHint"];
+            return;
+        }
+
         try
 
         {
@@ -1284,11 +1305,13 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
             IsDeviceConnected = false;
 
-            StatusMessage = ex.Message;
+            StatusMessage = LocalizationService.Instance.IsVietnamese
+                ? $"Không thể mở cổng {portToOpen}: {ex.Message}"
+                : $"Cannot open port {portToOpen}: {ex.Message}";
 
             StatusState = LiveProbeStatusState.Danger;
 
-            TroubleshootingHint = "Không thể mở cổng kết nối. Kiểm tra xem có phần mềm khác đang chiếm cổng không.";
+            TroubleshootingHint = LocalizationService.Instance["LiveTestPortOpenErrorHint"];
 
         }
 
@@ -1376,6 +1399,14 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
         string portToUse = !string.IsNullOrWhiteSpace(SelectedPort) ? SelectedPort : DevicePortName;
 
+        if (IsVirtualSimulatorPort(portToUse))
+        {
+            StatusState = LiveProbeStatusState.Warning;
+            StatusMessage = LocalizationService.Instance["LiveTestSimulatorNotSupportedTitle"];
+            TroubleshootingHint = LocalizationService.Instance["LiveTestSimulatorNotSupportedHint"];
+            return;
+        }
+
         if (!_probeService.IsPortOpen && !string.IsNullOrWhiteSpace(portToUse))
 
         {
@@ -1394,11 +1425,13 @@ public partial class ModbusLiveTestInspectorViewModel : ObservableObject, IAsync
 
             {
 
-                StatusMessage = ex.Message;
+                StatusMessage = LocalizationService.Instance.IsVietnamese
+                    ? $"Không thể kết nối cổng {portToUse}: {ex.Message}"
+                    : $"Cannot connect to port {portToUse}: {ex.Message}";
 
                 StatusState = LiveProbeStatusState.Danger;
 
-                TroubleshootingHint = "Không thể kết nối cổng COM tới thiết bị.";
+                TroubleshootingHint = LocalizationService.Instance["LiveTestPortOpenErrorHint"];
 
                 return;
 

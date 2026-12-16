@@ -37,12 +37,14 @@ public static class MqttPayloadLengthCalculator
     /// Tính toán độ dài tĩnh (chuỗi mẫu), độ dài xấu nhất (worst-case sau khi bung placeholder), và cờ vượt quá 512 bytes.
     /// </summary>
     /// <param name="template">Chuỗi mẫu JSON hoặc bản tin có placeholder.</param>
+    /// <param name="tagCount">Số lượng tag gắn vào slot (0..8) dùng để tính độ dài xấu nhất của <c>{vals}</c>.</param>
     /// <returns>Bộ 3 giá trị: (StaticLength, WorstCaseLength, IsExceeded).</returns>
-    public static (int StaticLength, int WorstCaseLength, bool IsExceeded) Calculate(string? template)
+    public static (int StaticLength, int WorstCaseLength, bool IsExceeded) Calculate(string? template, int tagCount = 8)
     {
         if (string.IsNullOrEmpty(template))
             return (0, 0, false);
 
+        int clampedTags = Math.Clamp(tagCount, 0, 8);
         int staticLen = template.Length;
         int worstCaseLen = 0;
         int i = 0;
@@ -55,7 +57,7 @@ public static class MqttPayloadLengthCalculator
                 if (closeIndex > i)
                 {
                     string token = template.Substring(i + 1, closeIndex - i - 1);
-                    if (TryParseToken(token, out int expandedLen))
+                    if (TryParseToken(token, clampedTags, out int expandedLen))
                     {
                         worstCaseLen += expandedLen;
                         i = closeIndex + 1;
@@ -72,26 +74,26 @@ public static class MqttPayloadLengthCalculator
         return (staticLen, worstCaseLen, isExceeded);
     }
 
-    private static bool TryParseToken(string token, out int expandedLength)
+    private static bool TryParseToken(string token, int tagCount, out int expandedLength)
     {
-        // 1. {val}, {valK}, {valK:N}, {vals}
-        if (token == "val" || token == "vals" || token.StartsWith("val", StringComparison.Ordinal))
+        // 1. {vals}: tagCount == 0 => 0; otherwise tagCount * 12 + (tagCount - 1) (max 103 at 8 tags)
+        if (token == "vals")
+        {
+            expandedLength = tagCount <= 0 ? 0 : tagCount * ValPlaceholderMaxChars + (tagCount - 1);
+            return true;
+        }
+
+        // 2. {val}, {valK}, {valK:N}
+        if (token == "val" || token.StartsWith("val", StringComparison.Ordinal))
         {
             expandedLength = ValPlaceholderMaxChars;
             return true;
         }
 
-        // 2. {tag}, {tagK}
+        // 3. {tag}, {tagK}
         if (token == "tag" || token.StartsWith("tag", StringComparison.Ordinal))
         {
             expandedLength = TagPlaceholderMaxChars;
-            return true;
-        }
-
-        // 3. {unit}
-        if (token == "unit")
-        {
-            expandedLength = 16;
             return true;
         }
 

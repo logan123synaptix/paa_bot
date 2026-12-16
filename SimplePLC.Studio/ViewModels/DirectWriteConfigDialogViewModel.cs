@@ -26,6 +26,8 @@ public partial class DirectWriteConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsPwmMode))]
     [NotifyPropertyChangedFor(nameof(IsPulseTrainMode))]
     [NotifyPropertyChangedFor(nameof(IsAddressableBusMode))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private DirectWriteMode _mode;
 
     [ObservableProperty]
@@ -47,15 +49,149 @@ public partial class DirectWriteConfigDialogViewModel : ObservableObject
     private uint _pwmFrequencyHz = 1000;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasPwmFrequencyHzError;
+
+    [ObservableProperty]
+    private string _pwmFrequencyHzErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _pwmFrequencyHzText = "1000";
+
+    partial void OnPwmFrequencyHzTextChanged(string value) => ValidatePwmFrequencyHz(normalizeIfValid: false);
+    partial void OnPwmFrequencyHzChanged(uint value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (PwmFrequencyHzText != text) PwmFrequencyHzText = text;
+    }
+
+    private void ValidatePwmFrequencyHz(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUInt(PwmFrequencyHzText, PwmFrequencyHz, 10, 100_000);
+        HasPwmFrequencyHzError = !res.IsValid;
+        PwmFrequencyHzErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PwmFrequencyHz = res.Value;
+            if (normalizeIfValid && PwmFrequencyHzText != res.DisplayText) PwmFrequencyHzText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitPwmFrequencyHz() => ValidatePwmFrequencyHz(normalizeIfValid: true);
+
+    [ObservableProperty]
     private ushort _dutyMin = 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasDutyMinError;
+
+    [ObservableProperty]
+    private string _dutyMinErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _dutyMinText = "0";
+
+    partial void OnDutyMinTextChanged(string value) => ValidateDutyRange(normalizeIfValid: false);
+    partial void OnDutyMinChanged(ushort value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (DutyMinText != text) DutyMinText = text;
+    }
+
+    [ObservableProperty]
     private ushort _dutyMax = 100;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasDutyMaxError;
+
+    [ObservableProperty]
+    private string _dutyMaxErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _dutyMaxText = "100";
+
+    partial void OnDutyMaxTextChanged(string value) => ValidateDutyRange(normalizeIfValid: false);
+    partial void OnDutyMaxChanged(ushort value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (DutyMaxText != text) DutyMaxText = text;
+    }
+
+    private void ValidateDutyRange(bool normalizeIfValid)
+    {
+        var minRes = Services.NumericTextCommitHelper.ValidateBoundedUShort(DutyMinText, DutyMin, 0, 100);
+        var maxRes = Services.NumericTextCommitHelper.ValidateBoundedUShort(DutyMaxText, DutyMax, 0, 100);
+        HasDutyMinError = !minRes.IsValid;
+        DutyMinErrorMessage = minRes.ErrorMessage;
+        HasDutyMaxError = !maxRes.IsValid;
+        DutyMaxErrorMessage = maxRes.ErrorMessage;
+        if (minRes.IsValid)
+        {
+            DutyMin = minRes.Value;
+            if (normalizeIfValid && DutyMinText != minRes.DisplayText) DutyMinText = minRes.DisplayText;
+        }
+        if (maxRes.IsValid)
+        {
+            DutyMax = maxRes.Value;
+            if (normalizeIfValid && DutyMaxText != maxRes.DisplayText) DutyMaxText = maxRes.DisplayText;
+        }
+        if (minRes.IsValid && maxRes.IsValid && minRes.Value > maxRes.Value)
+        {
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            HasDutyMaxError = true;
+            DutyMaxErrorMessage = isVi ? "Duty Max phải >= Duty Min." : "Duty Max must be >= Duty Min.";
+        }
+    }
+
+    [RelayCommand]
+    public void CommitDutyMin() => ValidateDutyRange(normalizeIfValid: true);
+
+    [RelayCommand]
+    public void CommitDutyMax() => ValidateDutyRange(normalizeIfValid: true);
 
     // --- Mode 2: Pulse Train (PTO) Settings ---
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     private uint _pulseWidthUs = 50;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasPulseWidthUsError;
+
+    [ObservableProperty]
+    private string _pulseWidthUsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _pulseWidthUsText = "50";
+
+    partial void OnPulseWidthUsTextChanged(string value) => ValidatePulseWidthUs(normalizeIfValid: false);
+    partial void OnPulseWidthUsChanged(uint value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (PulseWidthUsText != text) PulseWidthUsText = text;
+    }
+
+    private void ValidatePulseWidthUs(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUInt(PulseWidthUsText, PulseWidthUs, 1, 1_000_000);
+        HasPulseWidthUsError = !res.IsValid;
+        PulseWidthUsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PulseWidthUs = res.Value;
+            if (normalizeIfValid && PulseWidthUsText != res.DisplayText) PulseWidthUsText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitPulseWidthUs() => ValidatePulseWidthUs(normalizeIfValid: true);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
@@ -65,10 +201,83 @@ public partial class DirectWriteConfigDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     private ushort _fallbackPulses = 1000;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasFallbackPulsesError;
+
+    [ObservableProperty]
+    private string _fallbackPulsesErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _fallbackPulsesText = "1000";
+
+    partial void OnFallbackPulsesTextChanged(string value) => ValidateFallbackPulses(normalizeIfValid: false);
+    partial void OnFallbackPulsesChanged(ushort value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (FallbackPulsesText != text) FallbackPulsesText = text;
+    }
+
+    private void ValidateFallbackPulses(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(FallbackPulsesText, FallbackPulses, 1, ushort.MaxValue);
+        HasFallbackPulsesError = !res.IsValid;
+        FallbackPulsesErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            FallbackPulses = res.Value;
+            if (normalizeIfValid && FallbackPulsesText != res.DisplayText) FallbackPulsesText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitFallbackPulses() => ValidateFallbackPulses(normalizeIfValid: true);
+
     // --- Mode 3: Addressable Actuator Bus Settings ---
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
     private ushort _channelCount = 18;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasChannelCountError;
+
+    [ObservableProperty]
+    private string _channelCountErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _channelCountText = "18";
+
+    partial void OnChannelCountTextChanged(string value) => ValidateChannelCount(normalizeIfValid: false);
+    partial void OnChannelCountChanged(ushort value)
+    {
+        string text = value.ToString(CultureInfo.InvariantCulture);
+        if (ChannelCountText != text) ChannelCountText = text;
+    }
+
+    private void ValidateChannelCount(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(ChannelCountText, ChannelCount, 1, 64);
+        HasChannelCountError = !res.IsValid;
+        ChannelCountErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            ChannelCount = res.Value;
+            if (normalizeIfValid && ChannelCountText != res.DisplayText) ChannelCountText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitChannelCount() => ValidateChannelCount(normalizeIfValid: true);
+
+    public bool HasValidationErrors =>
+        (IsPwmMode && (HasPwmFrequencyHzError || HasDutyMinError || HasDutyMaxError)) ||
+        (IsPulseTrainMode && (HasFallbackPulsesError || HasPwmFrequencyHzError || HasPulseWidthUsError)) ||
+        (IsAddressableBusMode && HasChannelCountError);
+
+    public bool CanApply => HasAvailablePins && !HasValidationErrors;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadgeText))]
@@ -253,7 +462,35 @@ public partial class DirectWriteConfigDialogViewModel : ObservableObject
         _ => $"DO{(byte)pin}"
     };
 
-    public void Apply()
+    public bool TryApply()
+    {
+        if (IsPwmMode)
+        {
+            ValidatePwmFrequencyHz(normalizeIfValid: true);
+            ValidateDutyRange(normalizeIfValid: true);
+        }
+        else if (IsPulseTrainMode)
+        {
+            ValidateFallbackPulses(normalizeIfValid: true);
+            ValidatePwmFrequencyHz(normalizeIfValid: true);
+            ValidatePulseWidthUs(normalizeIfValid: true);
+        }
+        else if (IsAddressableBusMode)
+        {
+            ValidateChannelCount(normalizeIfValid: true);
+        }
+        if (HasValidationErrors)
+        {
+            return false;
+        }
+
+        ApplyCore();
+        return true;
+    }
+
+    public void Apply() => TryApply();
+
+    private void ApplyCore()
     {
         Node.TargetPin = TargetPin;
         Node.Mode = Mode;

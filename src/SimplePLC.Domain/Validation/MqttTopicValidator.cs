@@ -98,24 +98,28 @@ public static class MqttTopicValidator
     /// </summary>
     /// <param name="topic">Chuỗi topic cần kiểm tra.</param>
     /// <param name="errorMessage">Thông báo lỗi chi tiết nếu không hợp lệ.</param>
+    /// <param name="maxLength">Giới hạn độ dài tối đa của topic.</param>
+    /// <param name="isVietnamese">Chọn ngôn ngữ thông báo lỗi (mặc định Tiếng Việt).</param>
     /// <returns><c>true</c> nếu hợp lệ; ngược lại <c>false</c>.</returns>
-    public static bool Validate(string? topic, out string errorMessage) =>
-        ValidateCore(topic, MaxPubTopicLength, allowWildcards: false, out errorMessage);
+    public static bool Validate(string? topic, out string errorMessage, int maxLength = MaxPubTopicLength, bool isVietnamese = true) =>
+        ValidateCore(topic, maxLength, allowWildcards: false, out errorMessage, isVietnamese);
 
     /// <summary>
-    /// Kiểm tra tính hợp lệ của Topic theo chuẩn Subscribe của MQTT (tối đa 32 ký tự, cho phép wildcard '+' và '#').
+    /// Kiểm tra tính hợp lệ của Topic theo chuẩn Subscribe của MQTT (mặc định tối đa 32 ký tự, cho phép wildcard '+' và '#').
     /// </summary>
     /// <param name="topic">Chuỗi topic cần kiểm tra.</param>
     /// <param name="errorMessage">Thông báo lỗi chi tiết nếu không hợp lệ.</param>
+    /// <param name="maxLength">Giới hạn độ dài tối đa của topic.</param>
+    /// <param name="isVietnamese">Chọn ngôn ngữ thông báo lỗi (mặc định Tiếng Việt).</param>
     /// <returns><c>true</c> nếu hợp lệ; ngược lại <c>false</c>.</returns>
-    public static bool ValidateSubscribe(string? topic, out string errorMessage) =>
-        ValidateCore(topic, MaxSubTopicLength, allowWildcards: true, out errorMessage);
+    public static bool ValidateSubscribe(string? topic, out string errorMessage, int maxLength = MaxSubTopicLength, bool isVietnamese = true) =>
+        ValidateCore(topic, maxLength, allowWildcards: true, out errorMessage, isVietnamese);
 
-    private static bool ValidateCore(string? topic, int maxLength, bool allowWildcards, out string errorMessage)
+    private static bool ValidateCore(string? topic, int maxLength, bool allowWildcards, out string errorMessage, bool isVietnamese = true)
     {
         if (string.IsNullOrWhiteSpace(topic))
         {
-            errorMessage = "Chủ đề MQTT không được để trống.";
+            errorMessage = isVietnamese ? "Chủ đề MQTT không được để trống." : "MQTT topic cannot be empty.";
             return false;
         }
 
@@ -123,42 +127,54 @@ public static class MqttTopicValidator
 
         if (trimmed.Length > maxLength)
         {
-            errorMessage = $"Độ dài Chủ đề MQTT ({trimmed.Length}) vượt quá giới hạn tối đa cho phép của MCU ({maxLength} ký tự).";
+            errorMessage = isVietnamese
+                ? $"Độ dài Chủ đề MQTT ({trimmed.Length}) vượt quá giới hạn tối đa cho phép của MCU ({maxLength} ký tự)."
+                : $"MQTT topic length ({trimmed.Length}) exceeds the {maxLength}-character MCU firmware limit.";
             return false;
         }
 
         // Ký tự Wildcard '+' và '#' bị cấm tuyệt đối khi Publish
         if (!allowWildcards && (trimmed.Contains('+') || trimmed.Contains('#')))
         {
-            errorMessage = "Ký tự wildcard '+' và '#' chỉ dùng khi nhận tin (Subscribe), cấm dùng khi phát tin (Publish).";
+            errorMessage = isVietnamese
+                ? "Ký tự wildcard '+' và '#' chỉ dùng khi nhận tin (Subscribe), cấm dùng khi phát tin (Publish)."
+                : "Wildcards '+' and '#' are only allowed in Subscribe topics, not Publish topics.";
             return false;
         }
 
         // Tiền tố '$' dành riêng cho Broker nội bộ
         if (trimmed.StartsWith('$'))
         {
-            errorMessage = "Tiền tố '$' chỉ dành riêng cho hệ thống nội bộ của Broker (ví dụ $SYS/).";
+            errorMessage = isVietnamese
+                ? "Tiền tố '$' chỉ dành riêng cho hệ thống nội bộ của Broker (ví dụ $SYS/)."
+                : "Prefix '$' is reserved for internal Broker system topics (e.g. $SYS/).";
             return false;
         }
 
         // Không được bắt đầu hoặc kết thúc bằng '/'
         if (trimmed.StartsWith('/') || trimmed.EndsWith('/'))
         {
-            errorMessage = "Chủ đề không được bắt đầu hoặc kết thúc bằng dấu gạch chéo ('/').";
+            errorMessage = isVietnamese
+                ? "Chủ đề không được bắt đầu hoặc kết thúc bằng dấu gạch chéo ('/')."
+                : "MQTT topic cannot start or end with '/'.";
             return false;
         }
 
         // Không được chứa khoảng trắng
         if (trimmed.Contains(' '))
         {
-            errorMessage = "Chủ đề MQTT không được chứa khoảng trắng.";
+            errorMessage = isVietnamese
+                ? "Chủ đề MQTT không được chứa khoảng trắng."
+                : "MQTT topic cannot contain spaces.";
             return false;
         }
 
         // Kiểm tra dấu gạch chéo rỗng liên tiếp '//'
         if (trimmed.Contains("//"))
         {
-            errorMessage = "Chủ đề không được chứa dấu gạch chéo liên tiếp ('//').";
+            errorMessage = isVietnamese
+                ? "Chủ đề không được chứa dấu gạch chéo liên tiếp ('//')."
+                : "MQTT topic cannot contain consecutive slashes ('//').";
             return false;
         }
 
@@ -167,13 +183,17 @@ public static class MqttTopicValidator
         {
             if (char.IsControl(c) || c == '\0')
             {
-                errorMessage = "Chủ đề chứa ký tự điều khiển không hợp lệ.";
+                errorMessage = isVietnamese
+                    ? "Chủ đề chứa ký tự điều khiển không hợp lệ."
+                    : "MQTT topic contains invalid control characters.";
                 return false;
             }
 
             if (c > 127)
             {
-                errorMessage = "Chủ đề không được chứa ký tự tiếng Việt có dấu hoặc ký tự ngoài bảng mã chuẩn ASCII.";
+                errorMessage = isVietnamese
+                    ? "Chủ đề không được chứa ký tự tiếng Việt có dấu hoặc ký tự ngoài bảng mã chuẩn ASCII."
+                    : "MQTT topic must contain standard ASCII characters only.";
                 return false;
             }
         }

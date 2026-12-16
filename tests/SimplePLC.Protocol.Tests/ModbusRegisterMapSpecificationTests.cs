@@ -217,7 +217,8 @@ public class ModbusRegisterMapSpecificationTests
         Assert.Equal(0x38E2, ModbusRegisterMap.MqttGlobalCommitErrorCodeAddress);
         Assert.Equal(0x38E3, ModbusRegisterMap.MqttGlobalCommitActivePubCountAddress);
         Assert.Equal(0x38E4, ModbusRegisterMap.MqttGlobalCommitActiveSubCountAddress);
-        Assert.Equal(0x38E5, ModbusRegisterMap.MqttGlobalCommitReservedAddress);
+        Assert.Equal(0x38E5, ModbusRegisterMap.MqttGlobalCommitActiveHttpCountAddress);
+        Assert.Equal(0x38E6, ModbusRegisterMap.MqttGlobalCommitActiveTcpCountAddress);
     }
 
     [Fact]

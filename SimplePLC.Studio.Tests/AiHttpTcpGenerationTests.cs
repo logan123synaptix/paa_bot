@@ -61,7 +61,6 @@ public class AiHttpTcpGenerationTests
         var tcpDraft = Assert.Single(tx.AddedNodes, n => n.NodeType == "TcpClient");
         Assert.Equal("10.0.10.25", tcpDraft.TcpRemoteHost);
         Assert.Equal(9100, tcpDraft.TcpRemotePort);
-        Assert.Equal("LF", tcpDraft.TcpFramingDelimiter);
         Assert.Contains(tx.AddedWires, w => w.TargetNodeId == tcpDraft.Id && w.TargetPort == "Send");
     }
 
@@ -106,7 +105,6 @@ public class AiHttpTcpGenerationTests
         var tcpNode = Assert.Single(editor.Nodes.OfType<TcpClientNodeViewModel>());
         Assert.Equal("127.0.0.1", tcpNode.RemoteHost);
         Assert.Equal((ushort)9200, tcpNode.RemotePort);
-        Assert.Equal("Custom", tcpNode.FramingDelimiter);
         Assert.Contains(editor.Connections, c => c.Target?.Node == tcpNode && c.Target == tcpNode.SendConnector);
     }
 }

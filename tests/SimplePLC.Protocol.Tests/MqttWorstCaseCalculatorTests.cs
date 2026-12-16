@@ -37,12 +37,24 @@ public sealed class MqttWorstCaseCalculatorTests
     [InlineData("{\"v\":{val}}", 11, 18)] // 6 literal chars + 12 = 18
     [InlineData("{\"v1\":{val1},\"v2\":{val2}}", 25, 37)] // 13 literal chars + 2*12 = 37
     [InlineData("{\"val\":{val1:2}}", 16, 20)] // 8 literal chars + 12 = 20
-    [InlineData("{\"arr\":{vals}}", 14, 20)] // 8 literal chars + 12 = 20
+    [InlineData("{\"arr\":{vals}}", 14, 111)] // default 8 tags: 8 literal chars + (8*12 + 7 = 103) = 111
     public void Calculate_WithValPlaceholders_ReplacesWith12Chars(string template, int expectedStatic, int expectedWorstCase)
     {
         var result = MqttPayloadLengthCalculator.Calculate(template);
 
         Assert.Equal(expectedStatic, result.StaticLength);
+        Assert.Equal(expectedWorstCase, result.WorstCaseLength);
+        Assert.False(result.IsExceeded);
+    }
+
+    [Theory]
+    [InlineData(0, 8)]   // 0 tags => {vals} = 0 => 8 literal chars
+    [InlineData(1, 20)]  // 1 tag  => 1*12 + 0 = 12 => 8 + 12 = 20
+    [InlineData(2, 33)]  // 2 tags => 2*12 + 1 = 25 => 8 + 25 = 33
+    [InlineData(8, 111)] // 8 tags => 8*12 + 7 = 103 => 8 + 103 = 111
+    public void Calculate_WithValsTokenAndTagCount_AppliesFirmwareFormula(int tagCount, int expectedWorstCase)
+    {
+        var result = MqttPayloadLengthCalculator.Calculate("{\"arr\":{vals}}", tagCount);
         Assert.Equal(expectedWorstCase, result.WorstCaseLength);
         Assert.False(result.IsExceeded);
     }

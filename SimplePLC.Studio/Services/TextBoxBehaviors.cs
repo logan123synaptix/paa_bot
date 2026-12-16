@@ -11,6 +11,19 @@ namespace SimplePLC.Studio.Services;
 /// </summary>
 public static class TextBoxBehaviors
 {
+    public static readonly DependencyProperty CommitOnEnterProperty =
+        DependencyProperty.RegisterAttached(
+            "CommitOnEnter",
+            typeof(bool),
+            typeof(TextBoxBehaviors),
+            new UIPropertyMetadata(false, OnCommitOnEnterChanged));
+
+    /// <summary>Gets whether pressing Enter in a single-line TextBox commits and clears focus.</summary>
+    public static bool GetCommitOnEnter(DependencyObject obj) => (bool)obj.GetValue(CommitOnEnterProperty);
+
+    /// <summary>Sets whether pressing Enter in a single-line TextBox commits and clears focus.</summary>
+    public static void SetCommitOnEnter(DependencyObject obj, bool value) => obj.SetValue(CommitOnEnterProperty, value);
+
     public static readonly DependencyProperty SelectAllOnFocusProperty =
         DependencyProperty.RegisterAttached(
             "SelectAllOnFocus",
@@ -55,21 +68,33 @@ public static class TextBoxBehaviors
             typeof(TextBoxBehaviors),
             new UIPropertyMetadata(false));
 
+    private static void RefreshKeyDownSubscription(TextBox textBox)
+    {
+        textBox.KeyDown -= OnKeyDown;
+        if (GetCommitOnEnter(textBox) || GetSelectAllOnFocus(textBox) || GetCommitOnLostFocusCommand(textBox) != null)
+        {
+            textBox.KeyDown += OnKeyDown;
+        }
+    }
+
+    private static void OnCommitOnEnterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is TextBox textBox)
+        {
+            RefreshKeyDownSubscription(textBox);
+        }
+    }
+
     private static void OnCommitOnLostFocusCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is TextBox textBox)
         {
             textBox.LostFocus -= OnTextBoxLostFocus;
-            textBox.KeyDown -= OnKeyDown;
             if (e.NewValue is ICommand)
             {
                 textBox.LostFocus += OnTextBoxLostFocus;
-                textBox.KeyDown += OnKeyDown;
             }
-            else if (GetSelectAllOnFocus(textBox))
-            {
-                textBox.KeyDown += OnKeyDown;
-            }
+            RefreshKeyDownSubscription(textBox);
         }
     }
 
@@ -98,18 +123,13 @@ public static class TextBoxBehaviors
         {
             textBox.GotKeyboardFocus -= OnGotKeyboardFocus;
             textBox.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
-            textBox.KeyDown -= OnKeyDown;
 
             if ((bool)e.NewValue)
             {
                 textBox.GotKeyboardFocus += OnGotKeyboardFocus;
                 textBox.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
-                textBox.KeyDown += OnKeyDown;
             }
-            else if (GetCommitOnLostFocusCommand(textBox) != null)
-            {
-                textBox.KeyDown += OnKeyDown;
-            }
+            RefreshKeyDownSubscription(textBox);
         }
     }
 
@@ -137,6 +157,11 @@ public static class TextBoxBehaviors
         {
             if (e.Key == Key.Enter)
             {
+                if (textBox.AcceptsReturn)
+                {
+                    return;
+                }
+
                 // Commit binding once (suppress duplicate LostFocus trigger from ClearFocus)
                 var binding = textBox.GetBindingExpression(TextBox.TextProperty);
                 binding?.UpdateSource();

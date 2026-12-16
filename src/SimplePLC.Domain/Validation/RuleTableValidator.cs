@@ -9,7 +9,7 @@ public static class RuleTableValidator
 {
     public const string ErrorTableCapacityExceeded = "ERR_TABLE_CAPACITY_EXCEEDED";
 
-    public static DomainValidationResult Validate(RuleTable table)
+    public static DomainValidationResult Validate(RuleTable table, int maxCapacity = RuleTable.MaxCapacity)
     {
         var result = new DomainValidationResult();
 
@@ -19,9 +19,9 @@ public static class RuleTableValidator
             return result;
         }
 
-        if (table.Count > RuleTable.MaxCapacity)
+        if (table.Count > maxCapacity)
         {
-            result.AddError(ErrorTableCapacityExceeded, $"Rule count ({table.Count}) exceeds maximum capacity ({RuleTable.MaxCapacity}).");
+            result.AddError(ErrorTableCapacityExceeded, $"Rule count ({table.Count}) exceeds maximum capacity ({maxCapacity}).");
         }
 
         foreach (var rule in table.Rules)

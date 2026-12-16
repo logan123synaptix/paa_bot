@@ -15,7 +15,7 @@ public partial class ModbusWriteConfigDialogView : Window
     {
         if (DataContext is ModbusWriteConfigDialogViewModel vm)
         {
-            vm.Apply();
+            if (!vm.TryApply()) return;
             DialogResult = true;
         }
         Close();

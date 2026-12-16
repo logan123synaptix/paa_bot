@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SimplePLC.Domain.Enums;
+using SimplePLC.Studio.Models;
 
 namespace SimplePLC.Studio.ViewModels;
 
@@ -13,6 +17,11 @@ namespace SimplePLC.Studio.ViewModels;
 public partial class TcpClientConfigDialogViewModel : ObservableObject
 {
     /// <summary>
+    /// Cho biết chân Data mặc định trên Logic Graph đang có dây nối hay không.
+    /// </summary>
+    public bool IsDataTagWiredFromCanvas => Node.DataConnector.IsConnected;
+
+    /// <summary>
     /// Node ViewModel được liên kết trong FBD Canvas.
     /// </summary>
     public TcpClientNodeViewModel Node { get; }
@@ -22,8 +31,146 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     /// </summary>
     public TagCatalogViewModel? TagCatalog { get; }
 
+    private static SimplePLC.Domain.Models.BlockProtocolLimits Limits =>
+        Services.AppServices.Instance.CurrentProduct?.BlockLimits
+        ?? SimplePLC.Domain.Models.BlockProtocolLimits.Default;
+
+    public int MaxHostChars => Limits.TcpHostMaxChars;
+    public int MaxHeartbeatChars => Limits.TcpHeartbeatMaxChars;
+    public int MaxRegistrationChars => Limits.TcpRegistrationMaxChars;
+    public int MaxTemplateChars => Limits.TcpTemplateMaxChars;
+    public int MaxFields => Limits.MaxTcpFieldsPerSlot;
+
+    public string HostCounterText => $"{(RemoteHost?.Length ?? 0)}/{MaxHostChars}";
+    public string HeartbeatCounterText => $"{(HeartbeatPayload?.Length ?? 0)}/{MaxHeartbeatChars}";
+    public string RegistrationCounterText => $"{(RegistrationPayload?.Length ?? 0)}/{MaxRegistrationChars}";
+    public string TemplateCounterText => $"{(CustomTemplate?.Length ?? 0)}/{MaxTemplateChars}";
+
+    public bool HasHostError => !string.IsNullOrEmpty(HostErrorMessage);
+    public string HostErrorMessage =>
+        SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(RemoteHost, out string err, Services.LocalizationService.Instance.IsVietnamese, MaxHostChars)
+            ? string.Empty
+            : err;
+
+    private bool _hasAttemptedApply;
+
+    public bool HasHeartbeatError => IsHeartbeatEnabled && !string.IsNullOrEmpty(HeartbeatErrorMessage);
+    public string HeartbeatErrorMessage
+    {
+        get
+        {
+            if (IsHeartbeatEnabled && string.IsNullOrWhiteSpace(HeartbeatPayload))
+            {
+                if (!_hasAttemptedApply)
+                    return string.Empty;
+
+                return Services.LocalizationService.Instance.IsVietnamese
+                    ? "Vui lòng nhập nội dung Heartbeat PING khi bật chu kỳ gửi (> 0s)."
+                    : "Heartbeat PING payload is required when Heartbeat Interval > 0.";
+            }
+
+            return SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(HeartbeatPayload, out string err, Services.LocalizationService.Instance.IsVietnamese, MaxHeartbeatChars)
+                ? string.Empty
+                : err;
+        }
+    }
+
+    public bool HasRegistrationError => IsRegistrationEnabled && !string.IsNullOrEmpty(RegistrationErrorMessage);
+    public string RegistrationErrorMessage
+    {
+        get
+        {
+            if (IsRegistrationEnabled && string.IsNullOrWhiteSpace(RegistrationPayload))
+            {
+                if (!_hasAttemptedApply)
+                    return string.Empty;
+
+                return Services.LocalizationService.Instance.IsVietnamese
+                    ? "Vui lòng nhập nội dung gói tin báo danh khi bật Send on Connect."
+                    : "Registration payload is required when Send on Connect is enabled.";
+            }
+
+            return SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(RegistrationPayload, out string err, Services.LocalizationService.Instance.IsVietnamese, MaxRegistrationChars)
+                ? string.Empty
+                : err;
+        }
+    }
+
+    public bool HasTemplateError => !string.IsNullOrEmpty(TemplateErrorMessage);
+    public string TemplateErrorMessage
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(CustomTemplate))
+                return string.Empty;
+
+            if (CustomTemplate.Contains("{unit}", StringComparison.Ordinal))
+            {
+                return Services.LocalizationService.Instance.IsVietnamese
+                    ? "Token '{unit}' không được firmware MCU hỗ trợ."
+                    : "Token '{unit}' is not supported by MCU firmware.";
+            }
+
+            int tagCount = Math.Clamp(Fields.Count > 0 ? Fields.Count : (Node?.CustomConnectors.Count ?? 0), 0, MaxFields);
+            var calc = SimplePLC.Protocol.Utils.MqttPayloadLengthCalculator.Calculate(CustomTemplate, tagCount);
+            if (System.Text.Encoding.UTF8.GetByteCount(CustomTemplate) > MaxTemplateChars || calc.WorstCaseLength > MaxTemplateChars || calc.IsExceeded)
+            {
+                return Services.LocalizationService.Instance.IsVietnamese
+                    ? $"Độ dài xấu nhất ({calc.WorstCaseLength} bytes) vượt quá giới hạn {MaxTemplateChars} bytes của MCU."
+                    : $"Worst-case expanded length ({calc.WorstCaseLength} bytes) exceeds MCU {MaxTemplateChars}-byte limit.";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    public bool HasDuplicateFieldKeys => !string.IsNullOrEmpty(FieldKeysErrorMessage);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDuplicateFieldKeys))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private string _fieldKeysErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPeriodicMode))]
+    [NotifyPropertyChangedFor(nameof(IsEventMode))]
+    [NotifyPropertyChangedFor(nameof(SummaryTriggerText))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private string _triggerMode = "Event";
+
+    public bool IsPeriodicMode => string.Equals(TriggerMode, "Cyclic", StringComparison.OrdinalIgnoreCase) || string.Equals(TriggerMode, "Periodic", StringComparison.OrdinalIgnoreCase);
+    public bool IsEventMode => !IsPeriodicMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SummaryTriggerText))]
+    private ushort _periodicIntervalSec = 5;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasPeriodicIntervalError;
+
+    [ObservableProperty]
+    private string _periodicIntervalErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _periodicIntervalSecText = "5";
+
+    partial void OnPeriodicIntervalSecTextChanged(string value) => ValidatePeriodicIntervalSec(normalizeIfValid: false);
+
+    public string SummaryTriggerText => IsPeriodicMode
+        ? (Services.LocalizationService.Instance.IsVietnamese ? $"Định kỳ ({PeriodicIntervalSec}s)" : $"Cyclic ({PeriodicIntervalSec}s)")
+        : (Services.LocalizationService.Instance.IsVietnamese ? "Theo xung Trig" : "On Trig Pulse");
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummarySocketText))]
+    [NotifyPropertyChangedFor(nameof(HostCounterText))]
+    [NotifyPropertyChangedFor(nameof(HasHostError))]
+    [NotifyPropertyChangedFor(nameof(HostErrorMessage))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private string _remoteHost = "192.168.1.100";
 
     [ObservableProperty]
@@ -31,21 +178,55 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     private ushort _remotePort = 8888;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasRemotePortError;
+
+    [ObservableProperty]
+    private string _remotePortErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _remotePortText = "8888";
+
+    partial void OnRemotePortTextChanged(string value) => ValidateRemotePort(normalizeIfValid: false);
 
     [ObservableProperty]
     private ushort _reconnectDelaySec = 5;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasReconnectDelaySecError;
+
+    [ObservableProperty]
+    private string _reconnectDelaySecErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _reconnectDelaySecText = "5";
+
+    partial void OnReconnectDelaySecTextChanged(string value) => ValidateReconnectDelaySec(normalizeIfValid: false);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryHeartbeatText))]
     [NotifyPropertyChangedFor(nameof(IsHeartbeatEnabled))]
+    [NotifyPropertyChangedFor(nameof(HasHeartbeatError))]
+    [NotifyPropertyChangedFor(nameof(HeartbeatErrorMessage))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private ushort _heartbeatIntervalSec = 30;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private bool _hasHeartbeatIntervalSecError;
+
+    [ObservableProperty]
+    private string _heartbeatIntervalSecErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _heartbeatIntervalSecText = "30";
+
+    partial void OnHeartbeatIntervalSecTextChanged(string value) => ValidateHeartbeatIntervalSec(normalizeIfValid: false);
 
     partial void OnReconnectDelaySecChanged(ushort value)
     {
@@ -53,38 +234,93 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
         if (ReconnectDelaySecText != text) ReconnectDelaySecText = text;
     }
 
-    /// <summary>
-    /// Chuẩn hóa và cam kết giá trị RemotePort (1..65535) khi rời ô hoặc nhấn Enter.
-    /// </summary>
-    [RelayCommand]
-    public void CommitRemotePort()
+    private void ValidateRemotePort(bool normalizeIfValid)
     {
-        Services.NumericTextCommitHelper.CommitBoundedUShort(RemotePortText, RemotePort, 1, ushort.MaxValue, out ushort committed, out string normalized);
-        RemotePort = committed;
-        RemotePortText = normalized;
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(RemotePortText, RemotePort, 1, ushort.MaxValue);
+        HasRemotePortError = !res.IsValid;
+        RemotePortErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            RemotePort = res.Value;
+            if (normalizeIfValid && RemotePortText != res.DisplayText) RemotePortText = res.DisplayText;
+        }
     }
 
-    /// <summary>
-    /// Chuẩn hóa và cam kết giá trị ReconnectDelaySec (0..65535s) khi rời ô hoặc nhấn Enter.
-    /// </summary>
-    [RelayCommand]
-    public void CommitReconnectDelaySec()
+    private void ValidateReconnectDelaySec(bool normalizeIfValid)
     {
-        Services.NumericTextCommitHelper.CommitBoundedUShort(ReconnectDelaySecText, ReconnectDelaySec, 0, ushort.MaxValue, out ushort committed, out string normalized);
-        ReconnectDelaySec = committed;
-        ReconnectDelaySecText = normalized;
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(ReconnectDelaySecText, ReconnectDelaySec, 0, ushort.MaxValue);
+        HasReconnectDelaySecError = !res.IsValid;
+        ReconnectDelaySecErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            ReconnectDelaySec = res.Value;
+            if (normalizeIfValid && ReconnectDelaySecText != res.DisplayText) ReconnectDelaySecText = res.DisplayText;
+        }
     }
 
+    private void ValidateHeartbeatIntervalSec(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(HeartbeatIntervalSecText, HeartbeatIntervalSec, 0, ushort.MaxValue);
+        HasHeartbeatIntervalSecError = !res.IsValid;
+        HeartbeatIntervalSecErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            HeartbeatIntervalSec = res.Value;
+            if (normalizeIfValid && HeartbeatIntervalSecText != res.DisplayText) HeartbeatIntervalSecText = res.DisplayText;
+        }
+    }
+
+    private void ValidatePeriodicIntervalSec(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(PeriodicIntervalSecText, PeriodicIntervalSec, 1, ushort.MaxValue);
+        HasPeriodicIntervalError = !res.IsValid;
+        PeriodicIntervalErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            PeriodicIntervalSec = res.Value;
+            if (normalizeIfValid && PeriodicIntervalSecText != res.DisplayText) PeriodicIntervalSecText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitPeriodicIntervalSec() => ValidatePeriodicIntervalSec(normalizeIfValid: true);
+
     /// <summary>
-    /// Chuẩn hóa và cam kết giá trị HeartbeatIntervalSec (0..65535s) khi rời ô hoặc nhấn Enter.
+    /// Kiểm tra và chuẩn hóa giá trị RemotePort (1..65535) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
     /// </summary>
     [RelayCommand]
-    public void CommitHeartbeatIntervalSec()
-    {
-        Services.NumericTextCommitHelper.CommitBoundedUShort(HeartbeatIntervalSecText, HeartbeatIntervalSec, 0, ushort.MaxValue, out ushort committed, out string normalized);
-        HeartbeatIntervalSec = committed;
-        HeartbeatIntervalSecText = normalized;
-    }
+    public void CommitRemotePort() => ValidateRemotePort(normalizeIfValid: true);
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị ReconnectDelaySec (0..65535s) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitReconnectDelaySec() => ValidateReconnectDelaySec(normalizeIfValid: true);
+
+    /// <summary>
+    /// Kiểm tra và chuẩn hóa giá trị HeartbeatIntervalSec (0..65535s) khi rời ô hoặc nhấn Enter. Giữ nguyên chuỗi sai để báo lỗi đỏ.
+    /// </summary>
+    [RelayCommand]
+    public void CommitHeartbeatIntervalSec() => ValidateHeartbeatIntervalSec(normalizeIfValid: true);
+
+    /// <summary>
+    /// True nếu có ít nhất một trường đang chứa giá trị không hợp lệ.
+    /// </summary>
+    public bool HasValidationErrors =>
+        HasRemotePortError ||
+        HasReconnectDelaySecError ||
+        HasHeartbeatIntervalSecError ||
+        (IsPeriodicMode && HasPeriodicIntervalError) ||
+        HasHostError ||
+        HasHeartbeatError ||
+        HasRegistrationError ||
+        (IsCustomMode && HasTemplateError) ||
+        (IsFieldsMode && HasDuplicateFieldKeys);
+
+    /// <summary>
+    /// Cho phép nhấn Apply khi không có lỗi nhập liệu.
+    /// </summary>
+    public bool CanApply => !HasValidationErrors;
 
     /// <summary>
     /// Chỉ báo chu kỳ Heartbeat có đang được kích hoạt (> 0s) hay không.
@@ -93,11 +329,20 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryHeartbeatText))]
+    [NotifyPropertyChangedFor(nameof(HeartbeatCounterText))]
+    [NotifyPropertyChangedFor(nameof(HasHeartbeatError))]
+    [NotifyPropertyChangedFor(nameof(HeartbeatErrorMessage))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private string _heartbeatPayload = "PING";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRegistrationEnabled))]
     [NotifyPropertyChangedFor(nameof(SummaryRegistrationText))]
+    [NotifyPropertyChangedFor(nameof(HasRegistrationError))]
+    [NotifyPropertyChangedFor(nameof(RegistrationErrorMessage))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private string _registrationType = "None";
 
     /// <summary>
@@ -106,20 +351,27 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     public bool IsRegistrationEnabled => !string.Equals(RegistrationType, "None", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RegistrationCounterText))]
+    [NotifyPropertyChangedFor(nameof(HasRegistrationError))]
+    [NotifyPropertyChangedFor(nameof(RegistrationErrorMessage))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
     private string _registrationPayload = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRawMode))]
+    [NotifyPropertyChangedFor(nameof(IsFieldsMode))]
     [NotifyPropertyChangedFor(nameof(IsCustomMode))]
     [NotifyPropertyChangedFor(nameof(IsJsonMode))]
     [NotifyPropertyChangedFor(nameof(HasJsonError))]
     [NotifyPropertyChangedFor(nameof(ShowJsonValidBadge))]
-    private string _payloadMode = "Raw";
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private string _payloadMode = "JSON";
 
     /// <summary>
-    /// Chế độ Raw Passthrough (dòng byte thô).
+    /// Chế độ Visual JSON Fields Builder (bảng Key : Tag).
     /// </summary>
-    public bool IsRawMode => string.Equals(PayloadMode, "Raw", StringComparison.OrdinalIgnoreCase);
+    public bool IsFieldsMode => string.Equals(PayloadMode, "JSON", StringComparison.OrdinalIgnoreCase) || string.Equals(PayloadMode, "Fields", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Chế độ Custom Payload Template (chuỗi tùy biến / JSON).
@@ -129,7 +381,12 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     /// <summary>
     /// Chỉ báo chế độ JSON / Custom Payload có đang được kích hoạt.
     /// </summary>
-    public bool IsJsonMode => IsCustomMode;
+    public bool IsJsonMode => IsFieldsMode || IsCustomMode;
+
+    /// <summary>
+    /// Danh sách các trường dữ liệu trong bảng JSON Fields Builder.
+    /// </summary>
+    public ObservableCollection<HttpPayloadFieldViewModel> Fields { get; } = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasJsonError))]
@@ -142,29 +399,21 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     public bool ShowJsonValidBadge => IsJsonMode && IsJsonValid;
 
     /// <summary>
-    /// Cờ báo hiệu template JSON có lỗi cú pháp hay không (chỉ áp dụng ở JSON mode).
+    /// Cờ báo hiệu template JSON có lỗi cú pháp hay không (chỉ áp dụng khi có lỗi parse JSON thực sự).
     /// </summary>
-    public bool HasJsonError => IsJsonMode && !IsJsonValid;
+    public bool HasJsonError => IsJsonMode && !IsJsonValid && !string.IsNullOrEmpty(JsonValidationError);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasJsonError))]
     private string _jsonValidationError = string.Empty;
 
     [ObservableProperty]
-    private string _customTemplate = "{val}";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomDelimiter))]
-    [NotifyPropertyChangedFor(nameof(SummaryFramingText))]
-    private string _framingDelimiter = "CRLF"; // "CRLF", "LF", "None", "Custom"
-
-    /// <summary>
-    /// Chỉ báo người dùng đang sử dụng ký tự phân cách tùy biến.
-    /// </summary>
-    public bool IsCustomDelimiter => string.Equals(FramingDelimiter, "Custom", StringComparison.OrdinalIgnoreCase);
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SummaryFramingText))]
-    private string _customDelimiterText = ";";
+    [NotifyPropertyChangedFor(nameof(TemplateCounterText))]
+    [NotifyPropertyChangedFor(nameof(HasTemplateError))]
+    [NotifyPropertyChangedFor(nameof(TemplateErrorMessage))]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    [NotifyPropertyChangedFor(nameof(CanApply))]
+    private string _customTemplate = "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val1\": {val1}\n}";
 
     [ObservableProperty]
     private SimplePLC.Studio.Models.TagModel? _dataTag;
@@ -232,23 +481,8 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     public string SummaryRegistrationText => RegistrationType switch
     {
         "OnConnect" => (Services.LocalizationService.Instance.IsVietnamese ? "Gửi khi kết nối (OnConnect)" : "OnConnect"),
-        "PrependToEveryPacket" => (Services.LocalizationService.Instance.IsVietnamese ? "Đính kèm đầu gói tin" : "Prepend to packet"),
         _ => (Services.LocalizationService.Instance.IsVietnamese ? "Không dùng (None)" : "None")
     };
-
-    /// <summary>
-    /// Tóm tắt ký tự kết thúc dòng / phân khung (Framing delimiter).
-    /// </summary>
-    public string SummaryFramingText
-    {
-        get
-        {
-            if (FramingDelimiter == "CRLF") return "CRLF (\\r\\n)";
-            if (FramingDelimiter == "LF") return "LF (\\n)";
-            if (FramingDelimiter == "None") return Services.LocalizationService.Instance.IsVietnamese ? "Không ngắt dòng (None)" : "None";
-            return $"Custom ({CustomDelimiterText})";
-        }
-    }
 
     /// <summary>
     /// Khởi tạo ViewModel hộp thoại cấu hình TCP Client với dữ liệu từ Node và TagCatalog.
@@ -266,13 +500,27 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
         HeartbeatPayload = string.IsNullOrWhiteSpace(node.HeartbeatPayload) ? "PING" : node.HeartbeatPayload;
         RegistrationType = string.IsNullOrEmpty(node.RegistrationType) ? "None" : node.RegistrationType;
         RegistrationPayload = node.RegistrationPayload;
-        PayloadMode = string.IsNullOrEmpty(node.PayloadMode) ? "Raw" : node.PayloadMode;
-        CustomTemplate = string.IsNullOrEmpty(node.CustomTemplate) ? "{val}" : node.CustomTemplate;
-        FramingDelimiter = string.IsNullOrEmpty(node.FramingDelimiter) ? "CRLF" : node.FramingDelimiter;
-        CustomDelimiterText = string.IsNullOrEmpty(node.CustomDelimiterText) ? ";" : node.CustomDelimiterText;
+        TriggerMode = string.IsNullOrEmpty(node.TriggerMode) ? "Event" : node.TriggerMode;
+        PeriodicIntervalSec = node.PeriodicIntervalSec > 0 ? node.PeriodicIntervalSec : (ushort)5;
+        string rawMode = string.IsNullOrEmpty(node.PayloadMode) ? "JSON" : node.PayloadMode;
+        PayloadMode = string.Equals(rawMode, "Raw", StringComparison.OrdinalIgnoreCase) ? "Custom" : rawMode;
+        CustomTemplate = string.IsNullOrEmpty(node.CustomTemplate)
+            ? "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val1\": {val1}\n}"
+            : node.CustomTemplate;
         DataTag = node.DataTag;
 
-        // Khởi tạo danh sách nguồn dữ liệu thô (mục đầu tiên là Chân cắm FBD DataIn Pin)
+        Fields.Clear();
+        foreach (var field in node.Fields)
+        {
+            Fields.Add(new HttpPayloadFieldViewModel(
+                field.Key,
+                field.Tag,
+                field.Unit,
+                UpdateStreamPreview,
+                isWiredFromCanvas: field.Connector?.IsConnected == true));
+        }
+
+        // Khởi tạo danh sách nguồn dữ liệu thô (mục đầu tiên là Chân cắm FBD Data Pin)
         RebuildAvailableDataTags();
         Services.LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
 
@@ -298,8 +546,16 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
         RebuildAvailableDataTags();
         UpdateStreamPreview();
         OnPropertyChanged(nameof(SummaryHeartbeatText));
-        OnPropertyChanged(nameof(SummaryFramingText));
         OnPropertyChanged(nameof(SummaryRegistrationText));
+        OnPropertyChanged(nameof(SummaryTriggerText));
+    }
+
+    partial void OnTriggerModeChanged(string value) => UpdateStreamPreview();
+    partial void OnPeriodicIntervalSecChanged(ushort value)
+    {
+        string text = value.ToString();
+        if (PeriodicIntervalSecText != text) PeriodicIntervalSecText = text;
+        UpdateStreamPreview();
     }
 
     partial void OnRemoteHostChanged(string value) => UpdateStreamPreview();
@@ -320,8 +576,6 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     partial void OnRegistrationPayloadChanged(string value) => UpdateStreamPreview();
     partial void OnPayloadModeChanged(string value) => UpdateStreamPreview();
     partial void OnCustomTemplateChanged(string value) => UpdateStreamPreview();
-    partial void OnFramingDelimiterChanged(string value) => UpdateStreamPreview();
-    partial void OnCustomDelimiterTextChanged(string value) => UpdateStreamPreview();
     partial void OnDataTagChanged(SimplePLC.Studio.Models.TagModel? value)
     {
         OnPropertyChanged(nameof(SelectedDataTagOption));
@@ -329,83 +583,154 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Thêm một trường dữ liệu mới vào bảng Visual Field Builder.
+    /// </summary>
+    [RelayCommand]
+    public void AddField()
+    {
+        if (Fields.Count >= MaxFields)
+        {
+            return;
+        }
+
+        var usedTags = Fields.Select(f => f.Tag).Where(t => t != null).ToHashSet();
+        var usedKeys = Fields.Select(f => (f.Key ?? string.Empty).Trim()).Where(k => !string.IsNullOrEmpty(k)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var nextTag = TagCatalog?.AllTags?.FirstOrDefault(t =>
+                          t.Kind != TagKind.None &&
+                          !string.IsNullOrWhiteSpace(t.Name) &&
+                          !usedTags.Contains(t))
+                      ?? TagCatalog?.AllTags?.FirstOrDefault(t =>
+                          t.Kind != TagKind.None &&
+                          !string.IsNullOrWhiteSpace(t.Name))
+                      ?? TagCatalog?.AllTags?.FirstOrDefault();
+
+        string baseKey = (nextTag != null && nextTag.Kind != TagKind.None && !string.IsNullOrWhiteSpace(nextTag.Name))
+            ? nextTag.Name.ToLowerInvariant()
+            : $"field_{Fields.Count + 1}";
+
+        string keyName = baseKey;
+        if (usedKeys.Contains(keyName))
+        {
+            int suffix = 2;
+            while (usedKeys.Contains($"{baseKey}_{suffix}"))
+            {
+                suffix++;
+            }
+            keyName = $"{baseKey}_{suffix}";
+        }
+
+        Fields.Add(new HttpPayloadFieldViewModel(keyName, nextTag, string.Empty, UpdateStreamPreview));
+        UpdateStreamPreview();
+    }
+
+    /// <summary>
+    /// Xóa một trường dữ liệu khỏi bảng Visual Field Builder (chặn nếu đang nối dây trên Logic Graph).
+    /// </summary>
+    [RelayCommand]
+    public void RemoveField(HttpPayloadFieldViewModel? field)
+    {
+        if (field != null && !field.IsWiredFromCanvas && Fields.Contains(field))
+        {
+            Fields.Remove(field);
+            UpdateStreamPreview();
+        }
+    }
+
+    /// <summary>
     /// Cập nhật hiển thị dòng byte truyền nhận socket mô phỏng dựa trên cấu hình hiện tại.
     /// </summary>
     public void UpdateStreamPreview()
     {
-        string tagDesc = DataTag != null 
-            ? $"{DataTag.DisplayName} ({DataTag.DataTypeText})" 
-            : (Services.LocalizationService.Instance.IsVietnamese ? "Chân cắm DataIn (FBD Auto-link)" : "DataIn Pin (FBD Auto-link)");
-
-        string delimiterSuffix = FramingDelimiter switch
+        if (IsFieldsMode)
         {
-            "CRLF" => "\\r\\n",
-            "LF" => "\\n",
-            "Custom" => CustomDelimiterText ?? string.Empty,
-            _ => string.Empty // "None"
-        };
+            var dict = new Dictionary<string, object>();
+            var duplicateKeys = new HashSet<string>(StringComparer.Ordinal);
 
-        if (IsCustomMode)
-        {
-            string tmpl = string.IsNullOrWhiteSpace(CustomTemplate) ? "{val}" : CustomTemplate;
-            string rendered = tmpl
-                .Replace("{val}", "25.5")
-                .Replace("{tag}", DataTag?.Name ?? "VREG0")
-                .Replace("{device}", "SPLC-DTU-01")
-                .Replace("{ts}", "1714800000");
+            foreach (var f in Fields)
+            {
+                string key = string.IsNullOrWhiteSpace(f.Key) ? (f.Tag?.Name ?? "field") : f.Key.Trim();
+                object sampleValue = 0;
+                if (f.Tag != null)
+                {
+                    if (f.Tag.DataType == TagDataType.Float32)
+                        sampleValue = 25.5;
+                    else if (f.Tag.DataType == TagDataType.Boolean)
+                        sampleValue = 1;
+                    else
+                        sampleValue = 100;
+                }
+
+                if (!dict.TryAdd(key, sampleValue))
+                {
+                    duplicateKeys.Add(key);
+                }
+            }
+
+            if (duplicateKeys.Count > 0)
+            {
+                string dupList = string.Join(", ", duplicateKeys.Select(k => $"'{k}'"));
+                FieldKeysErrorMessage = Services.LocalizationService.Instance.IsVietnamese
+                    ? $"Trùng JSON Field Key: {dupList}. Mỗi trường phải có Key duy nhất."
+                    : $"Duplicate JSON Field Key: {dupList}. Each field must have a unique key.";
+            }
+            else
+            {
+                FieldKeysErrorMessage = string.Empty;
+            }
 
             try
             {
-                using var doc = JsonDocument.Parse(rendered);
-                IsJsonValid = true;
-                JsonValidationError = string.Empty;
-                string formatted = JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions { WriteIndented = true });
-                PreviewStreamText = string.IsNullOrEmpty(delimiterSuffix) ? formatted : $"{formatted} {delimiterSuffix}";
+                PreviewStreamText = JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true });
+                IsJsonValid = duplicateKeys.Count == 0;
+                JsonValidationError = duplicateKeys.Count > 0 ? FieldKeysErrorMessage : string.Empty;
             }
             catch (Exception ex)
             {
-                bool looksLikeJson = rendered.TrimStart().StartsWith("{") || rendered.TrimStart().StartsWith("[");
-                IsJsonValid = !looksLikeJson;
-                JsonValidationError = looksLikeJson ? ex.Message : string.Empty;
-                PreviewStreamText = string.IsNullOrEmpty(delimiterSuffix) ? rendered : $"{rendered}{delimiterSuffix}";
+                PreviewStreamText = "{}";
+                IsJsonValid = false;
+                JsonValidationError = ex.Message;
             }
+            return;
         }
-        else
+
+        FieldKeysErrorMessage = string.Empty;
+
+        // Visual Truth: render ONLY the actual payload sent over TCP so PayloadByteSizeText reflects real wire bytes.
+        string tmpl = string.IsNullOrWhiteSpace(CustomTemplate) ? "{val}" : CustomTemplate;
+        string rendered = tmpl
+            .Replace("{val}", "25.5")
+            .Replace("{val1}", "25.5")
+            .Replace("{vals}", "[25.5]")
+            .Replace("{tag}", DataTag?.Name ?? "VREG0")
+            .Replace("{device}", "SPLC-DTU-01")
+            .Replace("{ts}", "1714800000");
+        rendered = System.Text.RegularExpressions.Regex.Replace(rendered, @"\{val[1-8](?::[0-3])?\}", "25.5");
+        rendered = System.Text.RegularExpressions.Regex.Replace(rendered, @"\{tag[1-8]\}", "VREG0");
+
+        string trimmed = rendered.TrimStart();
+        bool looksLikeStructuredJson = trimmed.StartsWith("{") || trimmed.StartsWith("[");
+        if (!looksLikeStructuredJson)
         {
+            // Plain ASCII/scalar template (e.g. "{val}" -> "25.5"): do NOT show "VALID JSON" badge.
+            IsJsonValid = false;
+            JsonValidationError = string.Empty;
+            PreviewStreamText = rendered;
+            return;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(rendered);
             IsJsonValid = true;
             JsonValidationError = string.Empty;
-
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("=== TCP SOCKET STREAM PROTOCOL ===");
-            sb.AppendLine($"• Target Host   : tcp://{RemoteHost}:{RemotePort}");
-            sb.AppendLine($"• Framing (EOL) : {SummaryFramingText}");
-            sb.AppendLine($"• Registration  : {SummaryRegistrationText}");
-            sb.AppendLine($"• Keepalive     : {SummaryHeartbeatText}");
-            sb.AppendLine();
-            sb.AppendLine("=== REAL-TIME PACKET STREAM ===");
-            sb.AppendLine($"[CONNECT] -> {RemoteHost}:{RemotePort}");
-            if (RegistrationType == "OnConnect" && !string.IsNullOrWhiteSpace(RegistrationPayload))
-            {
-                sb.AppendLine($"[TX AUTH] -> {RegistrationPayload}");
-            }
-            if (RegistrationType == "PrependToEveryPacket" && !string.IsNullOrWhiteSpace(RegistrationPayload))
-            {
-                sb.AppendLine($"[TX DATA] -> [{RegistrationPayload}] + Raw Bytes Stream: <{tagDesc}>{delimiterSuffix}");
-            }
-            else
-            {
-                sb.AppendLine($"[TX DATA] -> Raw Bytes Stream: <{tagDesc}>{delimiterSuffix}");
-            }
-            if (HeartbeatIntervalSec > 0)
-            {
-                string ping = string.IsNullOrWhiteSpace(HeartbeatPayload) ? "PING" : HeartbeatPayload;
-                sb.AppendLine($"[TX PING] -> {ping} (Every {HeartbeatIntervalSec}s)");
-            }
-            else
-            {
-                sb.AppendLine("[TX PING] -> Disabled");
-            }
-            PreviewStreamText = sb.ToString().TrimEnd();
+            PreviewStreamText = JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (Exception ex)
+        {
+            IsJsonValid = false;
+            JsonValidationError = ex.Message;
+            PreviewStreamText = rendered;
         }
     }
 
@@ -422,22 +747,40 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
         HeartbeatPayload = "PING";
         RegistrationType = "None";
         RegistrationPayload = string.Empty;
-        PayloadMode = "Raw";
-        CustomTemplate = "{val}";
-        FramingDelimiter = "CRLF";
-        CustomDelimiterText = ";";
+        TriggerMode = "Event";
+        PeriodicIntervalSec = 5;
+        PayloadMode = "JSON";
+        CustomTemplate = "{\n  \"device\": \"{device}\",\n  \"ts\": {ts},\n  \"val1\": {val1}\n}";
         DataTag = null;
+        Fields.Clear();
         UpdateStreamPreview();
     }
 
     /// <summary>
-    /// Áp dụng các thay đổi từ buffer vào Node khi người dùng nhấn Áp dụng (Apply).
+    /// Kiểm tra hợp lệ toàn bộ các trường và áp dụng vào Node nếu hợp lệ.
     /// </summary>
-    public void Apply()
+    public bool TryApply()
     {
-        CommitRemotePort();
-        CommitReconnectDelaySec();
-        CommitHeartbeatIntervalSec();
+        _hasAttemptedApply = true;
+        OnPropertyChanged(nameof(HeartbeatErrorMessage));
+        OnPropertyChanged(nameof(HasHeartbeatError));
+        OnPropertyChanged(nameof(RegistrationErrorMessage));
+        OnPropertyChanged(nameof(HasRegistrationError));
+        OnPropertyChanged(nameof(HasValidationErrors));
+        OnPropertyChanged(nameof(CanApply));
+
+        ValidateRemotePort(normalizeIfValid: true);
+        ValidateReconnectDelaySec(normalizeIfValid: true);
+        ValidateHeartbeatIntervalSec(normalizeIfValid: true);
+        if (IsPeriodicMode)
+        {
+            ValidatePeriodicIntervalSec(normalizeIfValid: true);
+        }
+        if (HasValidationErrors)
+        {
+            return false;
+        }
+
         Node.RemoteHost = RemoteHost;
         Node.RemotePort = RemotePort;
         Node.ReconnectDelaySec = ReconnectDelaySec;
@@ -445,10 +788,36 @@ public partial class TcpClientConfigDialogViewModel : ObservableObject
         Node.HeartbeatPayload = HeartbeatPayload;
         Node.RegistrationType = RegistrationType;
         Node.RegistrationPayload = RegistrationPayload;
+        Node.TriggerMode = TriggerMode;
+        Node.PeriodicIntervalSec = PeriodicIntervalSec;
         Node.PayloadMode = PayloadMode;
         Node.CustomTemplate = CustomTemplate;
-        Node.FramingDelimiter = FramingDelimiter;
-        Node.CustomDelimiterText = CustomDelimiterText;
         Node.DataTag = DataTag;
+
+        for (int i = 0; i < Fields.Count; i++)
+        {
+            var src = Fields[i];
+            if (i < Node.Fields.Count)
+            {
+                Node.Fields[i].Key = src.Key;
+                Node.Fields[i].Tag = src.Tag;
+                Node.Fields[i].Unit = src.Unit;
+            }
+            else
+            {
+                Node.Fields.Add(new HttpPayloadFieldViewModel(src.Key, src.Tag, src.Unit));
+            }
+        }
+        while (Node.Fields.Count > Fields.Count)
+        {
+            Node.Fields.RemoveAt(Node.Fields.Count - 1);
+        }
+        Node.SynchronizeConnectors();
+        return true;
     }
+
+    /// <summary>
+    /// Áp dụng các thay đổi từ buffer vào Node khi người dùng nhấn Áp dụng (Apply). Bỏ qua nếu đang có lỗi nhập liệu.
+    /// </summary>
+    public void Apply() => TryApply();
 }

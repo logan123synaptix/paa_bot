@@ -39,10 +39,59 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
         TagWriteOwnershipService.Instance.OwnershipChanged += RefreshTagOptions;
     }
 
+    private bool _isSyncingChannelSlaveId;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RequestFrameHex))]
     [NotifyPropertyChangedFor(nameof(ExpectedResponseHex))]
     private byte _slaveId = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChannelValidationError))]
+    private bool _hasSlaveIdError;
+
+    [ObservableProperty]
+    private string _slaveIdErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _slaveIdText = "1";
+
+    partial void OnSlaveIdChanged(byte value)
+    {
+        if (_isSyncingChannelSlaveId) return;
+        _isSyncingChannelSlaveId = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (SlaveIdText != s) SlaveIdText = s;
+            HasSlaveIdError = false;
+            SlaveIdErrorMessage = string.Empty;
+        }
+        finally { _isSyncingChannelSlaveId = false; }
+    }
+
+    partial void OnSlaveIdTextChanged(string value) => ValidateChannelSlaveId(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitSlaveId() => ValidateChannelSlaveId(normalizeIfValid: true);
+
+    private void ValidateChannelSlaveId(bool normalizeIfValid)
+    {
+        if (_isSyncingChannelSlaveId) return;
+        var res = NumericTextCommitHelper.ValidateBoundedByte(SlaveIdText, SlaveId, 1, 247);
+        HasSlaveIdError = !res.IsValid;
+        SlaveIdErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingChannelSlaveId = true;
+            try
+            {
+                SlaveId = res.Value;
+                if (normalizeIfValid && SlaveIdText != res.DisplayText) SlaveIdText = res.DisplayText;
+            }
+            finally { _isSyncingChannelSlaveId = false; }
+        }
+    }
 
     /// <summary>
     /// ID của khối MB_READ hoặc MB_WRITE đang liên kết trên Canvas.
@@ -71,10 +120,59 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
         TagWriteOwnershipService.Instance.NotifyOwnershipChanged();
     }
 
+    private bool _isSyncingChannelAddress;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RequestFrameHex))]
     [NotifyPropertyChangedFor(nameof(RegisterRangeDisplay))]
     private ushort _address = 40001;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChannelValidationError))]
+    private bool _hasAddressError;
+
+    [ObservableProperty]
+    private string _addressErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _addressText = "40001";
+
+    partial void OnAddressChanged(ushort value)
+    {
+        if (_isSyncingChannelAddress) return;
+        _isSyncingChannelAddress = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (AddressText != s) AddressText = s;
+            HasAddressError = false;
+            AddressErrorMessage = string.Empty;
+        }
+        finally { _isSyncingChannelAddress = false; }
+    }
+
+    partial void OnAddressTextChanged(string value) => ValidateChannelAddress(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitAddress() => ValidateChannelAddress(normalizeIfValid: true);
+
+    private void ValidateChannelAddress(bool normalizeIfValid)
+    {
+        if (_isSyncingChannelAddress) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(AddressText, Address, 0, 65535);
+        HasAddressError = !res.IsValid;
+        AddressErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingChannelAddress = true;
+            try
+            {
+                Address = res.Value;
+                if (normalizeIfValid && AddressText != res.DisplayText) AddressText = res.DisplayText;
+            }
+            finally { _isSyncingChannelAddress = false; }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RequestFrameHex))]
@@ -596,33 +694,33 @@ public partial class ModbusMasterChannelItemViewModel : ObservableObject
         Description = value;
     }
 
-    partial void OnScaleTextChanged(string value)
-    {
-        string clean = value.Trim().Replace(',', '.');
-        if (double.TryParse(clean, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsedVal))
-        {
-            if (parsedVal > 0 && Math.Abs(Scale - parsedVal) > 1e-9)
-            {
-                Scale = parsedVal;
-            }
-        }
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChannelValidationError))]
+    private bool _hasScaleError;
+
+    [ObservableProperty]
+    private string _scaleErrorMessage = string.Empty;
+
+    public bool HasChannelValidationError => HasSlaveIdError || HasAddressError || HasScaleError;
+
+    partial void OnScaleTextChanged(string value) => ValidateScaleText(normalizeIfValid: false);
 
     /// <summary>
     /// Chuẩn hóa giá trị ScaleText khi mất focus (LostFocus) hoặc nhấn Enter (Axiom 3).
-    /// Tự động định dạng lại số hợp lệ hoặc khôi phục giá trị đã commit trước đó.
+    /// Giữ nguyên chuỗi sai và bật cờ lỗi đỏ thay vì âm thầm hoàn tác.
     /// </summary>
-    public void CommitScaleText()
+    [RelayCommand]
+    public void CommitScaleText() => ValidateScaleText(normalizeIfValid: true);
+
+    private void ValidateScaleText(bool normalizeIfValid)
     {
-        string clean = (ScaleText ?? string.Empty).Trim().Replace(',', '.');
-        if (double.TryParse(clean, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsedVal) && parsedVal > 0)
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(ScaleText, Scale, 1e-6, 1e9);
+        HasScaleError = !res.IsValid;
+        ScaleErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
         {
-            Scale = parsedVal;
-            ScaleText = parsedVal.ToString("G", System.Globalization.CultureInfo.InvariantCulture);
-        }
-        else
-        {
-            ScaleText = Scale.ToString("G", System.Globalization.CultureInfo.InvariantCulture);
+            if (Math.Abs(Scale - res.Value) > 1e-9) Scale = res.Value;
+            if (normalizeIfValid && ScaleText != res.DisplayText) ScaleText = res.DisplayText;
         }
     }
 
@@ -962,9 +1060,58 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
         TagWriteOwnershipService.Instance.NotifyOwnershipChanged();
     }
 
+    private bool _isSyncingPortSlaveId;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadge))]
     private byte _slaveId = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPortValidationError))]
+    private bool _hasSlaveIdError;
+
+    [ObservableProperty]
+    private string _slaveIdErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _slaveIdText = "1";
+
+    partial void OnSlaveIdChanged(byte value)
+    {
+        if (_isSyncingPortSlaveId) return;
+        _isSyncingPortSlaveId = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (SlaveIdText != s) SlaveIdText = s;
+            HasSlaveIdError = false;
+            SlaveIdErrorMessage = string.Empty;
+        }
+        finally { _isSyncingPortSlaveId = false; }
+    }
+
+    partial void OnSlaveIdTextChanged(string value) => ValidatePortSlaveId(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitSlaveId() => ValidatePortSlaveId(normalizeIfValid: true);
+
+    private void ValidatePortSlaveId(bool normalizeIfValid)
+    {
+        if (_isSyncingPortSlaveId) return;
+        var res = NumericTextCommitHelper.ValidateBoundedByte(SlaveIdText, SlaveId, 1, 247);
+        HasSlaveIdError = !res.IsValid;
+        SlaveIdErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingPortSlaveId = true;
+            try
+            {
+                SlaveId = res.Value;
+                if (normalizeIfValid && SlaveIdText != res.DisplayText) SlaveIdText = res.DisplayText;
+            }
+            finally { _isSyncingPortSlaveId = false; }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadge))]
@@ -982,18 +1129,169 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(SummaryBadge))]
     private byte _stopBits = 1;
 
+    private bool _isSyncingResponseTimeout;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadge))]
     private ushort _responseTimeoutMs = 200;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPortValidationError))]
+    private bool _hasResponseTimeoutMsError;
+
+    [ObservableProperty]
+    private string _responseTimeoutMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _responseTimeoutMsText = "200";
+
+    partial void OnResponseTimeoutMsChanged(ushort value)
+    {
+        if (_isSyncingResponseTimeout) return;
+        _isSyncingResponseTimeout = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (ResponseTimeoutMsText != s) ResponseTimeoutMsText = s;
+            HasResponseTimeoutMsError = false;
+            ResponseTimeoutMsErrorMessage = string.Empty;
+        }
+        finally { _isSyncingResponseTimeout = false; }
+    }
+
+    partial void OnResponseTimeoutMsTextChanged(string value) => ValidateResponseTimeoutMs(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitResponseTimeoutMs() => ValidateResponseTimeoutMs(normalizeIfValid: true);
+
+    private void ValidateResponseTimeoutMs(bool normalizeIfValid)
+    {
+        if (_isSyncingResponseTimeout) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(ResponseTimeoutMsText, ResponseTimeoutMs, 50, 10000);
+        HasResponseTimeoutMsError = !res.IsValid;
+        ResponseTimeoutMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingResponseTimeout = true;
+            try
+            {
+                ResponseTimeoutMs = res.Value;
+                if (normalizeIfValid && ResponseTimeoutMsText != res.DisplayText) ResponseTimeoutMsText = res.DisplayText;
+            }
+            finally { _isSyncingResponseTimeout = false; }
+        }
+    }
+
+    private bool _isSyncingInterFrameDelay;
+
+    [ObservableProperty]
     private ushort _interFrameDelayMs = 20;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPortValidationError))]
+    private bool _hasInterFrameDelayMsError;
+
+    [ObservableProperty]
+    private string _interFrameDelayMsErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _interFrameDelayMsText = "20";
+
+    partial void OnInterFrameDelayMsChanged(ushort value)
+    {
+        if (_isSyncingInterFrameDelay) return;
+        _isSyncingInterFrameDelay = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (InterFrameDelayMsText != s) InterFrameDelayMsText = s;
+            HasInterFrameDelayMsError = false;
+            InterFrameDelayMsErrorMessage = string.Empty;
+        }
+        finally { _isSyncingInterFrameDelay = false; }
+    }
+
+    partial void OnInterFrameDelayMsTextChanged(string value) => ValidateInterFrameDelayMs(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitInterFrameDelayMs() => ValidateInterFrameDelayMs(normalizeIfValid: true);
+
+    private void ValidateInterFrameDelayMs(bool normalizeIfValid)
+    {
+        if (_isSyncingInterFrameDelay) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(InterFrameDelayMsText, InterFrameDelayMs, 0, 1000);
+        HasInterFrameDelayMsError = !res.IsValid;
+        InterFrameDelayMsErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingInterFrameDelay = true;
+            try
+            {
+                InterFrameDelayMs = res.Value;
+                if (normalizeIfValid && InterFrameDelayMsText != res.DisplayText) InterFrameDelayMsText = res.DisplayText;
+            }
+            finally { _isSyncingInterFrameDelay = false; }
+        }
+    }
+
     private readonly TagCatalogViewModel? _tagCatalog;
+
+    private bool _isSyncingRetryCount;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryBadge))]
     private ushort _retryCount = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPortValidationError))]
+    private bool _hasRetryCountError;
+
+    [ObservableProperty]
+    private string _retryCountErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _retryCountText = "1";
+
+    public bool HasPortValidationError =>
+        (IsSlaveMode && HasSlaveIdError) ||
+        (IsMasterMode && (HasRetryCountError || HasResponseTimeoutMsError || HasInterFrameDelayMsError));
+
+    partial void OnRetryCountChanged(ushort value)
+    {
+        if (_isSyncingRetryCount) return;
+        _isSyncingRetryCount = true;
+        try
+        {
+            string s = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (RetryCountText != s) RetryCountText = s;
+            HasRetryCountError = false;
+            RetryCountErrorMessage = string.Empty;
+        }
+        finally { _isSyncingRetryCount = false; }
+    }
+
+    partial void OnRetryCountTextChanged(string value) => ValidateRetryCount(normalizeIfValid: false);
+
+    [RelayCommand]
+    public void CommitRetryCount() => ValidateRetryCount(normalizeIfValid: true);
+
+    private void ValidateRetryCount(bool normalizeIfValid)
+    {
+        if (_isSyncingRetryCount) return;
+        var res = NumericTextCommitHelper.ValidateBoundedUShort(RetryCountText, RetryCount, 0, 10);
+        HasRetryCountError = !res.IsValid;
+        RetryCountErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            _isSyncingRetryCount = true;
+            try
+            {
+                RetryCount = res.Value;
+                if (normalizeIfValid && RetryCountText != res.DisplayText) RetryCountText = res.DisplayText;
+            }
+            finally { _isSyncingRetryCount = false; }
+        }
+    }
 
     [ObservableProperty]
     private ModbusMasterChannelItemViewModel? _selectedMasterChannel;
@@ -1080,13 +1378,17 @@ public partial class ModbusPortItemViewModel : ObservableObject, IDisposable
         _enabled = model.Enabled;
         _role = string.IsNullOrWhiteSpace(model.Role) ? "Master" : model.Role;
         _slaveId = model.SlaveId == 0 ? (byte)1 : model.SlaveId;
+        _slaveIdText = _slaveId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _baudRate = model.BaudRate;
         _dataBits = model.DataBits == 0 ? (byte)8 : model.DataBits;
         _parity = string.IsNullOrWhiteSpace(model.Parity) ? "None" : model.Parity;
         _stopBits = model.StopBits == 0 ? (byte)1 : model.StopBits;
         _responseTimeoutMs = model.ResponseTimeoutMs == 0 ? (ushort)200 : model.ResponseTimeoutMs;
+        _responseTimeoutMsText = _responseTimeoutMs.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _interFrameDelayMs = model.InterFrameDelayMs;
+        _interFrameDelayMsText = _interFrameDelayMs.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _retryCount = model.RetryCount;
+        _retryCountText = _retryCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         if (model.MasterChannels != null)
         {

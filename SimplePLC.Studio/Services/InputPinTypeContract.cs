@@ -100,9 +100,10 @@ public static class InputPinTypeContract
 
             case TcpClientNodeViewModel tcp:
             {
-                bool isSendPin = targetConnector == tcp.SendConnector ||
+                bool isTrigPin = targetConnector == tcp.TrigConnector ||
+                                 string.Equals(targetConnector.Title, "Trig", StringComparison.OrdinalIgnoreCase) ||
                                  string.Equals(targetConnector.Title, "Send", StringComparison.OrdinalIgnoreCase);
-                return isSendPin ? PinTypeRequirement.BoolOnly : PinTypeRequirement.Any;
+                return isTrigPin ? PinTypeRequirement.BoolOnly : PinTypeRequirement.Any;
             }
 
             case DirectWriteNodeViewModel dw:

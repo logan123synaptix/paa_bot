@@ -325,6 +325,8 @@ public sealed class HttpClientNodeData
     public ushort PeriodicIntervalSec { get; set; } = 5;
     public string PayloadMode { get; set; } = "Custom";
     public string CustomTemplate { get; set; } = string.Empty;
+    public bool IncludeDevice { get; set; } = false;
+    public bool IncludeTimestamp { get; set; } = false;
     public List<SimplePLC.Protocol.Dto.MqttPayloadFieldDto> Fields { get; set; } = new();
 }
 
@@ -336,6 +338,7 @@ public sealed class TcpClientNodeData
     public ushort? SendTagIndex { get; set; }
     public ushort? DataInTagIndex { get; set; }
     public ushort? ConnectedTagIndex { get; set; }
+    public ushort? BusyTagIndex { get; set; }
     public ushort? DoneTagIndex { get; set; }
     public ushort? ErrorTagIndex { get; set; }
     public ushort? DataOutTagIndex { get; set; }
@@ -346,10 +349,11 @@ public sealed class TcpClientNodeData
     public string HeartbeatPayload { get; set; } = string.Empty;
     public string RegistrationType { get; set; } = "None";
     public string RegistrationPayload { get; set; } = string.Empty;
-    public string PayloadMode { get; set; } = "Raw";
+    public string TriggerMode { get; set; } = "Event";
+    public ushort PeriodicIntervalSec { get; set; } = 5;
+    public string PayloadMode { get; set; } = "JSON";
     public string CustomTemplate { get; set; } = "{val}";
-    public string FramingDelimiter { get; set; } = "CRLF";
-    public string CustomDelimiterText { get; set; } = ";";
+    public List<SimplePLC.Protocol.Dto.MqttPayloadFieldDto> Fields { get; set; } = new();
 }
 
 /// <summary>

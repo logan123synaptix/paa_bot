@@ -183,24 +183,38 @@ public partial class LogicEditorViewModel
                     ? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == mq.EnTagIndex.Value)
                     : null;
 
+                var mqTagIndices = (mq.Fields ?? new List<MqttPayloadFieldDto>()).Select(f => f.TagIndex).ToArray();
+                SimplePLC.Protocol.Codec.ParsedTemplateFieldsResult? parsedMq = null;
+                bool mqParsedToFields = string.Equals(mq.PayloadMode, "Custom", StringComparison.OrdinalIgnoreCase) &&
+                    SimplePLC.Protocol.Codec.PayloadTemplateParser.TryParseToFields(mq.CustomTemplate, mqTagIndices, out parsedMq);
+
                 var mqttPubNode = new MqttPublishNodeViewModel(dataTag, mq.Topic)
                 {
                     Qos = mq.Qos,
                     PublishMode = string.Equals(mq.PublishMode, "Periodic", StringComparison.OrdinalIgnoreCase) ? "Cyclic" : mq.PublishMode,
                     IntervalMs = mq.IntervalMs,
-                    PayloadMode = mq.PayloadMode,
+                    PayloadMode = mqParsedToFields ? "JSON" : mq.PayloadMode,
                     Deadband = mq.Deadband,
                     Retain = mq.Retain,
                     CustomTemplate = mq.CustomTemplate,
-                    IncludeDevice = mq.IncludeDevice,
-                    IncludeTimestamp = mq.IncludeTimestamp,
+                    IncludeDevice = mqParsedToFields ? parsedMq!.IncludeDevice : mq.IncludeDevice,
+                    IncludeTimestamp = mqParsedToFields ? parsedMq!.IncludeTimestamp : mq.IncludeTimestamp,
+                    WrapValues = mqParsedToFields && parsedMq!.WrapValues,
                     TriggerTag = triggerTag,
                     Location = new Point(520, currentY)
                 };
 
                 var mbReadsOnCanvas = Nodes.OfType<ModbusReadNodeViewModel>().ToList();
 
-                if (mq.Fields != null)
+                if (mqParsedToFields && parsedMq != null)
+                {
+                    foreach (var pf in parsedMq.Fields)
+                    {
+                        var tag = TagCatalog.AllTags.FirstOrDefault(t => t.Index == pf.TagIndex);
+                        mqttPubNode.AddFieldWithDetails(pf.Key, tag, string.Empty);
+                    }
+                }
+                else if (mq.Fields != null)
                 {
                     int fieldIdx = 0;
                     foreach (var f in mq.Fields)
@@ -368,12 +382,18 @@ public partial class LogicEditorViewModel
                     ? TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == h.DataTagIndex.Value)
                     : null;
 
-                string payloadMode = h.PayloadMode switch
-                {
-                    DtuPayloadMode.Raw => "Raw",
-                    DtuPayloadMode.Custom => "Custom",
-                    _ => "JSON"
-                };
+                var hTagIndices = (h.Fields ?? new List<HttpClientFieldSlotDto>()).Select(f => f.TagIndex).ToArray();
+                SimplePLC.Protocol.Codec.ParsedTemplateFieldsResult? parsedHttp = null;
+                bool httpParsedToFields = h.PayloadMode == DtuPayloadMode.Custom &&
+                    SimplePLC.Protocol.Codec.PayloadTemplateParser.TryParseToFields(h.CustomTemplate, hTagIndices, out parsedHttp);
+
+                string payloadMode = httpParsedToFields
+                    ? "JSON"
+                    : h.PayloadMode switch
+                    {
+                        DtuPayloadMode.Custom => "Custom",
+                        _ => "JSON"
+                    };
 
                 var httpNode = new HttpClientNodeViewModel(
                     string.IsNullOrWhiteSpace(h.Url) ? "http://api.myserver.com/telemetry" : h.Url,
@@ -389,7 +409,20 @@ public partial class LogicEditorViewModel
                     Location = new Point(560, currentY)
                 };
 
-                if (h.Fields != null)
+                if (httpParsedToFields && parsedHttp != null)
+                {
+                    foreach (var pf in parsedHttp.Fields)
+                    {
+                        var tag = TagCatalog.AllTags.FirstOrDefault(t => t.Kind != TagKind.None && t.Index == pf.TagIndex);
+                        httpNode.Fields.Add(new HttpPayloadFieldViewModel
+                        {
+                            Key = pf.Key,
+                            Unit = string.Empty,
+                            Tag = tag
+                        });
+                    }
+                }
+                else if (h.Fields != null)
                 {
                     foreach (var f in h.Fields)
                     {
@@ -447,7 +480,7 @@ public partial class LogicEditorViewModel
             }
         }
 
-        // 5.4. Dựng lại tối đa 4 khối TCP Client độc lập từ 0x3900..0x3B7F
+        // 5.4. Dựng lại tối đa 2 khối TCP Client độc lập từ 0x3C00..0x3D9F
         if (config.TcpClientConfigs != null && config.TcpClientConfigs.Count > 0)
         {
             foreach (var t in config.TcpClientConfigs)
@@ -455,15 +488,6 @@ public partial class LogicEditorViewModel
                 var dataTag = t.DataTagIndex.HasValue
                     ? TagCatalog.AllTags.FirstOrDefault(tag => tag.Kind != TagKind.None && tag.Index == t.DataTagIndex.Value)
                     : null;
-
-                string delimStr = t.FramingDelimiterMode switch
-                {
-                    0 => "None",
-                    1 => "CRLF",
-                    2 => "LF",
-                    3 => "Custom",
-                    _ => "CRLF"
-                };
 
                 var tcpNode = new TcpClientNodeViewModel(
                     string.IsNullOrWhiteSpace(t.RemoteHost) ? "192.168.1.100" : t.RemoteHost,
@@ -474,10 +498,10 @@ public partial class LogicEditorViewModel
                     HeartbeatPayload = t.HeartbeatPayload ?? string.Empty,
                     RegistrationType = t.RegistrationType.ToString(),
                     RegistrationPayload = t.RegistrationPayload ?? string.Empty,
-                    PayloadMode = t.PayloadMode == DtuPayloadMode.Custom ? "Custom" : "Raw",
+                    TriggerMode = t.IsCyclicTrigger ? "Cyclic" : "Event",
+                    PeriodicIntervalSec = t.IntervalSec > 0 ? t.IntervalSec : (ushort)5,
+                    PayloadMode = "Custom",
                     CustomTemplate = t.CustomTemplate ?? string.Empty,
-                    FramingDelimiter = delimStr,
-                    CustomDelimiterText = t.CustomDelimiterText ?? ";",
                     DataTag = dataTag,
                     Location = new Point(560, currentY)
                 };
@@ -490,7 +514,7 @@ public partial class LogicEditorViewModel
                     {
                         var inSend = new InputNodeViewModel(sendTag) { Location = new Point(260, currentY) };
                         Nodes.Add(inSend);
-                        Connect(inSend.OutputConnectors[0], tcpNode.SendConnector);
+                        Connect(inSend.OutputConnectors[0], tcpNode.TrigConnector);
                     }
                 }
 
@@ -517,6 +541,7 @@ public partial class LogicEditorViewModel
                 }
 
                 WireTcpOutput(t.ConnectedTagIndex, tcpNode.ConnectedConnector, -40);
+                WireTcpOutput(t.BusyTagIndex, tcpNode.BusyConnector, -10);
                 WireTcpOutput(t.DoneTagIndex, tcpNode.DoneConnector, 30);
                 WireTcpOutput(t.ErrorTagIndex, tcpNode.ErrorConnector, 100);
 

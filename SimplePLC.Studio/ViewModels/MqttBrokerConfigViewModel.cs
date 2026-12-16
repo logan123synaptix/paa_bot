@@ -29,6 +29,38 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
     private int _port = 1883;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    private bool _hasPortError;
+
+    [ObservableProperty]
+    private string _portErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _portText = "1883";
+
+    partial void OnPortTextChanged(string value) => ValidatePort(normalizeIfValid: false);
+    partial void OnPortChanged(int value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (PortText != text) PortText = text;
+    }
+
+    private void ValidatePort(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedInt(PortText, Port, 1, ushort.MaxValue);
+        HasPortError = !res.IsValid;
+        PortErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            Port = res.Value;
+            if (normalizeIfValid && PortText != res.DisplayText) PortText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitPort() => ValidatePort(normalizeIfValid: true);
+
+    [ObservableProperty]
     private string _clientId = string.Empty;
 
     [ObservableProperty]
@@ -45,6 +77,40 @@ public sealed partial class MqttBrokerConfigViewModel : ObservableObject
 
     [ObservableProperty]
     private ushort _keepAliveSec = 60;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationErrors))]
+    private bool _hasKeepAliveSecError;
+
+    [ObservableProperty]
+    private string _keepAliveSecErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _keepAliveSecText = "60";
+
+    partial void OnKeepAliveSecTextChanged(string value) => ValidateKeepAliveSec(normalizeIfValid: false);
+    partial void OnKeepAliveSecChanged(ushort value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (KeepAliveSecText != text) KeepAliveSecText = text;
+    }
+
+    private void ValidateKeepAliveSec(bool normalizeIfValid)
+    {
+        var res = Services.NumericTextCommitHelper.ValidateBoundedUShort(KeepAliveSecText, KeepAliveSec, 0, ushort.MaxValue);
+        HasKeepAliveSecError = !res.IsValid;
+        KeepAliveSecErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            KeepAliveSec = res.Value;
+            if (normalizeIfValid && KeepAliveSecText != res.DisplayText) KeepAliveSecText = res.DisplayText;
+        }
+    }
+
+    [RelayCommand]
+    public void CommitKeepAliveSec() => ValidateKeepAliveSec(normalizeIfValid: true);
+
+    public bool HasValidationErrors => HasPortError || HasKeepAliveSecError;
 
     // TLS Certificate & Security Properties (SPLC-SPEC-MQTT-003)
     [ObservableProperty]

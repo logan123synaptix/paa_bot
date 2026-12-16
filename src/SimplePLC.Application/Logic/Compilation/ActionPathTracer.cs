@@ -233,9 +233,12 @@ public static class ActionPathTracer
             }
         }
 
-        var triggerData = triggerNode?.TriggerData ?? (directInputNode != null || resolvedTriggerTagIndex.HasValue
-            ? new TriggerNodeData { Type = TriggerKind.OnRise }
-            : new TriggerNodeData { Type = TriggerKind.OnChange });
+        var triggerData = triggerNode?.TriggerData ?? new TriggerNodeData
+        {
+            Type = directComparatorNode == null && (directInputNode != null || resolvedTriggerTagIndex.HasValue)
+                ? TriggerKind.OnRise
+                : TriggerKind.OnChange
+        };
         bool requiresInput = triggerData.Type is not (TriggerKind.Interval or TriggerKind.TimeWindow);
 
         if (requiresInput && !resolvedTriggerTagIndex.HasValue)

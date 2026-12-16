@@ -72,8 +72,6 @@ public sealed class OutboundV3TcpHttpAdversarialTests
         {
             HeartbeatIntervalSec = 0,
             ReconnectDelaySec = 0,
-            FramingDelimiter = "Custom",
-            CustomDelimiterText = "|END|",
             PayloadMode = "Custom",
             CustomTemplate = "{\"t\":{val}}",
             Location = new Point(80, 80)
@@ -82,8 +80,7 @@ public sealed class OutboundV3TcpHttpAdversarialTests
         {
             HeartbeatIntervalSec = 15,
             ReconnectDelaySec = 3,
-            FramingDelimiter = "LF",
-            PayloadMode = "Raw",
+            PayloadMode = "JSON",
             Location = new Point(80, 260)
         };
         var http0 = new HttpClientNodeViewModel("http://api.local/v1", "PUT")
@@ -142,9 +139,8 @@ public sealed class OutboundV3TcpHttpAdversarialTests
         Assert.Equal(2, reconstructedTcps.Count);
         Assert.Equal((ushort)0, reconstructedTcps[0].HeartbeatIntervalSec);
         Assert.Equal((ushort)0, reconstructedTcps[0].ReconnectDelaySec);
-        Assert.Equal("Custom", reconstructedTcps[0].FramingDelimiter);
-        Assert.Equal("|END|", reconstructedTcps[0].CustomDelimiterText);
-        Assert.Equal("LF", reconstructedTcps[1].FramingDelimiter);
+        Assert.Equal("Custom", reconstructedTcps[0].PayloadMode);
+        Assert.Equal("Custom", reconstructedTcps[1].PayloadMode);
         Assert.Single(vm.LogicEditorVM.Nodes.OfType<HttpClientNodeViewModel>());
         Assert.Single(vm.LogicEditorVM.Nodes.OfType<MqttPublishNodeViewModel>());
     }

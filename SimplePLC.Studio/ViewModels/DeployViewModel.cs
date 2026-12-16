@@ -796,6 +796,28 @@ public partial class DeployViewModel : ObservableObject
             AppendLog(LocalizationService.Tr("DeployLogPreflight"));
             if (EffectiveDelayMs > 0) await Task.Delay(EffectiveDelayMs).ConfigureAwait(true);
 
+            // Chặn Flash ngay từ Preflight nếu bất kỳ Node nào trên Canvas còn ô nhập liệu sai (giữ nguyên text sai để kỹ sư tự sửa)
+            if (_logicEditorVM != null)
+            {
+                foreach (var node in _logicEditorVM.Nodes)
+                {
+                    var firstInputErr = node.GetInputValidationErrors().FirstOrDefault();
+                    if (!string.IsNullOrEmpty(firstInputErr.FieldName))
+                    {
+                        bool isVi = LocalizationService.Instance.IsVietnamese;
+                        string detail = $"[{node.DisplayTitle}] {firstInputErr.FieldName} = '{firstInputErr.RawText}' — {firstInputErr.Message}";
+                        Steps[0].Status = StepStatus.Failed;
+                        DeployState = DeployState.Failed;
+                        PreflightSummary = isVi ? $"Chặn Flash: {detail}" : $"Flash blocked: {detail}";
+                        StatusMessage = PreflightSummary;
+                        AppendLog(isVi ? $"[VALIDATION ABORT] Chặn Flash: {detail}" : $"[VALIDATION ABORT] Flash blocked: {detail}");
+                        IsDeploying = false;
+                        UpdatePreflightSummary();
+                        return;
+                    }
+                }
+            }
+
             var product = services.CurrentProduct;
             RuleTable ruleTable;
             IReadOnlyList<FbTimerRecordDto>? fbTimers = null;
@@ -880,7 +902,7 @@ public partial class DeployViewModel : ObservableObject
             {
                 foreach (var pub in mqttConfigs)
                 {
-                    if (!SimplePLC.Domain.Validation.MqttTopicValidator.Validate(pub.Topic, out string topicErr))
+                    if (!SimplePLC.Domain.Validation.MqttTopicValidator.Validate(pub.Topic, out string topicErr, SimplePLC.Domain.Models.BlockProtocolLimits.Default.MqttPubTopicMaxChars, Services.LocalizationService.Instance.IsVietnamese))
                     {
                         Steps[0].Status = StepStatus.Failed;
                         DeployState = DeployState.Failed;
@@ -898,7 +920,7 @@ public partial class DeployViewModel : ObservableObject
             {
                 foreach (var sub in mqttSubConfigs)
                 {
-                    if (!SimplePLC.Domain.Validation.MqttTopicValidator.ValidateSubscribe(sub.Topic, out string topicErr))
+                    if (!SimplePLC.Domain.Validation.MqttTopicValidator.ValidateSubscribe(sub.Topic, out string topicErr, SimplePLC.Domain.Models.BlockProtocolLimits.Default.MqttSubTopicMaxChars, Services.LocalizationService.Instance.IsVietnamese))
                     {
                         Steps[0].Status = StepStatus.Failed;
                         DeployState = DeployState.Failed;
@@ -915,8 +937,8 @@ public partial class DeployViewModel : ObservableObject
             // Kiểm tra giới hạn Wire Contract cho HTTP & TCP trên Canvas / Metadata trước khi nạp
             if (fbdHttpNode != null)
             {
-                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(fbdHttpNode.Url, out string httpErr) ||
-                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(fbdHttpNode.CustomHeaders, out httpErr))
+                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpUrl(fbdHttpNode.Url, out string httpErr, SimplePLC.Domain.Models.BlockProtocolLimits.Default.HttpUrlMaxChars, Services.LocalizationService.Instance.IsVietnamese) ||
+                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateHttpHeaders(fbdHttpNode.CustomHeaders, out httpErr, SimplePLC.Domain.Models.BlockProtocolLimits.Default.HttpHeadersMaxChars, Services.LocalizationService.Instance.IsVietnamese))
                 {
                     Steps[0].Status = StepStatus.Failed;
                     DeployState = DeployState.Failed;
@@ -931,9 +953,9 @@ public partial class DeployViewModel : ObservableObject
 
             if (fbdTcpNode != null)
             {
-                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(fbdTcpNode.RemoteHost, out string tcpErr) ||
-                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(fbdTcpNode.HeartbeatPayload, out tcpErr) ||
-                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(fbdTcpNode.RegistrationPayload, out tcpErr))
+                if (!SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHost(fbdTcpNode.RemoteHost, out string tcpErr, Services.LocalizationService.Instance.IsVietnamese) ||
+                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpHeartbeat(fbdTcpNode.HeartbeatPayload, out tcpErr, Services.LocalizationService.Instance.IsVietnamese) ||
+                    !SimplePLC.Domain.Validation.DtuEndpointValidator.ValidateTcpRegistration(fbdTcpNode.RegistrationPayload, out tcpErr, Services.LocalizationService.Instance.IsVietnamese))
                 {
                     Steps[0].Status = StepStatus.Failed;
                     DeployState = DeployState.Failed;
@@ -1300,7 +1322,9 @@ public partial class DeployViewModel : ObservableObject
                 ct: default,
                 progressLogger: AppendLog,
                 httpClientConfigs: _logicEditorVM?.CurrentProgram?.HttpClientConfigs ?? Array.Empty<HttpClientSlotConfigDto>(),
-                tcpClientConfigs: _logicEditorVM?.CurrentProgram?.TcpClientConfigs ?? Array.Empty<TcpClientSlotConfigDto>()).ConfigureAwait(true);
+                tcpClientConfigs: _logicEditorVM?.CurrentProgram?.TcpClientConfigs ?? Array.Empty<TcpClientSlotConfigDto>(),
+                wireLayout: AppServices.Instance.CurrentProduct?.WireLayout,
+                blockLimits: AppServices.Instance.CurrentProduct?.BlockLimits).ConfigureAwait(true);
 
             if (deployResult.IsSuccess)
             {
@@ -1345,10 +1369,12 @@ public partial class DeployViewModel : ObservableObject
                         var wifiClient = AppServices.Instance.WifiClient;
                         if (wifiClient != null)
                         {
-                            await wifiClient.WriteWifiConfigAsync(1, wifiConfig).ConfigureAwait(true);
+                            var wifiLayout = AppServices.Instance.CurrentProduct?.WireLayout;
+                            await wifiClient.WriteWifiConfigAsync(1, wifiConfig, wireLayout: wifiLayout).ConfigureAwait(true);
+                            ushort wifiBaseAddr = (wifiLayout ?? SimplePLC.Domain.Models.WireBlockLayout.Default).Wifi.BaseAddress;
                             AppendLog(isVi
-                                ? $"[Wi-Fi] Đã nạp cấu hình mạng không dây (SSID: {meta.WifiSsid}) xuống phân vùng 0x1300."
-                                : $"[Wi-Fi] Deployed wireless network configuration (SSID: {meta.WifiSsid}) to partition 0x1300.");
+                                ? $"[Wi-Fi] Đã nạp cấu hình mạng không dây (SSID: {meta.WifiSsid}) xuống phân vùng 0x{wifiBaseAddr:X04}."
+                                : $"[Wi-Fi] Deployed wireless network configuration (SSID: {meta.WifiSsid}) to partition 0x{wifiBaseAddr:X04}.");
                         }
                     }
                     catch (Exception wifiEx)

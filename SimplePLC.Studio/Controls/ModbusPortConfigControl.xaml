@@ -681,9 +681,25 @@
 
                                        FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
 
-                            <TextBox Text="{Binding RetryCount, UpdateSourceTrigger=PropertyChanged}" Height="26" Padding="6,2" FontSize="11.5" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" VerticalContentAlignment="Center"
-
-                                     ToolTip="{Binding [ModbusPortRetriesTooltip], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Text="{Binding RetryCountText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitRetryCountCommand}"
+                                     Height="26" Padding="6,2" FontSize="11.5" VerticalContentAlignment="Center"
+                                     ToolTip="{Binding RetryCountErrorMessage}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasRetryCountError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding RetryCountErrorMessage}"
+                                       Visibility="{Binding HasRetryCountError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
 
                         </StackPanel>
 
@@ -699,9 +715,25 @@
 
                                        FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
 
-                            <TextBox Text="{Binding SlaveId, UpdateSourceTrigger=PropertyChanged}" Height="26" Padding="6,2" FontSize="11.5" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" VerticalContentAlignment="Center"
-
-                                     ToolTip="{Binding [ModbusPortSlaveIdTooltip], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Text="{Binding SlaveIdText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitSlaveIdCommand}"
+                                     Height="26" Padding="6,2" FontSize="11.5" VerticalContentAlignment="Center"
+                                     ToolTip="{Binding SlaveIdErrorMessage}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSlaveIdError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding SlaveIdErrorMessage}"
+                                       Visibility="{Binding HasSlaveIdError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
 
                         </StackPanel>
 
@@ -719,9 +751,25 @@
 
                                        FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
 
-                            <TextBox Text="{Binding ResponseTimeoutMs, UpdateSourceTrigger=PropertyChanged}" Height="26" Padding="6,2" FontSize="11.5" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" VerticalContentAlignment="Center"
-
-                                     ToolTip="{Binding [ModbusPortTimeoutTooltip], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Text="{Binding ResponseTimeoutMsText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitResponseTimeoutMsCommand}"
+                                     Height="26" Padding="6,2" FontSize="11.5" VerticalContentAlignment="Center"
+                                     ToolTip="{Binding ResponseTimeoutMsErrorMessage}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasResponseTimeoutMsError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding ResponseTimeoutMsErrorMessage}"
+                                       Visibility="{Binding HasResponseTimeoutMsError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
 
                         </StackPanel>
 
@@ -741,9 +789,25 @@
 
                                        FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,3" />
 
-                            <TextBox Text="{Binding InterFrameDelayMs, UpdateSourceTrigger=PropertyChanged}" Height="26" Padding="6,2" FontSize="11.5" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" VerticalContentAlignment="Center"
-
-                                     ToolTip="{Binding [ModbusPortDelayTooltip], Source={x:Static services:LocalizationService.Instance}}" />
+                            <TextBox Text="{Binding InterFrameDelayMsText, UpdateSourceTrigger=PropertyChanged}"
+                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitInterFrameDelayMsCommand}"
+                                     Height="26" Padding="6,2" FontSize="11.5" VerticalContentAlignment="Center"
+                                     ToolTip="{Binding InterFrameDelayMsErrorMessage}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasInterFrameDelayMsError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding InterFrameDelayMsErrorMessage}"
+                                       Visibility="{Binding HasInterFrameDelayMsError, Converter={StaticResource BoolToVis}}"
+                                       FontSize="10" Foreground="{DynamicResource DangerBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
 
                         </StackPanel>
 
@@ -1123,13 +1187,21 @@
 
                                                         <!-- Col 0: Slave ID (1..247) -->
 
-                                                        <TextBox Grid.Column="0" Text="{Binding SlaveId, UpdateSourceTrigger=PropertyChanged}"
-
-                                                                 ToolTip="{Binding [ModbusColSlaveIdTooltip], Source={x:Static services:LocalizationService.Instance}}"
-
-                                                                 Style="{StaticResource FlatCellTextBoxStyle}"
-
-                                                                 Padding="4,2" FontSize="11" TextAlignment="Center" />
+                                                        <TextBox Grid.Column="0" Text="{Binding SlaveIdText, UpdateSourceTrigger=PropertyChanged}"
+                                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitSlaveIdCommand}"
+                                                                 ToolTip="{Binding SlaveIdErrorMessage}"
+                                                                 Padding="4,2" FontSize="11" TextAlignment="Center">
+                                                            <TextBox.Style>
+                                                                <Style TargetType="TextBox" BasedOn="{StaticResource FlatCellTextBoxStyle}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasSlaveIdError}" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBox.Style>
+                                                        </TextBox>
 
 
 
@@ -1155,13 +1227,21 @@
 
                                                         <!-- Col 4: Modbus Register Address (40001, etc.) -->
 
-                                                        <TextBox Grid.Column="4" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
-
-                                                                 ToolTip="{Binding [ModbusColAddressTooltip], Source={x:Static services:LocalizationService.Instance}}"
-
-                                                                 Style="{StaticResource FlatCellTextBoxStyle}"
-
-                                                                 Padding="4,2" FontSize="11" TextAlignment="Center" />
+                                                        <TextBox Grid.Column="4" Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
+                                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitAddressCommand}"
+                                                                 ToolTip="{Binding AddressErrorMessage}"
+                                                                 Padding="4,2" FontSize="11" TextAlignment="Center">
+                                                            <TextBox.Style>
+                                                                <Style TargetType="TextBox" BasedOn="{StaticResource FlatCellTextBoxStyle}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasAddressError}" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBox.Style>
+                                                        </TextBox>
 
 
 
@@ -1274,13 +1354,21 @@
 
                                                         <!-- Col 12: Scale (x) -->
 
-                                                        <TextBox Grid.Column="12" Text="{Binding ScaleText, UpdateSourceTrigger=LostFocus}"
-
-                                                                 ToolTip="{Binding [ModbusColScaleTooltip], Source={x:Static services:LocalizationService.Instance}}"
-
-                                                                 Style="{StaticResource FlatCellTextBoxStyle}"
-
-                                                                 Padding="4,2" FontSize="11" TextAlignment="Center" />
+                                                        <TextBox Grid.Column="12" Text="{Binding ScaleText, UpdateSourceTrigger=PropertyChanged}"
+                                                                 services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                                                 services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitScaleTextCommand}"
+                                                                 ToolTip="{Binding ScaleErrorMessage}"
+                                                                 Padding="4,2" FontSize="11" TextAlignment="Center">
+                                                            <TextBox.Style>
+                                                                <Style TargetType="TextBox" BasedOn="{StaticResource FlatCellTextBoxStyle}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasScaleError}" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBox.Style>
+                                                        </TextBox>
 
 
 

@@ -153,12 +153,12 @@ Khi một sự kiện kích hoạt (Event / COV / Periodic):
 ### 3.3. Thuật Toán Thẩm Định Độ Dài Xấu Nhất (Worst-Case Length Calculation)
 Khi người dùng soạn thảo trên IDE và khi MCU nhận lệnh commit tại `0x38E0`:
 - Quy tắc tính độ dài xấu nhất của payload sau khi thế giá trị:
-  - Mỗi placeholder số (`{val}`, `{valK}`, `{valK:N}`, `{vals}`): tính tối đa **12 ký tự**.
+  - Mỗi placeholder số (`{val}`, `{valK}`, `{valK:N}`): tính tối đa **12 ký tự**. Riêng `{vals}`: tính theo `tag_count × 12 + (tag_count - 1)` (tối đa **103 ký tự** khi 8 tag; bằng **0** khi `tag_count == 0` trên HTTP tĩnh).
   - Mỗi placeholder tag index (`{tag}`, `{tagK}`): tính tối đa **5 ký tự** (0..65535).
   - `{ts}`: tính tối đa **10 ký tự**.
   - `{device}`: tính tối đa **32 ký tự**.
   - Ký tự thông thường: tính 1 ký tự.
-- **Ràng buộc:** Nếu $\text{WorstCaseLength} > 512$ bytes, MCU từ chối commit và phản hồi `ERROR_CODE = 4` (`ERR_TOO_LONG`) tại `0x38E2`. IDE phải hiển thị bộ đếm độ dài trực tiếp và cảnh báo người dùng (`Url`/`CustomHeaders`/`CustomTemplate` của HTTP giới hạn `127 bytes + NUL` trong `128 B`).
+- **Ràng buộc:** Nếu $\text{WorstCaseLength} > 512$ bytes, MCU từ chối commit và phản hồi `ERROR_CODE = 4` (`ERR_TOO_LONG`) tại `0x38E2`. IDE phải hiển thị bộ đếm độ dài trực tiếp và cảnh báo người dùng (chi tiết bố cục HTTP Client V3 xem tại [`16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md`](file:///g:/HoaNV/Projects/SimplePLC/docs/03-firmware/16-SPLC_SPEC_UNIFIED_OUTBOUND_V3_ICD.md): `Url` 87 ký tự tại `+20..+63`, `CustomHeaders` 95 ký tự tại `0x3900..0x3BFF`, `Template` 512 ký tự).
 
 ---
 

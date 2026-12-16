@@ -184,27 +184,72 @@
                                 <TextBlock Text="{Binding [DirectWritePwmFreqLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWritePwmFreqTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding PwmFrequencyHz, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding PwmFrequencyHzText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPwmFrequencyHzCommand}"
                                          ToolTip="{Binding [DirectWritePwmFreqTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasPwmFrequencyHzError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding PwmFrequencyHzErrorMessage}" Visibility="{Binding HasPwmFrequencyHzError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{Binding [DirectWriteDutyMinLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWriteDutyMinTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding DutyMin, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding DutyMinText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitDutyMinCommand}"
                                          ToolTip="{Binding [DirectWriteDutyMinTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasDutyMinError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding DutyMinErrorMessage}" Visibility="{Binding HasDutyMinError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="4">
                                 <TextBlock Text="{Binding [DirectWriteDutyMaxLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWriteDutyMaxTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding DutyMax, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding DutyMaxText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitDutyMaxCommand}"
                                          ToolTip="{Binding [DirectWriteDutyMaxTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasDutyMaxError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding DutyMaxErrorMessage}" Visibility="{Binding HasDutyMaxError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
 
@@ -222,27 +267,72 @@
                                 <TextBlock Text="{Binding [DirectWritePtoPulsesLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWritePtoPulsesTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding FallbackPulses, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding FallbackPulsesText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitFallbackPulsesCommand}"
                                          ToolTip="{Binding [DirectWritePtoPulsesTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasFallbackPulsesError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding FallbackPulsesErrorMessage}" Visibility="{Binding HasFallbackPulsesError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{Binding [DirectWritePtoFreqLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWritePtoFreqTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding PwmFrequencyHz, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding PwmFrequencyHzText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPwmFrequencyHzCommand}"
                                          ToolTip="{Binding [DirectWritePtoFreqTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasPwmFrequencyHzError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding PwmFrequencyHzErrorMessage}" Visibility="{Binding HasPwmFrequencyHzError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="4">
                                 <TextBlock Text="{Binding [DirectWritePulseWidthLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWritePulseWidthTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding PulseWidthUs, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding PulseWidthUsText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPulseWidthUsCommand}"
                                          ToolTip="{Binding [DirectWritePulseWidthTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasPulseWidthUsError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding PulseWidthUsErrorMessage}" Visibility="{Binding HasPulseWidthUsError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
 
@@ -260,9 +350,24 @@
                                 <TextBlock Text="{Binding [DirectWriteChannelCountLabel], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [DirectWriteChannelCountTooltip], Source={x:Static services:LocalizationService.Instance}}"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding ChannelCount, UpdateSourceTrigger=LostFocus}" 
+                                <TextBox Text="{Binding ChannelCountText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitChannelCountCommand}"
                                          ToolTip="{Binding [DirectWriteChannelCountTooltip], Source={x:Static services:LocalizationService.Instance}}"
-                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas" />
+                                         Height="28" Padding="6,4" FontSize="11" VerticalContentAlignment="Center" FontFamily="Cascadia Code, Consolas">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasChannelCountError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding ChannelCountErrorMessage}" Visibility="{Binding HasChannelCountError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="2">
@@ -315,7 +420,7 @@
                     <Button Content="{Binding [DirectWriteBtnApply], Source={x:Static services:LocalizationService.Instance}}" 
                             ToolTip="{Binding [DirectWriteBtnApplyTooltip], Source={x:Static services:LocalizationService.Instance}}"
                             Click="Apply_Click"
-                            IsEnabled="{Binding HasAvailablePins}"
+                            IsEnabled="{Binding CanApply}"
                             Style="{StaticResource BtnPrimary}"
                             FontSize="11.5" Height="28" Padding="20,4" />
                 </StackPanel>

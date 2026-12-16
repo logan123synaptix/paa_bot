@@ -88,7 +88,9 @@ public partial class TagCatalogViewModel : ObservableObject
             tags: tags,
             wireProfile: baseProduct.WireProfile > 0 ? baseProduct.WireProfile : (ushort)2,
             hardwareCapabilities: baseProduct.HardwareCapabilities,
-            physicalRs485PortCount: baseProduct.PhysicalRs485PortCount);
+            physicalRs485PortCount: baseProduct.PhysicalRs485PortCount,
+            blockLimits: baseProduct.BlockLimits,
+            wireLayout: baseProduct.WireLayout);
     }
 
     public ObservableCollection<TagModel> AllTags { get; } = new();
@@ -213,13 +215,13 @@ public partial class TagCatalogViewModel : ObservableObject
     [RelayCommand]
     public void ResetDefaultAliases()
     {
-        var confirm = MessageBox.Show(
+        var confirm = AppServices.Instance.DialogService.ShowMessage(
             LocalizationService.Tr("TagResetConfirm"),
             LocalizationService.Tr("TagResetTitle"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
+            DialogButtons.YesNo,
+            DialogIcon.Question);
 
-        if (confirm != MessageBoxResult.Yes) return;
+        if (confirm != DialogOutcome.Yes) return;
 
         ResetAllAliases();
     }
@@ -247,15 +249,15 @@ public partial class TagCatalogViewModel : ObservableObject
                 }
                 File.WriteAllText(dlg.FileName, sb.ToString(), Encoding.UTF8);
 
-                MessageBox.Show(
+                AppServices.Instance.DialogService.ShowMessage(
                     string.Format(LocalizationService.Tr("TagExportSuccess"), TotalTagCount, dlg.FileName),
                     "Export CSV",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    DialogButtons.Ok,
+                    DialogIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppServices.Instance.DialogService.ShowMessage(ex.Message, "Error", DialogButtons.Ok, DialogIcon.Error);
             }
         }
     }

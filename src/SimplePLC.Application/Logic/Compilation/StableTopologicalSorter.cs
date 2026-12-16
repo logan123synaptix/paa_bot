@@ -1,5 +1,8 @@
 namespace SimplePLC.Application.Logic.Compilation;
 
+/// <summary>
+/// Bộ sắp xếp thứ tự thực thi các Candidate Rules theo thuật toán Topo ổn định (Deterministic Kahn / Priority Queue).
+/// </summary>
 public static class StableTopologicalSorter
 {
     /// <summary>
@@ -32,7 +35,13 @@ public static class StableTopologicalSorter
         {
             int cmp = rules[a].StableOrder.CompareTo(rules[b].StableOrder);
             if (cmp != 0) return cmp;
-            return string.CompareOrdinal(rules[a].ActionNodeId, rules[b].ActionNodeId);
+            cmp = string.CompareOrdinal(rules[a].ActionNodeId, rules[b].ActionNodeId);
+            if (cmp != 0) return cmp;
+            int expA = rules[a].Origin?.ExpansionIndex ?? int.MaxValue;
+            int expB = rules[b].Origin?.ExpansionIndex ?? int.MaxValue;
+            cmp = expA.CompareTo(expB);
+            if (cmp != 0) return cmp;
+            return a.CompareTo(b);
         }
 
         while (available.Count > 0)

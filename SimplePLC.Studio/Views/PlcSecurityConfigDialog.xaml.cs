@@ -24,6 +24,7 @@ public partial class PlcSecurityConfigDialog : Window
         _isVietnamese = isVietnamese;
 
         InitializeComponent();
+        Loaded += (_, _) => Controls.WindowChromeHelper.CenterOverMainWindow(this);
         ApplyLocalization();
         UpdateTunnelState();
     }

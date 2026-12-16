@@ -44,16 +44,18 @@
                                        FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
 
-                        <!-- Method & URL Row -->
+                        <!-- Method, URL & Timeout Row (All single-line 28px controls, balanced horizontally) -->
                         <Grid Margin="0,0,0,12">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="220" />
+                                <ColumnDefinition Width="155" />
                                 <ColumnDefinition Width="12" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="115" />
                             </Grid.ColumnDefinitions>
 
                             <!-- Row 0: Labels -->
@@ -63,7 +65,7 @@
                                        VerticalAlignment="Bottom" Margin="0,0,0,5" />
 
                             <DockPanel Grid.Row="0" Grid.Column="2" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Url.Length, StringFormat='{}{0}/127'}" 
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding UrlCounterText}" 
                                            FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [HttpClientFieldUrl], Source={x:Static services:LocalizationService.Instance}}"
@@ -71,8 +73,15 @@
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </DockPanel>
 
+                            <TextBlock Grid.Row="0" Grid.Column="4" 
+                                       Text="{Binding [HttpClientFieldTimeout], Source={x:Static services:LocalizationService.Instance}}" 
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding [HttpClientFieldTimeout], Source={x:Static services:LocalizationService.Instance}}"
+                                       FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" 
+                                       VerticalAlignment="Bottom" Margin="0,0,0,5" />
+
                             <!-- Row 1: Controls -->
-                            <ComboBox Grid.Row="1" Grid.Column="0" 
+                            <ComboBox Grid.Row="1" Grid.Column="0" VerticalAlignment="Top"
                                       SelectedValue="{Binding Method, Mode=TwoWay}" SelectedValuePath="Tag" 
                                       ToolTip="{Binding [HttpClientFieldMethodTip], Source={x:Static services:LocalizationService.Instance}}"
                                       Height="28" VerticalContentAlignment="Center">
@@ -80,54 +89,125 @@
                                 <ComboBoxItem Content="{Binding [HttpClientOptPutDesc], Source={x:Static services:LocalizationService.Instance}}" Tag="PUT" />
                             </ComboBox>
 
-                            <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotUrlMaxChars}" 
-                                     ToolTip="{Binding [HttpClientFieldUrlTip], Source={x:Static services:LocalizationService.Instance}}" 
-                                     FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
+                            <StackPanel Grid.Row="1" Grid.Column="2" VerticalAlignment="Top">
+                                <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                         MaxLength="{Binding MaxUrlChars}" 
+                                         ToolTip="{Binding [HttpClientFieldUrlTip], Source={x:Static services:LocalizationService.Instance}}" 
+                                         FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasUrlError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding UrlErrorMessage}"
+                                           Visibility="{Binding HasUrlError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="4" VerticalAlignment="Top">
+                                <TextBox Text="{Binding TimeoutSecText, UpdateSourceTrigger=PropertyChanged}" 
+                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitTimeoutSecCommand}"
+                                         ToolTip="{Binding [HttpClientFieldTimeoutTip], Source={x:Static services:LocalizationService.Instance}}"
+                                         FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasTimeoutSecError}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <TextBlock Text="{Binding TimeoutSecErrorMessage}"
+                                           Visibility="{Binding HasTimeoutSecError, Converter={StaticResource BoolToVis}}"
+                                           Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
                         </Grid>
 
-                        <!-- Headers & Timeout Row -->
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="130" />
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Row 0: Labels -->
-                            <DockPanel Grid.Row="0" Grid.Column="0" LastChildFill="True" VerticalAlignment="Bottom" Margin="0,0,0,5">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomHeaders.Length, StringFormat='{}{0}/127'}" 
-                                           FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        <!-- Full-Width Custom HTTP Headers Row -->
+                        <StackPanel>
+                            <DockPanel LastChildFill="True" Margin="0,0,0,5">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding HeadersCounterText}" 
+                                           FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}" 
                                            ToolTip="{Binding [HttpClientFieldHeaders], Source={x:Static services:LocalizationService.Instance}}"
                                            TextTrimming="CharacterEllipsis"
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </DockPanel>
 
-                            <TextBlock Grid.Row="0" Grid.Column="2" 
-                                       Text="{Binding [HttpClientFieldTimeout], Source={x:Static services:LocalizationService.Instance}}" 
-                                       FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" 
-                                       VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Content="+ JSON"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="Content-Type: application/json"
+                                        ToolTip="Content-Type: application/json"
+                                        Padding="7,2" Margin="0,0,4,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                                <Button Content="+ Text"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="Content-Type: text/plain"
+                                        ToolTip="Content-Type: text/plain"
+                                        Padding="7,2" Margin="0,0,4,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                                <Button Content="+ Form"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="Content-Type: application/x-www-form-urlencoded"
+                                        ToolTip="Content-Type: application/x-www-form-urlencoded"
+                                        Padding="7,2" Margin="0,0,4,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                                <Button Content="+ Bearer"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="Authorization: Bearer &lt;token&gt;"
+                                        ToolTip="Authorization: Bearer &lt;token&gt;"
+                                        Padding="7,2" Margin="0,0,4,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                                <Button Content="+ Basic"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="Authorization: Basic &lt;base64&gt;"
+                                        ToolTip="Authorization: Basic &lt;base64&gt;"
+                                        Padding="7,2" Margin="0,0,4,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                                <Button Content="+ API-Key"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="X-API-Key: &lt;key&gt;"
+                                        ToolTip="X-API-Key: &lt;key&gt;"
+                                        Padding="7,2" Margin="0,0,4,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                                <Button Content="+ Accept"
+                                        Command="{Binding ApplyHeaderPresetCommand}"
+                                        CommandParameter="Accept: application/json"
+                                        ToolTip="Accept: application/json"
+                                        Padding="7,2" Margin="0,0,0,4" FontSize="10.5"
+                                        Style="{StaticResource TiaTactileBtnStyle}" />
+                            </WrapPanel>
 
-                            <!-- Row 1: Controls -->
-                            <TextBox Grid.Row="1" Grid.Column="0" 
-                                     Text="{Binding CustomHeaders, UpdateSourceTrigger=PropertyChanged}"
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotHeadersMaxChars}" 
+                            <TextBox Text="{Binding CustomHeaders, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="{Binding MaxHeadersChars}" 
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
                                      ToolTip="{Binding [HttpClientFieldHeadersTip], Source={x:Static services:LocalizationService.Instance}}" 
-                                     FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" />
-
-                            <TextBox Grid.Row="1" Grid.Column="2" 
-                                     Text="{Binding TimeoutSecText, UpdateSourceTrigger=PropertyChanged}" 
-                                     services:TextBoxBehaviors.SelectAllOnFocus="True"
-                                     services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitTimeoutSecCommand}"
-                                     ToolTip="{Binding [HttpClientFieldTimeoutTip], Source={x:Static services:LocalizationService.Instance}}"
-                                     FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
-                        </Grid>
+                                     FontFamily="Consolas" FontSize="11.5" Padding="8,6" MinHeight="52" MaxHeight="78" VerticalContentAlignment="Top">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasHeadersError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding HeadersErrorMessage}"
+                                       Visibility="{Binding HasHeadersError, Converter={StaticResource BoolToVis}}"
+                                       Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -174,12 +254,26 @@
 
                             <!-- Right Column: When Cyclic show Numeric Interval, when Event show Informative Badge -->
                             <Grid Grid.Row="1" Grid.Column="2">
-                                <TextBox Visibility="{Binding IsPeriodicMode, Converter={StaticResource BoolToVis}}" 
-                                         Text="{Binding PeriodicIntervalSecText, UpdateSourceTrigger=PropertyChanged}" 
-                                         services:TextBoxBehaviors.SelectAllOnFocus="True"
-                                         services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPeriodicIntervalSecCommand}"
-                                         ToolTip="{Binding [HttpClientFieldIntervalTip], Source={x:Static services:LocalizationService.Instance}}"
-                                         FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right" />
+                                <StackPanel Visibility="{Binding IsPeriodicMode, Converter={StaticResource BoolToVis}}">
+                                    <TextBox Text="{Binding PeriodicIntervalSecText, UpdateSourceTrigger=PropertyChanged}" 
+                                             services:TextBoxBehaviors.SelectAllOnFocus="True"
+                                             services:TextBoxBehaviors.CommitOnLostFocusCommand="{Binding CommitPeriodicIntervalSecCommand}"
+                                             ToolTip="{Binding [HttpClientFieldIntervalTip], Source={x:Static services:LocalizationService.Instance}}"
+                                             FontSize="11.5" Padding="8,4" Height="28" VerticalContentAlignment="Center" TextAlignment="Right">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasPeriodicIntervalSecError}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Text="{Binding PeriodicIntervalSecErrorMessage}"
+                                               Visibility="{Binding HasPeriodicIntervalSecError, Converter={StaticResource BoolToVis}}"
+                                               Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
 
                                 <Border Visibility="{Binding IsEventMode, Converter={StaticResource BoolToVis}}" 
                                         Height="28" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="10,0"
@@ -211,7 +305,6 @@
                                       Width="300" Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Left">
                                 <ComboBoxItem Content="{Binding [HttpClientOptJsonFieldsDesc], Source={x:Static services:LocalizationService.Instance}}" Tag="JSON" />
                                 <ComboBoxItem Content="{Binding [HttpClientOptCustomDesc], Source={x:Static services:LocalizationService.Instance}}" Tag="Custom" />
-                                <ComboBoxItem Content="{Binding [HttpClientOptRawPlainDesc], Source={x:Static services:LocalizationService.Instance}}" Tag="Raw" />
                             </ComboBox>
                         </DockPanel>
 
@@ -260,19 +353,29 @@
 
                                                     <!-- Key -->
                                                     <TextBox Grid.Column="0" Text="{Binding Key, UpdateSourceTrigger=PropertyChanged}" 
-                                                             MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotFieldKeyMaxChars}"
+                                                             MaxLength="{Binding DataContext.MaxFieldKeyChars, RelativeSource={RelativeSource AncestorType={x:Type controls:HttpClientConfigControl}}}"
                                                              ToolTip="{Binding [HttpClientColKeyTip], Source={x:Static services:LocalizationService.Instance}}"
                                                              Height="28" Padding="6,2" FontSize="11" VerticalContentAlignment="Center" 
                                                              Background="{DynamicResource BgPanelBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
 
                                                     <!-- Source Tag ComboBox -->
-                                                    <ComboBox Grid.Column="2" 
-                                                              ItemsSource="{Binding DataContext.TagCatalog.AllTags, RelativeSource={RelativeSource AncestorType={x:Type controls:HttpClientConfigControl}}}" 
-                                                              SelectedItem="{Binding Tag, Mode=TwoWay}" 
-                                                              DisplayMemberPath="DisplayName" 
-                                                              ToolTip="{Binding [HttpClientColTagTip], Source={x:Static services:LocalizationService.Instance}}"
-                                                              Height="28" Padding="4,2" FontSize="11" VerticalContentAlignment="Center" 
-                                                              BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                    <Grid Grid.Column="2">
+                                                        <ComboBox ItemsSource="{Binding DataContext.TagCatalog.AllTags, RelativeSource={RelativeSource AncestorType={x:Type controls:HttpClientConfigControl}}}" 
+                                                                  SelectedItem="{Binding Tag, Mode=TwoWay}" 
+                                                                  IsEnabled="{Binding CanDelete}"
+                                                                  DisplayMemberPath="DisplayName" 
+                                                                  ToolTip="{Binding [HttpClientColTagTip], Source={x:Static services:LocalizationService.Instance}}"
+                                                                  Height="28" Padding="4,2" FontSize="11" VerticalContentAlignment="Center" 
+                                                                  BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" />
+                                                        <Border Visibility="{Binding IsWiredFromCanvas, Converter={StaticResource BoolToVis}}"
+                                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,0"
+                                                                Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                                                BorderThickness="1" CornerRadius="3" Padding="5,1"
+                                                                ToolTip="{Binding [PinWiredTooltip], Source={x:Static services:LocalizationService.Instance}}">
+                                                            <TextBlock Text="{Binding [PinWiredBadge], Source={x:Static services:LocalizationService.Instance}}"
+                                                                       FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                                                        </Border>
+                                                    </Grid>
 
                                                     <!-- Data Type Badge -->
                                                     <Border Grid.Column="4" Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Height="28" VerticalAlignment="Center"
@@ -283,6 +386,7 @@
                                                     <!-- Delete Field Button -->
                                                     <Button Grid.Column="6" 
                                                             Style="{StaticResource TableRowDeleteBtnStyle}"
+                                                            IsEnabled="{Binding CanDelete}"
                                                             Command="{Binding DataContext.RemoveFieldCommand, RelativeSource={RelativeSource AncestorType={x:Type controls:HttpClientConfigControl}}}" 
                                                             CommandParameter="{Binding}" 
                                                             ToolTip="{Binding [HttpClientBtnDeleteFieldTip], Source={x:Static services:LocalizationService.Instance}}" />
@@ -299,12 +403,21 @@
                                     ToolTip="{Binding [HttpClientBtnAddFieldTip], Source={x:Static services:LocalizationService.Instance}}"
                                     Margin="0,8,0,0" Padding="12,5" Height="28" 
                                     Style="{StaticResource TiaTactileBtnStyle}" HorizontalAlignment="Left" />
+
+                            <!-- Duplicate JSON Field Key Error -->
+                            <TextBlock Text="{Binding FieldKeysErrorMessage}"
+                                       Visibility="{Binding HasDuplicateFieldKeys, Converter={StaticResource BoolToVis}}"
+                                       Foreground="{DynamicResource DangerBrush}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0" />
                         </StackPanel>
 
                         <!-- MODE 2: CUSTOM JSON TEMPLATE (Freeform Editor) -->
                         <StackPanel Visibility="{Binding IsCustomMode, Converter={StaticResource BoolToVis}}">
                             <DockPanel Margin="0,0,0,6">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding CustomTemplate.Length, StringFormat='{}{0}/127'}"
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding BodyCounterText}"
                                            FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding [HttpClientFieldTemplate], Source={x:Static services:LocalizationService.Instance}}" 
                                            FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -312,24 +425,37 @@
 
                             <TextBox x:Name="TxtCustomTemplate" 
                                      Text="{Binding CustomTemplate, UpdateSourceTrigger=PropertyChanged}" 
-                                     MaxLength="{x:Static proto:ModbusRegisterMap.HttpSlotTemplateMaxChars}"
+                                     MaxLength="{Binding MaxBodyChars}"
                                      ToolTip="{Binding [HttpClientFieldTemplateTip], Source={x:Static services:LocalizationService.Instance}}"
                                      AcceptsReturn="True" AcceptsTab="True" MinLines="8" MaxLines="14"
                                      FontFamily="Consolas" FontSize="11" Padding="8,6"
-                                     VerticalScrollBarVisibility="Auto" />
-                        </StackPanel>
+                                     VerticalScrollBarVisibility="Auto">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasTemplateError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <TextBlock Text="{Binding TemplateErrorMessage}"
+                                       Visibility="{Binding HasTemplateError, Converter={StaticResource BoolToVis}}"
+                                       Foreground="{DynamicResource DangerBrush}" FontSize="10.5" Margin="0,4,0,0" TextWrapping="Wrap" />
 
-                        <!-- DATA SOURCE TAG (When Raw or Custom) -->
-                        <StackPanel Visibility="{Binding IsDataTagVisible, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
-                            <TextBlock Text="{Binding [HttpClientFieldDataTag], Source={x:Static services:LocalizationService.Instance}}" 
-                                       FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
-                            <ComboBox ItemsSource="{Binding AvailableDataTags}" 
-                                      SelectedItem="{Binding SelectedDataTagOption, Mode=TwoWay}" 
-                                      DisplayMemberPath="DisplayName" 
-                                      ToolTip="{Binding [HttpClientFieldDataTagTip], Source={x:Static services:LocalizationService.Instance}}"
-                                      Height="30" VerticalContentAlignment="Center" />
-                            <TextBlock Text="{Binding [SourceUseFbdPinTip], Source={x:Static services:LocalizationService.Instance}}" 
-                                       FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="2,6,0,0" TextWrapping="Wrap" />
+                            <Border Margin="0,8,0,0" Padding="10,8" CornerRadius="4"
+                                    Background="{DynamicResource BgSubtleBrush}"
+                                    BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding [MqttConfigCustomHintTitle], Source={x:Static services:LocalizationService.Instance}}"
+                                               FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding [MqttConfigCustomHintVars], Source={x:Static services:LocalizationService.Instance}}"
+                                               FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding [MqttConfigCustomHintTags], Source={x:Static services:LocalizationService.Instance}}"
+                                               FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -371,12 +497,6 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-
-                        <!-- Plain Text Badge (Raw mode) -->
-                        <Border Visibility="{Binding IsRawMode, Converter={StaticResource BoolToVis}}" 
-                                Background="{DynamicResource BgSubtleBrush}" BorderBrush="{DynamicResource IndustrialBorderDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2">
-                            <TextBlock Text="{Binding [HttpClientRawBadge], Source={x:Static services:LocalizationService.Instance}}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        </Border>
                     </StackPanel>
                 </DockPanel>
 

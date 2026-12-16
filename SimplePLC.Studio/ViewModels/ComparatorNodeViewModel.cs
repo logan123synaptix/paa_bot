@@ -62,29 +62,8 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
         OnPropertyChanged(nameof(IsInputInteger));
         OnPropertyChanged(nameof(InputTagDataTypeText));
 
-        _isFormattingText = true;
-        try
-        {
-            if (IsInputReal)
-            {
-                ThresholdLoText = SmartInputParser.FormatReal(ThresholdLo);
-                ThresholdHiText = SmartInputParser.FormatReal(ThresholdHi);
-            }
-            else if (IsInputBoolean)
-            {
-                ThresholdLoText = (int)ThresholdLo != 0 ? "1" : "0";
-                ThresholdHiText = (int)ThresholdHi != 0 ? "1" : "0";
-            }
-            else
-            {
-                ThresholdLoText = ((long)Math.Round(ThresholdLo)).ToString();
-                ThresholdHiText = ((long)Math.Round(ThresholdHi)).ToString();
-            }
-        }
-        finally
-        {
-            _isFormattingText = false;
-        }
+        ValidateThresholdLo(normalizeIfValid: false);
+        ValidateThresholdHi(normalizeIfValid: false);
     }
 
     private void OnTagPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -98,6 +77,8 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
             OnPropertyChanged(nameof(IsInputBoolean));
             OnPropertyChanged(nameof(IsInputInteger));
             OnPropertyChanged(nameof(InputTagDataTypeText));
+            ValidateThresholdLo(normalizeIfValid: false);
+            ValidateThresholdHi(normalizeIfValid: false);
         }
     }
 
@@ -128,6 +109,18 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
     private double _thresholdHi = 100;
 
     [ObservableProperty]
+    private bool _hasThresholdLoError;
+
+    [ObservableProperty]
+    private string _thresholdLoErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasThresholdHiError;
+
+    [ObservableProperty]
+    private string _thresholdHiErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _thresholdLoText = "50";
 
     [ObservableProperty]
@@ -136,41 +129,116 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
     partial void OnThresholdLoTextChanged(string value)
     {
         if (_isFormattingText) return;
+        ValidateThresholdLo(normalizeIfValid: false);
+    }
 
+    private bool TryParseThresholdForCurrentTag(string? rawText, out double parsed, out string normalized, out string errorMsg)
+    {
+        bool isVi = LocalizationService.Instance.IsVietnamese;
         if (IsInputReal)
         {
-            if (SmartInputParser.TryParseFlexibleDouble(value, out double parsed))
+            if (SmartInputParser.TryParseFlexibleDouble(rawText, out parsed) && !double.IsNaN(parsed) && !double.IsInfinity(parsed))
             {
-                if (Math.Abs(ThresholdLo - parsed) > 1e-9)
-                {
-                    ThresholdLo = parsed;
-                }
+                normalized = SmartInputParser.FormatReal(parsed);
+                errorMsg = string.Empty;
+                return true;
             }
+            errorMsg = isVi ? "Giá trị số thực không hợp lệ." : "Invalid REAL numeric value.";
+            normalized = rawText ?? string.Empty;
+            return false;
         }
-        else if (IsInputBoolean)
+        if (IsInputBoolean)
         {
-            if (SmartInputParser.TryParseBool(value, out int parsed))
+            if (SmartInputParser.TryParseBool(rawText, out int b))
             {
-                ThresholdLo = parsed != 0 ? 1 : 0;
+                parsed = b != 0 ? 1 : 0;
+                normalized = ((int)parsed).ToString();
+                errorMsg = string.Empty;
+                return true;
             }
+            parsed = 0;
+            errorMsg = isVi ? "Tag kiểu BOOL chỉ nhận 0/1 hoặc true/false." : "BOOL tag accepts 0/1 or true/false only.";
+            normalized = rawText ?? string.Empty;
+            return false;
         }
-        else if (IsInputInteger)
+        if (IsInputInteger)
         {
-            if (SmartInputParser.TryParseInt(value, out int parsed))
+            if (SmartInputParser.TryParseInt(rawText, out int i))
             {
-                ThresholdLo = parsed;
+                parsed = i;
+                normalized = i.ToString();
+                errorMsg = string.Empty;
+                return true;
             }
+            parsed = 0;
+            errorMsg = isVi ? "Tag kiểu INT chỉ nhận số nguyên." : "INT tag accepts integer values only.";
+            normalized = rawText ?? string.Empty;
+            return false;
         }
-        else // unattached
+
+        if (NumericInputHelper.TryParseFlexibleDouble(rawText, out parsed) && !double.IsNaN(parsed) && !double.IsInfinity(parsed))
         {
-            if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-            {
-                if (Math.Abs(ThresholdLo - parsed) > 1e-9)
-                {
-                    ThresholdLo = parsed;
-                }
-            }
+            normalized = NumericInputHelper.FormatDouble(parsed);
+            errorMsg = string.Empty;
+            return true;
         }
+        errorMsg = isVi ? "Giá trị số không hợp lệ." : "Invalid numeric value.";
+        normalized = rawText ?? string.Empty;
+        return false;
+    }
+
+    private void ValidateThresholdLo(bool normalizeIfValid)
+    {
+        if (TryParseThresholdForCurrentTag(ThresholdLoText, out double parsed, out string normalized, out string err))
+        {
+            HasThresholdLoError = false;
+            ThresholdLoErrorMessage = string.Empty;
+            if (Math.Abs(ThresholdLo - parsed) > 1e-9) ThresholdLo = parsed;
+            if (normalizeIfValid && ThresholdLoText != normalized) ThresholdLoText = normalized;
+        }
+        else
+        {
+            HasThresholdLoError = true;
+            ThresholdLoErrorMessage = err;
+        }
+        ValidateCrossRange();
+        SyncNodeInputErrorState();
+    }
+
+    private void ValidateThresholdHi(bool normalizeIfValid)
+    {
+        if (TryParseThresholdForCurrentTag(ThresholdHiText, out double parsed, out string normalized, out string err))
+        {
+            HasThresholdHiError = false;
+            ThresholdHiErrorMessage = string.Empty;
+            if (Math.Abs(ThresholdHi - parsed) > 1e-9) ThresholdHi = parsed;
+            if (normalizeIfValid && ThresholdHiText != normalized) ThresholdHiText = normalized;
+        }
+        else
+        {
+            HasThresholdHiError = true;
+            ThresholdHiErrorMessage = err;
+        }
+        ValidateCrossRange();
+        SyncNodeInputErrorState();
+    }
+
+    private void ValidateCrossRange()
+    {
+        if (IsRangeCompare && !HasThresholdLoError && !HasThresholdHiError && ThresholdLo > ThresholdHi)
+        {
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            HasThresholdHiError = true;
+            ThresholdHiErrorMessage = isVi ? "Ngưỡng trên (Hi) phải >= Ngưỡng dưới (Lo)." : "Upper threshold (Hi) must be >= Lower (Lo).";
+        }
+    }
+
+    public override System.Collections.Generic.IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (HasThresholdLoError)
+            yield return new NodeInputValidationError("ThresholdLo", ThresholdLoText, ThresholdLoErrorMessage);
+        if (IsRangeCompare && HasThresholdHiError)
+            yield return new NodeInputValidationError("ThresholdHi", ThresholdHiText, ThresholdHiErrorMessage);
     }
 
     partial void OnThresholdLoChanged(double value)
@@ -196,41 +264,7 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
     partial void OnThresholdHiTextChanged(string value)
     {
         if (_isFormattingText) return;
-
-        if (IsInputReal)
-        {
-            if (SmartInputParser.TryParseFlexibleDouble(value, out double parsed))
-            {
-                if (Math.Abs(ThresholdHi - parsed) > 1e-9)
-                {
-                    ThresholdHi = parsed;
-                }
-            }
-        }
-        else if (IsInputBoolean)
-        {
-            if (SmartInputParser.TryParseBool(value, out int parsed))
-            {
-                ThresholdHi = parsed != 0 ? 1 : 0;
-            }
-        }
-        else if (IsInputInteger)
-        {
-            if (SmartInputParser.TryParseInt(value, out int parsed))
-            {
-                ThresholdHi = parsed;
-            }
-        }
-        else // unattached
-        {
-            if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-            {
-                if (Math.Abs(ThresholdHi - parsed) > 1e-9)
-                {
-                    ThresholdHi = parsed;
-                }
-            }
-        }
+        ValidateThresholdHi(normalizeIfValid: false);
     }
 
     partial void OnThresholdHiChanged(double value)
@@ -254,110 +288,10 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
     }
 
     [RelayCommand]
-    public void CommitThresholdLo()
-    {
-        if (IsInputReal)
-        {
-            if (SmartInputParser.TryParseFlexibleDouble(ThresholdLoText, out double parsed))
-            {
-                ThresholdLo = parsed;
-                ThresholdLoText = SmartInputParser.FormatReal(parsed);
-            }
-            else
-            {
-                ThresholdLoText = SmartInputParser.FormatReal(ThresholdLo);
-            }
-        }
-        else if (IsInputBoolean)
-        {
-            if (SmartInputParser.TryParseBool(ThresholdLoText, out int parsed))
-            {
-                ThresholdLo = parsed != 0 ? 1 : 0;
-                ThresholdLoText = ((int)ThresholdLo).ToString();
-            }
-            else
-            {
-                ThresholdLoText = ((int)ThresholdLo).ToString();
-            }
-        }
-        else if (IsInputInteger)
-        {
-            if (SmartInputParser.TryParseInt(ThresholdLoText, out int parsed))
-            {
-                ThresholdLo = parsed;
-                ThresholdLoText = parsed.ToString();
-            }
-            else
-            {
-                ThresholdLoText = ((long)Math.Round(ThresholdLo)).ToString();
-            }
-        }
-        else // unattached
-        {
-            if (NumericInputHelper.TryParseFlexibleDouble(ThresholdLoText, out double parsed))
-            {
-                ThresholdLo = parsed;
-                ThresholdLoText = NumericInputHelper.FormatDouble(parsed);
-            }
-            else
-            {
-                ThresholdLoText = NumericInputHelper.FormatDouble(ThresholdLo);
-            }
-        }
-    }
+    public void CommitThresholdLo() => ValidateThresholdLo(normalizeIfValid: true);
 
     [RelayCommand]
-    public void CommitThresholdHi()
-    {
-        if (IsInputReal)
-        {
-            if (SmartInputParser.TryParseFlexibleDouble(ThresholdHiText, out double parsed))
-            {
-                ThresholdHi = parsed;
-                ThresholdHiText = SmartInputParser.FormatReal(parsed);
-            }
-            else
-            {
-                ThresholdHiText = SmartInputParser.FormatReal(ThresholdHi);
-            }
-        }
-        else if (IsInputBoolean)
-        {
-            if (SmartInputParser.TryParseBool(ThresholdHiText, out int parsed))
-            {
-                ThresholdHi = parsed != 0 ? 1 : 0;
-                ThresholdHiText = ((int)ThresholdHi).ToString();
-            }
-            else
-            {
-                ThresholdHiText = ((int)ThresholdHi).ToString();
-            }
-        }
-        else if (IsInputInteger)
-        {
-            if (SmartInputParser.TryParseInt(ThresholdHiText, out int parsed))
-            {
-                ThresholdHi = parsed;
-                ThresholdHiText = parsed.ToString();
-            }
-            else
-            {
-                ThresholdHiText = ((long)Math.Round(ThresholdHi)).ToString();
-            }
-        }
-        else // unattached
-        {
-            if (NumericInputHelper.TryParseFlexibleDouble(ThresholdHiText, out double parsed))
-            {
-                ThresholdHi = parsed;
-                ThresholdHiText = NumericInputHelper.FormatDouble(parsed);
-            }
-            else
-            {
-                ThresholdHiText = NumericInputHelper.FormatDouble(ThresholdHi);
-            }
-        }
-    }
+    public void CommitThresholdHi() => ValidateThresholdHi(normalizeIfValid: true);
 
     [RelayCommand]
     public void SetThresholdBool(object? param)
@@ -399,12 +333,20 @@ public partial class ComparatorNodeViewModel : GraphNodeViewModel, ILiveTagBound
             string tagName = (InputTag != null && InputTag.Kind != TagKind.None && !string.IsNullOrWhiteSpace(InputTag.Name))
                 ? InputTag.Name
                 : "IN";
-            string loStr = IsInputReal 
-                ? SmartInputParser.FormatReal(ThresholdLo) 
-                : (IsInputBoolean ? ((int)ThresholdLo != 0 ? "1" : "0") : ((long)Math.Round(ThresholdLo)).ToString());
-            string hiStr = IsInputReal 
-                ? SmartInputParser.FormatReal(ThresholdHi) 
-                : (IsInputBoolean ? ((int)ThresholdHi != 0 ? "1" : "0") : ((long)Math.Round(ThresholdHi)).ToString());
+            string loStr = IsInputReal
+                ? SmartInputParser.FormatReal(ThresholdLo)
+                : (IsInputBoolean
+                    ? ((int)ThresholdLo != 0 ? "1" : "0")
+                    : (IsInputInteger
+                        ? ((long)Math.Round(ThresholdLo)).ToString()
+                        : NumericInputHelper.FormatDouble(ThresholdLo)));
+            string hiStr = IsInputReal
+                ? SmartInputParser.FormatReal(ThresholdHi)
+                : (IsInputBoolean
+                    ? ((int)ThresholdHi != 0 ? "1" : "0")
+                    : (IsInputInteger
+                        ? ((long)Math.Round(ThresholdHi)).ToString()
+                        : NumericInputHelper.FormatDouble(ThresholdHi)));
             return CompareOp switch
             {
                 CompareOp.EQ => $"{tagName} == {loStr}",

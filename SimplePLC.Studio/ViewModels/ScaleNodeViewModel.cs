@@ -51,6 +51,38 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
     private int _decimalPlaces = 1;
 
     [ObservableProperty]
+    private bool _hasDecimalPlacesError;
+
+    [ObservableProperty]
+    private string _decimalPlacesErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _decimalPlacesText = "1";
+
+    partial void OnDecimalPlacesTextChanged(string value) => ValidateDecimalPlaces(normalizeIfValid: false);
+    partial void OnDecimalPlacesChanged(int value)
+    {
+        string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (DecimalPlacesText != text) DecimalPlacesText = text;
+    }
+
+    private void ValidateDecimalPlaces(bool normalizeIfValid)
+    {
+        var res = NumericTextCommitHelper.ValidateBoundedInt(DecimalPlacesText, DecimalPlaces, 0, 6);
+        HasDecimalPlacesError = !res.IsValid;
+        DecimalPlacesErrorMessage = res.ErrorMessage;
+        if (res.IsValid)
+        {
+            DecimalPlaces = res.Value;
+            if (normalizeIfValid && DecimalPlacesText != res.DisplayText) DecimalPlacesText = res.DisplayText;
+        }
+        SyncNodeInputErrorState();
+    }
+
+    [RelayCommand]
+    public void CommitDecimalPlaces() => ValidateDecimalPlaces(normalizeIfValid: true);
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SummaryText))]
     [NotifyPropertyChangedFor(nameof(NarrativeText))]
     private bool _isClamped = true;
@@ -175,6 +207,23 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
     private double _calibY2 = 100.0;
 
     [ObservableProperty]
+    private bool _hasGainError;
+    [ObservableProperty]
+    private string _gainErrorMessage = string.Empty;
+    [ObservableProperty]
+    private bool _hasOffsetError;
+    [ObservableProperty]
+    private string _offsetErrorMessage = string.Empty;
+    [ObservableProperty]
+    private bool _hasClampMinError;
+    [ObservableProperty]
+    private string _clampMinErrorMessage = string.Empty;
+    [ObservableProperty]
+    private bool _hasClampMaxError;
+    [ObservableProperty]
+    private string _clampMaxErrorMessage = string.Empty;
+
+    [ObservableProperty]
     private string _gainText = "0.01";
 
     [ObservableProperty]
@@ -185,6 +234,27 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
 
     [ObservableProperty]
     private string _clampMaxText = "100";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCalibError))]
+    private bool _hasCalibX1Error;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCalibError))]
+    private bool _hasCalibY1Error;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCalibError))]
+    private bool _hasCalibX2Error;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCalibError))]
+    private bool _hasCalibY2Error;
+
+    public bool HasCalibError => HasCalibX1Error || HasCalibY1Error || HasCalibX2Error || HasCalibY2Error;
+
+    [ObservableProperty]
+    private string _calibErrorMessage = string.Empty;
 
     [ObservableProperty]
     private string _calibX1Text = "0";
@@ -200,10 +270,11 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
 
     partial void OnGainTextChanged(string value)
     {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(Gain - parsed) > 1e-9) Gain = parsed;
-        }
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(value, Gain, -1e9, 1e9);
+        HasGainError = !res.IsValid;
+        GainErrorMessage = res.ErrorMessage;
+        if (res.IsValid && Math.Abs(Gain - res.Value) > 1e-9) Gain = res.Value;
+        SyncNodeInputErrorState();
     }
 
     partial void OnGainChanged(double value)
@@ -216,10 +287,11 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
 
     partial void OnOffsetTextChanged(string value)
     {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(Offset - parsed) > 1e-9) Offset = parsed;
-        }
+        var res = NumericTextCommitHelper.ValidateBoundedDouble(value, Offset, -1e9, 1e9);
+        HasOffsetError = !res.IsValid;
+        OffsetErrorMessage = res.ErrorMessage;
+        if (res.IsValid && Math.Abs(Offset - res.Value) > 1e-9) Offset = res.Value;
+        SyncNodeInputErrorState();
     }
 
     partial void OnOffsetChanged(double value)
@@ -230,13 +302,7 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnClampMinTextChanged(string value)
-    {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(ClampMin - parsed) > 1e-9) ClampMin = parsed;
-        }
-    }
+    partial void OnClampMinTextChanged(string value) => ValidateClampRange();
 
     partial void OnClampMinChanged(double value)
     {
@@ -246,12 +312,38 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnClampMaxTextChanged(string value)
+    partial void OnClampMaxTextChanged(string value) => ValidateClampRange();
+
+    private void ValidateClampRange()
     {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
+        var minRes = NumericTextCommitHelper.ValidateBoundedDouble(ClampMinText, ClampMin, -1e9, 1e9);
+        var maxRes = NumericTextCommitHelper.ValidateBoundedDouble(ClampMaxText, ClampMax, -1e9, 1e9);
+        HasClampMinError = !minRes.IsValid;
+        ClampMinErrorMessage = minRes.ErrorMessage;
+        HasClampMaxError = !maxRes.IsValid;
+        ClampMaxErrorMessage = maxRes.ErrorMessage;
+        if (minRes.IsValid && Math.Abs(ClampMin - minRes.Value) > 1e-9) ClampMin = minRes.Value;
+        if (maxRes.IsValid && Math.Abs(ClampMax - maxRes.Value) > 1e-9) ClampMax = maxRes.Value;
+        if (minRes.IsValid && maxRes.IsValid && minRes.Value > maxRes.Value)
         {
-            if (Math.Abs(ClampMax - parsed) > 1e-9) ClampMax = parsed;
+            bool isVi = LocalizationService.Instance.IsVietnamese;
+            HasClampMaxError = true;
+            ClampMaxErrorMessage = isVi ? "Clamp Max phải >= Clamp Min." : "Clamp Max must be >= Clamp Min.";
         }
+        SyncNodeInputErrorState();
+    }
+
+    public override System.Collections.Generic.IEnumerable<NodeInputValidationError> GetInputValidationErrors()
+    {
+        if (HasGainError) yield return new NodeInputValidationError("Gain", GainText, GainErrorMessage);
+        if (HasOffsetError) yield return new NodeInputValidationError("Offset", OffsetText, OffsetErrorMessage);
+        if (HasDecimalPlacesError) yield return new NodeInputValidationError("DecimalPlaces", DecimalPlacesText, DecimalPlacesErrorMessage);
+        if (IsClamped && HasClampMinError) yield return new NodeInputValidationError("ClampMin", ClampMinText, ClampMinErrorMessage);
+        if (IsClamped && HasClampMaxError) yield return new NodeInputValidationError("ClampMax", ClampMaxText, ClampMaxErrorMessage);
+        if (HasCalibX1Error) yield return new NodeInputValidationError("CalibX1", CalibX1Text, CalibErrorMessage);
+        if (HasCalibY1Error) yield return new NodeInputValidationError("CalibY1", CalibY1Text, CalibErrorMessage);
+        if (HasCalibX2Error) yield return new NodeInputValidationError("CalibX2", CalibX2Text, CalibErrorMessage);
+        if (HasCalibY2Error) yield return new NodeInputValidationError("CalibY2", CalibY2Text, CalibErrorMessage);
     }
 
     partial void OnClampMaxChanged(double value)
@@ -262,13 +354,42 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnCalibX1TextChanged(string value)
+    private void ValidateCalibInputs()
     {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
+        var rX1 = NumericTextCommitHelper.ValidateBoundedDouble(CalibX1Text, CalibX1, -1e9, 1e9);
+        var rY1 = NumericTextCommitHelper.ValidateBoundedDouble(CalibY1Text, CalibY1, -1e9, 1e9);
+        var rX2 = NumericTextCommitHelper.ValidateBoundedDouble(CalibX2Text, CalibX2, -1e9, 1e9);
+        var rY2 = NumericTextCommitHelper.ValidateBoundedDouble(CalibY2Text, CalibY2, -1e9, 1e9);
+
+        HasCalibX1Error = !rX1.IsValid;
+        HasCalibY1Error = !rY1.IsValid;
+        HasCalibX2Error = !rX2.IsValid;
+        HasCalibY2Error = !rY2.IsValid;
+
+        if (rX1.IsValid && Math.Abs(CalibX1 - rX1.Value) > 1e-9) CalibX1 = rX1.Value;
+        if (rY1.IsValid && Math.Abs(CalibY1 - rY1.Value) > 1e-9) CalibY1 = rY1.Value;
+        if (rX2.IsValid && Math.Abs(CalibX2 - rX2.Value) > 1e-9) CalibX2 = rX2.Value;
+        if (rY2.IsValid && Math.Abs(CalibY2 - rY2.Value) > 1e-9) CalibY2 = rY2.Value;
+
+        if (!rX1.IsValid) CalibErrorMessage = rX1.ErrorMessage;
+        else if (!rY1.IsValid) CalibErrorMessage = rY1.ErrorMessage;
+        else if (!rX2.IsValid) CalibErrorMessage = rX2.ErrorMessage;
+        else if (!rY2.IsValid) CalibErrorMessage = rY2.ErrorMessage;
+        else if (Math.Abs(CalibX2 - CalibX1) <= 1e-9)
         {
-            if (Math.Abs(CalibX1 - parsed) > 1e-9) CalibX1 = parsed;
+            HasCalibX2Error = true;
+            CalibErrorMessage = LocalizationService.Instance.IsVietnamese
+                ? "X2 phải khác X1 để tránh chia cho 0."
+                : "X2 must differ from X1 to avoid division by zero.";
         }
+        else
+        {
+            CalibErrorMessage = string.Empty;
+        }
+        SyncNodeInputErrorState();
     }
+
+    partial void OnCalibX1TextChanged(string value) => ValidateCalibInputs();
 
     partial void OnCalibX1Changed(double value)
     {
@@ -278,13 +399,7 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnCalibY1TextChanged(string value)
-    {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(CalibY1 - parsed) > 1e-9) CalibY1 = parsed;
-        }
-    }
+    partial void OnCalibY1TextChanged(string value) => ValidateCalibInputs();
 
     partial void OnCalibY1Changed(double value)
     {
@@ -294,13 +409,7 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnCalibX2TextChanged(string value)
-    {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(CalibX2 - parsed) > 1e-9) CalibX2 = parsed;
-        }
-    }
+    partial void OnCalibX2TextChanged(string value) => ValidateCalibInputs();
 
     partial void OnCalibX2Changed(double value)
     {
@@ -310,13 +419,7 @@ public partial class ScaleNodeViewModel : GraphNodeViewModel, ILiveTagBoundNode
         }
     }
 
-    partial void OnCalibY2TextChanged(string value)
-    {
-        if (NumericInputHelper.TryParseFlexibleDouble(value, out double parsed))
-        {
-            if (Math.Abs(CalibY2 - parsed) > 1e-9) CalibY2 = parsed;
-        }
-    }
+    partial void OnCalibY2TextChanged(string value) => ValidateCalibInputs();
 
     partial void OnCalibY2Changed(double value)
     {

@@ -1,4 +1,5 @@
 using SimplePLC.Application.Abstractions;
+using SimplePLC.Domain.Models;
 using SimplePLC.Infrastructure.Abstractions;
 using SimplePLC.Protocol.Codec;
 using SimplePLC.Protocol.Constants;
@@ -23,8 +24,10 @@ public sealed class FunctionBlockGateway : IFunctionBlockGateway
         byte slaveId,
         IReadOnlyList<FbTimerRecordDto>? timers,
         IReadOnlyList<FbCounterRecordDto>? counters,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        WireBlockLayout? wireLayout = null)
     {
+        _ = wireLayout;
         const int maxBlocksPerChunk = 3;
 
         if (timers != null && timers.Count > 0)
@@ -64,8 +67,10 @@ public sealed class FunctionBlockGateway : IFunctionBlockGateway
 
     public async Task<(IReadOnlyList<FbTimerRecordDto> Timers, IReadOnlyList<FbCounterRecordDto> Counters)> ReadFunctionBlocksAsync(
         byte slaveId = 1,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        WireBlockLayout? wireLayout = null)
     {
+        _ = wireLayout;
         // Đọc 2 chunk tuần tự (64 thanh ghi mỗi chunk) để tuân thủ giới hạn Modbus RTU FC03 <= 125 thanh ghi:
         // Chunk 1: 64 thanh ghi Timers (0x0B00..0x0B3F)
         var timerRegs = await _client.ReadHoldingRegistersAsync(

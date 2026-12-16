@@ -127,6 +127,13 @@ public sealed class RuleCompiler : IRuleCompiler
 
         if (actionNodes.Count == 0 && timerNodes.Count == 0 && counterNodes.Count == 0 && scaleNodes.Count == 0 && mathNodes.Count == 0 && !hasModbusStatusRules && !hasMqttEventTriggerLowering && !hasDtuTriggerLowering)
         {
+            var telemetryConflictErrors = WriteConflictValidator.ValidatePeripheralConflicts(Array.Empty<RuleAccessInfo>(), peripheralResult, product);
+            diagnostics.AddRange(telemetryConflictErrors);
+            if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                return CompileResult.Failure(diagnostics);
+            }
+
             var telemetryOnlyProgram = new CompiledProgram(
                 programId ?? Guid.NewGuid().ToString("N"),
                 Array.Empty<Rule>(),
@@ -159,22 +166,24 @@ public sealed class RuleCompiler : IRuleCompiler
 
         if (product.SupportsDedicatedFunctionBlocks)
         {
-            if (timerNodes.Count > ModbusRegisterMap.FbMaxTimers)
+            int maxTimers = product.BlockLimits.MaxTimers;
+            if (timerNodes.Count > maxTimers)
             {
                 diagnostics.Add(new CompileDiagnostic(
                     ErrCapacityExceeded,
                     DiagnosticSeverity.Error,
-                    $"Timer count ({timerNodes.Count}) exceeds maximum hardware limit ({ModbusRegisterMap.FbMaxTimers}).",
-                    NodeId: timerNodes[ModbusRegisterMap.FbMaxTimers].Id));
+                    $"Timer count ({timerNodes.Count}) exceeds maximum hardware limit ({maxTimers}).",
+                    NodeId: timerNodes[maxTimers].Id));
             }
 
-            if (counterNodes.Count > ModbusRegisterMap.FbMaxCounters)
+            int maxCounters = product.BlockLimits.MaxCounters;
+            if (counterNodes.Count > maxCounters)
             {
                 diagnostics.Add(new CompileDiagnostic(
                     ErrCapacityExceeded,
                     DiagnosticSeverity.Error,
-                    $"Counter count ({counterNodes.Count}) exceeds maximum hardware limit ({ModbusRegisterMap.FbMaxCounters}).",
-                    NodeId: counterNodes[ModbusRegisterMap.FbMaxCounters].Id));
+                    $"Counter count ({counterNodes.Count}) exceeds maximum hardware limit ({maxCounters}).",
+                    NodeId: counterNodes[maxCounters].Id));
             }
 
             foreach (var timerNode in timerNodes)
@@ -271,6 +280,8 @@ public sealed class RuleCompiler : IRuleCompiler
 
         var conflictErrors = WriteConflictValidator.Validate(analyzedCandidates, product);
         diagnostics.AddRange(conflictErrors);
+        var peripheralConflictErrors = WriteConflictValidator.ValidatePeripheralConflicts(analyzedCandidates, peripheralResult, product);
+        diagnostics.AddRange(peripheralConflictErrors);
         if (conflictErrors.Any(d => d.Severity == DiagnosticSeverity.Error))
         {
             return CompileResult.Failure(diagnostics);

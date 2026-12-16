@@ -22,7 +22,7 @@ public partial class TcpClientConfigDialogView : Window
     {
         if (DataContext is TcpClientConfigDialogViewModel vm)
         {
-            vm.Apply();
+            if (!vm.TryApply()) return;
             DialogResult = true;
         }
         Close();

@@ -21,18 +21,18 @@ def generate_cover(lang: str) -> str:
         title = "SynaptiX IDE"
         subtitle = "HƯỚNG DẪN SỬ DỤNG & VẬN HÀNH KỸ THUẬT"
         lead = "Môi trường Kỹ thuật Lập trình Logic FBD, Giám sát Thời gian thực & Quản trị Toàn diện Hệ sinh thái Thiết bị SynaptiX IIoT."
-        badges = ["PHIÊN BẢN 2.15.27 LTS", "CHUẨN IEC 61131-3", "SIL 2 / SIL 3 CAPABLE"]
+        badges = ["PHIÊN BẢN 2.15.29 LTS", "CHUẨN IEC 61131-3", "SIL 2 / SIL 3 CAPABLE"]
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Phiên bản 2.15.27 LTS &bull; Tháng 12 / 2026"
+        footer_meta = "Phiên bản 2.15.29 LTS &bull; Tháng 12 / 2026"
         corp_tag = "SYNAPTIX TECHNOLOGY JSC"
     else:
         category = "SYNAPTIX IIOT AUTOMATION ECOSYSTEM"
         title = "SynaptiX IDE"
         subtitle = "SYSTEM OPERATING & USER MANUAL"
         lead = "Industrial Engineering Environment for FBD Logic Programming, Real-time Telemetry & Full-lifecycle SynaptiX IIoT Device Management."
-        badges = ["VERSION 2.15.27 LTS", "IEC 61131-3 COMPLIANT", "SIL 2 / SIL 3 CAPABLE"]
+        badges = ["VERSION 2.15.29 LTS", "IEC 61131-3 COMPLIANT", "SIL 2 / SIL 3 CAPABLE"]
         footer_brand = "SynaptiX &ndash; Industrial IoT"
-        footer_meta = "Version 2.15.27 LTS &bull; December 2026"
+        footer_meta = "Version 2.15.29 LTS &bull; December 2026"
         corp_tag = "SYNAPTIX TECHNOLOGY JSC"
 
     badges_html = "".join([f'<span class="cover-badge">{b}</span>' for b in badges])
@@ -68,7 +68,7 @@ def generate_doc_control(lang: str) -> str:
         
         info_rows = [
             ("Mã tài liệu / Số hiệu", "<strong>DOC-SPX-UM-001</strong> (User Manual)"),
-            ("Phiên bản phần mềm áp dụng", "SynaptiX IDE &amp; Runtime Engine v2.15.27 LTS (.NET 8 64-bit)"),
+            ("Phiên bản phần mềm áp dụng", "SynaptiX IDE &amp; Runtime Engine v2.15.29 LTS (.NET 8 64-bit)"),
             ("Ngày phát hành", "Tháng 12 Năm 2026 (Xuất bản chính thức)"),
             ("Đơn vị sở hữu & Phát hành", "<strong>CÔNG TY CỔ PHẦN CÔNG NGHỆ SYNAPTIX</strong> (SYNAPTIX TECHNOLOGY JSC)"),
             ("Mã số thuế / Đăng ký KD", "0111000485 &bull; Sở Kế hoạch &amp; Đầu tư TP. Hà Nội cấp"),
@@ -90,7 +90,9 @@ def generate_doc_control(lang: str) -> str:
             ("v2.15.24", "10/12/2026", "Chuẩn hóa quy trình kiểm thử 4-Gate &amp; Golden Wire (MQTT/HTTP/Security), hỗ trợ {unit} &amp; Trim DTU/HTTP, và tái cấu trúc hệ thống tài liệu ICD.", "Đã thay thế"),
             ("v2.15.25", "11/12/2026", "Hợp nhất Unified 16-Slot Outbound V3 (WireProfileV3, 0x2000..0x38E5), giới hạn HTTP 127 ký tự, gỡ DTU HTTP cũ &amp; tối ưu hóa quy trình CI/CD.", "Đã thay thế"),
             ("v2.15.26", "11/12/2026", "Tự động phân mảnh đọc/ghi FC03/FC16 qua Secure Tunnel (SecureModbusRtuClient), ổn định WifiClient, DeviceConnectionFactory &amp; đồng bộ Unified Outbound V3.", "Đã thay thế"),
-            ("v2.15.27", "14/12/2026", "Phân vùng 4 Slot TCP_CLIENT độc lập (0x3900..0x3B7F, ActiveTcpCount 0x38E6), TcpClientCodec, tái tạo F6 &amp; kiểm thử adversarial V3.", "<strong>Hiện hành (LTS)</strong>"),
+            ("v2.15.27", "14/12/2026", "Phân vùng 4 Slot TCP_CLIENT độc lập (0x3900..0x3B7F, ActiveTcpCount 0x38E6), TcpClientCodec, tái tạo F6 &amp; kiểm thử adversarial V3.", "Đã thay thế"),
+            ("v2.15.28", "14/12/2026", "Chốt kiến trúc HTTP Client V3 &amp; 16 slot HTTP Headers (0x3900..0x3BFF), PayloadTemplateParser, BlockProtocolLimits, WireBlockLayout &amp; kiểm thử Deep Audit.", "Đã thay thế"),
+            ("v2.15.29", "15/12/2026", "Chuẩn hóa URL HTTP Client 87 ký tự (+20..+63), sửa xem trước Visual Field Builder, loại bỏ hằng số 127 cũ &amp; đồng bộ CI/CD.", "<strong>Hiện hành (LTS)</strong>"),
         ]
 
         std_headers = ["Bộ Tiêu chuẩn", "Tên Tiêu chuẩn & Phạm vi Áp dụng", "Cấp độ Tuân thủ"]
@@ -113,7 +115,7 @@ def generate_doc_control(lang: str) -> str:
         
         info_rows = [
             ("Document ID / Number", "<strong>DOC-SPX-UM-001</strong> (User Operating Manual)"),
-            ("Software Target Release", "SynaptiX IDE &amp; Runtime Engine v2.15.27 LTS (.NET 8 64-bit)"),
+            ("Software Target Release", "SynaptiX IDE &amp; Runtime Engine v2.15.29 LTS (.NET 8 64-bit)"),
             ("Publication Date", "December 2026 (Official Release)"),
             ("Legal Entity &amp; Publisher", "<strong>SYNAPTIX TECHNOLOGY JOINT STOCK COMPANY</strong> (SYNAPTIX TECHNOLOGY JSC)"),
             ("Enterprise Tax Code", "0111000485 &bull; Licensed by Hanoi Department of Planning &amp; Investment"),
@@ -135,7 +137,9 @@ def generate_doc_control(lang: str) -> str:
             ("v2.15.24", "Dec 10, 2026", "4-Gate testing standard &amp; Golden Wire suite (MQTT/HTTP/Security), {unit} placeholder &amp; DTU/HTTP trim hardening, and consolidated ICD docs structure.", "Superseded"),
             ("v2.15.25", "Dec 11, 2026", "Unified 16-Slot Outbound V3 (WireProfileV3, 0x2000..0x38E5), HTTP 127-char register limits, legacy DTU HTTP removal &amp; CI/CD pipeline optimization.", "Superseded"),
             ("v2.15.26", "Dec 11, 2026", "Auto-chunked Secure Tunnel Modbus FC03/FC16 reads/writes (SecureModbusRtuClient), WifiClient &amp; DeviceConnectionFactory hardening, and Outbound V3 sync.", "Superseded"),
-            ("v2.15.27", "Dec 14, 2026", "Independent 4-Slot TCP_CLIENT partition (0x3900..0x3B7F, ActiveTcpCount 0x38E6), TcpClientCodec, F6 reconstruction &amp; Outbound V3 adversarial tests.", "<strong>Active LTS</strong>"),
+            ("v2.15.27", "Dec 14, 2026", "Independent 4-Slot TCP_CLIENT partition (0x3900..0x3B7F, ActiveTcpCount 0x38E6), TcpClientCodec, F6 reconstruction &amp; Outbound V3 adversarial tests.", "Superseded"),
+            ("v2.15.28", "Dec 14, 2026", "Finalized HTTP Client V3 &amp; 16 HTTP Headers window (0x3900..0x3BFF), PayloadTemplateParser, BlockProtocolLimits, WireBlockLayout &amp; Deep Audit suites.", "Superseded"),
+            ("v2.15.29", "Dec 15, 2026", "Aligned HTTP Client URL to 87 chars (+20..+63), fixed Visual Field Builder preview, removed legacy 127 constants &amp; hermetic CI/CD.", "<strong>Active LTS</strong>"),
         ]
 
         std_headers = ["Standard Code", "Title & International Regulatory Scope", "Compliance Level"]

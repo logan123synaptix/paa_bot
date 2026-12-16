@@ -26,7 +26,7 @@ public partial class HttpClientConfigDialogView : Window
     {
         if (DataContext is HttpClientConfigDialogViewModel vm)
         {
-            vm.Apply();
+            if (!vm.TryApply()) return;
             DialogResult = true;
         }
         Close();
