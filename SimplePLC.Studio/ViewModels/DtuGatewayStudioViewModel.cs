@@ -1130,7 +1130,7 @@ public sealed partial class DtuGatewayStudioViewModel : ObservableObject
 
             // Nếu thiết bị không phải DTU và dự án không có khối FBD DTU chuyên dụng, dập tắt cờ DTU
             bool hasFbdDtuNodes = LogicEditor?.Nodes.Any(n => n is HttpClientNodeViewModel or TcpClientNodeViewModel) == true;
-            if (!product.SupportsHttpClient && !product.SupportsTransparentStream && product.DeviceClass != (ushort)SimplePLC.Domain.Enums.SPLC_DeviceClass.DTU && !hasFbdDtuNodes)
+            if (!product.SupportsHttpClient && !product.SupportsTcpClient && !product.SupportsTransparentStream && product.DeviceClass != (ushort)SimplePLC.Domain.Enums.SPLC_DeviceClass.DTU && !hasFbdDtuNodes)
             {
                 _metadata.DtuConfig.Enabled = false;
             }

@@ -283,7 +283,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
         (TagCatalog?.CurrentProduct.PhysicalRs485PortCount ?? 0) > 0;
 
     public bool IsHttpClientSupported => (TagCatalog?.CurrentProduct.SupportsHttpClient ?? false);
-    public bool IsTcpClientSupported => (TagCatalog?.CurrentProduct.SupportsTransparentStream ?? false);
+    public bool IsTcpClientSupported => (TagCatalog?.CurrentProduct.SupportsTcpClient ?? false);
 
     public string HttpClientDisabledTooltip => IsHttpClientSupported
         ? LocalizationService.Tr("ToolboxHttpClientDesc")
@@ -299,6 +299,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
 
     public bool IsGatewayCategoryVisible => 
         (TagCatalog?.CurrentProduct.SupportsHttpClient ?? false) || 
+        (TagCatalog?.CurrentProduct.SupportsTcpClient ?? false) ||
         (TagCatalog?.CurrentProduct.SupportsTransparentStream ?? false);
 
     private void OnTagCatalogPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -309,6 +310,7 @@ public partial class LogicEditorViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(IsMqttSubscribeSupported));
             OnPropertyChanged(nameof(IsHttpClientSupported));
             OnPropertyChanged(nameof(IsTcpClientSupported));
+            OnPropertyChanged(nameof(IsGatewayCategoryVisible));
             OnPropertyChanged(nameof(IsModbusMasterSupported));
             OnPropertyChanged(nameof(MqttPublishDisabledTooltip));
             OnPropertyChanged(nameof(MqttSubscribeDisabledTooltip));

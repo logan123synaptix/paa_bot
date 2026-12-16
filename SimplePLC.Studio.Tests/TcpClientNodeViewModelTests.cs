@@ -143,4 +143,25 @@ public class TcpClientNodeViewModelTests
         node.LastErrorMessage = "RESET";
         Assert.True(node.StatusPillText.ToUpperInvariant().Contains("ERR") || node.StatusPillText.ToUpperInvariant().Contains("LỖI"));
     }
+
+    [Fact]
+    public void Toolbox_TcpClientCapabilityBit17Only_0x00031FB3_EnablesTcpClientBlock()
+    {
+        var caps = (SimplePLC.Domain.Enums.SPLC_HardwareCapabilities)0x00031FB3u;
+        bool ok = SimplePLC.Domain.Builders.DeviceProfileBuilder.TryBuild(
+            (ushort)SimplePLC.Domain.Enums.SPLC_DeviceClass.REMOTE_IO, 2, 2, 3, 50, 76,
+            new SimplePLC.Domain.Models.ProductResourceProfile(4, 4, 0, 16, 32, 16, 4),
+            out var product, out var err,
+            hardwareCapabilities: caps);
+        Assert.True(ok, err);
+        Assert.True(product!.SupportsTcpClient);
+        Assert.False(product.SupportsTransparentStream);
+
+        var catalog = new SimplePLC.Studio.ViewModels.TagCatalogViewModel();
+        catalog.SyncWithProductDefinition(product);
+        var editor = new SimplePLC.Studio.ViewModels.LogicEditorViewModel(catalog);
+
+        Assert.True(editor.IsTcpClientSupported);
+        Assert.True(editor.IsGatewayCategoryVisible);
+    }
 }
